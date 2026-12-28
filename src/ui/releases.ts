@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["2.8.0", "Dela skapelser", "Share creations", "Skicka ett hus eller rum som en fil. Vrid, granska innehållet och se vad det kostar innan du sparar en kopia.", "Send a house or room as a file. Rotate it, inspect the materials and check the cost before saving a copy."],
   ["2.7.0", "Egna kvarter", "Design a neighbourhood", "Spara ett helt hem. Blanda egna hus och öppna mötesplatser på ett torg och välj var familjen ska bo.", "Save a complete home. Combine your houses with public places on a town square, then pick where to live."],
   ["2.6.0", "Renovera i etapper", "Renovate in stages", "Välj Dela upp bygget på tomtkartan. Bygg grund, inredning, tak och trädgård i etapper. Lägg undan pengar manuellt eller automatiskt vid lön. Familjen kan bo kvar under tiden.", "Choose Build in stages on the lot map. Complete the structure, furniture, roof and garden over time. Save money manually or from paydays while your household stays at home."],
   ["2.5.0", "Uterum", "Outdoor living", "Rita en uteplats med trä eller sten, växter och belysning. Välj pool, stege och plats. Prova kvällsljus i förhandsvisningen och välj en familjemedlem som får simma.", "Draw a wood or stone patio, plant greenery and add lights. Choose a pool, ladder and site. Preview it after dark, then send a household member for a swim."],

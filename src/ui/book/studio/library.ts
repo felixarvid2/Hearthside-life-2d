@@ -1,3 +1,4 @@
+import { exportDesign, shareLink } from './files';
 import { schedule } from './renovate';
 import { routes } from './routes';
 import { allRooms,captureRoom,costs,type Blueprint,type Design,type XY } from '../../../life/studio/model';
@@ -101,12 +102,12 @@ export const library:Page={id:'library',icon:'build',group:'studio',title:()=>t(
    const destination=place(b,a);
    root.append(row(btn(total,()=>b.go('library'),'back')),
     grid(panel(heading(a.name,'build'),miniature(b,a),estimate(b,a),
-    row(btn(t('Välj plats','Pick a spot'),()=>destination.scrollIntoView({block:'start'}),'down',true),removeDesign(b,a))),destination));
+    row(btn(t('Välj plats','Pick a spot'),()=>destination.scrollIntoView({block:'start'}),'down',true),exportDesign(b,a),removeDesign(b,a))),destination));
  }else{
    const shelf=panel(heading(total,'book'),muted(t('Dela ritningar mellan alla hushåll i den här världen. Möblerna i originalrummet står kvar.','Share designs across all homes in this world. The original room stays intact.')));
    for(const a of saved)shelf.append(btn(a.name+' · '+a.width+'×'+a.depth+' · '+money(costs(b.api.content,a).total),()=>b.go('library',undefined,a.id),'next'));
    if(saved.length)root.append(row(btn(total,()=>shelf.scrollIntoView({block:'start'}),'book')));
-   root.append(grid(pickRoom(b),shelf));
+   shelf.append(shareLink(b));root.append(grid(pickRoom(b),shelf));
  }
  return root;
 }};

@@ -1,3 +1,4 @@
+import { exportDesign, shareLink } from './files';
 import { patio,pond,ladder,gardenPiece,poolGarden, type Deck } from '../../../life/studio/garden';
 import { exteriorOf } from '../../../content/exterior';
 import { balcony, staircase,cover,townhouse } from '../../../life/studio/storeys';
@@ -233,13 +234,13 @@ export const plans:Page={id:'plans',group:'studio',icon:'build',title:()=>t('Pla
   if(current){
     const site=place(b,current,'plans');
     root.append(row(btn(t('Till ritbordet','Drawing grid'),()=>b.go('plans'),'back'),btn(t('Ändra en kopia','Edit a copy'),()=>editPlan(b,current),'build')),
-     grid(panel(heading(current.name,'home'),miniature(b,current),estimate(b,current),btn(t('Välj plats','Pick a spot'),()=>site.scrollIntoView({block:'start'}),'down'),removeDesign(b,current,'plans')),site));
+     grid(panel(heading(current.name,'home'),miniature(b,current),estimate(b,current),btn(t('Välj plats','Pick a spot'),()=>site.scrollIntoView({block:'start'}),'down'),exportDesign(b,current),removeDesign(b,current,'plans')),site));
   }else{
     if(saved.length){
       const chosen=select(names(b,saved));
       root.append(row(field(t('Mina hus','My houses'),chosen),btn(t('Öppna hus','Open house'),()=>b.go('plans',undefined,chosen.value),'home')));
     }
-    root.append(pad(b));
+    root.append(pad(b),row(shareLink(b)));
   }
   return root;
 }};

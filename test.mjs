@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {readDesign,designFile,cleanPlan} from './src/life/studio/share';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -852,4 +852,44 @@ function grownFamily(){
  assert(lot.price>=q.proceeds);
  assert.equal(s.lots[id].ownerHouseholdId,hh.id);
  console.log('PASS home equity can pay for a move without lending beyond proceeds');
+}
+
+{
+ const {s,lot}=fresh();
+ const {captureRoom,allRooms,designFile,readDesign,captureHouse,trim,townhouse,emptyPlan,poolGarden,costs}=c.exports;
+ const original=captureHouse(lot,db,'Blomvägen');
+ const plans=[
+   original,trim(townhouse(db,'Chalet',emptyPlan('House'))),trim(poolGarden(db,'Fireflies')),
+   ...allRooms(lot).map((r,i)=>captureRoom(lot,db,r,'Room '+(i+1)))
+ ];
+ const before=JSON.stringify(s);
+ for(const a of plans){
+   a.id='plan_private';a.householdId='neverShare';a.objects[0].ownerHouseholdId='neverShare';
+   const written=designFile(db,a);
+   ok(written);assert(!/neverShare|plan_private/.test(written.text));
+   const read=readDesign(db,written.text);ok(read);
+   assert.deepEqual(costs(db,read.plan),costs(db,a));
+   assert.equal(designFile(db,read.plan).text,written.text);
+ }
+ const file=designFile(db,original).text;
+ function modified(fn){const data=JSON.parse(file);fn(data);return readDesign(db,JSON.stringify(data));}
+ assert(!readDesign(db,'{}').ok);
+ assert(!readDesign(db,' '.repeat(4194305)).ok);
+ for(const mutation of [
+   d=>d.version++,
+   d=>d.plan.name='',
+   d=>d.plan.cells.push(d.plan.cells[0]),
+   d=>d.plan.walls[0].sideA.tint='not-a-colour',
+   d=>d.plan.pools[0].ladders[0].x=-1,
+   d=>d.plan.objects[0].defId='missing',
+   d=>d.plan.objects[0].defId='__proto__',
+   d=>d.plan.objects[0].finishes.unknown='blue',
+   d=>d.plan.objects[0].rot=50,
+   d=>d.plan.openings[0].level=15
+ ])assert(!modified(mutation).ok);
+ const clean=modified(d=>{d.plan.pools[0].price=1;d.plan.objects[0].cost=999;d.plan.people=[];d.plan.cells[0].patio={};});
+ ok(clean);
+ assert(!('price' in clean.plan.pools[0]));assert(!('people' in clean.plan));assert(!('cost' in clean.plan.objects[0]));
+ assert.equal(JSON.stringify(s),before);
+ console.log('PASS portable rooms and houses, price recalculation, bounded input, no household data or injected properties');
 }

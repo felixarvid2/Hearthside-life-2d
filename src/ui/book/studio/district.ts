@@ -20,7 +20,7 @@ function newDistrict(b:Book,d?:District){
    if(b.run({kind:'district',name:name.value,id:d?.id},undefined,false)){
      b.go('district',undefined,d?.id??all.at(-1)!.id);
    }
- },d?'edit':'add',!d);
+ },d?'check':'plus',!d);
  return row(field(t('Kvarterets namn','Neighbourhood name'),name),submit);
 }
 function empty(b:Book,d:District,i:number){
