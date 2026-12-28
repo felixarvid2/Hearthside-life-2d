@@ -7,7 +7,7 @@ import { schoolDayOn } from '../sim/school';
 import { active, members } from './shared';
 
 export interface Appointment {
-  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine';
+  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore';
   start:number;
   end?:number;
   people:string[];
@@ -29,6 +29,7 @@ export function agenda(s:WorldState,db:ContentDB,day:number) {
     const r=s.journal?.routines.find(x=>x.personId===p.id);
     if(r?.enabled&&day%7<5)list.push({kind:'routine',start:day*1440+r.at,people});
   }
+  for(const ch of s.journal?.chores??[])if(ch.householdId===home.id)list.push({kind:'chore',label:ch.job,start:day*1440+ch.at,people:[ch.personId]});
   for(const ev of s.homeEvents??[]){
     if(ev.status==='cancelled'||dayIndex(ev.startAt)!==day)continue;
     const people=[ev.hostId,...ev.guestIds];

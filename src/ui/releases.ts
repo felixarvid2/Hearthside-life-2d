@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["0.6.0", "Hemma tillsammans", "Together at home", "Fördela sysslor, välj ett recept och kalla alla som är hemma till samma måltid. Följ vem som har ätit och vem som diskar.", "Assign chores, choose a recipe and call everyone home to the table. Track who has eaten and who is doing the dishes."],
   ["0.5.0", "Familjens kalender", "Family calendar", "Öppna familjeboken för att se veckans arbetspass, skola, födelsedagar och inbjudningar. Planera ett firande direkt därifrån.", "Open the household book to check shifts, school, birthdays and invitations in one week. Plan a celebration from the calendar."],
   ["0.4.0", "Morgonrutiner", "Morning routines", "Öppna familjeboken vid porträtten. Lägg aktiviteter i ordning och välj när rutinen ska starta på vardagar.", "Open the household book near the portraits. Arrange a sequence of actions and set the weekday start time."],
   ["0.3.0", "Personlig stil", "Personal style", "Öppna Favoritlooks i garderoben. Spara frisyr och kläder tillsammans och prova dem på någon annan innan du bestämmer dig.", "Open Favourite looks in the wardrobe. Save an outfit with a hairstyle and preview it on somebody else before applying it."],

@@ -341,7 +341,7 @@ const HOUSEWORK: InteractionDef[] = [
     autonomy: { enabled: true, ads: {}, tags: ['cleaning', 'chore'] },
   }),
   def({
-    id: 'washDishes', name: 'Wash Dishes', description: 'Carry the dirty plates to a sink (or dishwasher) and wash them.',
+    id: 'washDishes', ages: ['child', 'teen', 'youngAdult', 'adult', 'elder'], name: 'Wash Dishes', description: 'Carry the dirty plates to a sink (or dishwasher) and wash them.',
     icon: 'sparkle', kind: 'item', itemKinds: ['dishes'], behavior: 'washDishes', posture: 'standing',
     anims: { prepare: 'pickUp', perform: 'clean' }, duration: { kind: 'fixed', minutes: 6 }, needsPerHour: { energy: -1 },
     skill: { id: 'handiness', xpPerHour: 10 },
@@ -354,7 +354,7 @@ const HOUSEWORK: InteractionDef[] = [
     autonomy: { enabled: false, ads: {}, tags: ['gift'] },
   }),
   def({
-    id: 'mopFloor', name: 'Mop Up', description: 'Wipe up a puddle, spill or crumbs from the floor.',
+    id: 'mopFloor', ages: ['child', 'teen', 'youngAdult', 'adult', 'elder'], name: 'Mop Up', description: 'Wipe up a puddle, spill or crumbs from the floor.',
     icon: 'sparkle', kind: 'item', itemKinds: ['mess'], behavior: 'mop', posture: 'standing',
     anims: { perform: 'clean' }, duration: { kind: 'fixed', minutes: 6 }, needsPerHour: { energy: -1 },
     skill: { id: 'handiness', xpPerHour: 15 },

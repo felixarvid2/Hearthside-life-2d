@@ -1,3 +1,4 @@
+import { homeLife } from './home';
 import { calendar } from './calendar';
 import { dayIndex } from '../../core/clock';
 import { active, members } from '../../life/shared';
@@ -7,7 +8,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[calendar,routines];
+const pages:Page[]=[calendar,routines,homeLife];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),

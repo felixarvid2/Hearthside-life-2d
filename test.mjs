@@ -266,3 +266,23 @@ function fresh() {
   assert(!day(1).some(a=>a.kind==='birthday'));
   console.log('PASS family calendar includes shifts, school, visitors, events and birthdays once');
 }
+
+{
+  const {s,dad,kid,game,p,child,hh}=fresh();
+  s.clock.minutes=1080;
+  const old=hh.funds;
+  p.needs.hunger=child.needs.hunger=35;
+  ok(game.manage({kind:'dinner',personId:dad,recipeId:'grilled-cheese'}));
+  assert.equal(game.manage({kind:'dinner',personId:dad,recipeId:'grilled-cheese'}).ok,false);
+  game.advanceTicks(4*110);
+  const d=s.journal.dinners[0];
+  assert(d.item&&d.finished&&d.diners.every(x=>x.status==='done'),JSON.stringify([d,s.feed.slice(-3)]));
+  assert(p.needs.hunger>40&&child.needs.hunger>40);
+  assert(hh.funds<old);
+  ok(game.manage({kind:'assignChore',job:'washDishes',personId:dad,at:1191}));
+  game.advanceTicks(4*50);
+  assert.equal(s.journal.chores[0].status,'done',JSON.stringify(s.journal.chores));
+  ok(await game.importWorld(game.exportWorld()));
+  assert.deepEqual(game.state().journal.dinners[0],d);
+  console.log('PASS family cook pays once, shares one dish, household eats and cleans up');
+}
