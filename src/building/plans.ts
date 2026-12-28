@@ -45,7 +45,7 @@ export function chargeFor(state: WorldState, price: Cents): Cents {
 const NOT_ENOUGH = 'Not enough household funds.';
 
 function sameFinish(a: FinishRef | undefined, b: FinishRef): boolean {
-  return !!a && a.designId === b.designId && a.paletteId === b.paletteId;
+  return !!a && a.designId === b.designId && a.paletteId === b.paletteId && a.tint === b.tint && a.pattern === b.pattern;
 }
 
 /** Lot and household for an edit by a household; edits are allowed on unowned lots and the household's own lot. */

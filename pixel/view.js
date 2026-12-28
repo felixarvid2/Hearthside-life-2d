@@ -124,8 +124,8 @@ export class GameView {
     this.atlas = g.getImageData(0, 0, c.width, c.height).data;
     this.loaded = true;
   }
-  furniture(id, r, finish = {}) {
-    const key = id + r + JSON.stringify(finish);
+  furniture(id, r, finish = {}, dyes) {
+    const key = id + r + JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
     if (this.sprites.has(key)) return this.sprites.get(key);
     const custom = images['prop-' + id];
     if (custom) {
@@ -138,6 +138,17 @@ export class GameView {
         g.scale(-1, 1);
       }
       g.drawImage(custom, 0, 0);
+      if (dyes) {
+        const im = g.getImageData(0,0,w,h), data = im.data;
+        for(let i=0;i<data.length;i+=4) {
+          if (!data[i+3]) continue;
+          const value = (data[i]+data[i+1]+data[i+2])/3;
+          if(value<48 || value>241) continue;
+          const ink = data[i+2]>data[i] ? dyes.detail : dyes.body;
+          data.set(tone(ink,0.22+value/215),i);
+        }
+        g.putImageData(im,0,0);
+      }
       const out = { c, w, h, dx: -50, dy: -54, mask: g.getImageData(0, 0, w, h).data };
       this.sprites.set(key, out);
       return out;
@@ -153,6 +164,10 @@ export class GameView {
       const region = def?.finishes?.find((t) => t.materials.includes(name));
       const sw = region?.swatches.find((s) => s.id === finish[region.id]);
       if (sw) color = rgb(sw.color);
+      if (dyes && (region || !def.finishes.length)) {
+        const accent = region ? def.finishes.indexOf(region)%2 : pal.length>9;
+        color = rgb(accent ? dyes.detail : dyes.body);
+      }
       const mean = (color[0] + color[1] + color[2]) / 3;
       color = color.map((n) => clamp(mean + (n - mean) * 1.24, 0, 255));
       for (let k = 0; k < 8; k++)
@@ -505,10 +520,10 @@ export class GameView {
         }
         if (f) {
           const d = this.content.floorDesigns[f.designId],
-            pal = colors(d, f.paletteId),
-            s = f.designId;
+            pal = f.tint ? [f.tint, shade(f.tint,0.82)] : colors(d, f.paletteId),
+            s = f.pattern || f.designId;
           if (/wood|plank|pine|oak|timber|board|parquet/.test(s)) {
-            const base = s === 'oak-planks' && f.paletteId === 'natural-oak' ? '#f7ba7e' : pal[0];
+            const base = !f.tint && s === 'oak-planks' && f.paletteId === 'natural-oak' ? '#f7ba7e' : pal[0];
             for (let j = 0; j < 4; j++) {
               const light = 0.93 + ((j * 7 + seed) % 5) * 0.032;
               this.tile(x, z + j / 4, 1, 0.25, shade(base, light), '#88432748');
@@ -516,7 +531,7 @@ export class GameView {
               this.line(...p, p[0] + 20, p[1] + 10, '#fff6b456');
             }
           } else if (/tile|mosaic|stone|check|hex/.test(s)) {
-            const a = s === 'checker-tile' ? ['#ffe9c2', '#ebbb95'] : pal;
+            const a = !f.tint && s === 'checker-tile' ? ['#ffe9c2', '#ebbb95'] : pal;
             for (let j = 0; j < 2; j++)
               for (let k = 0; k < 2; k++)
                 this.tile(x + j / 2, z + k / 2, 0.5, 0.5, a[(j + k) % Math.min(2, a.length)], '#793b342a');
@@ -592,7 +607,7 @@ export class GameView {
       [b, v] = [v, b];
     }
     const sign = v > b ? 1 : -1;
-    let col = f ? colors(this.content.wallDesigns[f.designId], f.paletteId)[0] : '#f7cc96';
+    let col = f ? f.tint || colors(this.content.wallDesigns[f.designId], f.paletteId)[0] : '#f7cc96';
     const base = (l, h, n, c) => {
       for (let i = l; i < h; i++) this.box(a + i, b + Math.floor(i / 2) * sign - n[1], 1, n[1] - n[0] + 1, c);
     };
@@ -606,7 +621,17 @@ export class GameView {
     base(0, 24, [0, height], shade(col, sign > 0 ? 1 : 0.92));
     base(0, 24, [0, 3], '#8b4a39');
     if (high) {
-      for (let j = 2; j < 24; j += 6) base(j, j + 1, [5, height - 2], '#873b341f');
+      if (f?.pattern === 'brick') {
+        for(let n=7; n<height-4; n+=7) {
+          base(0,24,[n,n],'#fff4d180');
+          for(let j=n%2?0:6;j<24;j+=12)base(j,j+1,[n+1,Math.min(height-3,n+6)],'#fff4d16e');
+        }
+      } else if (f?.pattern === 'stripe') {
+        for(let j=1;j<24;j+=6)base(j,j+3,[6,height-4],'#fffae250');
+      } else if (f?.pattern !== 'plain') {
+        for (let j = 2; j < 24; j += 6) base(j, j + 1, [5, height - 2], '#873b341f');
+        if(f?.pattern === 'panel') for(let j=12;j<height-5;j+=9)base(0,24,[j,j+1],'#7a391e4d');
+      }
       base(0, 24, [4, 6], '#ce8452');
       base(0, 24, [height - 5, height - 3], '#914d3b');
       const door = opening && !opening.defId.includes('window');
@@ -671,7 +696,7 @@ export class GameView {
     const support = this.lot.objects[o.supportId];
     const lift = support ? this.content.objects[support.defId]?.height || 0.7 : 0;
     const [x, y] = this.project(o.x + w / 2, o.z + d / 2, lift);
-    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes),
+    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');

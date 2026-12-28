@@ -362,7 +362,10 @@ export interface Wall {
 }
 
 /** Reference to a wall or floor design plus the curated palette variant. */
+export interface Dyes {body:Hex;detail:Hex}
 export interface FinishRef {
+  tint?:Hex;
+  pattern?:'wood'|'plain'|'tile'|'stripe'|'brick'|'panel';
   designId: string;
   paletteId: string;
 }
@@ -382,6 +385,7 @@ export interface Opening {
 }
 
 export interface PlacedObject {
+  dyes?:Dyes;
   id: Id;
   defId: string;
   level: number;

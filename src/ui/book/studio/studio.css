@@ -14,3 +14,10 @@
 .hb .hb-swatches img { width:40px;height:40px;object-fit:contain;image-rendering:pixelated; }
 .hb-page-tabs { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
 .hb .hb-page-tabs button[aria-pressed=true] { color:#fff9db; background-color:#30715d; }
+
+.hb-dyes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center;}
+.hb-dyes input[type=color] {min-width:0;width:100%;height:46px;cursor:pointer;background:#ffdea2;border:2px solid #80402c;border-radius:4px;padding:2px}
+.hb-pickitems{display:grid;grid-template-columns:1fr;gap:4px;max-height:200px;overflow:auto}
+.hb-bands {display:flex;gap:2px;border-radius:5px;overflow:hidden}
+.hb-bands i {width:24px;height:24px;display:block;}
+.hb .btn[hidden]{display:none}

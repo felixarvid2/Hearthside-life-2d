@@ -343,6 +343,7 @@ export function placeFromInventory(lotId: Id, householdId: Id, index: number, to
 
 /** Changes one finish region of an object to another of its swatches (free in M1). */
 export function setObjectFinish(lotId: Id, householdId: Id, objectId: Id, regionId: string, swatchId: string): UndoableCommand {
+  let dyes: import('../core/types').Dyes | undefined;
   let before: string | undefined;
   let hadBefore = false;
   return {
@@ -355,9 +356,11 @@ export function setObjectFinish(lotId: Id, householdId: Id, objectId: Id, region
       const region = ctx.content.objects[obj.defId]?.finishes.find((f) => f.id === regionId);
       if (!region) return fail('It has no such finish.');
       if (!region.swatches.some((s) => s.id === swatchId)) return fail('Unknown swatch.');
-      if (obj.finishes[regionId] === swatchId) return fail('It already has that finish.');
+      if (!obj.dyes && obj.finishes[regionId] === swatchId) return fail('It already has that finish.');
       hadBefore = regionId in obj.finishes;
       before = obj.finishes[regionId];
+      dyes = obj.dyes;
+      delete obj.dyes;
       obj.finishes[regionId] = swatchId;
       emit(ctx, lotId, 'objects');
       return OK;
@@ -365,12 +368,14 @@ export function setObjectFinish(lotId: Id, householdId: Id, objectId: Id, region
     revert(ctx) {
       const obj = ctx.state.lots[lotId]?.objects[objectId];
       if (!obj) return;
+      if (dyes) obj.dyes = dyes;
       if (hadBefore && before !== undefined) obj.finishes[regionId] = before; else delete obj.finishes[regionId];
       emit(ctx, lotId, 'objects');
     },
     reapply(ctx) {
       const obj = ctx.state.lots[lotId]?.objects[objectId];
       if (!obj) return fail('That object is no longer here.');
+      delete obj.dyes;
       obj.finishes[regionId] = swatchId;
       emit(ctx, lotId, 'objects');
       return OK;

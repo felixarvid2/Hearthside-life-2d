@@ -94,7 +94,7 @@ export function wallSideFinish(wall: Wall, side: WallSide): FinishRef {
 
 /** Sets the finish of one side (copies the ref so callers can reuse theirs). */
 export function setWallSideFinish(wall: Wall, side: WallSide, finish: FinishRef): void {
-  const ref = { designId: finish.designId, paletteId: finish.paletteId };
+  const ref = { ...finish };
   if (side === 'a') wall.sideA = ref; else wall.sideB = ref;
 }
 

@@ -1,3 +1,4 @@
+import { type SavedScheme, type PaletteAction, palettes, schemeValid } from './studio/palettes';
 import { type StudioAction, library } from './studio/library';
 import { type Design, validBlueprint, maxDesigns } from './studio/model';
 import { ref } from './shared';
@@ -24,6 +25,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  palettes:SavedScheme[];
   receivedLegacy:boolean;
   designs:Design[];
   visits:FamilyVisit[];
@@ -43,7 +45,7 @@ export interface Journal {
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = StudioAction | LegacyCommand | HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = PaletteAction | StudioAction | LegacyCommand | HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -52,6 +54,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    palettes:entries(raw.palettes,x=>ref(x.id)&&schemeValid(x),36),
     receivedLegacy:raw.receivedLegacy===true||s.processed['money:legacyPrize']!==undefined,
     designs:entries(raw.designs,d=>ref(d.id)&&validBlueprint(db,d),maxDesigns),
     visits:entries(raw.visits,x=>typeof x.personId==='string'&&typeof x.lotId==='string'&&Number.isFinite(x.at),100),
@@ -77,6 +80,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'paintRoom':case 'savePalette':case 'removePalette':return palettes(c,a);
     case 'shelve':case 'discardDesign':case 'construct':return library(c,a);
     case 'legacyPrize': return legacyPrize(c,a);
 
@@ -99,6 +103,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
 }
 export function observe(c:LifeContext,e:GameEvent) {
 
+
   if(e.type==='travel'&&e.what==='arrived')familyVisit(c,e.personIds,e.lotId);
   historyEvent(c,e);
 
@@ -116,6 +121,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 

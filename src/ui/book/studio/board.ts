@@ -31,7 +31,7 @@ export function historyButtons(b:Book){
  undo.disabled=!b.api.canUndo();redo.disabled=!b.api.canRedo();
  return row(undo,redo);
 }
-export const cellColor=(db:ContentDB,f?:FinishRef)=>f&&db.floorDesigns[f.designId]?.palettes.find(q=>q.id===f.paletteId)?.colors[0]||'#fff3cf';
+export const cellColor=(db:ContentDB,f?:FinishRef)=>f?.tint||f&&db.floorDesigns[f.designId]?.palettes.find(q=>q.id===f.paletteId)?.colors[0]||'#fff3cf';
 export function board(width:number,depth:number,click?:(p:XY)=>void,label=t('Tomtkarta','Lot map')){
   const unit=Math.max(16,Math.floor(864/Math.max(width,depth)));
   const el=h('canvas',{class:'hb-board',attrs:{width:unit*width,height:unit*depth},ariaLabel:label,role:'img'});
@@ -75,7 +75,7 @@ export function board(width:number,depth:number,click?:(p:XY)=>void,label=t('Tom
       const def=db.objects[o.defId];
       if(o.level!==level||!def)continue;
       const {w,d}=rotatedSize(def.footprint,o.rot);
-      const color=def.finishes[0]?.swatches.find(s=>s.id===o.finishes[def.finishes[0]!.id])?.color??'#cc905e';
+      const color=o.dyes?.body??def.finishes[0]?.swatches.find(s=>s.id===o.finishes[def.finishes[0]!.id])?.color??'#cc905e';
       inset(o.x,o.z,w,d,'#76503b',.09);inset(o.x,o.z,w,d,color,.18);
       if(def.layer==='floor')inset(o.x,o.z,w,.38,'#ffffff97',.15);
     }

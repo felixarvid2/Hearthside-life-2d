@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -610,4 +610,36 @@ function grownFamily(){
   ok(await game.importWorld(game.exportWorld()));
   assert.equal(Object.keys(game.state().lots[site.id].objects).length,count);
   console.log('PASS entire furnished room is quoted, copied to a different home, undoable and reloadable');
+}
+
+{
+ const {game,s,hh,lot}=fresh(),{tinted,allRooms,furnishings,captureRoom}=c.exports;
+ const room=allRooms(lot)[0],items=furnishings(lot,db,room);
+ const scheme={name:'Lupin',wall:'#6151c8',floor:'#f2bb82',detail:'#ffffff',body:'#bc739d',wallPattern:'stripe',floorPattern:'wood'};
+ ok(game.manage({kind:'savePalette',scheme}));
+ assert(!game.manage({kind:'savePalette',scheme:{...scheme,wall:'url(bad)'}}).ok);
+ const cmd={kind:'paintRoom',roomId:room.id,level:room.level,scheme,walls:true,floors:true,objects:items.slice(1).map(o=>o.id)};
+ const original=structuredClone(lot),balance=hh.funds;
+ assert(!game.manage({...cmd,objects:['unknown']}).ok);
+ assert.deepEqual(lot,original);
+ const preview=tinted(s,db,cmd);
+ ok(preview);assert(preview.cost>0&&preview.objects>1&&preview.walls&&preview.floors);
+ ok(game.manage(cmd));
+ assert.equal(balance-hh.funds,preview.cost);
+ assert(!lot.objects[items[0].id].dyes);
+ assert.equal(lot.objects[items[1].id].dyes.body,scheme.body);
+ const after=captureRoom(lot,db,room,'Lavender');
+ ok(game.manage({kind:'shelve',plan:after}));
+ assert(!game.manage(cmd).ok);
+ assert.equal(game.undo(),scheme.name);
+ assert.equal(hh.funds,balance);assert.deepEqual(lot,original);
+ assert.equal(game.redo(),scheme.name);
+ ok(await game.importWorld(game.exportWorld()));
+ const reload=game.state(),r=reload.journal.designs[0];
+ assert.equal(reload.journal.palettes[0].wallPattern,'stripe');
+ assert.equal(r.objects.filter(x=>x.dyes?.body===scheme.body).length,preview.objects);
+ assert.equal(r.cells[0].finish.tint,scheme.floor);
+ assert(r.walls.some(w=>w.sideB.tint===scheme.wall));
+ assert.equal(reload.lots[lot.id].objects[items[1].id].dyes.body,scheme.body);
+ console.log('PASS custom material palette, partial repaint, exact invoice, undo, room copy and save round trip');
 }

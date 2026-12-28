@@ -1,5 +1,5 @@
 import type { ContentDB } from '../../content/types';
-import type { EdgeDir, FinishRef, Lot, Rot, TilePos } from '../../core/types';
+import type { Dyes, EdgeDir, FinishRef, Lot, Rot, TilePos } from '../../core/types';
 import { edgeKey, parseEdgeKey, tileKey } from '../../core/ids';
 import { objectTiles } from '../../world/placement';
 import { resolveFinishes } from '../../world/objects';
@@ -13,7 +13,7 @@ import { natural, ref } from '../shared';
 export interface Cell extends TilePos {finish?:FinishRef}
 export interface Line extends TilePos {dir:EdgeDir;height:number;sideA:FinishRef;sideB:FinishRef}
 export interface Aperture extends TilePos {dir:EdgeDir;defId:string;flip:boolean}
-export interface Piece extends TilePos {defId:string;rot:Rot;finishes:Record<string,string>}
+export interface Piece extends TilePos {dyes?:Dyes;defId:string;rot:Rot;finishes:Record<string,string>}
 export interface Blueprint {
   kind:'room';name:string;width:number;depth:number;
   cells:Cell[];walls:Line[];openings:Aperture[];objects:Piece[];
@@ -43,7 +43,7 @@ export function captureRoom(lot:Lot,db:ContentDB,room:Room,name:string):Blueprin
     return {...relative(w),dir:w.dir,defId:o.defId,flip:o.flip};
   });
   const objects=Object.values(lot.objects).filter(o=>o.level===room.level&&!o.snowman&&db.objects[o.defId]&&objectTiles(o,db.objects[o.defId]).every(t=>coords.has(tile(t))))
-    .map(o=>({...relative(o),defId:o.defId,rot:o.rot,finishes:o.finishes}));
+    .map(o=>({...relative(o),defId:o.defId,rot:o.rot,finishes:o.finishes,dyes:o.dyes}));
   return copy({kind:'room',name,width,depth,cells,walls,openings,objects});
 }
 export function allRooms(lot:Lot){
@@ -59,8 +59,9 @@ export function costs(db:ContentDB,a:Blueprint){
   const furniture=a.objects.reduce((n,o)=>n+db.objects[o.defId]!.price,0);
   return {floors,walls,openings,furniture,total:floors+walls+openings+furniture};
 }
+export const hex=(v:unknown):v is string=>typeof v==='string'&&/^#[a-fA-F0-9]{6}$/.test(v);
 export function validFinish(db:ContentDB,a:FinishRef,wall=false){
-  return !!a&&ref(a.designId)&&(wall?db.wallDesigns:db.floorDesigns)[a.designId]?.palettes.some(p=>p.id===a.paletteId)===true;
+  return !!a&&(a.tint===undefined||hex(a.tint))&&(a.pattern===undefined||(wall?['plain','stripe','panel','brick']:['plain','wood','tile']).includes(a.pattern))&&ref(a.designId)&&(wall?db.wallDesigns:db.floorDesigns)[a.designId]?.palettes.some(p=>p.id===a.paletteId)===true;
 }
 export function validBlueprint(db:ContentDB,a:Blueprint):boolean{
   try {
@@ -75,7 +76,7 @@ export function validBlueprint(db:ContentDB,a:Blueprint):boolean{
       &&(w.dir==='h'?w.x<a.width&&w.z<=a.depth:w.dir==='v'&&w.x<=a.width&&w.z<a.depth)
       &&Number.isFinite(w.height)&&w.height>=0.3&&w.height<=6&&validFinish(db,w.sideA,true)&&validFinish(db,w.sideB,true)))return false;
     if(new Set(a.openings.map(edge)).size!==a.openings.length||!a.openings.every(o=>ref(o.defId)&&!!db.openings[o.defId]&&typeof o.flip==='boolean'&&lines.has(edge(o))&&validLevel(o.level)&&natural(o.x)&&natural(o.z)))return false;
-    return a.objects.every(o=>inside(o)&&ref(o.defId)&&!!db.objects[o.defId]&&[0,1,2,3].includes(o.rot)&&!!o.finishes&&typeof o.finishes==='object'&&!Array.isArray(o.finishes)&&resolveFinishes(db.objects[o.defId]!,o.finishes).ok
+    return a.objects.every(o=>inside(o)&&(o.dyes===undefined||(hex(o.dyes.body)&&hex(o.dyes.detail)))&&ref(o.defId)&&!!db.objects[o.defId]&&[0,1,2,3].includes(o.rot)&&!!o.finishes&&typeof o.finishes==='object'&&!Array.isArray(o.finishes)&&resolveFinishes(db.objects[o.defId]!,o.finishes).ok
       &&objectTiles(o,db.objects[o.defId]).every(t=>tiles.has(tileKey(o.level,t.x,t.z))));
   }catch{return false;}
 }

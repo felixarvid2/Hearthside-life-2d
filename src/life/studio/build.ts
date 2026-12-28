@@ -78,6 +78,7 @@ export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal
       const fin=resolveFinishes(def,piece.finishes);
       if(!fin.ok)return fail(fin.reason);
       const obj=makePlacedObject(state,def,{x:req.x,z:req.z,rot:req.rot,level,supportId:test.supportId},{finishes:fin.finishes,purchasePrice:chargeFor(s,def.price),ownerHouseholdId:hh.id});
+      if(piece.dyes)obj.dyes=copy(piece.dyes);
       lot.objects[obj.id]=obj;
     }
   }
