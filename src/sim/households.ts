@@ -261,9 +261,13 @@ export function moveHousehold(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): {
   const tag = `move:${hh.id}:${moveNo}`;
   if (isProcessed(state, `money:${tag}:cost`)) return { ok: false, reason: 'That move was already paid.' };
 
-  // Money first (nothing else changes when it fails).
+  // The sale and purchase settle together. movePreview has checked the balance
+  // including these guaranteed proceeds, which are posted just below.
+  const proceeds = preview.proceeds + (preview.furniture.choice === 'sell' ? preview.furniture.saleValue : 0);
   const pay = transact(state, ctx.events, hh.id, -preview.cost, preview.mode === 'rent' ? 'bill' : 'purchase',
-    preview.mode === 'rent' ? `Rent deposit: ${lot.name}` : `Bought ${lot.name}`, { occurrence: `${tag}:cost` });
+    preview.mode === 'rent' ? `Rent deposit: ${lot.name}` : `Bought ${lot.name}`, {
+      occurrence: `${tag}:cost`, allowDebt: proceeds > 0 && hh.funds + proceeds >= preview.cost,
+    });
   if (!pay.ok) return { ok: false, reason: pay.reason };
   // The furniture leaves first, so the house is sold without it (taken: into the inventory; sold: paid once).
   const takenIds: Id[] = [];
@@ -293,7 +297,8 @@ export function moveHousehold(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): {
   if (old) {
     if (old.ownerHouseholdId === hh.id) {
       old.ownerHouseholdId = null;
-      old.price = old.landValue;
+      // Price the property with the furnishings still in it, just as on sale.
+      old.price = homeLotValue(state, hh.id);
       for (const o of Object.values(old.objects)) o.ownerHouseholdId = null;
     }
   }

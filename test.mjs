@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -780,4 +780,76 @@ function grownFamily(){
  assert(!game.manage(stage).ok);
  assert.equal(reload.lots[lot.id].levels,2);
  console.log('PASS renovation over time with wage deposits, reloaded progress and exact stage refunds');
+}
+
+{
+ const {captureHouse,previewPlot,modelHome}=c.exports;
+ const {s,game,hh,lot,dad}=fresh();
+ const a=captureHouse(lot,db,'Blomvägen');
+ assert.equal(a.objects.length,Object.keys(lot.objects).length);
+ assert.equal(a.pools[0].ladders.length,2);
+ const before=JSON.stringify(s);
+ const q=previewPlot(s,db,'Villa',{plan:a,tenure:'sale'});
+ ok(q);
+ for(const venue of ['park','cafe','arts','gym','market','library','pool']){
+   const t=previewPlot(s,db,venue,{venue});
+   ok(t); assert(t.lot.built);assert(Object.keys(t.lot.objects).length>4);
+ }
+ assert.equal(JSON.stringify(s),before);
+ ok(game.manage({kind:'shelve',plan:a}));
+ ok(game.manage({kind:'district',name:'Torget'}));
+ assert(!game.manage({kind:'district',name:'torget'}).ok);
+ const d=s.journal.districts[0],districtId=d.id;
+ const place=(index,name,source)=>game.manage({kind:'develop',index,name,source,districtId});
+ ok(place(0,'Villa',{plan:s.journal.designs[0],tenure:'sale'}));
+ const villa=s.lots[d.plots[0]];
+ assert.equal(villa.price,q.lot.price);
+ assert(Object.values(villa.objects).every(o=>!o.ownerHouseholdId&&!lot.objects[o.id]));
+ const next=s.nextId;
+ assert(!place(0,'Park',{venue:'park'}).ok);
+ assert(!place(5,'X',{venue:'no'}).ok);
+ assert.equal(s.nextId,next);
+ ok(place(5,'Badet',{venue:'pool'}));
+ ok(place(6,'Lilla huset',{plan:modelHome(s,db,'Lilla',false),tenure:'rent'}));
+ const little=s.lots[d.plots[6]],pool=s.lots[d.plots[5]];
+ const cash=hh.funds;
+ ok(game.manage({kind:'swapPlots',districtId,index:6,destination:0}));
+ assert.equal(villa.address,'Torget 7');
+ assert.equal(little.address,'Torget 1');
+ assert.equal(hh.funds,cash);
+ const quote=game.movePreview(little.id);
+ ok(quote);ok(game.moveHousehold(little.id));
+ assert.equal(hh.funds,cash+quote.proceeds-little.rent);
+ game.advanceTicks(4*55);
+ assert.equal(s.activeLotId,little.id);
+ ok(game.travel([dad],pool.id));
+ game.advanceTicks(4*55);
+ assert.equal(s.activeLotId,pool.id);
+ ok(await game.importWorld(game.exportWorld()));
+ const reload=game.state();
+ assert.deepEqual(reload.journal.districts[0],d);
+ assert.equal(reload.households[hh.id].homeLotId,little.id);
+ assert.equal(reload.lots[villa.id].price,villa.price);
+ console.log('PASS custom neighbourhood, furnished listings, venues, swap, move, travel and world import');
+}
+
+{
+ const {game,s,hh,lot}=fresh();
+ const villa=c.exports.captureHouse(lot,db,'Vik');
+ ok(game.manage({kind:'district',name:'Björkhagen'}));
+ const d=s.journal.districts[0];
+ ok(game.manage({kind:'develop',districtId:d.id,index:0,name:'Vik',source:{plan:villa,tenure:'sale'}}));
+ const id=d.plots[0],q=game.movePreview(id),before=hh.funds;
+ ok(q);
+ assert(q.cost>before&&before+q.proceeds>=q.cost);
+ const asking=s.lots[id].price;
+ s.lots[id].price=before+q.proceeds+1;
+ assert(!game.moveHousehold(id).ok);
+ assert.equal(hh.funds,before);assert.equal(hh.homeLotId,lot.id);
+ s.lots[id].price=asking;
+ ok(game.moveHousehold(id));
+ assert.equal(hh.funds,before+q.proceeds-q.cost);
+ assert(lot.price>=q.proceeds);
+ assert.equal(s.lots[id].ownerHouseholdId,hh.id);
+ console.log('PASS home equity can pay for a move without lending beyond proceeds');
 }

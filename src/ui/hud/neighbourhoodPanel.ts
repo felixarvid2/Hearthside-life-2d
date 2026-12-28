@@ -38,6 +38,13 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
 
   let view: View = 'map';
   let selectedId: Id | null = opts.lotId ?? null;
+  const districts = api.state()!.journal?.districts.filter(d => d.plots.some(Boolean)) ?? [];
+  const groupOf = (id: Id) => districts.find(d => d.plots.includes(id))?.id ?? '';
+  const area = h('select', { class: 'text-input nbm-area', ariaLabel: 'Neighbourhood' },
+    h('option', {value:'', text: api.state()!.neighbourhood?.street ?? 'Neighbourhood'}),
+    ...districts.map(d => h('option', {value:d.id, text:d.name})));
+  area.value = groupOf(selectedId ?? api.state()!.activeLotId);
+  area.onchange = () => {centred=false; closeSheet()};
   /** Who is ticked in "Who goes?"; null until the sheet of a lot is first drawn. */
   let ticked: Set<Id> | null = null;
   let tickedFor = '';
@@ -71,6 +78,7 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
   const mapScroll = h('div', { class: 'nbm-map-scroll', tabIndex: 0, ariaLabel: 'Street map, scrollable' }, mapEl);
   const listEl = h('div', { class: 'nbm-list', role: 'list' });
   const left = h('div', { class: 'nbm-left' }, mapScroll, listEl);
+  if (districts.length) left.prepend(area);
   const detailEl = h('section', { class: 'nbm-detail', ariaLabel: 'Place details' });
   const main = h('div', { class: 'nbm-main' }, left, detailEl);
   m.body.append(bar, tripEl, main);
@@ -199,6 +207,7 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
   const select = (id: Id) => {
     if (selectedId !== id) { ticked = null; }
     selectedId = id;
+    area.value = groupOf(id);
     sh.sound('select');
     sig = '';
     refresh();
@@ -353,7 +362,8 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     mapScroll.hidden = view !== 'map';
     listEl.hidden = view !== 'list';
 
-    mapEl.replaceChildren(...info.lots.map(pin));
+    area.hidden = view !== 'map';
+    mapEl.replaceChildren(...info.lots.filter(l => groupOf(l.id) === area.value).map(pin));
     listEl.replaceChildren(...lotSections(info.lots).flatMap((s) => [h('h4', { class: 'nbm-subhead', text: s.title }), ...s.lots.map(row)]));
     renderDetail(info);
   };
@@ -363,7 +373,7 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
   const centreMap = (info: NeighbourhoodInfo) => {
     if (centred || view !== 'map') return;
     const lot = info.lots.find((l) => l.id === (selectedId ?? info.activeLotId));
-    if (!lot || mapScroll.clientWidth === 0) return;
+    if (!lot || groupOf(lot.id) !== area.value || mapScroll.clientWidth === 0) return;
     centred = true;
     const p = pinPosition(lot);
     mapScroll.scrollLeft = Math.max(0, (mapEl.offsetWidth * p.left) / 100 - mapScroll.clientWidth / 2);

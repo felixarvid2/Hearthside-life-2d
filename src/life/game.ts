@@ -1,3 +1,4 @@
+import { type District, type DistrictCommand, validDistrict, districtCommand } from './studio/district';
 import { type Renovation,type RenovationAction,renovationValid,renovation,renovationEvent } from './studio/renovation';
 import { type SavedScheme, type PaletteAction, palettes, schemeValid } from './studio/palettes';
 import { type StudioAction, library } from './studio/library';
@@ -26,6 +27,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  districts:District[];
   renovations:Renovation[];
   palettes:SavedScheme[];
   receivedLegacy:boolean;
@@ -47,7 +49,7 @@ export interface Journal {
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = RenovationAction | PaletteAction | StudioAction | LegacyCommand | HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = DistrictCommand | RenovationAction | PaletteAction | StudioAction | LegacyCommand | HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -56,6 +58,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    districts:entries(raw.districts,x=>validDistrict(s,x),4),
     renovations:entries(raw.renovations,x=>renovationValid(s,db,x),120),
     palettes:entries(raw.palettes,x=>ref(x.id)&&schemeValid(x),36),
     receivedLegacy:raw.receivedLegacy===true||s.processed['money:legacyPrize']!==undefined,
@@ -83,6 +86,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'district':case 'develop':case 'swapPlots':return districtCommand(c,a);
     case 'scheduleBuild':case 'saveForBuild':case 'nextStage':case 'buildRate':case 'cancelBuild':return renovation(c,a);
     case 'paintRoom':case 'savePalette':case 'removePalette':return palettes(c,a);
     case 'shelve':case 'discardDesign':case 'construct':return library(c,a);
@@ -106,6 +110,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+
   renovationEvent(c,e);
 
 
@@ -126,6 +131,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 

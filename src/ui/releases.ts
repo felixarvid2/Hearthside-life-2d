@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["2.7.0", "Egna kvarter", "Design a neighbourhood", "Spara ett helt hem. Blanda egna hus och öppna mötesplatser på ett torg och välj var familjen ska bo.", "Save a complete home. Combine your houses with public places on a town square, then pick where to live."],
   ["2.6.0", "Renovera i etapper", "Renovate in stages", "Välj Dela upp bygget på tomtkartan. Bygg grund, inredning, tak och trädgård i etapper. Lägg undan pengar manuellt eller automatiskt vid lön. Familjen kan bo kvar under tiden.", "Choose Build in stages on the lot map. Complete the structure, furniture, roof and garden over time. Save money manually or from paydays while your household stays at home."],
   ["2.5.0", "Uterum", "Outdoor living", "Rita en uteplats med trä eller sten, växter och belysning. Välj pool, stege och plats. Prova kvällsljus i förhandsvisningen och välj en familjemedlem som får simma.", "Draw a wood or stone patio, plant greenery and add lights. Choose a pool, ladder and site. Preview it after dark, then send a household member for a swim."],
   ["2.4.0", "Flera våningar", "Multiple storeys", "Rita upp till tre plan, sätt ut trappor och rita balkonger med räcken. Prova tak och följ vägen från grinden till våningen innan du bygger.", "Draw up to three storeys, add stairs and balconies with railings. Preview roofs and trace the route from the gate to each floor before you build."],

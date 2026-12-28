@@ -26,3 +26,14 @@
 @media (max-width:680px) {
   .hb-mini-cost:not([hidden]) {display:block; padding:7px; color:#fff9dc; background:#306b58; border-radius:4px; cursor:pointer;}
 }
+
+.hb-plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:7px;background:#d7ad78;border:2px solid #8a5439;box-shadow:inset 0 0 0 2px #f4d293;border-radius:6px}
+.hb-plot{color:#4b3324;background:#d7e6a8;border:2px dashed #82915a;cursor:pointer;border-radius:4px;padding:0;min-width:0;min-height:60px;display:grid;grid-template-rows:1fr auto;align-items:center;font:inherit;overflow:hidden}
+.hb-plot:hover,.hb-plot:focus-visible{background:#ffed93}
+.hb-plot.is-filled{border:2px solid #84613c;background:#92c964}
+.hb-plot[aria-pressed=true]{outline:3px solid #9a492d;outline-offset:1px;border-color:#fff8ce}
+.hb-ground{font-size:24px;color:#577d3b;line-height:1.75}
+.hb-plot .hb-mini{margin:0}
+.hb-plot .hb-mini canvas{border:0;border-radius:0}
+.hb-address{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;font-size:12px;padding:4px 2px;background:#fff0c1}
+.hb-plot.is-home .hb-address{background:#376251;color:#fff4d5}

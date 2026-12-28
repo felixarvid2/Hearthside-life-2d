@@ -40,7 +40,7 @@ export const move:Page={id:'move',group:'homes',icon:'box',title:()=>t('Flytta h
   if(!places.length)return box(out,muted(t('Det finns inga lediga bostäder.','There are no vacant homes.')));
   const lead=grown.includes(p)?p:grown.at(-1)!;
   const movers=people.map(x=>({id:x.id,...check(x.firstName,x===lead)}));
-  const destination=select(places.map(x=>[x.id,x.name+' · '+(x.rent!==undefined?money(x.rent)+t('/vecka','/week'):money(x.price!))]));
+  const destination=select(places.map(x=>[x.id,x.name+' · '+(x.rent!==undefined?money(x.rent)+t('/vecka','/week'):money(x.price!))]),b.focus);
   const quote=panel();
   const items=belongings(s,api.content).map(({object:o,stored})=>{
     const d=api.content.objects[o.defId];
