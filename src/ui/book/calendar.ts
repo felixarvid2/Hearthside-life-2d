@@ -20,6 +20,7 @@ export function details(a:Appointment):[string,string]{
     case 'invite':return ['bell',a.label!];
     case 'visit':return ['people',t('Besök','Visit')];
     case 'bill':return ['money',t('Betala ','Pay ')+money(a.amount!)];
+    case 'tradition':return ['star',a.label!];
     case 'club':return ['star',clubLabel(a.label as import('../../life/clubs').ClubId)];
     case 'chore':return ['sparkle',choreName(a.label as import('../../life/home').ChoreId)];
     case 'routine':return ['sun',t('Morgonrutin','Morning routine')];

@@ -1,5 +1,6 @@
 import type { ContentDB } from '../content/types';
 import type { WorldState } from '../core/types';
+import { holidayOn } from './traditions';
 import { schoolClub, CLUB_MINUTES } from './clubs';
 import { dayIndex } from '../core/clock';
 import { daysToBirthday } from '../core/lifeStages';
@@ -8,7 +9,7 @@ import { schoolDayOn } from '../sim/school';
 import { active, members } from './shared';
 
 export interface Appointment {
-  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore'|'outing'|'return'|'club';
+  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore'|'outing'|'return'|'club'|'tradition';
   start:number;
   end?:number;
   people:string[];
@@ -36,6 +37,7 @@ export function agenda(s:WorldState,db:ContentDB,day:number) {
     if(dayIndex(x.depart)===day)list.push({kind:'outing',start:x.depart,label:s.lots[x.lotId]?.name,people:x.group});
     if(dayIndex(x.back)===day)list.push({kind:'return',start:x.back,people:x.group});
   }
+  for(const x of s.journal?.traditions??[])if(x.householdId===home.id&&holidayOn(s,x,day))list.push({kind:'tradition',start:day*1440+x.at,people:[x.host,...x.guests],label:x.title});
   for(const ch of s.journal?.chores??[])if(ch.householdId===home.id)list.push({kind:'chore',label:ch.job,start:day*1440+ch.at,people:[ch.personId]});
   for(const ev of s.homeEvents??[]){
     if(ev.status==='cancelled'||dayIndex(ev.startAt)!==day)continue;

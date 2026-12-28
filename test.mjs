@@ -437,3 +437,24 @@ function fresh() {
   assert(!game.manage(cashOut).ok);
   console.log('PASS school, club and evening job in one day with personal savings paid from wages');
 }
+
+{
+  const {s,dad,game,hh}=fresh();
+  s.clock.minutes=5*1440+1020;
+  const guest=Object.values(s.people).find(x=>x.isNpc&&x.lifeStage==='adult'&&!s.schedule.some(q=>q.personId===x.id)).id;
+  const a={kind:'tradition',host:dad,title:'Harvest',season:0,day:5,at:1021,guests:[guest],recipe:'pancakes',activities:['danceSolo']};
+  ok(game.manage(a));
+  assert(!game.manage(a).ok);
+  game.advanceTicks(4*70);
+  const x=s.journal.traditions[0];
+  assert(x.count===1&&x.meal==='served'&&x.attended.includes(guest),JSON.stringify(x));
+  game.advanceTicks(4*90);
+  assert(x.done===1,JSON.stringify(x));
+  assert(s.journal.dinners[0].diners.some(d=>d.personId===guest&&d.status==='done'),JSON.stringify(s.journal.dinners[0]));
+  assert(s.people[dad].memories.some(m=>m.text==='Harvest'));
+  ok(await game.importWorld(game.exportWorld()));
+  game.state().clock.minutes=x.last+28*1440-1;
+  game.advanceTicks(4);
+  assert.equal(game.state().journal.traditions[0].count,2);
+  console.log('PASS holiday invites a guest, cooks enough portions, runs an activity and returns next year');
+}

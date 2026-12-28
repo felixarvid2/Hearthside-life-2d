@@ -45,19 +45,20 @@ function doChore(c:LifeContext,a:Chore) {
   if(r.ok)a.action=r.actionId;
   return r;
 }
-export function startDinner(c:LifeContext,personId:string,recipeId:string) {
+export function startDinner(c:LifeContext,personId:string,recipeId:string,guestIds:string[]=[]) {
   const {s}=c,j=s.journal!,hh=active(s);
   const p=member(s,personId);
   if(!p||!isCaregiverStage(p.lifeStage)||!atHome(s,p))return fail('Choose a cook aged teen or older at home.');
   if(j.dinners.some(x=>x.householdId===hh.id&&x.finished===undefined))return fail('A family meal is already in progress.');
   const recipe=recipes(c.db,p).find(r=>r.id===recipeId);
   if(!recipe)return fail('Choose a known recipe.');
-  if(hh.funds<recipeCost(p,recipe,mealPortions({state:s},p)))return fail('Not enough money for groceries.');
+  const guests=guestIds.map(id=>s.people[id]!).filter(x=>x?.isNpc&&x.lifeStage!=='baby'&&atHome(s,x)).slice(0,5);
+  if(hh.funds<recipeCost(p,recipe,mealPortions({state:s},p)+guests.length))return fail('Not enough money for groceries.');
   const o=findOption(c,p,'cookMeal');
   if(!o)return fail('Check the fridge, stove and access to the kitchen.');
-  const r=enqueue(c,p,{...o,data:{recipeId}});
+  const r=enqueue(c,p,{...o,data:{recipeId,extraPlates:guests.length}});
   if(!r.ok)return r;
-  const diners=members(s).filter(d=>atHome(s,d)&&d.lifeStage!=='baby').map(d=>({personId:d.id,status:'waiting' as const}));
+  const diners=[...members(s),...guests].filter(d=>atHome(s,d)&&d.lifeStage!=='baby').map(d=>({personId:d.id,status:'waiting' as const}));
   j.dinners=j.dinners.filter(x=>x.householdId!==hh.id);
   j.dinners.push({householdId:hh.id,cook:p.id,recipeId,action:r.actionId,start:s.clock.minutes,diners});
   return ok;
@@ -87,9 +88,9 @@ function serve(c:LifeContext,d:Dinner){
   if(d.diners.some(x=>x.status==='eating'&&c.s.people[x.personId]?.queue.some(a=>a.id===x.action&&!a.data.itemTaken)))return;
   for(const guest of d.diners) {
     if(guest.status!=='waiting')continue;
-    const p=member(c.s,guest.personId);
+    const p=c.s.people[guest.personId];
     if(!p||!atHome(c.s,p)||!c.s.items[d.item]){guest.status='missed';continue;}
-    const r=c.sim.queue(p.id,{target:{kind:'item',itemId:d.item},interactionId:'eatMeal',source:'player'});
+    const r=c.sim.queue(p.id,{target:{kind:'item',itemId:d.item},interactionId:'eatMeal',source:p.isNpc?'schedule':'player'});
     if(r.ok){guest.action=r.actionId;guest.status='eating';break;}
   }
 }

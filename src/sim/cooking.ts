@@ -38,8 +38,9 @@ export const PANTRY_MOODLET = 'stockedPantry';
 export const PANTRY_DISCOUNT = 0.4;
 
 /** Portions a cooked meal serves: one per household member (at least one). */
-export function mealPortions(ctx: Pick<SimCtx, 'state'>, p: Person): number {
-  return Math.max(1, ctx.state.households[p.householdId]?.memberIds.length ?? 1);
+export function mealPortions(ctx: Pick<SimCtx, 'state'>, p: Person, a?:ActionInstance): number {
+  const guests=typeof a?.data.extraPlates==='number'?Math.max(0,Math.min(5,Math.floor(a.data.extraPlates))):0;
+  return Math.max(1, ctx.state.households[p.householdId]?.memberIds.length ?? 1)+guests;
 }
 
 /**
@@ -76,7 +77,7 @@ export function chooseRecipe(ctx: SimCtx, p: Person, a: ActionInstance): RecipeD
   if (list.length === 0) return 'No recipes known.';
   const funds = ctx.state.households[p.householdId]?.funds ?? 0;
   // Nothing affordable: report the cheapest recipe so the reason names the smallest amount needed.
-  const n = mealPortions(ctx, p);
+  const n = mealPortions(ctx, p, a);
   return list.find((r) => recipeCost(p, r, n) <= funds) ?? [...list].sort((x, y) => recipeCost(p, x, n) - recipeCost(p, y, n) || (x.id < y.id ? -1 : 1))[0]!;
 }
 
@@ -167,7 +168,7 @@ export function serveMeal(ctx: SimCtx, p: Person, a: ActionInstance, surface: Ob
     const t = tileOfLoc(loc);
     pos = { x: t.x + 0.5, z: t.z + 0.5, level: loc.level };
   }
-  const size = ctx.state.households[p.householdId]?.memberIds.length ?? 1;
+  const size = mealPortions(ctx,p,a);
   const item: WorldItem = {
     id: newId(ctx.state, 'itm'),
     kind: 'meal',
@@ -178,7 +179,7 @@ export function serveMeal(ctx: SimCtx, p: Person, a: ActionInstance, surface: Ob
     quality: typeof a.data.quality === 'number' ? a.data.quality : 0.5,
     createdAt: ctx.now,
     spoilsAt: ctx.now + MEAL_SPOIL_MINUTES,
-    ownerHouseholdId: p.householdId,
+    ownerHouseholdId: a.data.extraPlates ? null : p.householdId,
   };
   ctx.state.items[item.id] = item;
   a.data.itemId = item.id;
@@ -196,7 +197,7 @@ export const cookBehavior: Behavior = {
       const recipe = chooseRecipe(ctx, p, a);
       if (typeof recipe === 'string') return recipe;
       const funds = ctx.state.households[p.householdId]?.funds ?? 0;
-      const need = recipeCost(p, recipe, mealPortions(ctx, p));
+      const need = recipeCost(p, recipe, mealPortions(ctx, p, a));
       if (funds < need) return `Not enough money for groceries ($${(need / 100).toFixed(2)}).`;
     }
     if (stageOf(a) <= 1 && stovesOn(ctx, p).length === 0) return stovesOn(ctx, p, true).length > 0 ? 'The stove is broken.' : 'Needs a stove.';
@@ -244,7 +245,7 @@ export const cookBehavior: Behavior = {
     if (stageOf(a) !== 1 || a.data.charged === true) return null;
     const recipe = typeof a.data.recipeId === 'string' ? ctx.content.recipes[a.data.recipeId] : undefined;
     if (!recipe) return 'Unknown recipe.';
-    const cost = recipeCost(p, recipe, mealPortions(ctx, p));
+    const cost = recipeCost(p, recipe, mealPortions(ctx, p, a));
     const here = lotLoc(p);
     if (recipe.ingredient === 'fish' && (!here || storedFish(ctx, here.lotId, p.householdId).length === 0)) return 'The fish is gone.';
     const r = transact(ctx.state, ctx.events, p.householdId, -cost, 'groceries', `Groceries: ${recipe.name}`, { occurrence: `cook:${a.id}` });
