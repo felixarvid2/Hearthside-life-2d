@@ -78,7 +78,7 @@ export function defaultHairFor(m: ModularManifest, bodyId: string, stage: LifeSt
 export function applyStageRules(look: ModularLook, m: ModularManifest, stage: LifeStage | undefined): { look: ModularLook; issues: string[] } {
   const issues: string[] = [];
   if (!isYoungStage(stage)) return { look, issues };
-  const out = structuredClone(look);
+  const out: ModularLook = JSON.parse(JSON.stringify(look));
   if (out.underwear && !underwearStyle(out.underwear.id, stage)) delete out.underwear;
   if (out.facialHairId !== null) { issues.push(`Facial hair '${out.facialHairId}' is not for a ${stage}; dropped.`); out.facialHairId = null; }
   if (out.hairId !== null && !partAllowedForStage('hair', out.hairId, stage)) {

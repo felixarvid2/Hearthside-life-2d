@@ -9,6 +9,8 @@ import { spinner } from '../kit/controls';
 import { exportFileName, formatGameTime, formatMoney, relativeTime } from '../hud/format';
 import type { Shell } from '../hud/shell';
 import { saveTextFile } from '../kit/saveFile';
+import { readExtras,receiveExtras,type Extras } from '../device';
+import { t } from '../book/text';
 import { busyOverlay, errorDialog, reportDialog } from './common';
 
 const MANUAL = ['slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5'];
@@ -222,10 +224,16 @@ export async function importWorldFile(sh: Shell, onImported?: () => void): Promi
     const ok = await confirmDialog({ title: 'Import this world?', text: `Replace the current game with "${file.name}"? Progress since your last save will be lost (the import is checked first; if it fails, nothing changes).`, confirm: 'Import' });
     if (!ok) return;
   }
+  let extras:Extras|null=null;
   const done = busyOverlay('Checking the file…');
   let r: Awaited<ReturnType<typeof api.importWorld>>;
   try {
     const text = await file.text();
+    const data=JSON.parse(text);
+    if(data?.creatorShelves!==undefined){
+      extras=readExtras(api.content,data.creatorShelves);
+      if(!extras)throw new Error(t('Filen innehåller ogiltiga favoritlooks eller rumsstilar.','The file contains invalid looks or room styles.'));
+    }
     r = await api.importWorld(text);
   } catch (err) {
     r = { ok: false, reason: err instanceof Error ? err.message : 'The file could not be read.' };
@@ -239,5 +247,11 @@ export async function importWorldFile(sh: Shell, onImported?: () => void): Promi
   sh.sound('confirm');
   onImported?.();
   toast(`Imported: ${file.name}`, 'success');
+  if(extras&&(extras.looks.length||extras.styles.length)){
+    const add=await confirmDialog({title:t('Ta med favoriter?','Bring your favourites?'),
+      text:extras.looks.length+t(' favoritlooks',' favourite looks')+' · '+extras.styles.length+t(' rumsstilar. Allt du har här finns kvar.',' room styles. Current items will be kept.'),
+      confirm:t('Lägg till favoriter','Add favourites')});
+    if(add&&!receiveExtras(api.content,extras))await errorDialog({title:t('Favoriterna fick inte plats','Not enough room for favourites'),message:t('Världen är öppen. Kontrollera ledigt utrymme eller gränsen på 40 favoritlooks.','The world is open. Check available storage and the limit of 40 looks.')});
+  }
   if (r.report?.length) await reportDialog({ title: 'Import report', intro: 'The world was imported:', lines: r.report });
 }

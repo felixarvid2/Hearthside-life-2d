@@ -34,7 +34,7 @@ export const overview:Page={id:'overview',icon:'home',group:'day',title:()=>t('V
     line(t('Spara i webbläsaren eller hämta en fil med hela världen. Öppna den igen via Ladda spel.','Save in this browser or download the whole world. Open it again through Load Game.')),
     row(btn(t('Spara spel','Save game'),()=>{void openSaveDialog(b.sh)},'save'),
       btn(t('Hämta sparfil','Download save'),()=>{void exportWorldFile(b.sh)},'export',true),
-      btn(t('Öppna sparfil','Open save'),()=>{void importWorldFile(b.sh,()=>b.close())},'import'),btn(t('Spela offline','Play offline'),installDialog,'info')));
+      btn(t('Öppna sparfil','Open save'),()=>{void importWorldFile(b.sh,()=>b.close())},'import'),btn(t('Byt enhet','Switch devices'),()=>b.go('transfer'),'swap'),btn(t('Spela offline','Play offline'),installDialog,'info')));
   const history=s.journal!.seasons.filter(y=>y!==x&&y.householdId===home.id).slice(0,20);
   return box(grid(upcoming,season),row(btn(t('Generationer','Generations'),()=>b.go('generations'),'family',true),btn(t('Min sparfil','My save file'),()=>transfer.scrollIntoView({block:'start'}),'save')),sections,transfer,history.length>0&&heading(t('Tidigare årstider','Previous seasons'),'book'),
     ...history.map(a=>h('details',{class:'hb-card'},h('summary',{},strong(names(a.season)+' · '+t('År ','Year ')+a.year)),summary(a))));

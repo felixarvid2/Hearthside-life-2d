@@ -1,0 +1,10 @@
+#!/bin/sh
+# A single, stable file origin across versions. No local server or new browser profile.
+set -eu
+game=/usr/share/hearthside-life/index.html
+for browser in chromium chromium-browser google-chrome-stable google-chrome microsoft-edge; do
+    if command -v "$browser" >/dev/null 2>&1; then
+        exec "$browser" --app="file://$game"
+    fi
+done
+exec xdg-open "$game"

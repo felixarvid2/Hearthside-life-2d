@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hearthside Life
+GenericName=Pixel Edition
+Comment=Build a home and follow your family through the generations
+Comment[sv]=Bygg ett hem och följ familjen genom generationerna
+Icon=hearthside-life
+Exec=hearthside-life
+Categories=Game;Simulation;
+Terminal=false
+StartupNotify=true

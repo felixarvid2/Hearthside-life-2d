@@ -124,7 +124,7 @@ export function deriveModularLook(appearance: Appearance, manifest: ModularManif
     hairId: hair?.files[bodyId] ? hair.id : defaultHairFor(manifest, bodyId, stage),
     facialHairId: beard?.files[bodyId] ? beard.id : null,
     outfits: { everyday: outfit },
-    colors: { skin: appearance.skin, eyes: appearance.face?.eyeColor ?? manifest.defaults.eyeColor, hair: appearance.hair.color, garments: structuredClone(preset?.colors ?? {}) },
+    colors: { skin: appearance.skin, eyes: appearance.face?.eyeColor ?? manifest.defaults.eyeColor, hair: appearance.hair.color, garments: JSON.parse(JSON.stringify(preset?.colors ?? {})) },
     morphs,
   };
 }
@@ -147,7 +147,7 @@ export function outfitFor(look: ModularLook, category: OutfitCategory): ModularO
 export function resolveLook(look: ModularLook, manifest: ModularManifest, stage?: LifeStage): { look: ModularLook; issues: string[] } {
   const staged = applyStageRules(look, manifest, stage);
   const issues: string[] = [...staged.issues];
-  const out = structuredClone(staged.look);
+  const out: ModularLook = JSON.parse(JSON.stringify(staged.look));
   let body = findBody(manifest, out.bodyId);
   if (!body) {
     const fallback = manifest.defaults.bodyByFrame.a;

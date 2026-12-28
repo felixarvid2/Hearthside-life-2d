@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {readDesign,designFile,cleanPlan} from './src/life/studio/share';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {readDesign,designFile,cleanPlan} from './src/life/studio/share';export {collectionFile,readCollection,mergePreview} from './src/life/studio/transfer';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -892,4 +892,38 @@ function grownFamily(){
  assert(!('price' in clean.plan.pools[0]));assert(!('people' in clean.plan));assert(!('cost' in clean.plan.objects[0]));
  assert.equal(JSON.stringify(s),before);
  console.log('PASS portable rooms and houses, price recalculation, bounded input, no household data or injected properties');
+}
+
+{
+ const source=fresh(),target=fresh();
+ const {collectionFile,readCollection,mergePreview,captureHouse,modelHome}=c.exports;
+ const scheme={name:'Lupin',wall:'#6151c8',floor:'#f2bb82',detail:'#ffffff',body:'#bc739d',wallPattern:'stripe',floorPattern:'wood'};
+ ok(source.game.manage({kind:'savePalette',scheme}));
+ const a=captureHouse(source.lot,db,'Ek');
+ ok(source.game.manage({kind:'shelve',plan:a}));
+ ok(target.game.manage({kind:'shelve',plan:modelHome(target.s,db,'Ek',false)}));
+ const file=collectionFile(source.s,db);ok(file);
+ const read=readCollection(db,file.text);ok(read);
+ assert(!file.text.includes(source.lot.id));assert(!file.text.includes('householdId'));
+ const broken=JSON.parse(file.text);broken.palettes[0].wall='bad';
+ assert(!readCollection(db,JSON.stringify(broken)).ok);
+ const {game,s,hh}=target,old=hh.funds;
+ const preview=mergePreview(s,db,read.items);
+ assert.equal(preview.designs.length,1);assert.equal(preview.palettes.length,1);
+ const cmd={kind:'mergeLibrary',items:read.items};
+ ok(game.manage(cmd));
+ const n=s.nextId;
+ ok(game.manage(cmd));
+ assert.equal(s.journal.designs.length,2);
+ assert.equal(s.journal.palettes.length,1);
+ assert.equal(s.nextId,n);
+ assert.equal(hh.funds,old);
+ assert.equal(mergePreview(s,db,read.items).skipped,2);
+ assert.equal(new Set([...s.journal.palettes,...s.journal.designs].map(a=>a.id)).size,3);
+ const full=structuredClone(read.items);full.designs=Array.from({length:48},(_,i)=>({...a,name:'Home '+i}));
+ full.palettes[0].name='Overflow';
+ assert(!game.manage({...cmd,items:full}).ok);assert.equal(s.journal.palettes.length,1);
+ ok(await game.importWorld(game.exportWorld()));
+ assert.equal(game.state().journal.designs.length,2);
+ console.log('PASS library transfer retains local names, skips identical items and checks capacity before merging');
 }

@@ -1,3 +1,4 @@
+import { transfer } from './studio/transfer';
 import { share } from './studio/share';
 import { district } from './studio/district';
 import { renovate } from './studio/renovate';
@@ -29,7 +30,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history,generations,library,materials,plans,outdoors,renovate,district,share];
+const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history,generations,library,materials,plans,outdoors,renovate,district,share,transfer];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),

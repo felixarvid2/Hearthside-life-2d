@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -17,9 +18,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -45,6 +44,7 @@ public final class MainActivity extends Activity {
             });
         }
         game = new WebView(this);
+        game.setBackgroundColor(0xffffedc5);
         root.addView(game);
         setContentView(root);
         WebSettings settings = game.getSettings();
@@ -60,7 +60,27 @@ public final class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String scheme = r.getUrl().getScheme();
                 if ("data".equals(scheme) || "blob".equals(scheme)) return null;
+                if (r.isForMainFrame() && ORIGIN.equals(r.getUrl().toString())) {
+                    try {
+                        // Stream the bundle, avoiding a multi-megabyte data URL on older WebViews.
+                        return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
+                    } catch (IOException e) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not read the game.", Toast.LENGTH_LONG).show());
+                    }
+                }
                 return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == game) game = null;
+                root.removeView(view);
+                view.destroy();
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Hearthside Life")
+                    .setMessage("The game stopped. Reopen it to load your latest save. If this keeps happening, update Android System WebView.")
+                    .setPositiveButton("Reopen", (dialog, button) -> recreate())
+                    .setNegativeButton("Close", (dialog, button) -> finish())
+                    .setCancelable(false).show();
+                return true;
             }
         });
         game.setWebChromeClient(new WebChromeClient() {
@@ -77,16 +97,7 @@ public final class MainActivity extends Activity {
             }
         });
         game.addJavascriptInterface(new GameFiles(), "HearthsideAndroid");
-        try (InputStream input = getAssets().open("index.html");
-             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[32768];
-            int n;
-            while ((n = input.read(buf)) != -1) bytes.write(buf, 0, n);
-            game.loadDataWithBaseURL(ORIGIN, bytes.toString("UTF-8"), "text/html", "UTF-8", ORIGIN);
-        } catch (IOException e) {
-            Toast.makeText(this, "Couldn't load Hearthside Life.", Toast.LENGTH_LONG).show();
-            finish();
-        }
+        game.loadUrl(ORIGIN);
     }
 
     private final class GameFiles {
@@ -135,6 +146,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (game == null) { finish(); return; }
         game.evaluateJavascript("(()=>{if(!document.querySelector('.modal')&&window.hearthside?.game.mode()==='menu')return true;"
             + "document.activeElement?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));return false})()",
             value -> { if ("true".equals(value)) moveTaskToBack(true); });
