@@ -1,3 +1,4 @@
+import { type Challenge, type ChallengeCommand, challengeCommand, challengeEvent, challengeValid } from './challenge';
 import { type WorkWeek, type WorkCommand, workEvent, workCommand, validWork } from './careers';
 import { type Outing, type OutingCommand, outingCommand, outingTick, outingValid, outingEvent } from './outings';
 import { type Chore, type Dinner, type HomeCommand, homeTick, homeEvent, homeCommand, choreValid, dinnerValid } from './home';
@@ -9,12 +10,13 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  challenges:Challenge[];
   work:WorkWeek[];
   outings:Outing[];
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -23,6 +25,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    challenges:entries(raw.challenges,x=>challengeValid(x)&&!!s.households[x.householdId]),
     work:entries(raw.work,w=>validWork(w)&&!!db.careers[w.job]&&!!s.people[w.personId]),
     outings:entries(raw.outings,x=>outingValid(x)&&!!s.lots[x.lotId]&&!!s.households[x.householdId]),
     chores:entries(raw.chores,x=>choreValid(x)&&!!s.people[x.personId]),
@@ -32,6 +35,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'challenge': return challengeCommand(c);
     case 'workGoal': case 'workReward':return workCommand(c,a);
     case 'outing': case 'cancelOuting': case 'returnOuting': return outingCommand(c,a);
     case 'assignChore': case 'cancelChore': case 'startChore': case 'dinner':return homeCommand(c,a);
@@ -40,11 +44,13 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+  challengeEvent(c,e);
   workEvent(c,e);
   outingEvent(c,e);
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
     outingTick(c);
     homeTick(c);

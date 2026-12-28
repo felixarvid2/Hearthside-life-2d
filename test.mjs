@@ -328,3 +328,22 @@ function fresh() {
   assert(!claim().ok);
   console.log('PASS weekly work goals use shift pay and reward once, including after reload');
 }
+
+{
+  const {s,game,p,hh}=fresh();
+  ok(game.manage({kind:'challenge'}));
+  assert(!game.manage({kind:'challenge'}).ok);
+  game.advanceTicks(4);
+  const x=s.journal.challenges[0];
+  assert.equal(x.well,1);
+  p.needs.hunger=5;
+  game.advanceTicks(4);
+  assert.equal(x.well,1);
+  s.clock.minutes=x.start+10079;
+  game.advanceTicks(4);
+  assert.equal(x.outcome,'lost');
+  assert(!hh.ledger.some(a=>a.occurrence?.startsWith('week:')));
+  ok(game.manage({kind:'challenge'}));
+  assert.equal(s.journal.challenges.length,2);
+  console.log('PASS household challenge checks real needs, expires and permits another attempt');
+}
