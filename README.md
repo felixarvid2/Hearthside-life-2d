@@ -1,14 +1,14 @@
 # Hearthside Life · Pixel Edition
 
-En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064). med grafik skapad med PixelForge.
+En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Ladda ner spelet](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)** · [Garderoben](screenshots/wardrobe.png) · [Poolen](screenshots/pool.png)
+**[Spela direkt i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/)** · **[Ladda ner spelet](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)** · [Garderoben](screenshots/wardrobe.png) · [Poolen](screenshots/pool.png)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
 ## Spela
 
-Öppna Hearthside-Life.html i en aktuell webbläsare. Spelets menyer är på engelska. Alla resurser som behövs under spelet finns i HTML-filen.
+Välj **Spela direkt i webbläsaren** ovan eller ladda ner Hearthside-Life.html för att spela offline. Spelets menyer är på engelska. Alla resurser som behövs under spelet finns i HTML-filen.
 
 - **Quick Play** startar med Maren i ett möblerat hus med pool. Välj **New Game → Create a Household** för att skapa ett eget hushåll.
 - Klicka på golvet för att gå. Klicka på en person eller möbel för att se aktiviteter. Dra i världen för att flytta kameran, använd mushjulet för att zooma och välj **Turn left** eller **Turn right** för att vrida kameran.
@@ -38,7 +38,7 @@ npm test
 npm run build
 ```
 
-Bygget skapar Hearthside-Life.html. För att köra via en lokal webbserver kan du använda `python -m http.server 8000 --bind 127.0.0.1` och öppna http://127.0.0.1:8000/Hearthside-Life.html. Testerna täcker köp av badkar, ångra och gör om, bad, dusch, simning, avbrott, återställning av kläder samt export och import. För varje jobb kontrolleras även anställning, ett arbetspass på första nivån, hemkomst, lön och uppsägning.
+Bygget skapar Hearthside-Life.html och en identisk kopia i docs/index.html. GitHub Pages publicerar rotmappen på grenen `gh-pages`. När spelet uppdateras behöver innehållet i docs, inklusive .nojekyll, läggas i roten på den grenen. För att köra via en lokal webbserver kan du använda `python -m http.server 8000 --bind 127.0.0.1` och öppna http://127.0.0.1:8000/Hearthside-Life.html. Testerna täcker köp av badkar, ångra och gör om, bad, dusch, simning, avbrott, återställning av kläder samt export och import. För varje jobb kontrolleras även anställning, ett arbetspass på första nivån, hemkomst, lön och uppsägning.
 
 ## Grafik och kod
 
