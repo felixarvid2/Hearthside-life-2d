@@ -1,3 +1,4 @@
+import { localize } from '../language';
 // "Choose a person" and "Go somewhere" (Milestone 13, keyboard and screen-reader route to the world, next to the object
 // picker): choosing a person opens the same action menu as tapping them; choosing a place walks the person there, like tapping
 // the floor. Walls have no player actions in live mode, so there is no route for them.
@@ -68,7 +69,7 @@ export function openGoHerePicker(sh: Shell, personId: Id): void {
             let tries = 0;
             const refocus = () => {
               if (document.activeElement === document.body) {
-                const b = [...document.querySelectorAll<HTMLElement>('.person-panel button')].find((x) => x.textContent?.trim() === 'Go somewhere');
+                const b = [...document.querySelectorAll<HTMLElement>('.person-panel button')].find((x) => x.textContent?.trim() === localize('Go somewhere'));
                 if (b) { b.focus({ preventScroll: true }); return; }
               }
               if (++tries < 12) window.setTimeout(refocus, 60);

@@ -2,7 +2,8 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
-    contents: "export {GameCore} from './src/game/GameCore';export {content} from './src/content/index'",
+    contents:
+      "export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -100,3 +101,88 @@ for (const job of jobs) {
   ok(game.quitCareer(worker.id));
   console.log('PASS', job.name, 'shift and pay');
 }
+
+const session = new c.exports.CreatorSession(db, { draft: core.premadeHouseholds()[0] });
+ok(session.setPronouns('they'));
+const wardrobe = structuredClone(session.current.outfits);
+const hair = structuredClone(session.current.appearance.hair);
+for (const gender of ['a', 'b']) {
+  ok(session.setFrame(gender));
+  assert.equal(session.current.pronouns.subject, 'they');
+  assert.deepEqual(session.current.appearance.hair, hair);
+  assert.deepEqual(session.current.outfits, wardrobe);
+  for (const interest of [['a'], ['b'], ['any'], []]) {
+    ok(session.setRomanceInterest(interest));
+    const data = c.exports.exportHouseholdTemplate(session.draft);
+    const imported = c.exports.importHouseholdTemplate(data, db);
+    ok(imported);
+    const member = imported.draft.members[0];
+    assert.equal(member.appearance.frame, gender);
+    assert.deepEqual(member.romance.interestedIn, interest);
+    assert.equal(member.pronouns.subject, 'they');
+  }
+}
+ok(session.setFrame('a'));
+assert.equal(session.undo(), 'Gender');
+assert.equal(session.current.appearance.frame, 'b');
+session.redo();
+assert.equal(session.current.appearance.frame, 'a');
+assert.equal(session.setFrame('invalid').ok, false);
+console.log('PASS gender, independent pronouns and interest, outfits, templates and history');
+
+c.exports.setStageBodyAvailability(() => true);
+const familyGame = new c.exports.GameCore({ content: db, saves: null });
+const berg = familyGame.premadeHouseholds().find((d) => d.name === 'Berg');
+ok(familyGame.startNewGame('create', berg));
+const family = familyGame.state();
+const [lo, liv] = family.households[family.activeHouseholdId].memberIds;
+assert.equal(family.people[liv].lifeStage, 'child');
+assert(familyGame.family(liv).school);
+assert(familyGame.family(liv).relatives.some((r) => r.id === lo && r.text.toLowerCase().includes('parent')));
+assert(family.people[lo].career);
+assert(!family.settings.unlimitedFunds);
+ok(await familyGame.importWorld(familyGame.exportWorld()));
+assert(familyGame.family(lo).relatives.some((r) => r.id === liv));
+console.log('PASS Berg family, school, employment and persistence');
+let progress = c.exports.applySignal(c.exports.emptyProgress(), { type: 'wardrobe' });
+const swim = { type: 'action', phase: 'finished', interactionId: 'swimInPool' };
+assert.deepEqual(c.exports.applySignal(progress, { ...swim, result: 'cancelled' }).done, ['wardrobe']);
+assert.deepEqual(c.exports.applySignal(progress, { ...swim, result: 'done' }).done, ['wardrobe', 'swim']);
+console.log('PASS guided wardrobe and swimming');
+
+const style = {
+  height: 2.8,
+  doorDef: 'door-closet',
+  doorSide: 's',
+  windowDef: '',
+  windowSide: 'n',
+  wall: null,
+  floor: null,
+};
+assert(c.exports.validStyle(db, style));
+assert(!c.exports.validStyle(db, { ...style, doorDef: 'bad-id' }));
+assert(!c.exports.validStyle(db, { ...style, windowDef: style.doorDef }));
+assert(!c.exports.validStyle(db, { ...style, height: 50 }));
+assert(!c.exports.validStyle(db, { ...style, floor: { designId: 'missing', paletteId: 'missing' } }));
+const buildGame = new c.exports.GameCore({ content: db, saves: null });
+ok(buildGame.startNewGame('create', berg));
+buildGame.setMode('build');
+buildGame.setBuildTool({
+  kind: 'room',
+  spec: { height: style.height },
+  doors: [{ defId: style.doorDef, side: style.doorSide }],
+});
+const target = { from: { x: 1, z: 1 }, to: { x: 5, z: 5 } };
+const funds = () => buildGame.state().households[buildGame.state().activeHouseholdId].funds;
+const budget = funds();
+const plan = buildGame.buildPreview(target);
+assert(plan.ok, JSON.stringify(plan.reasons));
+assert.equal(funds(), budget);
+ok(buildGame.buildApply(target));
+const spent = budget - funds();
+assert(spent > 0);
+buildGame.undo();
+assert.equal(funds(), budget);
+buildGame.redo();
+assert.equal(funds(), budget - spent);
+console.log('PASS room style validation, preview, construction cost, undo and redo');

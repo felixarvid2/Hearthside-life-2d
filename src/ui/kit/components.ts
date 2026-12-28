@@ -241,6 +241,8 @@ export function panel(o: { title: string; onClose?: () => void; className?: stri
   let height: SheetHeight = o.initialHeight ?? 'half';
   const sizeBtn = button({ icon: 'up', iconOnly: true, label: 'Expand panel', small: true, variant: 'ghost', onClick: () => setHeight(height === 'full' ? 'half' : 'full') });
   const closeBtn = o.closable === false ? null : button({ icon: 'close', iconOnly: true, label: 'Close panel', small: true, variant: 'ghost', onClick: () => { close(); o.onClose?.(); } });
+  sizeBtn.classList.add("panel-resize");
+  closeBtn?.classList.add("panel-dismiss");
   const handle = h('div', { class: 'sheet-handle', attrs: { 'aria-hidden': 'true' } });
   const header = h('div', { class: 'panel-header' }, title, h('div', { class: 'panel-actions' }, sizeBtn, closeBtn));
   const body = h('div', { class: 'panel-body' });
@@ -359,7 +361,7 @@ export function promptDialog(o: { title: string; label: string; value: string; c
     const input = h('input', { type: 'text', class: 'text-input', value: o.value, attrs: { maxlength: o.maxLength ?? 40, 'aria-label': o.label } });
     m.body.append(h('label', { class: 'field-label', text: o.label }), input);
     const ok = () => { done = true; resolve(input.value.trim()); m.close(); };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); ok(); } });
     m.footer.append(button({ label: 'Cancel', variant: 'ghost', onClick: () => { done = true; resolve(null); m.close(); } }), button({ label: o.confirm, variant: 'primary', onClick: ok }));
   });
 }

@@ -93,7 +93,7 @@ export const hairStep: StepDef = {
     const el = h('div', { class: 'cr-step cr-step-hair' },
       section('Hairstyle', filter, styles.length > 0 ? grid : hint('No hairstyles are available yet.'), current),
       section('Colour', color, highlight.el, highlightColor),
-      section('Facial hair', facialChips, hint('Every style is available for every frame.')),
+      section('Facial hair', facialChips, hint('All styles are available to everyone.')),
       h('div', { class: 'cr-actions' }, smallButton('Reset hair', 'undo', () => ctx.report(s().resetCategory('hair')))),
     );
     return { el, sync: () => b.sync() };

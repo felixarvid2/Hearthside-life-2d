@@ -1,7 +1,7 @@
 // Guided Start checklist (docs/UI_SPEC.md section 10). Pure: signals come from real events observed by
 // src/ui/hud/tutorial.ts; tests in tests/unit/ui/tutorial.test.ts.
 
-export type TutorialStepId = 'select' | 'eat' | 'sleep' | 'needs' | 'work' | 'neighbour' | 'buyMove' | 'wall' | 'save';
+export type TutorialStepId = 'select' | 'wardrobe' | 'swim' | 'eat' | 'sleep' | 'needs' | 'work' | 'neighbour' | 'buyMove' | 'wall' | 'save';
 
 export interface TutorialStep { id: TutorialStepId; title: string; hint: string }
 
@@ -10,6 +10,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   { id: 'eat', title: 'Eat something', hint: 'Tap the fridge and choose a snack or a meal.' },
   { id: 'sleep', title: 'Sleep or take a nap', hint: 'Tap a bed and choose Sleep or Nap.' },
   { id: 'needs', title: 'Check needs', hint: 'Tap the selected portrait again to open the person panel.' },
+  { id: 'wardrobe', title: 'Open the wardrobe', hint: 'Tap the shirt to choose clothes. Under Swimwear, the first outfit is used for baths and swimming.' },
+  { id: 'swim', title: 'Try your swimwear', hint: 'Swim in the pool, take a bath or shower. Your previous outfit returns afterwards.' },
   { id: 'work', title: 'Go to work or join a career', hint: 'Open the Career tab to see the next shift, or find a job.' },
   { id: 'neighbour', title: 'Meet the neighbour', hint: 'Invite them over from the phone, then tap them to chat.' },
   { id: 'buyMove', title: 'Buy and move an object', hint: 'In Buy mode, place something new, then tap it and choose Move.' },
@@ -27,6 +29,7 @@ export interface TutorialProgress {
 
 export type TutorialSignal =
   | { type: 'selected' }
+  | { type: 'wardrobe' }
   | { type: 'action'; phase: 'started' | 'finished'; interactionId: string; behavior?: string; result?: 'done' | 'failed' | 'cancelled' }
   | { type: 'needsChecked' }
   | { type: 'career'; what: string }
@@ -53,6 +56,7 @@ export function applySignal(p: TutorialProgress, s: TutorialSignal): TutorialPro
       : { ...p, ...extra, done: p.done.includes(id) ? p.done : [...p.done, id] };
   switch (s.type) {
     case 'selected': return mark('select');
+    case 'wardrobe': return mark('wardrobe');
     case 'needsChecked': return mark('needs');
     case 'saved': return mark('save');
     case 'careerJoined': return mark('work');
@@ -61,6 +65,7 @@ export function applySignal(p: TutorialProgress, s: TutorialSignal): TutorialPro
     case 'painted': return s.kind === 'wall' ? mark('wall') : p;
     case 'action': {
       const id = s.interactionId, b = s.behavior ?? '';
+      if (s.phase === 'finished' && s.result === 'done' && ['swimInPool','relaxInPool','takeBath','takeShower'].includes(id)) return mark('swim');
       if (s.phase === 'finished' && s.result === 'done' && (EAT_IDS.has(id) || EAT_BEHAVIORS.has(b))) return mark('eat');
       if ((SLEEP_IDS.has(id) || SLEEP_BEHAVIORS.has(b)) && (s.phase === 'started' || s.result === 'done')) return mark('sleep');
       if (s.phase === 'started' && (id === 'goToWork' || b === 'goToWork')) return mark('work');

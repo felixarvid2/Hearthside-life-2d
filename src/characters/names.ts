@@ -417,6 +417,7 @@ export function randomPersonDraft(rng: Rng, content: ContentDB, opts: RandomPers
 // ---------------------------------------------------------------------------------------------
 
 export interface PremadePersonSpec {
+  lifeStage?: LifeStage;
   firstName: string;
   lastName: string;
   pronouns: 'she' | 'he' | 'they';
@@ -443,7 +444,7 @@ export interface PremadeHouseholdSpec {
   name: string;
   /** Short card text for the start screen. */
   description: string;
-  purpose: 'guided' | 'roommates' | 'couple' | 'siblings' | 'neighbor';
+  purpose: 'guided' | 'roommates' | 'couple' | 'siblings' | 'neighbor' | 'family';
   members: PremadePersonSpec[];
   ties: Array<{ a: number; b: number; tie: FamilyTie }>;
 }
@@ -531,6 +532,27 @@ export const PREMADE_HOUSEHOLD_SPECS: readonly PremadeHouseholdSpec[] = [
     ],
     ties: [{ a: 0, b: 1, tie: 'sibling' }],
   },
+  {
+    id: 'berg', name: 'Berg', purpose: 'family',
+    description: 'Lo and his daughter Liv are ready for a new school term and a home of their own.',
+    members: [
+      {
+        firstName: 'Lo', lastName: 'Berg', pronouns: 'he', frame: 'a', seed: 5501, skin: 0.4, hue: 172,
+        bio: 'A cook who spends his days off making furniture plans with his daughter.',
+        hair: { length: 'short', texture: 'wavy', color: 'dark brown', facialHair: true },
+        traits: ['family-oriented', 'creative', 'foodie'], aspiration: ['dream-home', 'homeDesign'],
+        career: 'culinary', likes: ['activity:cooking', 'music:folk'], dislikes: [], romance: ['any'],
+      },
+      {
+        firstName: 'Liv', lastName: 'Berg', lifeStage: 'child', pronouns: 'she', frame: 'b', seed: 5502, skin: 0.4, hue: 272,
+        bio: 'Draws houses in the margins of her schoolbooks and wants a reading corner by the window.',
+        hair: { length: 'medium', texture: 'wavy', color: 'dark brown' },
+        traits: ['creative', 'cheerful', 'neat'], aspiration: [],
+        career: null, likes: ['topic:books'], dislikes: [], romance: [],
+      },
+    ],
+    ties: [{ a: 0, b: 1, tie: 'child' }],
+  },
 ];
 
 /** The friendly couple next door who visit the player's household. */
@@ -601,10 +623,10 @@ function nearestColor(colors: readonly Hex[], target: Hex): Hex {
 function premadePerson(content: ContentDB, m: PremadePersonSpec): PersonDraft {
   const rng = new Rng(seedRng(m.seed));
   const p = randomPersonDraft(rng, content, {
-    firstName: m.firstName, lastName: m.lastName, pronouns: PRONOUN_PRESETS[m.pronouns], frame: m.frame, hue: m.hue, careerChance: 0,
+    lifeStage: m.lifeStage ?? 'adult', firstName: m.firstName, lastName: m.lastName, pronouns: PRONOUN_PRESETS[m.pronouns], frame: m.frame, hue: m.hue, careerChance: 0,
   });
   p.bio = m.bio;
-  p.romance = { interestedIn: [...m.romance], open: true };
+  p.romance = { interestedIn: [...m.romance], open: ADULT_STAGES.includes(p.lifeStage) };
   const a = p.appearance;
   const skins = swatchColors(content.skinTones, FALLBACK_SKIN).sort((x, y) => hexToHsl(y)[2] - hexToHsl(x)[2]);
   a.skin = skins[Math.round(clamp(m.skin, 0, 1) * (skins.length - 1))] ?? a.skin;
@@ -692,7 +714,7 @@ export function normalizeAppearance(raw: unknown, content: ContentDB, note: Note
   const r = asObj(raw), face = asObj(r.face), hair = asObj(r.hair);
   let frame: BodyFrame = 'a';
   if (r.frame === 'a' || r.frame === 'b') frame = r.frame;
-  else note('Unknown body frame; frame A is used.');
+  else note('Unrecognized gender. Man was selected.');
   const skin = readColor(r.skin, def.skin, 'Skin', note);
   const hairColor = readColor(hair.color, def.hair.color, 'Hair', note);
   const presetBody = readOptionalId(r.bodyPresetId, content.bodyPresets, 'Body preset', note);

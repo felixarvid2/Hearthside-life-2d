@@ -155,7 +155,7 @@ textarea.text-input { min-height: 88px; resize: vertical; }
 .sheet-handle { display: none; }
 
 body.is-landscape .panel { top: calc(64px + var(--safe-t)); right: calc(10px + var(--safe-r)); bottom: calc(86px + var(--safe-b)); width: var(--side-panel-w); }
-body.is-landscape .panel [aria-label='Expand panel'], body.is-landscape .panel [aria-label='Shrink panel'] { display: none; }
+body.is-landscape .panel .panel-resize { display: none; }
 
 body.is-portrait .panel { left: 0; right: 0; bottom: 0; border-radius: var(--radius) var(--radius) 0 0; max-height: calc(var(--app-h) - 60px - var(--safe-t)); transition: height 0.2s ease; }
 body.is-portrait .panel[data-height='peek'] { height: calc(96px + var(--safe-b)); }

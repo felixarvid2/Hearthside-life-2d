@@ -83,6 +83,7 @@ export async function openSaveDialog(sh: Shell): Promise<void> {
       h('span', { class: 'slot-num', text: slotNumber(id), attrs: { 'aria-hidden': 'true' } }),
       h('div', { class: 'slot-main' },
         h('span', { class: 'slot-name', text: filled ? s!.name : 'Empty slot' }),
+        filled && s?.members?.length ? h('span', { class: 'slot-family', text: s.members.join(' · ') }) : null,
         h('span', { class: 'slot-meta', text: filled ? slotMeta(s!) : `Slot ${slotNumber(id)}` })),
       button({ label: filled ? 'Overwrite' : 'Save here', icon: 'save', small: true, variant: filled ? 'secondary' : 'primary', onClick: () => { void doSave(id); } }));
     return row;
@@ -94,6 +95,7 @@ export async function openSaveDialog(sh: Shell): Promise<void> {
       h('span', { class: 'slot-num', text: slotNumber(id), attrs: { 'aria-hidden': 'true' } }),
       h('div', { class: 'slot-main' },
         h('span', { class: 'slot-name', text: id === 'autosave' ? 'Autosave' : 'Backup (previous autosave)' }),
+        filled && s?.members?.length ? h('span', { class: 'slot-family', text: s.members.join(' · ') }) : null,
         h('span', { class: 'slot-meta', text: filled ? slotMeta(s!) : 'Not saved yet' })));
   });
   m.body.replaceChildren(
@@ -136,7 +138,7 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
       const del = s.kind === 'manual' ? button({ icon: 'trash', iconOnly: true, variant: 'ghost', label: `Delete ${title}`, onClick: () => { void doDelete(s, title); } }) : null;
       return h('li', { class: ['slot', 'is-filled', s.kind !== 'manual' && 'is-auto'] },
         h('span', { class: 'slot-num', text: slotNumber(s.slotId), attrs: { 'aria-hidden': 'true' } }),
-        h('div', { class: 'slot-main' }, h('span', { class: 'slot-name', text: title }), h('span', { class: 'slot-meta', text: slotMeta(s) })),
+        h('div', { class: 'slot-main' }, h('span', { class: 'slot-name', text: title }), s.members?.length ? h('span', { class: 'slot-family', text: s.members.join(' · ') }) : null, h('span', { class: 'slot-meta', text: slotMeta(s) })),
         h('div', { class: 'slot-actions' }, del, load));
     });
     setChildren(m.body,

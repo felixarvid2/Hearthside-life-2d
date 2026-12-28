@@ -1,3 +1,4 @@
+import { localize } from '../language';
 // OWNER: UI editors agent. Helpers shared by the Buy and Build mode panels: funds/paused status, undo/redo,
 // small persistence helpers (favourites, recent items), refresh coalescing, labels and swatch styles.
 // The UI talks to the game only through GameAPI (src/game/api.ts).
@@ -222,7 +223,7 @@ export function thumbImg(get: () => string, alt = ''): HTMLElement {
 export function matchesQuery(query: string, fields: Array<string | undefined>): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = fields.filter(Boolean).join(' ').toLowerCase();
+  const hay = fields.flatMap(f => f ? [f,localize(f)] : []).join(' ').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 

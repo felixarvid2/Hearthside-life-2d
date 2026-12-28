@@ -74,7 +74,7 @@ function slotLabel(slotId: SlotId): string {
 function metaFor(slotId: SlotId, name: string, state: WorldState, savedAt: string): SaveMeta {
   const hh = state.households[state.activeHouseholdId];
   return {
-    slotId, name, savedAt, gameMinutes: state.clock.minutes, householdName: hh?.name ?? '', funds: hh?.funds ?? 0,
+    slotId, name, savedAt, gameMinutes: state.clock.minutes, members: hh?.memberIds.map(id => state.people[id]?.firstName).filter(Boolean) as string[] | undefined, householdName: hh?.name ?? '', funds: hh?.funds ?? 0,
     schemaVersion: state.schemaVersion, kind: slotKind(slotId), empty: false,
   };
 }
@@ -87,7 +87,7 @@ function readMeta(slotId: SlotId, raw: unknown): SaveMeta {
   if (typeof m.name !== 'string' || typeof m.savedAt !== 'string' || typeof m.gameMinutes !== 'number'
     || typeof m.householdName !== 'string' || typeof m.funds !== 'number' || typeof m.schemaVersion !== 'number') return damaged();
   const meta: SaveMeta = {
-    slotId, name: m.name, savedAt: m.savedAt, gameMinutes: m.gameMinutes, householdName: m.householdName, funds: m.funds,
+    slotId, name: m.name, savedAt: m.savedAt, gameMinutes: m.gameMinutes, members: Array.isArray(m.members) ? m.members.filter(n => typeof n === 'string').slice(0,8) : undefined, householdName: m.householdName, funds: m.funds,
     schemaVersion: m.schemaVersion, kind: slotKind(slotId), empty: false,
   };
   if (typeof raw.data === 'string' && typeof raw.checksum === 'string' && checksum(raw.data) !== raw.checksum) {

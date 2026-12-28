@@ -4,7 +4,8 @@
 import type { CreatorResult } from '../../../characters/creator';
 import { browFor } from '../../../characters/names';
 import type { ParamDef, Swatch } from '../../../content/types';
-import { segmented, tabs } from '../../kit/components';
+import { genderPicker } from './identity';
+import { tabs } from '../../kit/components';
 import { h } from '../../kit/dom';
 import type { FaceBodySection, StepDef } from '../context';
 import { lookOf, modularBodySection } from './modularParts';
@@ -96,14 +97,7 @@ export const faceBodyStep: StepDef = {
           parts.push(h('div', { class: 'cr-actions' }, smallButton('Reset body', 'undo', () => ctx.report(s().resetCategory('body')))));
           break;
         }
-        const frame = segmented<'a' | 'b'>({
-          label: 'Body frame',
-          options: [{ id: 'a', label: 'Frame A (broader)' }, { id: 'b', label: 'Frame B (curvier)' }],
-          value: a().frame,
-          onChange: (v) => ctx.report(s().setFrame(v)),
-        });
-        b.fn(() => frame.set(a().frame));
-        parts.push(section('Frame', frame.el, hint('Frames are body presentation only. They never limit hair, clothing, pronouns or anything else.')));
+        parts.push(genderPicker(ctx, b), hint('All hairstyles and clothes are available to everyone.'));
         const presets = Object.values(content.bodyPresets ?? {}).filter((p) => p.frame === a().frame);
         if (presets.length > 0) {
           parts.push(section('Body presets', b.add(choiceChips({

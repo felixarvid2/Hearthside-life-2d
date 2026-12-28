@@ -164,7 +164,7 @@ export function memberIssues(p: PersonDraft, index: number, content: ContentDB, 
   if (!WALK_STYLES.some((w) => w.id === p.walkStyle)) identity('Choose a walking style.');
 
   const a = p.appearance;
-  if (a.frame !== 'a' && a.frame !== 'b') faceBody('Choose a body frame.');
+  if (a.frame !== 'a' && a.frame !== 'b') faceBody('Choose a gender.');
   const colors: Array<[string, unknown]> = [['Skin', a.skin], ['Eye', a.face.eyeColor], ['Brow', a.face.browColor], ['Lip', a.face.lipColor]];
   for (const [what, c] of colors) if (!isHex(c)) faceBody(`${what} colour is not valid.`);
   if (a.bodyPresetId && !inRegistry(content.bodyPresets, a.bodyPresetId)) faceBody('The body preset is not available.');
@@ -664,8 +664,8 @@ export class CreatorSession {
 
   /** Changes the frame; a body preset made for the other frame is cleared (controls are kept). */
   setFrame(frame: BodyFrame): CreatorResult {
-    if (frame !== 'a' && frame !== 'b') return fail('Unknown body frame.');
-    return this.mutateMember('Body frame', (p, _d, ctx) => {
+    if (frame !== 'a' && frame !== 'b') return fail('Unknown gender.');
+    return this.mutateMember('Gender', (p, _d, ctx) => {
       const a = p.appearance;
       a.frame = frame;
       if (a.bodyPresetId && this.content.bodyPresets[a.bodyPresetId]?.frame !== frame) a.bodyPresetId = null;

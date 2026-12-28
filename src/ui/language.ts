@@ -1,0 +1,179 @@
+// UI text only. Keep the simulation, identifiers and exported saves locale-independent.
+import catalogue from './sv.json';
+import overrides from './sv-edited.json';
+
+const strings: Record<string, string> = { ...catalogue, ...overrides };
+const key = 'hearthside-pixel.language';
+type Locale = 'en' | 'sv';
+let locale: Locale = 'en';
+type Original = { source: string; display: string };
+const originals = new WeakMap<Node, Map<string, Original>>();
+const cache = new Map<string, string>();
+const patterns = Object.keys(strings)
+  .filter(
+    (s) =>
+      s.includes('@') &&
+      !s.includes('@@') &&
+      s.replace(/@/g, '').trim().length >= 4 &&
+      s.split('@').length <= 5,
+  )
+  .sort((a, b) => b.length - a.length)
+  .map((s) => {
+    const parts = s.split('@');
+    return { parts, template: strings[s] };
+  });
+
+// Split on literal separators. A long player-entered string must never trigger regex backtracking.
+function match(text: string, parts: string[]): string[] | null {
+  if (!text.startsWith(parts[0]!) || !text.endsWith(parts[parts.length - 1]!)) return null;
+  let index = parts[0]!.length;
+  const values: string[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    const end = i === parts.length - 1 ? text.length - parts[i]!.length : text.indexOf(parts[i]!, index);
+    if (end < index) return null;
+    values.push(text.slice(index, end));
+    index = end + parts[i]!.length;
+  }
+  return values;
+}
+function phrase(text: string, depth = 0): string {
+  if (!text || depth > 4 || text.length > 600) return text;
+  if (Object.prototype.hasOwnProperty.call(strings, text)) return strings[text]!;
+  if (!/[a-zA-Z]/.test(text)) return text;
+  const step = text.match(/^(\d+) of (\d+)( done)?$/);
+  if (step) return step[1] + ' av ' + step[2] + (step[3] ? ' klara' : '');
+  if (text.includes(' - ') && text.includes(', day '))
+    return text
+      .split(' - ')
+      .map((x) => phrase(x, depth + 1))
+      .join(' – ');
+  const clock = text.match(/^(\d{1,2}):(\d\d) (AM|PM)$/);
+  if (clock)
+    return String((Number(clock[1]) % 12) + (clock[3] === 'PM' ? 12 : 0)).padStart(2, '0') + ':' + clock[2];
+  const numbered = text.match(/^(\d+\. )(.+)$/);
+  if (numbered) return numbered[1]! + phrase(numbered[2]!, depth + 1);
+  if (text.includes(' · '))
+    return text
+      .split(' · ')
+      .map((x) => phrase(x, depth + 1))
+      .join(' · ');
+  for (const { parts, template } of patterns) {
+    const values = match(text, parts);
+    if (values)
+      return template.replace(/\$([1-4])/g, (_, n) => phrase(values[Number(n) - 1] ?? '', depth + 1));
+  }
+  const labeled = text.match(/^([^:]{1,48}): (.+)$/);
+  if (labeled) return phrase(labeled[1]!, depth + 1) + ': ' + phrase(labeled[2]!, depth + 1);
+  const bonus = text.match(/^(.+?) (\([+-]\d+\))$/);
+  if (bonus) return phrase(bonus[1]!, depth + 1) + ' ' + bonus[2];
+  const suffix = text.match(/^(.+?)( \(\$?\d+.*\)| \d+|…| \+|:)$/);
+  if (suffix) return phrase(suffix[1]!, depth + 1) + suffix[2];
+  return text;
+}
+export function localize(raw: string): string {
+  if (locale === 'en' || !raw) return raw;
+  const hit = cache.get(raw);
+  if (hit !== undefined) return hit;
+  const result = raw.replace(/\S(?:.*\S)?/g, (part) => phrase(part));
+  if (cache.size > 5000) cache.clear();
+  cache.set(raw, result);
+  return result;
+}
+const attrs = ['title', 'aria-label', 'placeholder', 'alt', 'aria-valuetext'];
+function update(n: Node, attr = '') {
+  const element = attr ? (n as Element) : n.parentElement;
+  if (
+    !element ||
+    element.closest(
+      '[translate=no], .slot-family, .member-name, .cr-member:not(.cr-member-add) .cr-member-name, .cr-top-name, .pp-name, .is-filled:not(.is-auto) .slot-name, textarea, script, style, svg',
+    )
+  )
+    return;
+  const current = attr ? element.getAttribute(attr) : n.nodeValue;
+  if (!current) return;
+  const record = originals.get(n);
+  const prev = record?.get(attr);
+  const source = prev?.display === current ? prev.source : current;
+  const display =
+    locale === 'sv' && source === 'Back' && element.closest('.cr-pv-views') ? 'Bakifrån' : localize(source);
+  if (!prev && display === source) return;
+  const saved = record ?? new Map();
+  saved.set(attr, { source, display });
+  if (!record) originals.set(n, saved);
+  if (display !== current) {
+    if (attr) element.setAttribute(attr, display);
+    else n.nodeValue = display;
+  }
+}
+function translateTree(root: Node) {
+  function one(n: Node) {
+    if (n.nodeType === Node.TEXT_NODE) update(n);
+    else if (n instanceof HTMLElement) for (const attr of attrs) if (n.hasAttribute(attr)) update(n, attr);
+  }
+  one(root);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) one(walker.currentNode);
+}
+function choose(next: Locale) {
+  locale = next;
+  document.documentElement.lang = next;
+  try {
+    localStorage.setItem(key, next);
+  } catch {
+    /* session only */
+  }
+  for (const el of document.querySelectorAll<HTMLButtonElement>('[data-locale]')) {
+    el.setAttribute('aria-pressed', String(el.dataset.locale === locale));
+  }
+  translateTree(document.body);
+  window.dispatchEvent(new Event('resize'));
+}
+export function setupLanguage() {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(key);
+  } catch {}
+  choose(stored === 'sv' || (stored !== 'en' && navigator.language.startsWith('sv')) ? 'sv' : 'en');
+  const observer = new MutationObserver((records) => {
+    if (locale === 'en') return;
+    for (const record of records) {
+      if (!record.target.isConnected) continue;
+      if (record.type === 'attributes') update(record.target, record.attributeName!);
+      else if (record.type === 'characterData') update(record.target);
+      else for (const n of record.addedNodes) if (n.isConnected) translateTree(n);
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: attrs,
+  });
+}
+export function languagePicker() {
+  const el = document.createElement('div');
+  el.className = 'language-picker';
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', 'Language');
+  for (const id of ['sv', 'en'] as const) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.locale = id;
+    btn.lang = id;
+    btn.translate = false;
+    btn.textContent = id === 'sv' ? 'SV' : 'EN';
+    btn.title = id === 'sv' ? 'Svenska' : 'English';
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-pressed', String(locale === id));
+    btn.onclick = () => choose(id);
+    el.append(btn);
+  }
+  return el;
+}
+export function matchesSource(el: HTMLElement, text: string) {
+  const node = el.firstChild;
+  if (!node || node !== el.lastChild) return false;
+  const previous = originals.get(node)?.get('');
+  return previous?.source === text && previous.display === node.nodeValue;
+}

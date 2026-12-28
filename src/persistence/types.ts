@@ -36,6 +36,7 @@ export interface SaveMeta {
   savedAt: string;
   gameMinutes: GameMinutes;
   householdName: string;
+  members?: string[];
   funds: Cents;
   schemaVersion: number;
   kind: SaveKind;

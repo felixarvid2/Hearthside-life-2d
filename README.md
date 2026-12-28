@@ -6,9 +6,19 @@ En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/He
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
+## Nytt i 0.2.0
+
+- Välj **SV** eller **EN** i huvudmenyn eller inställningarna. Språkvalet sparas på enheten. Svenskan är preliminär. Delar av katalogen och spelets meddelanden är maskinöversatta med Argos Translate och vissa texter är fortfarande på engelska. Språkbytet fungerar offline.
+- **Nytt spel → Skapa ett hushåll → Identitet** har Man och Kvinna på svenska och Man och Woman på engelska. Pronomen och romantiska intressen väljs separat. De interna värdena i äldre sparfiler är oförändrade.
+- **Nytt spel → Familjen Berg** låter dig spela Lo och hans dotter Liv med jobb, skola och en gemensam budget. Klicka på ett porträtt för att välja person. Tryck på hjärtat för att visa behov och aktiviteter. Tryck på aktiviteterna för att hantera kön.
+- **Bygg → Rum → Rumsstilar** sparar dörrar, fönster, vägghöjd och valda ytskikt lokalt på enheten. Använd en sparad stil i ett annat hus och rita själv rummets mått. Möbler och ritningar ingår inte i stilen. Rumsstilar följer inte med vid världsexport.
+- **Guidad start** innehåller nu garderoben och bad. Nya sparfiler visar hushållets förnamn.
+
+[Utvecklingsplan fram till 3.0.0](ROADMAP.md) · [Karaktärsskaparen](screenshots/creator.png) · [Familjen Berg](screenshots/family.png)
+
 ## Spela
 
-Välj **Spela direkt i webbläsaren** ovan eller ladda ner Hearthside-Life.html för att spela offline. Spelets menyer är på engelska. Alla resurser som behövs under spelet finns i HTML-filen.
+Välj **Spela direkt i webbläsaren** ovan eller ladda ner Hearthside-Life.html för att spela offline. Instruktionerna nedan använder de engelska knappnamnen. Alla resurser som behövs under spelet finns i HTML-filen.
 
 - **Quick Play** startar med Maren i ett möblerat hus med pool. Välj **New Game → Create a Household** för att skapa ett eget hushåll.
 - Klicka på golvet för att gå. Klicka på en person eller möbel för att se aktiviteter. Dra i världen för att flytta kameran, använd mushjulet för att zooma och välj **Turn left** eller **Turn right** för att vrida kameran.
@@ -30,7 +40,7 @@ Pixelutgåvan lagrar sparfiler och inställningar separat från originalet. Loka
 
 ## Bygg webbutgåvan
 
-Kör följande i mappen Hearthside med Node.js 20 eller senare.
+Kör följande i projektmappen med Node.js 20 eller senare.
 
 ```sh
 npm install

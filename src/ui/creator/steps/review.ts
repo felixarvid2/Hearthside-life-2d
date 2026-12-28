@@ -18,7 +18,7 @@ export function fixIssue(ctx: CreatorContext, issue: CreatorIssue): void {
   }
   if (issue.step === 'faceBody') {
     const m = issue.message;
-    ctx.ui.faceBodySection = /^(Body|Choose a body frame|The body preset)/.test(m) ? 'body'
+    ctx.ui.faceBodySection = /^(Body|Choose a gender|The body preset)/.test(m) ? 'body'
       : /^Skin/.test(m) ? 'skin'
         : /^(Eye|Brow|Choose a brow)/.test(m) ? 'eyes'
           : /^(Lip|Freckles|Blush)/.test(m) ? 'details' : 'face';
@@ -54,6 +54,7 @@ export const reviewStep: StepDef = {
             h('span', { class: 'cr-summary-status' }, icon(issues.length > 0 ? 'warning' : 'check', 16), issues.length > 0 ? `${issues.length} to fix` : 'Ready to move in')),
           edit),
         h('dl', { class: 'cr-sum' },
+          row('Gender', m.appearance.frame === 'a' ? 'Man' : 'Woman'),
           row('Pronouns', `${m.pronouns.subject}/${m.pronouns.object}/${m.pronouns.possessive}`),
           row('Traits', traits.length > 0 ? traits.join(', ') : 'None yet'),
           row('Aspiration', asp),

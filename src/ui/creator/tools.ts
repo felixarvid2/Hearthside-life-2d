@@ -15,7 +15,7 @@ import { saveTextFile } from '../kit/saveFile';
 const LOCK_HINTS: Record<LockCategory, string> = {
   identity: 'Names, pronouns, voice, walk, romance and bio.',
   face: 'Skin, face shape, eyes, brows and makeup.',
-  body: 'Frame and body shape.',
+  body: 'Gender and body shape.',
   hair: 'Hairstyle, colours and facial hair.',
   clothing: 'Every outfit.',
   personality: 'Traits, aspiration, likes, dislikes and job.',

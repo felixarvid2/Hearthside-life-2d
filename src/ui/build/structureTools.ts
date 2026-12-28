@@ -1,3 +1,4 @@
+import { roomStyles } from './roomStyles';
 // OWNER: UI editors agent. Build mode structure tools (Milestone 2): the Wall, Room, Door, Window and Erase
 // sections of the Build panel and the footer with the live preview text and the explicit Confirm / Cancel (and
 // Turn around) buttons. Each section only chooses the BuildTool and its options; pointer handling, previews and
@@ -24,6 +25,7 @@ export interface StructureDeps {
   api: GameAPI;
   session: BuildSession;
   /** The wall / floor finish chosen in the Paint section, if any. */
+  restoreFinish(kind: 'wall' | 'floor', ref: FinishRef | null): void;
   selectedFinish(kind: 'wall' | 'floor'): FinishRef | null;
   designName(kind: 'wall' | 'floor', ref: FinishRef): string;
 }
@@ -190,8 +192,24 @@ export function createStructureTools(deps: StructureDeps): StructureTools {
   const winSel = selectField({ label: 'Window', options: [{ id: '', label: 'No window' }], value: st.windowDef, onChange: (v) => { st.windowDef = v; choose(); } });
   const winSide = selectField({ label: 'Window side', options: sideOptions, value: st.windowSide, onChange: (v) => { st.windowSide = v as Side; sideSync(); choose(); } });
   const sideSync = () => { doorSide.select.value = st.doorSide; winSide.select.value = st.windowSide; };
+  const styles = roomStyles(api, () => ({
+    height:st.height, doorDef:st.doorDef, doorSide:st.doorSide, windowDef:st.windowDef, windowSide:st.windowSide,
+    wall:st.useFinish ? deps.selectedFinish('wall') : null, floor:st.roomFloor ? deps.selectedFinish('floor') : null,
+  }), style => {
+    st.height = style.height;
+    st.doorDef = style.doorDef;
+    st.doorSide = style.doorSide;
+    st.windowDef = style.windowDef;
+    st.windowSide = style.windowSide;
+    st.useFinish = !!style.wall;
+    st.roomFloor = !!style.floor;
+    deps.restoreFinish('wall',style.wall);
+    deps.restoreFinish('floor',style.floor);
+    sideSync();
+    choose();
+  });
   const roomSection = h('section', { class: 'bb-tool-section', ariaLabel: 'Build a room', dataset: { section: 'room' } },
-    h('div', { class: 'bb-pair' }, doorSel.el, doorSide.el),
+    styles, h('div', { class: 'bb-pair' }, doorSel.el, doorSide.el),
     h('div', { class: 'bb-pair' }, winSel.el, winSide.el),
     floorMode.el, floorNote, wallStyle());
   const southNote = 'South faces the street.';

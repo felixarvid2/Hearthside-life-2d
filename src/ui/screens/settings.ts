@@ -1,3 +1,4 @@
+import { languagePicker } from '../language';
 // Settings: volumes, accessibility (UI scale, high contrast, reduced motion), graphics quality and shadows, hints, graphics quality and shadows, autonomy (on/off and
 // level), neighbour visits, performance overlay and tutorial. Device settings go through api.setSettings
 // (the game stores them in localStorage); world settings go through api.setSimSettings (stored in the save).
@@ -148,6 +149,7 @@ export function openSettings(sh: Shell): void {
   const helpBtn = button({ icon: 'help', label: 'Open Help', variant: 'secondary', onClick: () => { sh.sound('open'); m.close(); sh.openHelp(); } });
 
   m.body.append(
+    section('Language','book', languagePicker()),
     section('Sound', 'sound', vol('Master volume', 'masterVolume').el, vol('Sound effects', 'soundVolume').el, vol('Music', 'musicVolume').el),
     section('Accessibility', 'contrast', text.el, h('p', { class: 'text-preview', text: 'The quick brown fox naps by the hearth.' }), contrast.el, reduced.el),
     section('Display', 'sun', shadows.el, weatherEffects.el, progressPills.el),

@@ -32,9 +32,8 @@ body.is-landscape.is-compact .bb-subbar { position: static; }
 body.is-portrait .panel.bb-panel.bb-auto { height: auto; max-height: min(62%, calc(var(--app-h) - 60px - var(--safe-t))); }
 body.is-portrait .panel.bb-panel.bb-auto .sheet-handle { display: none; }
 body.is-landscape .panel.bb-panel.bb-auto { bottom: auto; max-height: calc(var(--app-h) - 64px - 86px - var(--safe-t) - var(--safe-b)); }
-.panel.bb-panel.bb-auto [aria-label='Expand panel'],
-.panel.bb-panel.bb-auto [aria-label='Shrink panel'] { display: none; }
-.panel.bb-panel.bb-no-close [aria-label='Close panel'] { display: none; }
+.panel.bb-panel.bb-auto .panel-resize { display: none; }
+.panel.bb-panel.bb-no-close .panel-dismiss { display: none; }
 .bb-panel .panel-body { min-height: 0; }
 
 /* ---------- Fixed footer with the main actions (placement, selected object) ---------- */
@@ -157,8 +156,7 @@ body.is-landscape .bb-reopen { right: calc(10px + var(--safe-r)); top: calc(64px
    tighter body and category rows, horizontal cards: thumbnail left, text right) and the Expand control comes back:
    expanded, the sheet takes the full height and covers the right ends of the bars until it is shrunk again. */
 @media (max-height: 520px) {
-  body.is-landscape .panel.bb-panel:not(.bb-auto) [aria-label='Expand panel'],
-  body.is-landscape .panel.bb-panel:not(.bb-auto) [aria-label='Shrink panel'] { display: inline-flex; }
+  body.is-landscape .panel.bb-panel:not(.bb-auto) .panel-resize { display: inline-flex; }
   body.shell-hud-on.is-landscape #ui-root .panel.bb-panel:not(.bb-auto)[data-height='full'] { top: calc(6px + var(--safe-t)); bottom: calc(6px + var(--safe-b)); }
 
   body.is-landscape .bb-panel .panel-header { padding: 0 4px 0 12px; }

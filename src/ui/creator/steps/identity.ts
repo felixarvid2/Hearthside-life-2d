@@ -10,6 +10,19 @@ import { h, setText } from '../../kit/dom';
 import type { CreatorContext, StepDef } from '../context';
 import { Binder, choiceChips, hint, section, signedFormat, sliderField, textField } from '../widgets';
 
+export function genderPicker(ctx: CreatorContext, binder: Binder) {
+  const picker = segmented<'a'|'b'>({
+    label: 'Gender',
+    options: [{ id: 'a', label: 'Man' }, { id: 'b', label: 'Woman' }],
+    value: ctx.session.current.appearance.frame,
+    onChange: value => ctx.report(ctx.session.setFrame(value)),
+  });
+  binder.fn(() => picker.set(ctx.session.current.appearance.frame));
+  picker.el.classList.add('gender-options');
+  picker.el.querySelector('.field-label')?.remove();
+  return section('Gender', picker.el);
+}
+
 type PronounChoice = PronounPreset | 'custom';
 type Interest = 'any' | 'a' | 'b' | 'none';
 
@@ -77,12 +90,12 @@ export const identityStep: StepDef = {
     const interestOf = (): Interest => {
       const list = p().romance.interestedIn;
       if (list.length === 0) return 'none';
-      if (list.includes('any')) return 'any';
+      if (list.includes('any') || (list.includes('a') && list.includes('b'))) return 'any';
       return list[0] === 'b' ? 'b' : 'a';
     };
     const interest = segmented<Interest>({
       label: 'Romantic interest',
-      options: [{ id: 'any', label: 'Anyone' }, { id: 'a', label: 'Frame A' }, { id: 'b', label: 'Frame B' }, { id: 'none', label: 'Not interested' }],
+      options: [{ id: 'any', label: 'Anyone' }, { id: 'a', label: 'Men' }, { id: 'b', label: 'Women' }, { id: 'none', label: 'Not interested' }],
       value: interestOf(),
       onChange: (v) => ctx.report(s().setRomanceInterest(v === 'none' ? [] : [v])),
     });
@@ -106,13 +119,15 @@ export const identityStep: StepDef = {
       value: () => p().bio, onInput: (v) => ctx.report(s().setBio(v)), onCommit: commit,
     }));
 
+    for (const control of [pronounSeg,stageSeg]) control.el.querySelector('.field-label')?.remove();
     const el = h('div', { class: 'cr-step cr-step-identity' },
       section('Name', names),
+      genderPicker(ctx, b),
       section('Pronouns', pronounSeg.el, custom, custom ? hint('Custom pronouns are used everywhere the game talks about them.') : null, example),
       section('Life stage', stageSeg.el, hint(stages.length < 7 ? 'More life stages appear as their bodies are finished. Little ones need a parent or guardian in the household, and somebody young adult or older must run it.' : 'Little ones need a parent or guardian in the household, and somebody young adult or older must run it.')),
       section('Voice', voice, pitch),
       section('Walk', walk, hint('The style is saved now; matching walk animations arrive in a later update.')),
-      section('Romance', interest.el, hint('Interest is based on body frame presentation only, never on pronouns.'), open.el),
+      section('Romance', interest.el, hint('Romantic interest uses the selected gender. Pronouns are independent.'), open.el),
       section('About', bio),
     );
     return { el, sync: () => b.sync() };

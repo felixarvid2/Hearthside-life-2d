@@ -1,9 +1,10 @@
+import { languagePicker } from '../language';
 // Main menu over the live backdrop: Continue, New Game, Load Game, Settings; the start-mode chooser (Guided
 // Start, Create a Household, Build Sandbox) and the sandbox household picker.
 
 import type { HouseholdDraft } from '../../core/drafts';
 import type { StartMode } from '../../core/types';
-import { button } from '../kit/components';
+import { button, modal } from '../kit/components';
 import { h, setChildren } from '../kit/dom';
 import { icon } from '../kit/icons';
 import { rowButton, spinner } from '../kit/controls';
@@ -30,9 +31,22 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   const view = h('div', { class: 'menu-view' });
   const status = h('div', { class: 'menu-status', role: 'alert' });
   status.hidden = true;
+  const changes = button({label: 'What’s new', icon:'info', small:true, variant:'ghost', onClick:()=>{
+    const m=modal({title:'Pixel Edition · 0.2.0'});
+    const notes = [
+      ['Language', 'Switch between English and Swedish without closing your game.'],
+      ['Create a Household', 'Choose gender, pronouns and romantic interest separately. Every hairstyle and outfit is available.'],
+      ['The Berg family', 'Move in with Lo and his daughter Liv. Balance school, work and building a home on a budget.'],
+      ['Room styles', 'Save the door, window, height and finishes. Draw the size yourself.'],
+      ['Live', 'Pin your needs and actions with the heart button. Select an action to manage the queue.'],
+      ['Saved games', 'New saves show the names of household members. Your earlier saves still work.']
+    ];
+    for(const [text,body] of notes) m.body.append(h('h3',{text}),h('p',{text:body}));
+    m.footer.append(button({label:'Close',variant:'primary',onClick:()=>m.close()}));
+  }});
   const card = h('div', { class: 'menu-card hud-box' },
-    h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: 'Pixel Edition' }))),
-    status, view);
+    h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: 'Pixel Edition · 0.2.0' }))),
+    status, view, h('div',{class:'edition-options'},languagePicker(),changes));
   const el = h('div', { class: 'menu-screen' }, card);
   card.addEventListener('pointerdown', (e) => e.stopPropagation());
   let destroyed = false;
@@ -94,6 +108,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
         icon('play', 22),
         h('span', { class: 'menu-continue-text' },
           h('span', { class: 'btn-label', text: 'Continue' }),
+          latest.members?.length ? h('span',{class:'slot-family',text:latest.members.join(' · ')}) : null,
           h('span', { class: 'menu-continue-sub', text: `${latest.householdName || 'Saved game'} · ${formatGameTime(latest.gameMinutes)} · ${latest.kind === 'autosave' ? 'autosaved' : 'saved'} ${relativeTime(latest.savedAt)}` })));
       btn.addEventListener('click', async () => {
         if (busy) return;
@@ -119,6 +134,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
       h('div', { class: 'menu-choices' },
         rowButton({ icon: 'review', title: 'Guided Start', subtitle: 'A ready-made household in a furnished home, a comfortable budget and a short tutorial.', onClick: () => { void start('guided', premade[0]); } }),
         rowButton({ icon: 'person', title: 'Create a Household', subtitle: 'Design your own people in the creator, then move into the starter house.', onClick: () => { sh.sound('click'); handlers.createHousehold('create'); } }),
+        rowButton({ icon: 'people', title: 'The Berg family', subtitle: 'Move in with Lo and his daughter Liv. Balance school, work and building a home on a budget.', onClick: () => { void start('create', premade.find(d => d.name === 'Berg')); } }),
         rowButton({ icon: 'build', title: 'Build Sandbox', subtitle: 'Unlimited funds for buying and building, with a ready-made or new household.', tag: 'Unlimited building funds', onClick: () => { sh.sound('click'); go('sandbox'); } })));
   };
 

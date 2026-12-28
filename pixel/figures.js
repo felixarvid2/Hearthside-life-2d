@@ -205,14 +205,15 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
     if (/bag/.test(k)) paint(11, 37, 5, 5, ac.color);
   }
   const shape = a.body;
+  const cut = a.frame === 'b' ? -1 : 1;
   const breadth = (shape.build || 0) * 0.16 + (shape.muscle || 0) * 0.06;
   const body = canvas(40, 56),
     ctx = body.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   for (const [top, bottom, delta] of [
-    [31, 36, shape.shoulders],
-    [36, 41, shape.waist],
-    [41, 45, shape.hips],
+    [31, 36, (shape.shoulders || 0) + cut * 0.6],
+    [36, 41, (shape.waist || 0) + cut * 0.45],
+    [41, 45, (shape.hips || 0) - cut * 0.6],
     [45, 53, shape.legs],
   ]) {
     const half = Math.round(20 * (1 + breadth + 0.09 * (delta || 0)) * (profile ? 0.79 : 1));

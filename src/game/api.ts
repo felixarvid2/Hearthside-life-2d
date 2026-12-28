@@ -319,6 +319,7 @@ export interface SaveSlotInfo {
   savedAt: string;
   gameMinutes: number;
   householdName: string;
+  members?: string[];
   funds: Cents;
   kind: 'manual' | 'autosave' | 'backup';
   empty: boolean;

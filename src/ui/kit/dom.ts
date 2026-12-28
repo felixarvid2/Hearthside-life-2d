@@ -1,3 +1,4 @@
+import { matchesSource } from '../language';
 // Tiny DOM helpers used by every screen. No framework: screens build DOM with h() and update parts of it
 // when relevant state changes (never every frame unless a value changed).
 
@@ -71,7 +72,7 @@ export function setChildren(el: Node, ...children: Child[]): void {
 
 /** Sets text only when it changed (cheap to call from frequent updates). */
 export function setText(el: HTMLElement, text: string): void {
-  if (el.textContent !== text) el.textContent = text;
+  if (el.textContent !== text && !matchesSource(el, text)) el.textContent = text;
 }
 
 export function toggleClass(el: Element, cls: string, on: boolean): void {

@@ -7,7 +7,7 @@ import type { SaveSlotInfo } from '../api';
 export function toSlotInfo(m: SaveMeta): SaveSlotInfo {
   return {
     slotId: m.slotId, name: m.name, savedAt: m.savedAt, gameMinutes: m.gameMinutes, householdName: m.householdName,
-    funds: m.funds, kind: m.kind, empty: m.empty,
+    members: m.members, funds: m.funds, kind: m.kind, empty: m.empty,
   };
 }
 

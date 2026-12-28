@@ -1,3 +1,4 @@
+import { createVitals } from './vitals';
 // Live/Buy/Build HUD: top bar (menu, day and time, speed, funds), household strip, mode bar, feed button and
 // camera controls. Portrait: compact top bar, strip row under it, bottom bar with modes, floating camera
 // cluster. Landscape/desktop: top bar and a bottom HUD bar (strip, modes, camera). Nodes are re-parented when
@@ -174,8 +175,9 @@ export function createHud(sh: Shell): Hud {
   const row2 = h('div', { class: 'hud-row2' });
   const bottomBar = h('nav', { class: 'hud-bottom hud-box', ariaLabel: 'Modes and camera' });
   const cluster = h('div', { class: 'camera-cluster hud-box' });
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip);
-  for (const n of [topBar, row2, bottomBar, cluster]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
+  const vitals = createVitals(sh);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el);
+  for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
   const arrange = () => {
@@ -214,6 +216,7 @@ export function createHud(sh: Shell): Hud {
   const refresh = () => {
     const st = api.state();
     if (!st) return;
+    vitals.refresh();
     const m = st.clock.minutes;
     const portrait = !!portraitLayout;
     const ck = `${Math.floor(m)}|${portrait}`;
@@ -298,7 +301,8 @@ export function createHud(sh: Shell): Hud {
   const onCamera = () => {
     const c = CUTAWAY[api.view.cutaway()] ?? CUTAWAY.cutaway;
     const lbl = wallsBtn.querySelector('.tool-label') as HTMLElement;
-    if (lbl.textContent !== c.label) {
+    if (wallsBtn.dataset.wallMode !== c.label) {
+      wallsBtn.dataset.wallMode = c.label;
       setText(lbl, c.label);
       wallsBtn.replaceChild(icon(c.icon), wallsBtn.firstChild!);
       const t = `${c.label} (tap for ${CUTAWAY[c.next].label.toLowerCase()})`;
@@ -349,7 +353,7 @@ export function createHud(sh: Shell): Hud {
     refresh,
     onSpeed,
     onCamera,
-    onSelection: () => { strip.refresh(); updateCentre(); },
+    onSelection: () => { vitals.refresh(); strip.refresh(); updateCentre(); },
     onPortraits: () => strip.refreshPortraits(),
     markFeedSeen: () => { feedSeen = api.state()?.feed.at(-1)?.id ?? ''; refresh(); },
     setOpenPanel: (kind) => {

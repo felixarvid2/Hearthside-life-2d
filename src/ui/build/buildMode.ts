@@ -192,6 +192,7 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
 
   const structure = createStructureTools({
     api, session,
+    restoreFinish: (k, ref) => { st[k].finish = ref && { ...ref }; },
     selectedFinish: (k) => st[k].finish,
     designName: (k, ref) => design(k, ref.designId)?.name ?? humanize(ref.designId),
   });

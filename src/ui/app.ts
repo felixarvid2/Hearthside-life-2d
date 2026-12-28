@@ -405,6 +405,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
       wardrobe = ui;
     } finally { wardrobeMounting = false; }
     wardrobe?.show();
+    if (wardrobe) tutorial?.signal({ type: 'wardrobe' });
     routeNow();
   };
 
