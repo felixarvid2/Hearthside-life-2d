@@ -7,7 +7,7 @@ import { schoolDayOn } from '../sim/school';
 import { active, members } from './shared';
 
 export interface Appointment {
-  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore';
+  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore'|'outing'|'return';
   start:number;
   end?:number;
   people:string[];
@@ -28,6 +28,10 @@ export function agenda(s:WorldState,db:ContentDB,day:number) {
     if(left!==null&&p.lifeStage!=='elder'&&day===dayIndex(s.clock.minutes)+left)list.push({kind:'birthday',start:day*1440,people});
     const r=s.journal?.routines.find(x=>x.personId===p.id);
     if(r?.enabled&&day%7<5)list.push({kind:'routine',start:day*1440+r.at,people});
+  }
+  for(const x of s.journal?.outings??[])if(x.householdId===home.id&&x.phase!=='missed'){
+    if(dayIndex(x.depart)===day)list.push({kind:'outing',start:x.depart,label:s.lots[x.lotId]?.name,people:x.group});
+    if(dayIndex(x.back)===day)list.push({kind:'return',start:x.back,people:x.group});
   }
   for(const ch of s.journal?.chores??[])if(ch.householdId===home.id)list.push({kind:'chore',label:ch.job,start:day*1440+ch.at,people:[ch.personId]});
   for(const ev of s.homeEvents??[]){

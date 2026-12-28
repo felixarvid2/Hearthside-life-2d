@@ -286,3 +286,23 @@ function fresh() {
   assert.deepEqual(game.state().journal.dinners[0],d);
   console.log('PASS family cook pays once, shares one dish, household eats and cleans up');
 }
+
+{
+  const {s,hh,game}=fresh();
+  const park=Object.values(s.lots).find(x=>x.venueType==='park');
+  s.clock.minutes=5*1440+600;
+  const a={kind:'outing',group:hh.memberIds,lotId:park.id,depart:s.clock.minutes+2,back:s.clock.minutes+120};
+  assert(!game.manage({...a,back:a.depart+1}).ok);
+  ok(game.manage(a));
+  assert(!game.manage(a).ok);
+  game.advanceTicks(4*55);
+  assert.equal(s.activeLotId,park.id,JSON.stringify(s.journal.outings));
+  assert.equal(s.journal.outings[0].phase,'visiting');
+  ok(await game.importWorld(game.exportWorld()));
+  game.advanceTicks(4*120);
+  const after=game.state();
+  assert.equal(after.activeLotId,hh.homeLotId,JSON.stringify(after.journal.outings));
+  assert.equal(after.journal.outings[0].phase,'done');
+  assert(hh.memberIds.every(id=>after.people[id].location.lotId===hh.homeLotId));
+  console.log('PASS group outing travels both ways and survives saving at a venue');
+}

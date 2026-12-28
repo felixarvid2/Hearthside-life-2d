@@ -43,7 +43,8 @@ body .hud .book-btn:hover { background:#428d78; }
 .hb-info { padding:9px 14px; color:#154b40; background:#d3edc4; border-top:2px solid #76ab7a; }
 .hb-info.bad { background: #ffd5ae; color:#77291d; border-color: #c65e39; }
 .hb-info:empty {display:none;}
-.hb-field {display:flex; flex-direction:column; gap:4px; flex:1 1 124px; min-width:0; }
+.hb-field {display:flex; flex-direction:column; gap:4px; min-width:0; }
+.hb-row > .hb-field { flex:1 1 124px; }
 .hb-field>span { font-weight:bold; }
 .hb .text-input { width:100%; min-width:0; color:var(--ink); font-family:var(--font); font-size:max(16px,1rem); }
 .hb-check { display:inline-flex; min-height:44px; gap:6px; align-items:center; cursor:pointer; }

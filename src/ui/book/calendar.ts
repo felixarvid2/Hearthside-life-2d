@@ -11,6 +11,8 @@ export function seasonLabel(b:{s:import('../../core/types').WorldState},day:numb
 }
 function details(a:Appointment):[string,string]{
   switch(a.kind){
+    case 'outing':return ['map',a.label!];
+    case 'return':return ['home',t('Hemresa','Head home')];
     case 'birthday':return ['star',t('Födelsedag','Birthday')];
     case 'school':return ['book',t('Skola','School')];
     case 'shift':return ['briefcase',t('Jobb','Work')+' · '+tr(a.label!)];
