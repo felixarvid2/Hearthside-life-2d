@@ -411,3 +411,29 @@ function fresh() {
   assert.equal(game.state().journal.clubs[0].peer,peer.id);
   console.log('PASS after-school club extends the day, grants skill experience and brings a classmate home');
 }
+
+{
+  const {s,game,hh,dad}=fresh();
+  const r=game.adopt(dad,{stage:'teen',sex:'boy',firstName:'Bo'});
+  ok(r);
+  const a={kind:'budget',personId:r.personId,target:30000,goal:'Bike',percent:50};
+  assert(!game.manage({...a,percent:101}).ok);
+  ok(game.manage(a));
+  ok(game.joinCareer(a.personId,'shelfStocker'));
+  ok(game.manage({kind:'joinClub',personId:a.personId,club:'chess'}));
+  game.advanceTicks(4*750);
+  const w=s.journal.accounts[0];
+  const child=s.people[a.personId];
+  assert(child.school.attended===1&&child.career.daysWorked===1,JSON.stringify([child.school,child.career]));
+  assert(s.journal.clubs[0].peer);
+  assert(w.saved>0&&w.saved===Math.floor(w.earned/2),JSON.stringify(w));
+  const supplied=hh.ledger.find(x=>x.occurrence?.startsWith('pocket:'));
+  assert.equal(supplied.amount,-w.saved);
+  ok(await game.importWorld(game.exportWorld()));
+  const after=game.state(),balance=after.households[hh.id].funds;
+  const cashOut={kind:'withdraw',personId:a.personId,amount:w.saved};
+  ok(game.manage(cashOut));
+  assert.equal(after.households[hh.id].funds,balance+w.saved);
+  assert(!game.manage(cashOut).ok);
+  console.log('PASS school, club and evening job in one day with personal savings paid from wages');
+}

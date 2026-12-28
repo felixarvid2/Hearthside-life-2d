@@ -1,3 +1,4 @@
+import { teens } from './teens';
 import { afterSchool } from './clubs';
 import { nursery } from './nursery';
 import { album } from './album';
@@ -15,7 +16,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool];
+const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),

@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["1.4.0", "Tonårsliv", "Teen life", "Välj ett av fyra extrajobb och avsätt en andel av lönen till ett eget sparmål. Besparingarna följer med även efter skolan.", "Take one of four part-time jobs and set aside part of each pay cheque for a personal goal. Savings stay with you after graduation."],
   ["1.3.0", "Efter skolan", "After school", "Gå med i en fritidsgrupp, träna en färdighet efter skolan och lär känna en klasskamrat. Bjud sedan hem kompisen.", "Join a club to build a skill and get to know a classmate after school. Invite them home to hang out."],
   ["1.2.0", "De första åren", "The early years", "Fördela mat, blöjbyten, lek och läggning mellan familjemedlemmar. Fira barnets första milstolpar och fotografera dem till albumet.", "Share feeds, changes, play and bedtime between caregivers. Celebrate first milestones and add pictures to the album."],
   ["1.1.0", "Familjealbum", "Family album", "Fotografera spelvärlden eller ta ett familjeporträtt. Välj ett minne, skriv en bildtext och fäst ett favoritfoto. Bilderna följer med i sparfilen.", "Photograph your world or take a family portrait. Choose a memory, write a caption and pin a favourite. Photos travel with the save."],
