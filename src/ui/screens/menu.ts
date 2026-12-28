@@ -1,3 +1,4 @@
+import { edition, releases } from '../releases';
 import { languagePicker } from '../language';
 // Main menu over the live backdrop: Continue, New Game, Load Game, Settings; the start-mode chooser (Guided
 // Start, Create a Household, Build Sandbox) and the sandbox household picker.
@@ -32,7 +33,12 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   const status = h('div', { class: 'menu-status', role: 'alert' });
   status.hidden = true;
   const changes = button({label: 'What’s new', icon:'info', small:true, variant:'ghost', onClick:()=>{
-    const m=modal({title:'Pixel Edition · 0.2.1'});
+    const m=modal({title:edition});
+    for (const [v, sv, en, info, details] of releases) {
+      const swedish = document.documentElement.lang === 'sv';
+      m.body.append(h('h3', { text: v + ' · ' + (swedish ? sv : en), attrs:{translate:'no'} }),
+        h('p', { text: swedish ? info : details, attrs:{translate:'no'} }));
+    }
     const notes = [
       ['Mobile camera', 'In portrait mode, tap the camera at the bottom right for all seven controls. Tap outside to close them.'],
       ['Pin needs', 'Tap the heart to keep the selected person’s needs in view. Tap the bars for details or the activity for the queue. Your browser remembers the setting.'],
@@ -46,7 +52,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     m.footer.append(button({label:'Close',variant:'primary',onClick:()=>m.close()}));
   }});
   const card = h('div', { class: 'menu-card hud-box' },
-    h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: 'Pixel Edition · 0.2.1' }))),
+    h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: edition }))),
     status, view, h('div',{class:'edition-options'},languagePicker(),changes));
   const el = h('div', { class: 'menu-screen' }, card);
   card.addEventListener('pointerdown', (e) => e.stopPropagation());

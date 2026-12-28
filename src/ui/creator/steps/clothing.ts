@@ -2,6 +2,7 @@
 // picker per layer filtered to the category, colours, patterns, pattern colour, accessories, automatic conflict
 // notes and inline validation for the selected category.
 
+import { showLooks } from '../looks';
 import { LAYER_NAMES, MAX_OUTFITS_PER_CATEGORY, OUTFIT_CATEGORY_NAMES, SHOES_OPTIONAL } from '../../../characters/outfits';
 import type { GarmentDef, Swatch } from '../../../content/types';
 import { OUTFIT_CATEGORIES, type GarmentLayer, type Outfit, type OutfitCategory } from '../../../core/types';
@@ -243,6 +244,7 @@ export const clothingStep: StepDef = {
 
     const el = h('div', { class: 'cr-step cr-step-clothing' },
       catTabs.el,
+      smallButton('Favourite looks', 'star', () => showLooks(ctx)),
       section(`${catName(cat)} outfits`, outfitRow, outfitActions, full ? hint(`At most ${MAX_OUTFITS_PER_CATEGORY} outfits per category.`) : null),
       issues.el,
       ...layerSections,

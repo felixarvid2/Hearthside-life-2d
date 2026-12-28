@@ -13,6 +13,7 @@ import type { HouseholdDraft, PersonDraft } from '../core/drafts';
 import type { EventBus } from '../core/events';
 import { rotatedSize } from '../core/geometry';
 import type { Tile } from '../core/nav';
+import type { Haircut } from '../life/looks';
 import type { ModularLook } from '../characters/modular/types';
 import type { Cents, FinishRef, Id, SimSettings, StartMode, Wardrobe, WorldState } from '../core/types';
 import { resolveSlots } from '../world/slots';
@@ -431,7 +432,7 @@ export class Game implements GameAPI {
   cancel(personId: Id, actionId: Id): void { this.core.cancel(personId, actionId); }
   reorder(personId: Id, actionId: Id, toIndex: number): void { this.core.reorder(personId, actionId, toIndex); }
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.core.mood(personId); }
-  updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null): Result { return this.core.updateWardrobe(personId, wardrobe, modular); }
+  updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null, hair?: Haircut): Result { return this.core.updateWardrobe(personId, wardrobe, modular, hair); }
   eventProblem(req: PlanEventRequest): string | null { return this.core.eventProblem(req); }
   planEvent(req: PlanEventRequest): Result & { eventId?: Id } { return this.core.planEvent(req); }
   cancelEvent(eventId: Id): Result { return this.core.cancelEvent(eventId); }

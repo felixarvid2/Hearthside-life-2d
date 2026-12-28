@@ -1,3 +1,4 @@
+import { edition } from '../releases';
 // Boot (loading) screen shown until api.mode() leaves 'boot', and the WebGL2 compatibility screen.
 
 import '../styles/base.css';
@@ -21,7 +22,7 @@ export function createBootScreen(root: HTMLElement): BootScreen {
   const bar = progressBar({ label: 'Loading', value: null });
   bar.set(null, 'Setting the table…');
   const el = h('div', { class: 'boot-screen', role: 'status', attrs: { 'aria-live': 'polite' } },
-    h('div', { class: 'boot-card' }, logoMark(72), h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: 'Pixel Edition · 0.2.1' }), bar.el));
+    h('div', { class: 'boot-card' }, logoMark(72), h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: edition }), bar.el));
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
   root.appendChild(el);
   // Driven by the real loading steps (chunk and asset loads, see main.ts); indeterminate until the first report.

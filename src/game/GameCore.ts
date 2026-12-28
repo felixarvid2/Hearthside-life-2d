@@ -13,6 +13,7 @@
 import { saleValue as saleValueOf, supportBlockReason } from '../building/plans';
 import { sellObject, setObjectFinish as setObjectFinishCommand, storeObject } from '../building/commands';
 import { migrateModularLook } from '../characters/modular/look';
+import { haircut, validHair, type Haircut } from '../life/looks';
 import type { ModularLook } from '../characters/modular/types';
 import { premadeHouseholds as buildPremades, NEIGHBOR_HOUSEHOLD, validateHousehold, validateWardrobe } from '../characters/creator';
 import type { ContentDB } from '../content/types';
@@ -417,7 +418,7 @@ export class GameCore {
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
 
   /** Replaces a household member's wardrobe after checking it with the creator's outfit rules. */
-  updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null): Result {
+  updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null, hair?: Haircut): Result {
     const state = this.world;
     const p = state?.people[personId];
     if (!state || !p) return fail('Unknown person.');
@@ -430,10 +431,12 @@ export class GameCore {
       look = modular === null ? null : migrateModularLook(modular);
       if (look === null && modular !== null) return fail('That modular look is not valid.');
     }
+    if (hair && !validHair(hair, this.content)) return fail('That hairstyle is not available.');
+    if (hair) Object.assign(p.appearance.hair, haircut(hair));
     p.outfits = clone(wardrobe);
     if (look === null) delete p.appearance.modular;
     else if (look) p.appearance.modular = clone(look);
-    this.events.emit({ type: 'person.changed', personId, what: look === undefined ? 'outfit' : 'appearance' });
+    this.events.emit({ type: 'person.changed', personId, what: look === undefined && !hair ? 'outfit' : 'appearance' });
     this.notify('state');
     this.autosaves.request();
     return OK;

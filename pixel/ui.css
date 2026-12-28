@@ -835,3 +835,23 @@ body.is-compact.is-landscape .hud-bottom .camera-bar .tool-label { display: none
   body.is-portrait .hud-top .clock-paused { font-size: min(0.75rem, 13px); }
   body.is-portrait .hud-bottom .tool-label { font-size: min(0.75rem, 15px); }
 }
+
+/* Wardrobe swatches are rendered from the current person, not a stored portrait. */
+.look-book { display: flex; flex-direction: column; gap: 10px; }
+.look-edit, .look-card { display: grid; align-items: center; grid-template-columns: auto 1fr; gap: 10px; }
+.look-card { grid-template-columns: auto minmax(0, 1fr) auto auto; border-top: 2px solid var(--line); padding-block: 8px; overflow-wrap: anywhere; }
+.look-card small { display: block; color: var(--ink-2); }
+.look-edit label { display: grid; gap: 3px; }
+.look-edit > div, .look-edit input, .look-edit select { min-width: 0; width: 100%; }
+.look-hair { display: flex; gap: 5px; margin-top: 6px; }
+.look-hair input { width: 48px; height: 44px; flex: none; }
+.look-figure { width: 60px; background: #ffe0a2; border: 2px solid var(--line); border-radius: 6px; }
+.look-edit .look-figure { width: 90px; }
+.look-error { color: var(--critical); }
+.look-error:empty { display: none; }
+@media(max-width:430px) {
+  .look-card { gap: 4px; }
+  .look-card .btn { padding-inline: 5px; }
+  .look-edit .look-figure { width: 64px; }
+}
+body:is([data-shell-route='wardrobe'],[data-shell-route='creator']) .toasts { top: auto; bottom: 8px; max-width: 90%; pointer-events: none; }

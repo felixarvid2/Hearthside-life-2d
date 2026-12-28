@@ -72,6 +72,7 @@
 //    'household.moved'; UiChange 'lot' and 'neighbourhood' tell the UI to re-read neighbourhood().
 // ---------------------------------------------------------------------------------------------------------
 
+import type { Haircut } from '../life/looks';
 import type { ModularLook, ModularManifest } from '../characters/modular/types';
 import type { ContentDB } from '../content/types';
 import type { Speed } from '../core/clock';
@@ -417,7 +418,7 @@ export interface GameAPI {
   mood(personId: Id): { value: number; label: string; reasons: string[] };
   /** Replaces a household member's wardrobe (wardrobe editor). */
   /** Replaces a household member's wardrobe; `modular` (when given) also replaces the stored modular look (null removes it). */
-  updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null): Result;
+  updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null, hair?: Haircut): Result;
 
   // ---- social events (Milestone 5; sim/events.ts) ----
   // The planner lists known people and event types from state()/content (content.events). `startAt` is an absolute

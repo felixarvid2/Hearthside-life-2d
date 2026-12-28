@@ -186,3 +186,28 @@ assert.equal(funds(), budget);
 buildGame.redo();
 assert.equal(funds(), budget - spent);
 console.log('PASS room style validation, preview, construction cost, undo and redo');
+
+// A favourite changes only hair and a single outfit, as a reversible edit.
+{
+  const cSession = new c.exports.CreatorSession(db,{draft:structuredClone(berg)});
+  const [father,daughter] = cSession.draft.members;
+  const before=structuredClone(daughter);
+  const look = {name:'Sunrise',category:'everyday',hair:{...father.appearance.hair,color:'#b6c030'},outfit:father.outfits.outfits.everyday[0]};
+  cSession.selectMember(1);
+  ok(cSession.applyLook(look));
+  assert.equal(cSession.current.firstName,'Liv');
+  assert.deepEqual(cSession.current.appearance.face,before.appearance.face);
+  assert.deepEqual(cSession.current.outfits.outfits.swim,before.outfits.outfits.swim);
+  assert.equal(cSession.current.appearance.hair.color,look.hair.color);
+  assert.equal(cSession.current.outfits.outfits.everyday.length,before.outfits.outfits.everyday.length+1);
+  cSession.undo();
+  assert.deepEqual(cSession.current,before);
+  cSession.redo();
+  const current=cSession.current;
+  ok(familyGame.updateWardrobe(liv,current.outfits,undefined,current.appearance.hair));
+  assert.equal(cSession.applyLook({...look,category:'bad'}).ok,false);
+  assert.equal(familyGame.updateWardrobe(liv,current.outfits,undefined,{...look.hair,color:'oops'}).ok,false);
+  ok(await familyGame.importWorld(familyGame.exportWorld()));
+  assert.equal(familyGame.state().people[liv].appearance.hair.color,look.hair.color);
+  console.log('PASS favourite look, undo, validation, identity and save round trip');
+}

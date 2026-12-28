@@ -11,6 +11,7 @@
 //
 // Content registries are read defensively: an empty catalog yields empty choices, never a crash.
 
+import { haircut, validLook, type Look } from '../life/looks';
 import type { ContentDB, ParamDef, TraitDef } from '../content/types';
 import type { HouseholdDraft, PersonDraft } from '../core/drafts';
 import { type Rng, uiRng } from '../core/rng';
@@ -1013,6 +1014,22 @@ export class CreatorSession {
       acc.color = normalizeHex(hex, acc.color);
     }, `acc:${category}:${index}:${accessoryId}`);
   }
+  /** One edit so Undo restores both the previous hair and outfit. */
+  applyLook(look: Look, replace?: number): CreatorResult {
+    if (!validLook(look, this.content)) return fail('That look is not available.');
+    return this.mutateMember('Favourite look', (p) => {
+      const cat = look.category;
+      const list = p.outfits.outfits[cat];
+      if (replace !== undefined && !list[replace]) return 'That outfit does not exist.';
+      if (replace === undefined && list.length >= MAX_OUTFITS_PER_CATEGORY) return 'That category is full.';
+      const index = replace ?? list.length;
+      const id = list[index]?.id ?? nextOutfitId(p.outfits, cat);
+      list[index] = { ...clone(look.outfit), name: cleanText(look.name, OUTFIT_NAME_MAX_LENGTH), id };
+      Object.assign(p.appearance.hair, haircut(look.hair));
+      p.outfits.current = { category: cat, index };
+    });
+  }
+
   /** Adds an outfit to a category: a copy of `copyOf` or a random one. */
   addOutfit(category: OutfitCategory, opts: { copyOf?: number } = {}): CreatorResult {
     return this.mutateMember('Add outfit', (p) => {
