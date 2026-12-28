@@ -1,3 +1,4 @@
+import { type Kin, historyEvent, kinValid, remember } from './history';
 import { type Heirloom, type HeirCommand, validHeirloom, heirCommand } from './heirlooms';
 import { type Recap, recapEvent, recapValid } from './homes';
 import { type Address, type MoveCommand, validAddress, addressEvent, recordAddress, moveCommand } from './moving';
@@ -19,6 +20,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  kin:Kin[];
   heirlooms:Heirloom[];
   recaps:Recap[];
   addresses:Address[];
@@ -43,6 +45,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    kin:entries(raw.kin,kinValid,1000),
     heirlooms:entries(raw.heirlooms,x=>validHeirloom(x)&&!!db.objects[x.defId]),
     recaps:entries(raw.recaps,x=>recapValid(x)&&!!s.households[x.householdId]),
     addresses:entries(raw.addresses,validAddress,1000),
@@ -60,10 +63,11 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
     dinners:entries(raw.dinners,x=>dinnerValid(x)&&!!db.recipes[x.recipeId]),
     routines:entries(raw.routines,r=>routineValid(r)&&(r.last===-1||natural(r.last))&&natural(r.queued)&&!!s.people[r.personId]),
   };
-  for(const p of Object.values(s.people))recordAddress(s,p,true);
+  for(const p of Object.values(s.people)){recordAddress(s,p,true);remember(s,p);}
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+
     case 'heirloom': case 'bequeath': return heirCommand(c,a);
 
     case 'moveOut':return moveCommand(c,a);
@@ -82,6 +86,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+  historyEvent(c,e);
 
   recapEvent(c,e);
   addressEvent(c,e);
@@ -97,6 +102,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -533,4 +533,26 @@ function grownFamily(){
   assert.equal(heir.name,'Oaken promise');
   assert.deepEqual(heir.history.map(k=>k.personId),[dad,kid]);
   console.log('PASS heirloom moves once to a relative in another home, preserving owner history');
+}
+
+{
+  const {s,game,p,dad,kid,move}=grownFamily();
+  ok(game.manage(move));
+  const x=c.exports.timeline(s,[kid]);
+  assert(x.filter(x=>x.kind==='address').length===2);
+  assert(x.some(x=>x.kind==='memory'));
+  assert(x.every((m,i)=>i===0||x[i-1].at>=m.at));
+  ok(game.switchHousehold(s.people[kid].householdId));
+  const r=game.adopt(kid,{stage:'baby',sex:'girl',firstName:'Mio'});
+  ok(r);
+  assert(c.exports.familyCircle(s,r.personId).some(a=>a.id===dad));
+  p.lifeStage='elder';p.stageDays=16;s.settings.elderEndOfLife=true;
+  s.clock.minutes=4319;game.advanceTicks(4);
+  assert(!s.people[dad]);
+  ok(await game.importWorld(game.exportWorld()));
+  const after=game.state();
+  const circle=c.exports.familyCircle(after,r.personId);
+  assert(circle.some(a=>a.id===dad&&a.died===4320));
+  assert(c.exports.timeline(after,[dad]).some(e=>e.kind==='life'));
+  console.log('PASS family timeline and three-generation ancestry survive death and world transfer');
 }
