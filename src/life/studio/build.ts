@@ -1,0 +1,138 @@
+import type { ContentDB } from '../../content/types';
+import type { Lot, TilePos, WorldState } from '../../core/types';
+import type { UndoableCommand } from '../../core/commands';
+import { newId, tileKey } from '../../core/ids';
+import { transact } from '../../core/state';
+import { emit } from '../../building/commands';
+import { chargeFor, editAccess } from '../../building/plans';
+import { applyDiff, levelReach, strandedPerson, validateDiff, type BuildDiff } from '../../world/structure';
+import { objectTiles, validatePlacement } from '../../world/placement';
+import { makePlacedObject, resolveFinishes } from '../../world/objects';
+import { syncLevels } from '../../world/levels';
+import { isFree } from '../../world/navgrid';
+import { active, fail, natural, ok } from '../shared';
+import { type Blueprint, copy, costs, edge, key, levels, validBlueprint, wallPrice, type XY } from './model';
+
+export type Proposal={ok:true;lot:Lot;cost:number;nextId:number}|{ok:false;reason:string};
+export type Project={kind:'construct';plan:Blueprint;at:XY};
+export const moved=<T extends XY>(a:T,at:XY)=>({...a,x:a.x+at.x,z:a.z+at.z});
+
+export function occupied(s:WorldState,db:ContentDB,lot:Lot){
+  const used=new Set(Object.keys(lot.floors));
+  for(const w of Object.values(lot.walls)){
+    used.add(tileKey(w.level,w.x,w.z));
+    used.add(tileKey(w.level,w.x-Number(w.dir==='v'),w.z-Number(w.dir==='h')));
+  }
+  for(const o of Object.values(lot.objects))for(const t of objectTiles(o,db.objects[o.defId]))used.add(tileKey(o.level,t.x,t.z));
+  for(const pool of Object.values(lot.pools??{}))for(let z=pool.z0;z<=pool.z1;z++)for(let x=pool.x0;x<=pool.x1;x++)used.add(tileKey(0,x,z));
+  for(const f of Object.values(lot.fences??{})){
+    used.add(tileKey(f.level,f.x,f.z));
+    used.add(tileKey(f.level,f.x-Number(f.dir==='v'),f.z-Number(f.dir==='h')));
+  }
+  for(const p of Object.values(s.people)){
+    const pos=p.location;
+    if(pos.kind==='lot'&&pos.lotId===lot.id)used.add(tileKey(pos.level,Math.floor(pos.x),Math.floor(pos.z)));
+  }
+  used.add(key(lot.entry));
+  return used;
+}
+export function fits(lot:Lot,used:Set<string>,plan:Blueprint,at:XY){
+  return natural(at.x)&&natural(at.z)&&at.x+plan.width<=lot.width&&at.z+plan.depth<=lot.depth&&
+    plan.cells.every(t=>!used.has(key(moved(t,at))));
+}
+
+/** Dry run on new collection maps. IDs advance only in the throwaway state.
+ * The same function powers the preview, final click and automatic position finder. */
+export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal{
+  const result=editAccess(s,s.activeLotId,s.activeHouseholdId);
+  if('reason'in result)return fail(result.reason);
+  const {lot:old,hh}=result;
+  if(hh.homeLotId!==old.id)return fail('Go home before building.');
+  if(!validBlueprint(db,plan))return fail('This design cannot be built.');
+  if(!fits(old,occupied(s,db,old),plan,at))return fail('Pick an empty part of the lot.');
+  const lot={...old,objects:{...old.objects},floors:{...old.floors},walls:{...old.walls},openings:{...old.openings}};
+  const state={...s,lots:{...s.lots,[lot.id]:lot}};
+  const cost=chargeFor(s,costs(db,plan).total);
+  if(!Number.isSafeInteger(cost)||cost<0)return fail('The estimate is invalid.');
+  const added=plan.cells.map(t=>moved(t,at));
+  for(let level=0;level<levels(plan);level++){
+    const diff:BuildDiff={level,walls:[],openings:[],floors:[]};
+    for(const t of added)if(t.level===level&&t.finish)diff.floors.push({key:key(t),before:null,after:copy(t.finish)});
+    for(const line of plan.walls)if(line.level===level){
+      const w=moved(line,at),id=edge(w);
+      if(lot.walls[id]||lot.fences?.[id])return fail('There is already a wall or fence there.');
+      diff.walls.push({key:id,before:null,after:{id,x:w.x,z:w.z,dir:w.dir,level,height:w.height,sideA:copy(w.sideA),sideB:copy(w.sideB),boughtAt:s.clock.minutes,purchasePrice:chargeFor(s,wallPrice(db,w))}});
+    }
+    for(const o of plan.openings)if(o.level===level){
+      const id=newId(state,'opn'),def=db.openings[o.defId]!;
+      diff.openings.push({id,before:null,after:{id,defId:o.defId,wallId:edge(moved(o,at)),flip:o.flip,span:def.width,purchasePrice:chargeFor(s,def.price),boughtAt:s.clock.minutes}});
+    }
+    const check=validateDiff(state,db,lot,diff);
+    if(check.reasons.length)return fail(check.reasons[0]!);
+    applyDiff(lot,diff);syncLevels(lot);
+    const sorted=plan.objects.filter(t=>t.level===level).sort((a,b)=>Number(db.objects[a.defId]!.layer==='surface')-Number(db.objects[b.defId]!.layer==='surface'));
+    for(const piece of sorted){
+      const req=moved(piece,at),def=db.objects[piece.defId]!;
+      const test=validatePlacement(state,db,lot.id,req);
+      if(!test.ok)return fail(test.reasons[0]??'This furniture does not fit.');
+      const fin=resolveFinishes(def,piece.finishes);
+      if(!fin.ok)return fail(fin.reason);
+      const obj=makePlacedObject(state,def,{x:req.x,z:req.z,rot:req.rot,level,supportId:test.supportId},{finishes:fin.finishes,purchasePrice:chargeFor(s,def.price),ownerHouseholdId:hh.id});
+      lot.objects[obj.id]=obj;
+    }
+  }
+  syncLevels(lot);
+  const reach=levelReach(lot,db);
+  const inaccessible=(t:TilePos)=>{
+    const grid=reach.grids[t.level],mask=reach.masks[t.level];
+    return !!grid&&isFree(grid,t.x,t.z)&&!mask?.[t.z*lot.width+t.x];
+  };
+  if(added.some(inaccessible)||strandedPerson(s,db,old,lot))return fail('Leave a clear way from the front gate.');
+  return {ok:true,lot,cost,nextId:state.nextId};
+}
+export function findSite(s:WorldState,db:ContentDB,plan:Blueprint):XY|undefined{
+  const lot=s.lots[s.activeLotId]!;
+  const used=occupied(s,db,lot);
+  // Try plots with a one-tile walking aisle first.
+  let attempts=0;
+  for(const gap of [1,0])for(let z=gap;z<=lot.depth-plan.depth-gap;z++)for(let x=gap;x<=lot.width-plan.width-gap;x++){
+    if(!gap&&x>0&&z>0&&x+plan.width<lot.width&&z+plan.depth<lot.depth)continue;
+    if(!fits(lot,used,plan,{x,z}))continue;
+    if(propose(s,db,plan,{x,z}).ok)return {x,z};
+    if(++attempts>=16)return;
+  }
+}
+
+/** Undo captures only maps edited here. The studio's history is cleared as soon as the simulation advances. */
+export function buildProject(s:WorldState,a:Project):UndoableCommand{
+  const {activeLotId:id,activeHouseholdId:owner}=s;
+  const label=a.plan.name;
+  let before:Lot,after:Lot,paid=0;
+  const replace=(lot:Lot,from:Lot)=>{
+    lot.walls=from.walls;lot.openings=from.openings;lot.floors=from.floors;
+    lot.objects=from.objects;lot.levels=from.levels;
+  };
+  return {label,
+    apply(ctx){
+      if(s.activeLotId!==id||s.activeHouseholdId!==owner)return fail('Go home before building.');
+      const result=propose(s,ctx.content,a.plan,a.at);
+      if(!result.ok)return result;
+      paid=result.cost;
+      if(paid>0&&!transact(s,ctx.events,owner,-paid,'build',label).ok)return fail('Not enough household funds.');
+      s.nextId=Math.max(s.nextId,result.nextId+1);
+      const lot=s.lots[id]!;
+      before={...lot};after=result.lot;replace(lot,after);
+      emit(ctx,id,'all');return ok;
+    },
+    revert(ctx){
+      replace(s.lots[id]!,before);
+      if(paid>0)transact(s,ctx.events,owner,paid,'refund',label);
+      emit(ctx,id,'all');
+    },
+    reapply(ctx){
+      if(s.activeLotId!==id||s.activeHouseholdId!==owner||s.lots[id]?.objects!==before.objects)return fail('The lot has changed since.');
+      if(paid>0&&!transact(s,ctx.events,owner,-paid,'build',label).ok)return fail('Not enough household funds.');
+      replace(s.lots[id]!,after);emit(ctx,id,'all');return ok;
+    }
+  };
+}

@@ -1,0 +1,100 @@
+import type { ContentDB } from '../../../content/types';
+import type { FinishRef, Lot } from '../../../core/types';
+import { parseTileKey } from '../../../core/ids';
+import { rotatedSize } from '../../../core/geometry';
+import { type Blueprint, type XY, edge, levels } from '../../../life/studio/model';
+import { type Book, btn, h, row, small, t, tag } from '../kit';
+import './studio.css';
+
+export function miniature(b:Book,a:Blueprint,withControls=true){
+  let angle=0,level=0,roof=false;
+  const frame=h('div',{class:'hb-mini'});
+  const draw=()=>{
+    const view=b.api.thumbnails.blueprint?.(a,level,angle,roof);
+    if(view){
+      view.setAttribute('role','img');
+      view.setAttribute('aria-label',a.name+' · '+a.width+' × '+a.depth);
+      frame.replaceChildren(view);
+    }
+    if(!withControls)return;
+    const tools=row(small(t('Rotera vyn åt vänster','Rotate view left'),'rotateLeft',()=>{angle=(angle+3)%4;draw()}));
+    if(levels(a)>1)tools.append(btn(t('Plan ','Floor ')+(level+1),()=>{level=(level+1)%levels(a);draw()},'build'));
+    tools.append(small(t('Rotera vyn åt höger','Rotate view right'),'rotateRight',()=>{angle=(angle+1)%4;draw()}));
+    frame.append(tools);
+  };
+  draw();
+  return frame;
+}
+export function historyButtons(b:Book){
+ const undo=btn(t('Ångra','Undo'),()=>{const name=b.api.undo();b.refresh();if(name)b.message(t('Ångrat · ','Undone · ')+name)},'undo');
+ const redo=btn(t('Gör om','Redo'),()=>{const name=b.api.redo();b.refresh();if(name)b.message(t('Återställt · ','Restored · ')+name)},'redo');
+ undo.disabled=!b.api.canUndo();redo.disabled=!b.api.canRedo();
+ return row(undo,redo);
+}
+export const cellColor=(db:ContentDB,f?:FinishRef)=>f&&db.floorDesigns[f.designId]?.palettes.find(q=>q.id===f.paletteId)?.colors[0]||'#fff3cf';
+export function board(width:number,depth:number,click?:(p:XY)=>void,label=t('Tomtkarta','Lot map')){
+  const unit=Math.max(16,Math.floor(864/Math.max(width,depth)));
+  const el=h('canvas',{class:'hb-board',attrs:{width:unit*width,height:unit*depth},ariaLabel:label,role:'img'});
+  const g=el.getContext('2d')!;
+  g.scale(unit,unit);g.imageSmoothingEnabled=false;
+  const inset=(x:number,z:number,w:number,d:number,c:string,pad=0)=>{
+    g.fillStyle=c;g.fillRect(x+pad,z+pad,w-2*pad,d-2*pad);
+  };
+  const path=(x:number,z:number,x1:number,z1:number,c:string,stroke=.13)=>{
+    g.beginPath();g.moveTo(x,z);g.lineTo(x1,z1);g.strokeStyle=c;g.lineWidth=stroke;g.stroke();
+  };
+  const ring=(x:number,z:number,w:number,d:number,c:string)=>{
+    g.strokeStyle=c;g.lineWidth=.14;g.strokeRect(x+.07,z+.07,w-.14,d-.14);
+  };
+  const clear=()=>{
+    for(let i=0;i<width;i++)for(let j=0;j<depth;j++)inset(i,j,1,1,(i+j)%2?'#b8d574':'#c3dc82');
+  };
+  const lines=()=>{
+    for(let i=1;i<width;i++)path(i,0,i,depth,'#553c2940',1/unit);
+    for(let i=1;i<depth;i++)path(0,i,width,i,'#553c2940',1/unit);
+  };
+  function picture(db:ContentDB,plan:Blueprint|Lot,level=0,at:XY={x:0,z:0}){
+    g.save();g.translate(at.x,at.z);
+    const open=new Map<string,string>();
+    if('cells' in plan){
+      for(const q of plan.cells)if(q.level===level)inset(q.x,q.z,1,1,cellColor(db,q.finish));
+      for(const a of plan.openings)open.set(edge(a),a.defId);
+    }else{
+      for(const [k,f] of Object.entries(plan.floors)){
+        const q=parseTileKey(k);
+        if(q.level===level)inset(q.x,q.z,1,1,cellColor(db,f));
+      }
+      for(const a of Object.values(plan.openings))open.set(a.wallId,a.defId);
+      if(!level){
+        for(const p of Object.values(plan.pools??{}))inset(p.x0,p.z0,p.x1-p.x0+1,p.z1-p.z0+1,'#52c9cf');
+        const {x,z}=plan.entry;
+        inset(x,z,1,1,'#fff6b0');path(x+.5,z+1,x+.5,z+.18,'#407163',.2);path(x+.1,z+.7,x+.5,z+.14,'#407163');path(x+.5,z+.14,x+.9,z+.7,'#407163');
+      }
+    }
+    for(const o of Object.values(plan.objects)){
+      const def=db.objects[o.defId];
+      if(o.level!==level||!def)continue;
+      const {w,d}=rotatedSize(def.footprint,o.rot);
+      const color=def.finishes[0]?.swatches.find(s=>s.id===o.finishes[def.finishes[0]!.id])?.color??'#cc905e';
+      inset(o.x,o.z,w,d,'#76503b',.09);inset(o.x,o.z,w,d,color,.18);
+      if(def.layer==='floor')inset(o.x,o.z,w,.38,'#ffffff97',.15);
+    }
+    for(const w of Object.values(plan.walls)){
+      if(w.level!==level)continue;
+      const dx=Number(w.dir==='h'),dz=1-dx;
+      const op=open.get(edge(w));
+      path(w.x,w.z,w.x+dx,w.z+dz,'#693e33',.19);
+      if(op)path(w.x+dx*.09,w.z+dz*.09,w.x+dx*.91,w.z+dz*.91,db.openings[op]?.kind==='door'?'#ffcc39':'#60d1dd',.22);
+    }
+    g.restore();
+  }
+  if(click){
+    el.style.cursor='crosshair';
+    el.addEventListener('click',e=>{
+      const r=el.getBoundingClientRect();
+      const p={x:Math.floor(width*(e.clientX-r.left)/r.width),z:Math.floor(depth*(e.clientY-r.top)/r.height)};
+      if(p.x>=0&&p.x<width&&p.z>=0&&p.z<depth)click(p);
+    });
+  }
+  return {el,clear,lines,inset,ring,path,picture,g};
+}

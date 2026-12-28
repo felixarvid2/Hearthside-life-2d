@@ -1,0 +1,81 @@
+import type { ContentDB } from '../../content/types';
+import type { EdgeDir, FinishRef, Lot, Rot, TilePos } from '../../core/types';
+import { edgeKey, parseEdgeKey, tileKey } from '../../core/ids';
+import { objectTiles } from '../../world/placement';
+import { resolveFinishes } from '../../world/objects';
+import { computeRooms, type Room } from '../../world/rooms';
+import { structurePrice } from '../../building/buildPlans';
+import { validLevel } from '../../world/levels';
+import { natural, ref } from '../shared';
+
+// Plans carry catalogue selections and relative positions only. Never copy a resident, an
+// ownership id, a bill, perishable food, the condition of an object or a purchase price.
+export interface Cell extends TilePos {finish?:FinishRef}
+export interface Line extends TilePos {dir:EdgeDir;height:number;sideA:FinishRef;sideB:FinishRef}
+export interface Aperture extends TilePos {dir:EdgeDir;defId:string;flip:boolean}
+export interface Piece extends TilePos {defId:string;rot:Rot;finishes:Record<string,string>}
+export interface Blueprint {
+  kind:'room';name:string;width:number;depth:number;
+  cells:Cell[];walls:Line[];openings:Aperture[];objects:Piece[];
+}
+export type Design=Blueprint & {id:string};
+export type XY={x:number;z:number};
+export const key=(a:TilePos)=>tileKey(a.level,a.x,a.z);
+export const edge=(a:Line|Aperture)=>edgeKey(a.level,a.dir,a.x,a.z);
+export const levels=(plan:Blueprint)=>1+Math.max(0,...plan.cells.map(t=>t.level));
+export const maxDesigns=48;
+export const copy=<T>(a:T):T=>JSON.parse(JSON.stringify(a));
+
+export function captureRoom(lot:Lot,db:ContentDB,room:Room,name:string):Blueprint{
+  const x0=Math.min(...room.tiles.map(t=>t.x)),z0=Math.min(...room.tiles.map(t=>t.z));
+  const width=Math.max(...room.tiles.map(t=>t.x))-x0+1,depth=Math.max(...room.tiles.map(t=>t.z))-z0+1;
+  const relative=(t:XY)=>({x:t.x-x0,z:t.z-z0,level:0});
+  const tile=(t:XY)=>tileKey(room.level,t.x,t.z);
+  const coords=new Set(room.tiles.map(tile));
+  const cells=room.tiles.map(t=>({...relative(t),finish:lot.floors[tile(t)]}));
+  const lines=new Set(room.sides.map(s=>s.wallId));
+  const walls=[...lines].map(id=>{
+    const w=lot.walls[id]!;
+    return {...relative(w),dir:w.dir,height:w.height,sideA:w.sideA,sideB:w.sideB};
+  });
+  const openings=Object.values(lot.openings).filter(o=>lines.has(o.wallId)).map(o=>{
+    const w=parseEdgeKey(o.wallId);
+    return {...relative(w),dir:w.dir,defId:o.defId,flip:o.flip};
+  });
+  const objects=Object.values(lot.objects).filter(o=>o.level===room.level&&!o.snowman&&db.objects[o.defId]&&objectTiles(o,db.objects[o.defId]).every(t=>coords.has(tile(t))))
+    .map(o=>({...relative(o),defId:o.defId,rot:o.rot,finishes:o.finishes}));
+  return copy({kind:'room',name,width,depth,cells,walls,openings,objects});
+}
+export function allRooms(lot:Lot){
+  return Array.from({length:lot.levels},(_,i)=>computeRooms(lot,i)).flat().filter(r=>!r.outdoor);
+}
+export function wallPrice(db:ContentDB,w:Line){
+  return structurePrice(w.height)+db.wallDesigns[w.sideA.designId]!.price+db.wallDesigns[w.sideB.designId]!.price;
+}
+export function costs(db:ContentDB,a:Blueprint){
+  const floors=a.cells.reduce((n,t)=>n+(t.finish?db.floorDesigns[t.finish.designId]!.price:0),0);
+  const walls=a.walls.reduce((n,w)=>n+wallPrice(db,w),0);
+  const openings=a.openings.reduce((n,o)=>n+db.openings[o.defId]!.price,0);
+  const furniture=a.objects.reduce((n,o)=>n+db.objects[o.defId]!.price,0);
+  return {floors,walls,openings,furniture,total:floors+walls+openings+furniture};
+}
+export function validFinish(db:ContentDB,a:FinishRef,wall=false){
+  return !!a&&ref(a.designId)&&(wall?db.wallDesigns:db.floorDesigns)[a.designId]?.palettes.some(p=>p.id===a.paletteId)===true;
+}
+export function validBlueprint(db:ContentDB,a:Blueprint):boolean{
+  try {
+    if(!a||a.kind!=='room'||typeof a.name!=='string'||!a.name.trim()||a.name.length>42||
+      !natural(a.width)||!natural(a.depth)||!a.width||!a.depth||a.width>48||a.depth>48)return false;
+    if(![a.cells,a.walls,a.openings,a.objects].every(Array.isArray)||!a.cells.length||a.cells.length>6912||a.walls.length>7200||a.openings.length>800||a.objects.length>600)return false;
+    const inside=(t:TilePos)=>natural(t.x)&&natural(t.z)&&t.x<a.width&&t.z<a.depth&&validLevel(t.level);
+    const tiles=new Set(a.cells.map(key));
+    if(tiles.size!==a.cells.length||!a.cells.every(t=>inside(t)&&(t.finish===undefined||validFinish(db,t.finish))))return false;
+    const lines=new Set(a.walls.map(edge));
+    if(lines.size!==a.walls.length||!a.walls.every(w=>validLevel(w.level)&&natural(w.z)&&natural(w.x)
+      &&(w.dir==='h'?w.x<a.width&&w.z<=a.depth:w.dir==='v'&&w.x<=a.width&&w.z<a.depth)
+      &&Number.isFinite(w.height)&&w.height>=0.3&&w.height<=6&&validFinish(db,w.sideA,true)&&validFinish(db,w.sideB,true)))return false;
+    if(new Set(a.openings.map(edge)).size!==a.openings.length||!a.openings.every(o=>ref(o.defId)&&!!db.openings[o.defId]&&typeof o.flip==='boolean'&&lines.has(edge(o))&&validLevel(o.level)&&natural(o.x)&&natural(o.z)))return false;
+    return a.objects.every(o=>inside(o)&&ref(o.defId)&&!!db.objects[o.defId]&&[0,1,2,3].includes(o.rot)&&!!o.finishes&&typeof o.finishes==='object'&&!Array.isArray(o.finishes)&&resolveFinishes(db.objects[o.defId]!,o.finishes).ok
+      &&objectTiles(o,db.objects[o.defId]).every(t=>tiles.has(tileKey(o.level,t.x,t.z))));
+  }catch{return false;}
+}

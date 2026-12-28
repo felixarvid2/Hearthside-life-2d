@@ -1,3 +1,4 @@
+import { library } from './studio/library';
 import { generations } from './generations';
 import { history } from './history';
 import { heirlooms } from './heirlooms';
@@ -22,7 +23,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history,generations];
+const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history,generations,library];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),
@@ -45,7 +46,7 @@ export function openBook(sh:Shell, initial=pages[0]!.id) {
   const per=h('div',{class:'hb-people'});
   const info=h('p',{class:'hb-info',role:'status',attrs:{translate:'no'}});
   const top=m.el.querySelector('.modal-header')!;
-  const toggle=h('button',{class:'hb-index',type:'button',onClick:()=>m.el.classList.toggle('hb-menu')},icon('list',20),t('Sidor','Pages'));
+  const toggle=h('button',{class:'hb-index',type:'button',onClick:()=>{if(m.el.classList.toggle('hb-menu'))sidebar.scrollTop=0;}},icon('list',20),t('Sidor','Pages'));
   top.prepend(toggle);
   m.body.append(sidebar,body);
   m.body.after(info);
@@ -76,11 +77,34 @@ export function openBook(sh:Shell, initial=pages[0]!.id) {
     };
     m.el.classList.remove('hb-menu');
     const scroll=reset?0:body.scrollTop;
-    sidebar.replaceChildren();
+    const finder=h('input',{class:'text-input',type:'search',placeholder:t('Sök sida','Find a page'),ariaLabel:t('Sök sida','Find a page')});
+    const jumps=h('div',{class:'hb-jumps'});
+    const headings:HTMLElement[]=[];
+    sidebar.replaceChildren(jumps,finder);
+    finder.oninput=()=>{
+      const str=finder.value.trim().toLocaleLowerCase();
+      for(const heading of headings){
+        let any=false;
+        for(let l=heading.nextElementSibling;l&&l.classList.contains('hb-link');l=l.nextElementSibling){
+          const ok=(l.textContent+' '+heading.textContent).toLocaleLowerCase().includes(str);
+          (l as HTMLElement).hidden=!ok;
+          if(ok)any=true;
+        }
+        heading.hidden=!any;
+      }
+    };
     for(const key of Object.keys(groups) as Page['group'][]){
       const ps=pages.filter(x=>x.group===key);
       if(!ps.length)continue;
-      sidebar.append(h('h4',{text:groups[key]()}));
+      const heading=h('h4',{text:groups[key]()});
+      headings.push(heading);
+      sidebar.append(heading);
+      const jump=h('button',{class:'hb-jump',type:'button',attrs:{'aria-pressed':String(page.group===key)},onClick:()=>{
+        finder.value='';finder.dispatchEvent(new Event('input'));
+        sidebar.scrollTop=Math.max(0,heading.offsetTop-sidebar.offsetTop-8);
+        (heading.nextElementSibling as HTMLElement)?.focus({preventScroll:true});
+      }},groups[key]());
+      jumps.append(jump);
       for(const x of ps)sidebar.append(h('button',{type:'button',class:'hb-link',attrs:{'aria-current':String(page.id===x.id)},dataset:{page:x.id},onClick:()=>b.go(x.id)},icon(x.icon,20),x.title()));
     }
     per.replaceChildren(...people.map(x=>h('button',{type:'button',class:'hb-person',attrs:{'aria-pressed':String(x===p)},onClick:()=>b.go(page.id,x.id)},portrait(x),h('span',{text:x.firstName}))));
@@ -88,6 +112,7 @@ export function openBook(sh:Shell, initial=pages[0]!.id) {
     body.dataset.page=page.id;
     body.replaceChildren(header,per,h('h2',{class:'hb-title'},icon(page.icon,24),page.title()),page.draw(b));
     body.scrollTop=scroll;
+    if(sidebar.clientHeight>0)sidebar.querySelector<HTMLElement>('[aria-current=true]')?.scrollIntoView({block:'nearest'});
     message('');
   }
   show();

@@ -112,6 +112,10 @@ export class GameCore {
     this.nav = new LotNav(getState, o.content, this.events);
     this.sim = new Simulation({ getState, content: o.content, nav: this.nav, events: this.events });
     this.events.onAny(event => {
+      if ((event.type==='tick'||event.type==='lot.activated')&&this.currentMode==='live'&&(this.undoStack.canUndo()||this.undoStack.canRedo())) {
+        this.undoStack.clear();
+        this.notify('undo');
+      }
       if (!this.world?.journal || (event.type === 'tick' && !Number.isInteger(event.minutes))) return;
       observe({s:this.world,db:this.content,sim:this.sim,events:this.events},event);
     });
@@ -187,7 +191,7 @@ export class GameCore {
       if (this.selObj !== null) { this.selObj = null; this.notify('selection'); }
     }
     if (prev === 'build') { this.clearPaint(); this.buildTools.clear(); }
-    if (isEditMode(prev) && !isEditMode(m) && (this.undoStack.canUndo() || this.undoStack.canRedo())) {
+    if ((prev==='live'||(isEditMode(prev) && !isEditMode(m))) && (this.undoStack.canUndo() || this.undoStack.canRedo())) {
       this.undoStack.clear();
       this.notify('undo');
     }
@@ -430,7 +434,7 @@ export class GameCore {
 
   manage(action: LifeCommand): Result {
     if (!this.world || this.mode() !== 'live') return fail('Return to Live mode first.');
-    const result = manage({s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
+    const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
       if(action.kind==='moveOut'||action.kind==='bequeath'){
         const ids=this.world.households[this.world.activeHouseholdId]!.memberIds;

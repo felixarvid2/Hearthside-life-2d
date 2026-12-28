@@ -1,3 +1,6 @@
+import { type StudioAction, library } from './studio/library';
+import { type Design, validBlueprint, maxDesigns } from './studio/model';
+import { ref } from './shared';
 import { type LegacyCommand, type FamilyVisit, familyVisit, legacyPrize } from './generations';
 import { type Kin, historyEvent, kinValid, remember } from './history';
 import { type Heirloom, type HeirCommand, validHeirloom, heirCommand } from './heirlooms';
@@ -21,6 +24,8 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  receivedLegacy:boolean;
+  designs:Design[];
   visits:FamilyVisit[];
   kin:Kin[];
   heirlooms:Heirloom[];
@@ -38,7 +43,7 @@ export interface Journal {
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = LegacyCommand | HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = StudioAction | LegacyCommand | HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -47,6 +52,8 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    receivedLegacy:raw.receivedLegacy===true||s.processed['money:legacyPrize']!==undefined,
+    designs:entries(raw.designs,d=>ref(d.id)&&validBlueprint(db,d),maxDesigns),
     visits:entries(raw.visits,x=>typeof x.personId==='string'&&typeof x.lotId==='string'&&Number.isFinite(x.at),100),
     kin:entries(raw.kin,kinValid,1000),
     heirlooms:entries(raw.heirlooms,x=>validHeirloom(x)&&!!db.objects[x.defId]),
@@ -70,6 +77,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'shelve':case 'discardDesign':case 'construct':return library(c,a);
     case 'legacyPrize': return legacyPrize(c,a);
 
     case 'heirloom': case 'bequeath': return heirCommand(c,a);
@@ -90,6 +98,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+
   if(e.type==='travel'&&e.what==='arrived')familyVisit(c,e.personIds,e.lotId);
   historyEvent(c,e);
 
@@ -107,6 +116,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 

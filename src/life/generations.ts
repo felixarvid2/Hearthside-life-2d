@@ -25,7 +25,7 @@ export function familyGoals(s: WorldState, personId: string) {
   };
 }
 export function legacyClaimed(s: WorldState) {
-  return isProcessed(s, 'money:legacyPrize');
+  return s.journal?.receivedLegacy===true || isProcessed(s, 'money:legacyPrize');
 }
 export function legacyPrize(c: LifeContext, a: LegacyCommand) {
   if (
@@ -34,9 +34,11 @@ export function legacyPrize(c: LifeContext, a: LegacyCommand) {
     !Object.values(familyGoals(c.s, a.personId)).every(Boolean)
   )
     return fail('Complete the family goals first.');
-  return transact(c.s, c.events, active(c.s).id, LEGACY_PRIZE, 'reward', '★★★ ' + active(c.s).name, {
+  const result = transact(c.s, c.events, active(c.s).id, LEGACY_PRIZE, 'reward', '★★★ ' + active(c.s).name, {
     occurrence: 'legacyPrize',
   });
+  if(result.ok)c.s.journal!.receivedLegacy=true;
+  return result;
 }
 export interface FamilyVisit {
   personId: string;

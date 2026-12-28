@@ -582,6 +582,7 @@ export interface GameAPI {
   /** Cached data-URL portrait of a person; null until rendered (then onChange('portraits')). */
   portrait(personId: Id): string | null;
   thumbnails: {
+    blueprint?(plan: import('../life/studio/model').Blueprint, level?: number, rotation?: number, roof?: boolean): HTMLCanvasElement;
     furniture(defId: string): string;
     surface(kind: 'wall' | 'floor', designId: string, paletteId: string): string;
     /** Door or window picture; '' until rendered (the game then reports onChange('thumbnails')). */

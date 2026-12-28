@@ -127,3 +127,11 @@ html.high-contrast .hb :is([aria-pressed=true],[aria-current=true]) {background:
 
 .hb .hb-goal { justify-content:flex-start; text-align:left; width:100%; min-height:50px; }
 .hb .hb-goal .icon-wrap { flex:none; }
+
+.hb-jumps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin:0 0 9px; }
+.hb-jump { background:#ffe5af; color:var(--ink); cursor:pointer; padding:5px 2px; min-height:40px;
+  font: bold .83rem/1.1 var(--font); overflow-wrap:anywhere; border: 2px solid #99502f; border-radius:4px; }
+.hb-jump:hover, .hb-jump[aria-pressed=true] { background:#34776b; color:#fff9de; }
+.hb-nav .hb-link[hidden] {display:none;}
+.hb [type=search] { padding:7px; }
+.hb summary { cursor:pointer; padding:5px 0; }

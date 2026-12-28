@@ -1,3 +1,4 @@
+import type { UndoableCommand, CommandResult } from '../core/commands';
 import type { ContentDB } from '../content/types';
 import type { WorldState, Person, ActionInstance } from '../core/types';
 import type { EventBus } from '../core/events';
@@ -7,7 +8,7 @@ import { addFeed } from '../core/state';
 import { dayIndex } from '../core/clock';
 import type { InteractionOption } from '../sim/types';
 
-export interface LifeContext { s: WorldState; db: ContentDB; events: EventBus; sim: Simulation }
+export interface LifeContext { build?:(command:UndoableCommand)=>CommandResult; s: WorldState; db: ContentDB; events: EventBus; sim: Simulation }
 export const ok = {ok:true} as const;
 export const fail = (reason:string) => ({ok:false as const, reason});
 export const active = (s:WorldState) => s.households[s.activeHouseholdId]!;

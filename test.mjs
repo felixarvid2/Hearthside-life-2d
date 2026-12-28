@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -569,4 +569,45 @@ function grownFamily(){
   ok(await game.importWorld(game.exportWorld()));
   assert(c.exports.familyGoals(game.state(),grandma).ancestry);
   console.log('PASS three generations starter has a child, a working parent and an elder');
+}
+
+{
+  const {s,game,lot,hh,move,kid}=grownFamily();
+  const {captureRoom,allRooms,findSite,propose,costs}=c.exports;
+  const plans=allRooms(lot).map((r,i)=>captureRoom(lot,db,r,'Room '+(i+1)));
+  for(const plan of plans)ok(game.manage({kind:'shelve',plan}));
+  const forged=structuredClone(plans[0]);forged.objects[0].defId='missing';
+  assert(!game.manage({kind:'shelve',plan:forged}).ok);
+  ok(game.manage({...move,objects:[]}));
+  ok(game.switchHousehold(s.people[kid].householdId));
+  ok(await game.importWorld(game.exportWorld()));
+  const world=game.state(),newHome=world.households[world.activeHouseholdId],site=world.lots[world.activeLotId];
+  assert.notEqual(newHome.id,hh.id);assert.notEqual(site.id,lot.id);
+  assert.equal(world.journal.designs.length,plans.length);
+  const a=world.journal.designs.find(d=>d.name==='Room 2');
+  const at=findSite(world,db,a);
+  assert(at);
+  const start=structuredClone(site),balance=newHome.funds,seq=world.nextId;
+  const result=propose(world,db,a,at);
+  ok(result);assert.equal(result.cost,costs(db,a).total);
+  const build={kind:'construct',plan:a,at};
+  assert(!game.manage({...build,at:{x:site.width,z:site.depth}}).ok);
+  newHome.funds=result.cost-1;
+  assert(!game.manage(build).ok);
+  assert.equal(world.nextId,seq);
+  assert.deepEqual(site,start);
+  newHome.funds=balance;ok(game.manage(build));
+  assert.equal(newHome.funds,balance-result.cost);
+  assert(!game.manage(build).ok);
+  const count=Object.keys(start.objects).length+a.objects.length;
+  assert.equal(Object.keys(site.objects).length,count);
+  assert.equal(game.undo(),a.name);
+  assert.deepEqual(site,start);
+  assert.equal(newHome.funds,balance);
+  assert.equal(game.redo(),a.name);
+  game.advanceTicks(1);
+  assert.equal(game.undo(),null);
+  ok(await game.importWorld(game.exportWorld()));
+  assert.equal(Object.keys(game.state().lots[site.id].objects).length,count);
+  console.log('PASS entire furnished room is quoted, copied to a different home, undoable and reloadable');
 }

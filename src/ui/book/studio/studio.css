@@ -1,0 +1,16 @@
+.hb-board, .hb-mini canvas {
+  background:#b9da7b; image-rendering:pixelated; display:block; width:100%; min-width:0;
+  box-shadow:0 0 0 2px #864633, 0 3px #be8654; border-radius:4px;
+}
+.hb-board { max-width:440px; margin:4px auto; touch-action:manipulation; }
+.hb-mini { width:100%; position:relative; margin:2px auto; max-width:440px; }
+.hb-mini .hb-row { position:absolute; bottom:4px; left:4px; right:4px; justify-content:space-between; }
+.hb .hb-mini button.btn { background:#fff1c8ec; min-width:38px; min-height:38px; color:#572e23; border: 2px solid #6f4132; border-radius:6px; padding:4px; }
+.hb .hb-mini .btn:hover { background:#ffce85; }
+.hb-cost { background:#f7d598; border:1px solid #a34a24; padding:7px; border-radius:4px; }
+.hb .hb-bad { color:#962e21; }
+.hb .hb-good { color:#146043; }
+.hb .hb-swatches { display:flex; flex-wrap:wrap; gap:4px; }
+.hb .hb-swatches img { width:40px;height:40px;object-fit:contain;image-rendering:pixelated; }
+.hb-page-tabs { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.hb .hb-page-tabs button[aria-pressed=true] { color:#fff9db; background-color:#30715d; }

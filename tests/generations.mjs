@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {familyGoals} from './src/life/generations';export {belongings} from './src/life/moving';",
+      "export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {pruneProcessed} from './src/core/state';export {familyGoals} from './src/life/generations';export {belongings} from './src/life/moving';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -59,6 +59,8 @@ assert.equal(s.households[s.activeHouseholdId].funds, balance + 150000);
 const data = game.exportWorld();
 game = newGame();
 ok(await game.importWorld(data));
+assert(!game.manage(cmd).ok);
+c.exports.pruneProcessed(game.state(),game.state().clock.minutes+15*1440);
 assert(!game.manage(cmd).ok);
 assert.equal(game.state().journal.heirlooms[0].history.length, 3);
 console.log('PASS three generations, six days, two moves of an heirloom, family visit and a one-time prize');

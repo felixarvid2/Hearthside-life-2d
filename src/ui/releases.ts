@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["2.1.0", "Rumsbibliotek", "Room library", "Öppna Byggateljén i familjeboken. Spara hela rum med möbler, material och dörrar. Välj plats på nästa tomt och granska priset innan du bygger.", "Open the Design studio in the household book. Save furnished rooms including finishes and doors. Pick a spot at another home and review the price before building."],
   ["2.0.0", "Generationer", "Generations", "Spela mormor Maj, dottern Alva och barnbarnet Nils i familjen Ek. Följ generationernas mål, flytta isär och fortsätt samma värld på Android via sparfilen.", "Play grandmother Maj, daughter Alva and grandson Nils in the Ek family. Follow generational goals, set up new homes and continue on Android with the same save file."],
   ["1.9.0", "Familjens historia", "Family history", "Följ släktträdet mellan generationer. Se foton, bostäder, minnen och släktklenoder samlade på en tidslinje för familjen eller en person.", "Explore your family tree. See photos, homes, memories and heirlooms on a timeline for one person or the whole family."],
   ["1.8.0", "Släktklenoder", "Family heirlooms", "Ge en möbel ett namn och en historia och lämna den till ett barn eller barnbarn. Följ ägarna genom generationer och hem.", "Give a piece of furniture a name and a story, then pass it to a child or grandchild. Follow its keepers across generations and homes."],

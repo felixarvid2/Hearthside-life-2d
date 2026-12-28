@@ -184,6 +184,43 @@ export class GameView {
     if (!this.thumbs.has(id)) this.thumbs.set(id, this.furniture(id, 0).c.toDataURL());
     return this.thumbs.get(id);
   }
+  // Draw a miniature on its own canvas, sharing only the loaded atlas and sprite cache.
+  // No changes to the camera, picking buffers or people in the live scene.
+  blueprint(a, level = 0, rotation = 0, roof = false) {
+    const c = canvas(540, 330);
+    if (!this.loaded) return c;
+    const lot = {
+      width: a.width, depth: a.depth,
+      floors: {}, walls: {}, objects: {}, openings: {}, roofs: a.roofs, pools: a.pools,
+      fences: a.fences, terrain: a.terrain,
+    };
+    const edge = (w) => [w.level, w.dir, w.x, w.z].join(':');
+    for (const t of a.cells) if (t.finish) lot.floors[[t.level,t.x,t.z].join(':')] = t.finish;
+    for (const w of a.walls) lot.walls[edge(w)] = { ...w, id: edge(w) };
+    for (const [i,o] of a.openings.entries()) lot.openings[i] = { ...o, wallId: edge(o) };
+    for (const [i,o] of a.objects.entries()) {
+      const def = this.content.objects[o.defId];
+      const supported = def?.layer === 'surface' && a.objects.findIndex(p => {
+        const other = this.content.objects[p.defId];
+        if (other?.layer !== 'floor' || o.level !== p.level) return false;
+        const {w,d} = rotatedSize(other.footprint,p.rot);
+        return o.x>=p.x && o.z>=p.z && o.x<p.x+w && o.z<p.z+d;
+      });
+      lot.objects[i] = { ...o, id: String(i), condition: {}, supportId: supported!==false && supported>=0 ? String(supported) : undefined };
+    }
+    const size = lot.width + lot.depth;
+    const scale = Math.min(1.75, c.width/(24*size+28), c.height/(12*size+110));
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled=false;
+    const sample = Object.assign(Object.create(GameView.prototype),{
+      loaded:true, dirty:true, content:this.content, opts:this.opts, atlas:this.atlas, sprites:this.sprites,
+      clock:0, r:rotation, level, walls:roof?'up':'cutaway', roofs:roof, x:lot.width/2, z:lot.depth/2, lot,
+      displayed:{people:{},items:{},clock:{minutes:720}}, visible:new Map(), bubbles:new Map(),
+      scale, g, cx:c.width/2,cy:Math.round(c.height/2+38*scale), resize(){}, menu:true,
+    });
+    sample.render('live',0);
+    return c;
+  }
   setWorld(w, force) {
     this.displayed = w;
     const lot = w?.lots[w.activeLotId];
