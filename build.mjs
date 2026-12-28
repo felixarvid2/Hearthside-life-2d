@@ -48,6 +48,8 @@ let page = read('index.html')
   )
   .replace('</body>', () => '<!-- ' + read('pixel/OFL.txt') + ' -->\n</body>');
 fs.writeFileSync('Hearthside-Life.html', page);
+fs.mkdirSync('docs', { recursive: true });
+fs.writeFileSync('docs/index.html', page);
 console.log(
   'Hearthside-Life.html',
   page.length,
