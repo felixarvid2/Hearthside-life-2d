@@ -15,7 +15,7 @@ export interface Line extends TilePos {dir:EdgeDir;height:number;sideA:FinishRef
 export interface Aperture extends TilePos {dir:EdgeDir;defId:string;flip:boolean}
 export interface Piece extends TilePos {dyes?:Dyes;defId:string;rot:Rot;finishes:Record<string,string>}
 export interface Blueprint {
-  kind:'room';name:string;width:number;depth:number;
+  kind:'room'|'house';name:string;width:number;depth:number;
   cells:Cell[];walls:Line[];openings:Aperture[];objects:Piece[];
 }
 export type Design=Blueprint & {id:string};
@@ -65,7 +65,7 @@ export function validFinish(db:ContentDB,a:FinishRef,wall=false){
 }
 export function validBlueprint(db:ContentDB,a:Blueprint):boolean{
   try {
-    if(!a||a.kind!=='room'||typeof a.name!=='string'||!a.name.trim()||a.name.length>42||
+    if(!a||!['room','house'].includes(a.kind)||typeof a.name!=='string'||!a.name.trim()||a.name.length>42||
       !natural(a.width)||!natural(a.depth)||!a.width||!a.depth||a.width>48||a.depth>48)return false;
     if(![a.cells,a.walls,a.openings,a.objects].every(Array.isArray)||!a.cells.length||a.cells.length>6912||a.walls.length>7200||a.openings.length>800||a.objects.length>600)return false;
     const inside=(t:TilePos)=>natural(t.x)&&natural(t.z)&&t.x<a.width&&t.z<a.depth&&validLevel(t.level);

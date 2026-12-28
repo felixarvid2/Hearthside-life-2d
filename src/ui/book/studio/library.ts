@@ -23,7 +23,7 @@ export function stash(b:Book,a:Blueprint,page='library'){
    b.message(t('Sparat i byggbiblioteket','Saved to your design library'));
  }
 }
-export function place(b:Book,a:Blueprint){
+export function place(b:Book,a:Blueprint,page='library'){
  const {s,api,home}=b,db=api.content,lot=s.lots[s.activeLotId]!;
  if(lot.id!==home.homeLotId)return panel(line(t('Åk hem för att bygga.','Go home before building.')),btn(t('Åk hem','Go home'),()=>{if(b.result(api.goHome!(),undefined,false))b.close()},'home'));
  const limitX=lot.width-a.width,limitZ=lot.depth-a.depth;
@@ -34,7 +34,7 @@ export function place(b:Book,a:Blueprint){
  const warning=h('p',{role:'status'});
  const buy=btn(t('Bygg för ','Build for ')+money(cost),()=>{
     if(b.run({kind:'construct',plan:a,at},undefined,false)){
-      b.go('library');b.message(a.name+t(' är byggt. Du kan ångra tills klockan går igen.',' built. Undo is available until the clock runs again.'));
+      b.go(page);b.message(a.name+t(' är byggt. Du kan ångra tills klockan går igen.',' built. Undo is available until the clock runs again.'));
     }
  },'build',true);
  function update(p:XY){

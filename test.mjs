@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -642,4 +642,35 @@ function grownFamily(){
  assert(r.walls.some(w=>w.sideB.tint===scheme.wall));
  assert.equal(reload.lots[lot.id].objects[items[1].id].dyes.body,scheme.body);
  console.log('PASS custom material palette, partial repaint, exact invoice, undo, room copy and save round trip');
+}
+
+{
+ const {s,hh,game,lot}=fresh();
+ const {drawRoom,emptyPlan,trim,rotatePlan,furnish,findSite,propose,costs,validBlueprint,changeOpening}=c.exports;
+ const draft=emptyPlan('Oak lane');
+ ok(drawRoom(draft,{x:1,z:1},{x:3,z:4},0));
+ ok(drawRoom(draft,{x:4,z:1},{x:7,z:4},0));
+ assert(!drawRoom(draft,{x:2,z:3},{x:4,z:4},0).ok);
+ assert(!furnish(db,draft,{x:0,z:0},0,'bed-single-pine',0).ok);
+ ok(furnish(db,draft,{x:1,z:1},0,'bed-single-pine',0));
+ assert.equal(draft.walls.length,26);
+ const source=trim(draft),price=costs(db,source).total;
+ let p=source;
+ const seq=s.nextId,bal=hh.funds;
+ for(let turn=0;turn<4;turn++){
+   assert(validBlueprint(db,p));assert.equal(costs(db,p).total,price);
+   const spot=findSite(s,db,p);assert(spot);
+   const q=propose(s,db,p,spot);ok(q);assert.equal(q.cost,price);
+   p=rotatePlan(db,p);
+ }
+ assert.equal(s.nextId,seq);assert.equal(hh.funds,bal);
+ assert.deepEqual(p,source);
+ const at=findSite(s,db,p);
+ ok(game.manage({kind:'construct',plan:p,at}));
+ assert.equal(hh.funds,bal-price);
+ assert.equal(game.undo(),p.name);assert.equal(hh.funds,bal);
+ ok(changeOpening(p,{x:1,z:3},0,'s','window-sash'));
+ const closed=game.manage({kind:'construct',plan:p,at});
+ assert(!closed.ok);assert.equal(hh.funds,bal);
+ console.log('PASS drawing two connected rooms, rotated footprints, stable price, blocked entry and undo');
 }

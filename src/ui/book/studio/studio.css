@@ -21,3 +21,8 @@
 .hb-bands {display:flex;gap:2px;border-radius:5px;overflow:hidden}
 .hb-bands i {width:24px;height:24px;display:block;}
 .hb .btn[hidden]{display:none}
+
+.hb-mini-cost {display:none;}
+@media (max-width:680px) {
+  .hb-mini-cost:not([hidden]) {display:block; padding:7px; color:#fff9dc; background:#306b58; border-radius:4px; cursor:pointer;}
+}
