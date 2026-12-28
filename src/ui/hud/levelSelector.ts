@@ -17,7 +17,7 @@ export function createLevelSelector(api: GameAPI, sound: (id: SoundId) => void):
   const label = h('span', { class: 'level-label', text: 'Floor 1', attrs: { 'aria-live': 'polite' } });
   const upBtn = h('button', { type: 'button', class: ['tool-btn', 'hud-tool', 'level-btn', 'level-up'], ariaLabel: 'Floor up', title: 'Floor up' }, icon('up', 20));
   const downBtn = h('button', { type: 'button', class: ['tool-btn', 'hud-tool', 'level-btn', 'level-down'], ariaLabel: 'Floor down', title: 'Floor down' }, icon('down', 20));
-  const el = h('div', { class: 'level-select', role: 'group', ariaLabel: 'Floor' }, downBtn, label, upBtn);
+  const el = h('div', { class: 'level-select', role: 'group', ariaLabel: 'Floor selector' }, downBtn, label, upBtn);
   el.hidden = true;
 
   /** Highest floor that can be chosen: the top floor in use, or the next empty one while building. */

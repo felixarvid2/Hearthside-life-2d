@@ -175,11 +175,17 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
     docStyle.setProperty('--side-cover', `${Math.max(0, Math.round(side))}px`);
     toggleClass(document.body, 'shell-side-open', side > 0);
     toggleClass(document.body, 'shell-sheet-open', sheet > 0);
-    // portrait camera cluster: hide when it would not fit above an open sheet
+    // Keep the camera trigger reachable when the drawer opens above a half-height sheet.
     const cluster = hud.el.querySelector<HTMLElement>('.camera-cluster');
-    if (cluster && route === 'game') {
+    if (cluster && !cluster.hidden && route === 'game') {
       const room = rootRect.height - shellBottom - sheet - shellTop;
-      toggleClass(cluster, 'is-squeezed', room < cluster.offsetHeight + 24);
+      // The drawer is 100px tall. Beside a short sheet the trigger and tools share a row.
+      const inline = sheet > 0 && room < 180;
+      toggleClass(cluster, 'is-inline', inline);
+      toggleClass(cluster, 'is-squeezed', sheet > 0 && room < 110);
+      const floating = !cluster.classList.contains('is-squeezed') && cluster.offsetWidth > 130;
+      docStyle.setProperty('--camera-space', floating ? `${cluster.offsetHeight + 8}px` : '0px');
+      toggleClass(cluster, 'covers-guide', floating && room < cluster.offsetHeight + 85);
       // While something is being placed, the cluster counts as covered area: it floats over the canvas, and after a turn of
       // the device to portrait it used to land on the tile being placed. The camera now keeps the preview beside it
       // (GameView.setInsets -> keepInView), and what can be tapped does not change while the ghost moves.

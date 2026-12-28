@@ -1,3 +1,5 @@
+import { fenceVariant, type FenceDef, type PoolStyleDef, type RoofPalette, type TerrainPaintDef } from '../../content/exterior';
+
 function tile(top:string,side:string,kind='tile'){
  const c=document.createElement('canvas');c.width=64;c.height=48;
  const g=c.getContext('2d')!;
@@ -11,8 +13,11 @@ function tile(top:string,side:string,kind='tile'){
  }
  return c.toDataURL()
 }
-export const roofThumb=(_id,p)=>tile(...p.colors,'roof');
-export const finishThumb=(_id,p)=>tile(...p.colors);
-export const fenceThumb=(d,i=0)=>tile(d.variants?.[i]?.colors?.[0]||'#efa96a','#984a39','fence');
-export const paintThumb=d=>tile(d.color,d.color2);
-export const poolThumb=d=>tile(d.water||'#4fcfdb','#f9e3be');
+export const roofThumb = (palette: RoofPalette) => tile(...palette.colors, 'roof');
+export const finishThumb = (palette: RoofPalette) => tile(...palette.colors);
+export function fenceThumb(def: FenceDef, index = 0) {
+  const { main, accent } = fenceVariant(def, index);
+  return tile(main, accent, 'fence');
+}
+export const paintThumb = (paint: TerrainPaintDef) => tile(paint.color, paint.color2);
+export const poolThumb = (style: PoolStyleDef) => tile(style.water, style.coping);

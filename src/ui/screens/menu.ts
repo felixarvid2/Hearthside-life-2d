@@ -32,20 +32,21 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   const status = h('div', { class: 'menu-status', role: 'alert' });
   status.hidden = true;
   const changes = button({label: 'What’s new', icon:'info', small:true, variant:'ghost', onClick:()=>{
-    const m=modal({title:'Pixel Edition · 0.2.0'});
+    const m=modal({title:'Pixel Edition · 0.2.1'});
     const notes = [
+      ['Mobile camera', 'In portrait mode, tap the camera at the bottom right for all seven controls. Tap outside to close them.'],
+      ['Pin needs', 'Tap the heart to keep the selected person’s needs in view. Tap the bars for details or the activity for the queue. Your browser remembers the setting.'],
       ['Language', 'Switch between English and Swedish without closing your game.'],
       ['Create a Household', 'Choose gender, pronouns and romantic interest separately. Every hairstyle and outfit is available.'],
       ['The Berg family', 'Move in with Lo and his daughter Liv. Balance school, work and building a home on a budget.'],
       ['Room styles', 'Save the door, window, height and finishes. Draw the size yourself.'],
-      ['Live', 'Pin your needs and actions with the heart button. Select an action to manage the queue.'],
       ['Saved games', 'New saves show the names of household members. Your earlier saves still work.']
     ];
     for(const [text,body] of notes) m.body.append(h('h3',{text}),h('p',{text:body}));
     m.footer.append(button({label:'Close',variant:'primary',onClick:()=>m.close()}));
   }});
   const card = h('div', { class: 'menu-card hud-box' },
-    h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: 'Pixel Edition · 0.2.0' }))),
+    h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: 'Pixel Edition · 0.2.1' }))),
     status, view, h('div',{class:'edition-options'},languagePicker(),changes));
   const el = h('div', { class: 'menu-screen' }, card);
   card.addEventListener('pointerdown', (e) => e.stopPropagation());

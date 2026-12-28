@@ -6,6 +6,16 @@ En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/He
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
+## Nytt i 0.2.1
+
+I stående läge finns två knappar nere till höger. När båda är stängda är rutan 100 × 56 pixlar vid normal textstorlek.
+
+- **Hjärtat** fäster den valda personens sex behov i hörnet. Tryck igen för att lossa dem. Webbläsaren minns ditt val. Ett utropstecken varnar om något behov är akut även när mätarna är dolda.
+- **Mätarna** öppnar personens behov i detalj. Tryck på **namnet eller aktiviteten** under mätarna för att se kön. Väljer du ett annat porträtt följer mätarna med.
+- **Kameran** visar knappar för att vrida, zooma, ändra väggar och tak eller centrera på personen. Tryck utanför för att stänga kameran. Behoven kan vara kvar. I liggande läge sitter kameraknapparna i nederkanten.
+
+[Liten ruta](screenshots/mobile.png) · [Fästa behov vid poolen](screenshots/mobile-needs.png) · [Kamera och behov tillsammans](screenshots/mobile-camera.png)
+
 ## Nytt i 0.2.0
 
 - Välj **SV** eller **EN** i huvudmenyn eller inställningarna. Språkvalet sparas på enheten. Svenskan är preliminär. Delar av katalogen och spelets meddelanden är maskinöversatta med Argos Translate och vissa texter är fortfarande på engelska. Språkbytet fungerar offline.
@@ -49,6 +59,10 @@ npm run build
 ```
 
 Bygget skapar Hearthside-Life.html och en identisk kopia i docs/index.html. GitHub Pages publicerar rotmappen på grenen `gh-pages`. När spelet uppdateras behöver innehållet i docs, inklusive .nojekyll, läggas i roten på den grenen. För att köra via en lokal webbserver kan du använda `python -m http.server 8000 --bind 127.0.0.1` och öppna http://127.0.0.1:8000/Hearthside-Life.html. Testerna täcker köp av badkar, ångra och gör om, bad, dusch, simning, avbrott, återställning av kläder samt export och import. För varje jobb kontrolleras även anställning, ett arbetspass på första nivån, hemkomst, lön och uppsägning.
+
+### Testa mobilvyn
+
+Med Python och Playwright kan du köra `python tests/mobile_hud.py` efter bygget. Installera vid behov med `python -m pip install playwright` och `python -m playwright install chromium`. Testet öppnar en egen webbläsarprofil och kontrollerar bland annat personbyte, alla sju kameraknappar, skärmrotation, byggläge och att hjärtats inställning finns kvar efter omladdning.
 
 ## Grafik och kod
 

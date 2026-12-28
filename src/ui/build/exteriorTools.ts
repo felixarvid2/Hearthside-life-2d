@@ -161,7 +161,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
             type: 'button', class: ['card', 'bb-card', on && 'is-selected'], dataset: { styleId: s.id }, attrs: { 'aria-pressed': on },
             ariaLabel: `${s.name} roof, ${formatMoney(s.pricePerM2)} per square metre`,
             onClick: () => { st.style = s.id; st.pitch = undefined; api.sound('tap'); choose(); },
-          }, thumbImg(() => roofThumb(s.id, p, 120, s.pitch)), h('span', { class: 'card-name', text: s.name }), h('span', { class: 'card-meta bb-card-price', text: `${formatMoney(s.pricePerM2)} / m2` }));
+          }, thumbImg(() => roofThumb(p)), h('span', { class: 'card-name', text: s.name }), h('span', { class: 'card-meta bb-card-price', text: `${formatMoney(s.pricePerM2)} / m2` }));
         },
       });
       setChildren(styleHost, styleGrid.el);
@@ -188,7 +188,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
             type: 'button', class: ['card', 'bb-card', on && 'is-selected'], dataset: { finishId: f.id }, attrs: { 'aria-pressed': on },
             ariaLabel: `${f.name}, ${formatMoney(f.pricePerM2)} per square metre`,
             onClick: () => { st.finish = f.id; api.sound('tap'); choose(); },
-          }, thumbImg(() => finishThumb(f, p)), h('span', { class: 'card-name', text: f.name }), h('span', { class: 'card-meta bb-card-price', text: `+${formatMoney(f.pricePerM2)} / m2` }));
+          }, thumbImg(() => finishThumb(p)), h('span', { class: 'card-name', text: f.name }), h('span', { class: 'card-meta bb-card-price', text: `+${formatMoney(f.pricePerM2)} / m2` }));
         },
       });
       setChildren(finishHost, finishGrid.el);
@@ -252,7 +252,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
             type: 'button', class: ['card', 'bb-card', on && 'is-selected'], dataset: { defId: d.id }, attrs: { 'aria-pressed': on },
             ariaLabel: `${d.name}, ${formatMoney(d.price)}${kind === 'gate' ? '' : ' per metre'}`,
             onClick: () => { if (kind === 'gate') st.gate = d.id; else st.fence = d.id; api.sound('tap'); choose(); },
-          }, thumbImg(() => fenceThumb(d, v, 120)), h('span', { class: 'card-name', text: d.name }),
+          }, thumbImg(() => fenceThumb(d, v)), h('span', { class: 'card-name', text: d.name }),
           h('span', { class: 'card-meta bb-card-price', text: kind === 'gate' ? formatMoney(d.price) : `${formatMoney(d.price)} / m` }));
         },
       });
@@ -352,7 +352,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
               type: 'button', class: ['card', 'bb-card', on && 'is-selected'], dataset: { styleId: s.id }, attrs: { 'aria-pressed': on },
               ariaLabel: `${s.name}, ${formatMoney(s.pricePerTile)} per square metre of water`,
               onClick: () => { st.poolStyle = s.id; api.sound('tap'); choose(); },
-            }, thumbImg(() => poolThumb(s, 120)), h('span', { class: 'card-name', text: s.name }), h('span', { class: 'card-meta bb-card-price', text: `${formatMoney(s.pricePerTile)} / m2` }));
+            }, thumbImg(() => poolThumb(s)), h('span', { class: 'card-name', text: s.name }), h('span', { class: 'card-meta bb-card-price', text: `${formatMoney(s.pricePerTile)} / m2` }));
           },
         });
         setChildren(poolHost, poolGrid.el);

@@ -28,7 +28,7 @@ export const HINTS: readonly HintDef[] = [
   },
   {
     id: 'needs', title: 'Needs and mood',
-    text: 'Six needs keep a person well. Each bar shows a number and a word when it runs low. Tap the selected portrait again to see them all.',
+    text: 'Tap the heart to pin all six needs for the selected person. Tap the bars for details. Tap the heart again to unpin them.',
     steps: ['Open the person panel by tapping the selected portrait again.', 'The Needs tab lists hunger, energy, hygiene, bladder, fun and social.', 'A low need shows "Low" or "Critical" as well as a coloured bar.', 'Tap the fridge, a bed or a shower to look after a need.'],
   },
   {

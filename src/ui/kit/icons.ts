@@ -27,6 +27,8 @@ const P: Record<string, string> = {
   terrain: '<path d="M3 17c3-3 5-3 9 0s6 3 9 0"/><path d="M3 12c3-3 5-3 9 0s6 3 9 0"/><path d="M3 7c3-3 5-3 9 0s6 3 9 0"/>',
   stairs: '<path d="M3 20h5v-4h5v-4h5V8h3"/><path d="M3 20h18"/>',
   center: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  camera: '<path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/><path d="M18 10h1"/>',
+  pulse: '<path d="M12 21 3.8 13C-1 7 6.7.5 12 6.2 17.3.5 25 7 20.2 13Z"/><path d="M5 12h4l2-3 2 6 2-3h4"/>',
   live: '<circle cx="12" cy="7" r="3"/><path d="M6 20c0-4 3-6 6-6s6 2 6 6"/>',
   buy: '<path d="M4 9h16l-1.5 10h-13z"/><path d="M8 9V7a4 4 0 018 0v2"/>',
   build: '<path d="M3 21h18"/><path d="M6 21V10l6-5 6 5v11"/><path d="M10 21v-6h4v6"/>',

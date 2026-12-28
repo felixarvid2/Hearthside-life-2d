@@ -1,6 +1,7 @@
 import { NEED_IDS } from '../../core/types';
 import { h, setText } from '../kit/dom';
 import { icon } from '../kit/icons';
+import { layout } from '../kit/layout';
 import { NEED_LABELS, interactionName, interactionIcon, actionProgress } from './format';
 import type { Shell } from './shell';
 
@@ -22,28 +23,31 @@ export function createVitals(sh: Shell) {
     }
   }
   const name = h('span', { attrs: { translate: 'no' } });
+  const compactName = h('span', { class: 'vitals-name', attrs: { translate: 'no' } });
   const toggle = h(
     'button',
     {
       type: 'button',
       class: 'vitals-toggle',
-      ariaLabel: 'Needs and actions',
-      title: 'Needs and actions',
+      attrs: { 'aria-controls': 'pinned-needs pinned-queue' },
       onClick: () => {
         preferred = toggle.getAttribute('aria-expanded') !== 'true';
         try {
           localStorage.setItem(key, String(preferred));
         } catch {}
         refresh();
+        sh.sound('toggle');
+        sh.requestLayout();
       },
     },
-    icon('heart', 22),
+    icon('pulse', 24),
     name,
   );
   const needs = h('button', {
     type: 'button',
     class: 'vitals-bars',
-    ariaLabel: 'Needs',
+    attrs: { id: 'pinned-needs' },
+    title: 'Needs',
     onClick: () => show('needs'),
   });
   const bars = NEED_IDS.map((id) => {
@@ -52,7 +56,7 @@ export function createVitals(sh: Shell) {
     needs.append(
       h(
         'span',
-        { class: 'vital' },
+        { class: 'vital', dataset: { need: id } },
         h('span', { text: NEED_LABELS[id] }),
         h('span', { class: 'vital-track' }, bar),
         value,
@@ -60,12 +64,13 @@ export function createVitals(sh: Shell) {
     );
     return { id, bar, value };
   });
-  const label = h('span');
+  const label = h('span', { class: 'vitals-current' });
   const rest = h('span', { class: 'vitals-next' });
   const progress = h('i');
   const actions = h(
     'button',
-    { type: 'button', class: 'vitals-actions', title: 'Queue', onClick: () => show('queue') },
+    { type: 'button', class: 'vitals-actions', attrs: { id: 'pinned-queue' }, title: 'Queue', onClick: () => show('queue') },
+    compactName,
     label,
     rest,
     progress,
@@ -73,14 +78,19 @@ export function createVitals(sh: Shell) {
   const el = h('div', { class: 'vitals hud-box' }, toggle, needs, actions);
   let last = '';
   function refresh() {
-    const expanded = preferred ?? (window.innerWidth >= 1100 && window.innerHeight >= 650);
+    const { width, height, portrait } = layout();
+    const expanded = preferred ?? (!portrait && width >= 1100 && height >= 650);
     const id = api.selected();
     const p = id && api.state()?.people[id];
-    el.hidden = !p;
+    if (el.hidden !== !p) el.hidden = !p;
     if (!p) return;
     if (toggle.getAttribute('aria-expanded') !== String(expanded)) {
       toggle.setAttribute('aria-expanded', String(expanded));
+      const hint = expanded ? 'Unpin needs' : 'Pin needs';
+      toggle.title = hint;
+      toggle.setAttribute('aria-label', hint);
       el.classList.toggle('folded', !expanded);
+      needs.hidden = actions.hidden = !expanded;
     }
     toggle.classList.toggle(
       'urgent',
@@ -88,18 +98,19 @@ export function createVitals(sh: Shell) {
     );
     if (!expanded) return;
     setText(name, p.firstName);
+    setText(compactName, p.firstName);
     for (const { id, bar, value } of bars) {
-      const n = Math.round(p.needs[id]);
+      const n = Math.max(0, Math.min(100, Math.round(p.needs[id])));
       if (value.textContent === String(n)) continue;
       setText(value, String(n));
       bar.style.width = n + '%';
-      bar.style.backgroundColor = n < 20 ? '#cb4644' : n < 45 ? '#e79b1f' : '#419663';
+      bar.dataset.tone = n < 20 ? 'critical' : n < 45 ? 'low' : 'good';
     }
     const [current, ...upcoming] = p.queue;
     const sig = p.queue.map((a) => a.interactionId).join('|') + '/' + p.queue.length;
     if (sig !== last) {
       last = sig;
-      setText(label, current ? interactionName(api.content, current.interactionId) : 'No actions');
+      setText(label, current ? interactionName(api.content, current.interactionId) : 'Idle');
       rest.replaceChildren();
       for (const a of upcoming.slice(0, 2)) {
         rest.append(

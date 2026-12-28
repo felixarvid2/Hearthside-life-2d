@@ -168,36 +168,68 @@ export function createHud(sh: Shell): Hud {
     roofBtn,
     centreBtn,
   ];
-  const camGroup = h('div', { class: 'camera-bar', role: 'group', ariaLabel: 'Camera' }, ...camBtns);
+  const camGroup = h('div', { class: 'camera-bar', role: 'group', ariaLabel: 'Camera', attrs: { id: 'camera-tools' } }, ...camBtns);
 
   // ---- containers ----
   const topBar = h('header', { class: 'hud-top hud-box' });
   const row2 = h('div', { class: 'hud-row2' });
   const bottomBar = h('nav', { class: 'hud-bottom hud-box', ariaLabel: 'Modes and camera' });
-  const cluster = h('div', { class: 'camera-cluster hud-box' });
+  const cluster = h('div', { class: 'camera-cluster' });
   const vitals = createVitals(sh);
   const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
+  // The heart stays pinned independently of the temporary camera controls.
+  const cameraToggle = h('button', {
+    class: 'camera-toggle', type: 'button', attrs: { 'aria-controls': 'camera-tools' },
+    onClick: () => { setCameraOpen(camGroup.hidden); sh.sound('toggle'); }
+  }, icon('camera', 24));
+  const dock = h('div', { class: 'camera-dock hud-box' });
+  const dockRow = h('div', { class: 'camera-dock-row' });
+  function setCameraOpen(open: boolean) {
+    camGroup.hidden = !!portraitLayout && !open;
+    cameraToggle.setAttribute('aria-expanded', String(open));
+    const hint = open ? 'Hide camera controls' : 'Show camera controls';
+    cameraToggle.setAttribute('aria-label', hint);
+    cameraToggle.title = hint;
+    sh.requestLayout();
+  }
+  const closeOutside = (event: PointerEvent) => {
+    if (portraitLayout && !camGroup.hidden && !cluster.contains(event.target as Node)) setCameraOpen(false);
+  };
+  document.addEventListener('pointerdown', closeOutside, true);
+  cluster.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || camGroup.hidden) return;
+    event.stopPropagation();
+    event.preventDefault();
+    setCameraOpen(false);
+    cameraToggle.focus({ preventScroll: true });
+  });
   const arrange = () => {
     const portrait = layout().portrait;
-    if (portrait === portraitLayout) return;
+    if (portrait === portraitLayout) { vitals.refresh(); return; }
     portraitLayout = portrait;
+    setCameraOpen(false);
+    camGroup.classList.toggle('hud-box', portrait);
+    levelSel.el.classList.toggle('hud-box', portrait);
+    vitals.el.classList.toggle('hud-box', !portrait);
     const spacer = () => h('div', { class: 'hud-spacer' });
     if (portrait) {
-      // the floor selector is the last of the camera cluster: it stays on screen above an open sheet when the rest does not fit (hud.css)
-      camGroup.append(levelSel.el);
+      // Reuse the same buttons and meters across rotations. Keep the floor picker independent of the drawer.
+      dock.replaceChildren(vitals.el, cameraToggle);
       topBar.replaceChildren(menuBtn, clock, spacer(), speedGroup, pausedNote);
       row2.replaceChildren(strip.el, spacer(), fundsBtn);
       bottomBar.replaceChildren(modeBar, spacer(), clothes, mapBtn, feedBtn);
-      cluster.replaceChildren(camGroup);
+      dockRow.replaceChildren(dock, levelSel.el);
+      cluster.replaceChildren(dockRow, camGroup);
       row2.hidden = false;
       cluster.hidden = false;
     } else {
       // landscape: the floor selector sits in the top bar (the bottom bar is full with the member strip, modes and camera)
       topBar.replaceChildren(menuBtn, clock, speedGroup, pausedNote, levelSel.el, spacer(), clothes, mapBtn, feedBtn, fundsBtn);
       bottomBar.replaceChildren(strip.el, modeBar, camGroup);
+      el.appendChild(vitals.el);
       row2.replaceChildren();
       row2.hidden = true;
       cluster.replaceChildren();
@@ -324,6 +356,7 @@ export function createHud(sh: Shell): Hud {
   };
 
   const setMode = (m: GameMode) => {
+    if (m !== mode && portraitLayout) setCameraOpen(false);
     mode = m;
     el.dataset.mode = m;
     for (const b of modeBtns) {
@@ -357,11 +390,17 @@ export function createHud(sh: Shell): Hud {
     onPortraits: () => strip.refreshPortraits(),
     markFeedSeen: () => { feedSeen = api.state()?.feed.at(-1)?.id ?? ''; refresh(); },
     setOpenPanel: (kind) => {
+      if (kind && portraitLayout && !camGroup.hidden) setCameraOpen(false);
       feedBtn.setAttribute('aria-expanded', String(kind === 'feed'));
       fundsBtn.setAttribute('aria-expanded', String(kind === 'ledger' || kind === 'bills'));
     },
     onTrip: () => { updateTrip(); },
     resetFeed: () => { feedSeen = null; lastTrip = ''; },
-    destroy: () => { unsubLayout(); el.remove(); },
+    destroy: () => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      levelSel.destroy();
+      unsubLayout();
+      el.remove();
+    },
   };
 }

@@ -1,6 +1,8 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **0.2.0**. Versionsmålen nedan är en arbetsplan som kan ändras efter speltester. Varje rad beskriver vad spelaren ska kunna prova. En del bygger vidare på funktioner som redan finns i originalspelets simulering.
+Den spelbara utgåvan är **0.2.1**. I den här mindre uppdateringen har kameran fått en egen knapp på mobilen och du kan fästa behoven nere till höger.
+
+Versionsmålen nedan är en arbetsplan som kan ändras efter speltester. Varje rad beskriver vad spelaren ska kunna prova. En del bygger vidare på funktioner som redan finns i originalspelets simulering.
 
 ## Från inflyttning till vardagsliv
 

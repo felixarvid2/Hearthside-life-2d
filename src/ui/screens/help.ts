@@ -12,6 +12,8 @@ export const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [
   ['Drag one finger', 'Look around the lot (move the camera)'],
   ['Pinch', 'Zoom in and out'],
   ['Twist two fingers', 'Turn the camera'],
+  ['Heart button', 'Pin or unpin needs. Tap the bars for details or the activity for the queue.'],
+  ['Camera in portrait mode', 'Tap the camera at the bottom right to show the controls. Tap outside to hide them.'],
   ['Camera buttons', 'Turn left or right, zoom, centre on the selected person'],
   ['Drag a sheet handle', 'Make a bottom panel taller or shorter'],
   ['Tap and hold, then drag', 'Place or move an object, draw walls and rooms in Build mode'],
