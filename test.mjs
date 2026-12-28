@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -673,4 +673,42 @@ function grownFamily(){
  const closed=game.manage({kind:'construct',plan:p,at});
  assert(!closed.ok);assert.equal(hh.funds,bal);
  console.log('PASS drawing two connected rooms, rotated footprints, stable price, blocked entry and undo');
+}
+
+{
+ const {game,lot,s,hh,dad,p}=fresh();
+ const {drawRoom,emptyPlan,trim,rotatePlan,findSite,propose,costs,validBlueprint,staircase,townhouse,walkPreview,cover}=c.exports;
+ let a=trim(townhouse(db,'Chalet',emptyPlan('House')));
+ const budget=costs(db,a);
+ assert(budget.fences>0&&budget.roofs>0);
+ assert.equal(budget.floors,(a.cells.length-3)*db.floorDesigns['oak-planks'].price);
+ for(let i=0;i<4;i++){
+   const walk=walkPreview(s,db,a);
+   ok(walk);
+   assert(walk.route.some(n=>n.level===1)&&walk.goal.balcony);
+   a=rotatePlan(db,a);
+ }
+ const at=findSite(s,db,a),before=structuredClone(lot),balance=hh.funds;
+ assert(at);ok(game.manage({kind:'construct',plan:a,at}));
+ assert.equal(hh.funds,balance-budget.total);
+ assert.equal(lot.levels,2);assert(Object.keys(lot.roofs).length);
+ assert.equal(game.undo(),a.name);
+ assert.deepEqual(lot,before);
+ assert.equal(game.redo(),a.name);
+ const end=a.cells.find(x=>x.balcony);
+ ok(game.goTo(dad,{x:at.x+end.x,z:at.z+end.z,level:1}));
+ game.advanceTicks(4*45);
+ assert.equal(p.location.level,1);
+ assert.equal(Math.floor(p.location.z),at.z+end.z);
+ ok(await game.importWorld(game.exportWorld()));
+ assert.equal(game.state().people[dad].location.level,1);
+ const big=emptyPlan('Three floors');
+ for(let i=0;i<3;i++)ok(drawRoom(big,{x:1,z:1},{x:7,z:6},i));
+ assert(!walkPreview(s,db,big).ok);
+ for(let i=0;i<2;i++)ok(staircase(db,big,{x:2+3*i,z:2},i,0,'stair-oak-open'));
+ ok(cover(db,big,{x:1,z:1},{x:7,z:6},2,'hip','cedar-shake'));
+ const up=walkPreview(s,db,big);
+ ok(up);assert.equal(up.route.at(-1).level,2);
+ assert(validBlueprint(db,big));
+ console.log('PASS three-storey navigation, roof rotation, charged railings, actual stair walk and saving on a balcony');
 }

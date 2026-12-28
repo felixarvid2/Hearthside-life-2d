@@ -1,3 +1,4 @@
+import { routes } from './routes';
 import { allRooms,captureRoom,costs,type Blueprint,type Design,type XY } from '../../../life/studio/model';
 import { propose,findSite } from '../../../life/studio/build';
 import { confirmDialog } from '../../kit/components';
@@ -14,7 +15,7 @@ export function estimate(b:Book,a:Blueprint){
  const details=h('details',{},h('summary',{text:a.objects.length+t(' möbler och föremål',' furnishings')+' · '+a.openings.length+t(' dörrar och fönster',' doors and windows')}),
   muted(t('Väggar ','Walls ')+money(price.walls)+' · '+t('Golv ','Floor ')+money(price.floors)),
   muted(t('Dörrar och fönster ','Doors and windows ')+money(price.openings)+' · '+t('Inredning ','Furnishings ')+money(price.furniture)),
-  list);
+  (price.roofs+price.fences>0)&&muted(t('Tak ','Roof ')+money(price.roofs)+' · '+t('Räcken ','Railings ')+money(price.fences)),list);
  return box(row(tag(a.width+' × '+a.depth),tag(a.cells.length+t(' rutor',' tiles')),strong(money(price.total))),details);
 }
 export function stash(b:Book,a:Blueprint,page='library'){
@@ -31,6 +32,7 @@ export function place(b:Book,a:Blueprint,page='library'){
  let at=findSite(s,db,a)??{x:0,z:0};
  const x=numberInput(at.x+1,1,Math.max(1,limitX+1)),z=numberInput(at.z+1,1,Math.max(1,limitZ+1));
  const map=board(lot.width,lot.depth,p=>update({x:p.x-Math.floor(a.width/2),z:p.z-Math.floor(a.depth/2)}));
+ const walk=box();
  const warning=h('p',{role:'status'});
  const buy=btn(t('Bygg för ','Build for ')+money(cost),()=>{
     if(b.run({kind:'construct',plan:a,at},undefined,false)){
@@ -41,6 +43,7 @@ export function place(b:Book,a:Blueprint,page='library'){
    at={x:Math.max(0,Math.min(limitX,p.x)),z:Math.max(0,Math.min(limitZ,p.z))};
    x.value=String(at.x+1);z.value=String(at.z+1);
    const preview=propose(s,db,a,at);
+   walk.replaceChildren(...(preview.ok?[routes(b,a,{lot:preview.lot,at})]:[]));
    const rich=cost<=home.funds||!cost;
    const good=preview.ok&&rich;
    map.clear();map.picture(db,lot);map.lines();
@@ -56,7 +59,7 @@ export function place(b:Book,a:Blueprint,page='library'){
    if(at)update(at);else b.message(t('Ingen ledig plats hittades. Prova en annan tomt.','No clear spot found. Try another lot.'),true);
  },'move');
  return panel(heading(lot.name,'home'),muted(t('Tryck på kartan för att placera. Den gula pilen är tomtens ingång.','Tap the map to position your design. The yellow arrow marks the lot entrance.')),
- map.el,row(field(t('Kolumn','Column'),x),field(t('Rad','Row'),z)),row(site,tag(money(home.funds))),warning,buy);
+ map.el,row(field(t('Kolumn','Column'),x),field(t('Rad','Row'),z)),row(site,tag(money(home.funds))),warning,walk,buy);
 }
 export function removeDesign(b:Book,a:Design,page='library'){
  return btn(t('Ta bort','Remove'),async()=>{

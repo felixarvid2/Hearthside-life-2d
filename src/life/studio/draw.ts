@@ -14,7 +14,9 @@ export function emptyPlan(name:string,side=16):Blueprint{
   return {kind:'house',name,width:side,depth:side,cells:[],walls:[],openings:[],objects:[]};
 }
 export function translate(a:Blueprint,d:XY,width:number,depth:number):Blueprint{
-  return {...a,width,depth,cells:a.cells.map(v=>moved(v,d)),walls:a.walls.map(v=>moved(v,d)),
+  return {...a,width,depth,...(a.fences?{fences:a.fences.map(f=>moved(f,d))}:{}),
+    ...(a.roofs?{roofs:a.roofs.map(r=>({...r,x0:r.x0+d.x,z0:r.z0+d.z,x1:r.x1+d.x,z1:r.z1+d.z}))}:{}),
+    cells:a.cells.map(v=>moved(v,d)),walls:a.walls.map(v=>moved(v,d)),
     openings:a.openings.map(v=>moved(v,d)),objects:a.objects.map(v=>moved(v,d))};
 }
 export function trim(a:Blueprint):Blueprint{
@@ -27,6 +29,8 @@ export function rotatePlan(db:ContentDB,a:Blueprint):Blueprint{
   const cw=<T extends XY>(v:T,d=1)=>({...v,x:a.depth-v.z-d,z:v.x});
   const turn=<T extends {dir:EdgeDir}&XY>(w:T,len=1)=>({...cw(w,w.dir==='h'?0:len),dir:(w.dir==='h'?'v':'h') as EdgeDir});
   return {...a,width:a.depth,depth:a.width,cells:a.cells.map(t=>cw(t)),
+    ...(a.fences?{fences:a.fences.map(f=>turn(f))}:{}),
+    ...(a.roofs?{roofs:a.roofs.map(r=>({...r,x0:a.depth-r.z1,x1:a.depth-r.z0,z0:r.x0,z1:r.x1,ridge:(r.ridge==='v'?'h':'v') as EdgeDir}))}:{}),
     walls:a.walls.map(w=>({...turn(w),sideA:w.dir==='h'?w.sideB:w.sideA,sideB:w.dir==='h'?w.sideA:w.sideB})),
     openings:a.openings.map(o=>({...turn(o,db.openings[o.defId]!.width),flip:o.dir==='h'?!o.flip:o.flip})),
     objects:a.objects.map(o=>({...cw(o,rotatedSize(db.objects[o.defId]!.footprint,o.rot).d),rot:((o.rot+3)%4) as Rot}))};

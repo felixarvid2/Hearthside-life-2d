@@ -224,14 +224,16 @@ export class GameView {
       lot.objects[i] = { ...o, id: String(i), condition: {}, supportId: supported!==false && supported>=0 ? String(supported) : undefined };
     }
     const size = lot.width + lot.depth;
-    const scale = Math.min(1.75, c.width/(24*size+28), c.height/(12*size+110));
+    const peak = roof ? Math.max(0,...(a.roofs||[]).filter(r=>r.level===level).map(r=>Math.min(r.x1-r.x0,r.z1-r.z0)*15*Math.tan(r.pitch*Math.PI/180))) : 0;
+    const stack = level * 62;
+    const scale = Math.min(1.75, c.width/(24*size+28), c.height/(12*size+110+peak+stack));
     const g = c.getContext('2d');
     g.imageSmoothingEnabled=false;
     const sample = Object.assign(Object.create(GameView.prototype),{
       loaded:true, dirty:true, content:this.content, opts:this.opts, atlas:this.atlas, sprites:this.sprites,
       clock:0, r:rotation, level, walls:roof?'up':'cutaway', roofs:roof, x:lot.width/2, z:lot.depth/2, lot,
       displayed:{people:{},items:{},clock:{minutes:720}}, visible:new Map(), bubbles:new Map(),
-      scale, g, cx:c.width/2,cy:Math.round(c.height/2+38*scale), resize(){}, menu:true,
+      scale, g, cx:c.width/2,cy:Math.round(c.height/2+(38+(peak-stack)/2)*scale), resize(){}, menu:true,
     });
     sample.render('live',0);
     return c;
@@ -297,6 +299,7 @@ export class GameView {
   }
   setRoofsVisible(on) {
     this.roofs = on;
+    this.dirty = true;
   }
   setRoofEdit(on) {
     this.roofEdit = on;
@@ -502,7 +505,20 @@ export class GameView {
         dy = ((i % 2 ? 1 : -1) * (clearing - Math.abs(dx))) / 2;
       g.drawImage(images['bush' + (h % 5)], Math.round(u + dx - 30), Math.round(v + dy - 40));
     }
-    if (this.level > 0) this.tile(0, 0, lot.width, lot.depth, '#35463455');
+    if (this.level > 0) {
+      // Ground the selected storey in the rest of the house. Each lower floor is
+      // drawn just once per camera/lot change, with its own picking buffers.
+      const lower = Object.assign(Object.create(this), {
+        level:this.level-1, walls:'up', displayed:{people:{},items:{},clock:{minutes:720}},
+        menu:true, visible:new Map(), bubbles:new Map(), g, cx:1024,cy:762,scale:1,resize(){},
+        ghost:null, paint:null,build:null,outline:null,highlight:null,dirty:true,grid:false,
+      });
+      lower.render('live',0);
+      lower.bg.width=1;
+      g.setTransform(1,0,0,1,1024,700);
+      if(this.walls!=='up'||!this.roofs)this.box(-1024,-700,2048,1400,'#262f4559');
+      g.imageSmoothingEnabled=false;
+    }
     for (let x = 0; x < lot.width; x++)
       for (let z = 0; z < lot.depth; z++) {
         const key = this.level + ':' + x + ':' + z,
@@ -612,6 +628,15 @@ export class GameView {
       for (let i = l; i < h; i++) this.box(a + i, b + Math.floor(i / 2) * sign - n[1], 1, n[1] - n[0] + 1, c);
     };
     if (fence) {
+      if (w.defId==='glass-frameless') {
+        base(0,24,[1,20],'#a2e8e181');
+        base(0,24,[1,2],'#355251');
+        base(0,24,[20,22],'#486565');
+        base(0,24,[22,22],'#f0fff2');
+        this.box(a,b-21,2,21,'#456367');
+        this.box(a+1,b-21,1,20,'#b7d3c7');
+        return;
+      }
       base(0, 24, [6, 9], '#a05a42');
       base(0, 24, [14, 18], '#ebac6c');
       this.box(a - 2, b - 22, 5, 23, '#824535');
@@ -904,8 +929,21 @@ export class GameView {
     const top = (x, z) => this.project(x, z, 2.1);
     const c = [top(r.x0, r.z0), top(r.x1, r.z0), top(r.x1, r.z1), top(r.x0, r.z1)];
     const ridge = r.ridge === 'h';
-    const m = this.project(r.x0 + (ridge ? 0 : w / 2), r.z0 + (ridge ? d / 2 : 0), 2.1 + p);
-    const n = this.project(r.x1 - (ridge ? 0 : w / 2), r.z1 - (ridge ? d / 2 : 0), 2.1 + p);
+    if (r.styleId==='flat') {
+      this.poly(c,col[0],'#552f36');
+      for(let i=1;i<d;i++) this.line(...top(r.x0,r.z0+i),...top(r.x1,r.z0+i),col[1]);
+      return;
+    }
+    if (r.styleId==='shed') {
+      const high = [this.project(r.x0,r.z0,2.1+p),this.project(r.x1,r.z0,2.1+p)];
+      const parts = [[c[0],c[3],high[0]],[c[1],c[2],high[1]],[c[0],c[1],high[1],high[0]],[c[3],c[2],high[1],high[0]]];
+      const slope = parts[3];
+      parts.sort((a,b)=>a[0][1]+a[1][1]-b[0][1]-b[1][1]).forEach(face=>this.poly(face,face===slope?col[0]:'#e7b384','#552f36'));
+      return;
+    }
+    const end = r.styleId==='hip'?Math.min(w,d)*.38:0;
+    const m = this.project(r.x0 + (ridge ? end : w / 2), r.z0 + (ridge ? d / 2 : end), 2.1 + p);
+    const n = this.project(r.x1 - (ridge ? end : w / 2), r.z1 - (ridge ? d / 2 : end), 2.1 + p);
     const faces = ridge
       ? [
           [c[0], c[1], n, m],
@@ -922,7 +960,7 @@ export class GameView {
     faces
       .sort((a, b) => a[0][1] + a[1][1] - b[0][1] - b[1][1])
       .forEach((a, i) =>
-        this.poly(a, a.length === 3 ? '#e7b384' : shade(col[0], i % 2 ? 0.87 : 1.04), '#552f36'),
+        this.poly(a, a.length === 3 ? (end ? col[1] : '#e7b384') : shade(col[0], i % 2 ? 0.87 : 1.04), '#552f36'),
       );
   }
   render(mode, dt) {

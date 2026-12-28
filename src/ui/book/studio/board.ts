@@ -2,15 +2,17 @@ import type { ContentDB } from '../../../content/types';
 import type { FinishRef, Lot } from '../../../core/types';
 import { parseTileKey } from '../../../core/ids';
 import { rotatedSize } from '../../../core/geometry';
-import { type Blueprint, type XY, edge, levels } from '../../../life/studio/model';
+import { type Blueprint, type XY, edge, levels,holes,key } from '../../../life/studio/model';
 import { type Book, btn, h, row, small, t, tag } from '../kit';
 import './studio.css';
 
-export function miniature(b:Book,a:Blueprint,withControls=true){
-  let angle=0,level=0,roof=false;
+export function miniature(b:Book,a:Blueprint,withControls=true,first=0,covered=false){
+  let angle=0,level=Math.min(first,levels(a)-1),roof=covered;
+  const skip=holes(b.api.content,a);
+  const clean=skip.size?{...a,cells:a.cells.filter(t=>!skip.has(key(t)))}:a;
   const frame=h('div',{class:'hb-mini'});
   const draw=()=>{
-    const view=b.api.thumbnails.blueprint?.(a,level,angle,roof);
+    const view=b.api.thumbnails.blueprint?.(clean,level,angle,roof);
     if(view){
       view.setAttribute('role','img');
       view.setAttribute('aria-label',a.name+' · '+a.width+' × '+a.depth);
@@ -19,6 +21,7 @@ export function miniature(b:Book,a:Blueprint,withControls=true){
     if(!withControls)return;
     const tools=row(small(t('Rotera vyn åt vänster','Rotate view left'),'rotateLeft',()=>{angle=(angle+3)%4;draw()}));
     if(levels(a)>1)tools.append(btn(t('Plan ','Floor ')+(level+1),()=>{level=(level+1)%levels(a);draw()},'build'));
+    if(a.roofs?.length)tools.append(small(t('Visa eller dölj tak','Toggle roof'),'home',()=>{roof=!roof;if(roof)level=Math.max(...a.roofs!.map(r=>r.level));draw()}));
     tools.append(small(t('Rotera vyn åt höger','Rotate view right'),'rotateRight',()=>{angle=(angle+1)%4;draw()}));
     frame.append(tools);
   };
@@ -85,6 +88,10 @@ export function board(width:number,depth:number,click?:(p:XY)=>void,label=t('Tom
       const op=open.get(edge(w));
       path(w.x,w.z,w.x+dx,w.z+dz,'#693e33',.19);
       if(op)path(w.x+dx*.09,w.z+dz*.09,w.x+dx*.91,w.z+dz*.91,db.openings[op]?.kind==='door'?'#ffcc39':'#60d1dd',.22);
+    }
+    for(const f of Object.values(plan.fences??{})){
+      if(f.level!==level)continue;
+      path(f.x,f.z,f.x+Number(f.dir==='h'),f.z+Number(f.dir==='v'),'#467375',.2);
     }
     g.restore();
   }

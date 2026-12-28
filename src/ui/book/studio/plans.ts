@@ -1,3 +1,6 @@
+import { exteriorOf } from '../../../content/exterior';
+import { balcony, staircase,cover,townhouse } from '../../../life/studio/storeys';
+import { routes } from './routes';
 import type { Rot,WorldState } from '../../../core/types';
 import type { TileSide } from '../../../world/walls';
 import type { Result } from '../../../game/api';
@@ -12,7 +15,7 @@ import { estimate, place, removeDesign, stash } from './library';
 // Keep an unfinished drawing while switching between book pages. Only saved blueprints
 // are written to the player's world and shared across homes.
 const pads=new WeakMap<WorldState,Blueprint>();
-type Mode='room'|'opening'|'object'|'erase'|'insert';
+type Mode='stairs'|'balcony'|'roof'|'room'|'opening'|'object'|'erase'|'insert';
 const sides=()=>select([['s',t('Söder','South')],['n',t('Norr','North')],['w',t('Väster','West')],['e',t('Öster','East')]]);
 const names=(b:Book,a:Design[])=>a.map(x=>[x.id,x.name+' · '+x.width+'×'+x.depth] as const);
 export function pad(b:Book,source?:Blueprint){
@@ -29,7 +32,18 @@ export function pad(b:Book,source?:Blueprint){
  name.oninput=store;
  const sizes=[8,12,16,24,32,48];
  const size=select(sizes.map(v=>[String(v),v+' × '+v] as const),String(a.width));
- const tools=select([['room',t('Rita rum','Draw room')],['opening',t('Dörr och fönster','Doors and windows')],['object',t('Möblera','Furniture')],['erase',t('Ta bort möbel','Remove furniture')],['insert',t('Infoga rum','Insert room')]]);
+ const tools=select([['room',t('Rita rum','Draw room')],['opening',t('Dörr och fönster','Doors and windows')],['object',t('Möblera','Furniture')],['erase',t('Ta bort möbel','Remove furniture')],['insert',t('Infoga rum','Insert room')],['stairs',t('Trappa','Stairs')],['balcony',t('Balkong','Balcony')],['roof',t('Tak','Roof')]]);
+ const storey=select([['0',t('Plan 1','Floor 1')],['1',t('Plan 2','Floor 2')],['2',t('Plan 3','Floor 3')]]);
+ storey.onchange=()=>{level=Number(storey.value);start=undefined;draw()};
+ const flight=select(Object.values(db.objects).filter(x=>x.stair&&x.status==='ready').map(o=>[o.id,tr(o.name)+' · '+o.footprint.w+'×'+o.footprint.d+' · '+money(o.price)] as const),'stair-oak-open');
+ const direction=select([['0',t('Uppåt ↑','Up ↑')],['3',t('Åt höger →','Right →')],['2',t('Nedåt ↓','Down ↓')],['1',t('Åt vänster ←','Left ←')]]);
+ const roofType=select([['gable',t('Sadeltak','Gable')],['hip',t('Valmat tak','Hip')],['flat',t('Platt tak','Flat')],['shed',t('Pulpettak','Shed')]]);
+ const roofMaterial=select(Object.values(exteriorOf(db).roofFinishes).map(q=>[q.id,tr(q.name)] as const),'cedar-shake');
+ const demo=btn(t('Exempelhus på två plan','Two-storey example'),async()=>{
+  if(a.cells.length&&!await confirmDialog({title:t('Öppna exemplet?','Load the example?'),text:t('Den osparade ritningen ersätts.','The unsaved drawing will be replaced.'),confirm:t('Visa exemplet','Open example')}))return;
+  name.value=t('Lilla tornet','Little tower');level=1;
+  push(townhouse(db,name.value,emptyPlan(name.value,12)));
+ },'home');
  const definitions=Object.values(db.objects).filter(x=>x.status==='ready'&&x.category!=='stairs');
  const type=select([['all',t('Alla möbler','All furniture')],...Array.from(new Set(definitions.map(x=>x.category))).map(c=>[c,tr(c.charAt(0).toUpperCase()+c.slice(1))] as const)]);
  const search=h('input',{type:'search',class:'text-input',placeholder:t('Sök möbel','Search furniture'),ariaLabel:t('Sök möbel','Search furniture')});
@@ -98,6 +112,14 @@ export function pad(b:Book,source?:Blueprint){
    const next=copy(a);
    let r:Result;
    switch(mode){
+    case 'stairs':
+     r=staircase(db,next,p,level,Number(direction.value) as Rot,flight.value);break;
+    case 'balcony':
+     if(!start){start=p;draw();return;}
+     r=balcony(next,start,p,level,scheme());break;
+    case 'roof':
+     if(!start){start=p;draw();return;}
+     r=cover(db,next,start,p,level,roofType.value,roofMaterial.value);break;
     case 'room':
      if(!start){start=p;draw();return;}
      r=drawRoom(next,start,p,level,scheme());break;
@@ -116,6 +138,11 @@ export function pad(b:Book,source?:Blueprint){
  function tool(){
    mode=tools.value as Mode;start=undefined;options.replaceChildren();
    switch(mode){
+    case 'stairs':
+     options.append(field(t('Trappa','Stairs'),flight),field(t('Uppgång','Ascending direction'),direction));break;
+    case 'roof':
+     options.append(row(field(t('Form','Shape'),roofType),field(t('Takmaterial','Roofing'),roofMaterial)),btn(t('Ta bort tak på detta plan','Clear roofs on this floor'),()=>push({...a,roofs:a.roofs?.filter(q=>q.level!==level)}),'trash'));break;
+    case 'balcony':
     case 'room':
      options.append(field(t('Använd palett','Use palette'),palette));break;
     case 'opening':
@@ -135,7 +162,11 @@ export function pad(b:Book,source?:Blueprint){
  };
  tools.onchange=tool;
  function draw(){
-  size.value=String(a.width);hint.textContent=mode==='room'?
+  storey.value=String(level);size.value=String(a.width);hint.textContent=
+    mode==='stairs'?t('Markera trappans översta vänstra ruta här på det nedre planet. Lämna en fri ruta i båda ändarna.','Pick the top left tile on the lower storey. Leave one free tile at each end.'):
+    mode==='balcony'?t('Markera två hörn intill rummet på ett övre plan. Räcken och dörr ingår.','Pick two corners beside an upstairs room. Railings and door included.'):
+    mode==='roof'?t('Markera två hörn på översta planet. Ett överlappande tak ersätts.','Pick two corners on the top floor. Overlapping roofs are replaced.'):
+    mode==='room'?
     start?t('Välj det motsatta hörnet.','Choose the opposite corner.'):t('Tryck på två motsatta hörn för att rita ett rum.','Tap two opposite corners to draw a room.'):
     mode==='opening'?t('Tryck på rutan intill väggen. Gult är dörrar och blått är fönster.','Tap a tile next to the wall. Doors are gold and windows blue.'):
     mode==='erase'?t('Tryck på möbeln som ska tas bort.','Tap the item to remove.'):t('Välj översta vänstra rutan.','Choose the top left tile.');
@@ -150,15 +181,15 @@ export function pad(b:Book,source?:Blueprint){
   total.replaceChildren(strong(t('Totalt ','Total ')+money(s.settings.unlimitedFunds?0:price)),tag(t('Kassa ','Funds ')+money(home.funds)));
   miniCost.textContent=t('Visa huset · ','Preview · ')+money(s.settings.unlimitedFunds?0:price)+' ↓';miniCost.hidden=!a.cells.length;
   if(a.cells.length)total.append(tag(p.width+' × '+p.depth),tag(a.cells.length+t(' rutor',' tiles')));
-  preview.replaceChildren(...(a.cells.length?[miniature(b,p),estimate(b,p)]:[line(t('Rita ett rum för att se huset här. Om två rum delar en vägg får de en dörr mellan sig.','Draw a room to see the house. Adjacent rooms share a wall with a door.'))]));
+  preview.replaceChildren(...(a.cells.length?[miniature(b,p,true,level,mode==='roof'),estimate(b,p),routes(b,p)]:[line(t('Rita ett rum för att se huset här. Om två rum delar en vägg får de en dörr mellan sig.','Draw a room to see the house. Adjacent rooms share a wall with a door.'))]));
   cancel.hidden=!start;undoBtn.disabled=!undo.length;redoBtn.disabled=!redo.length;
   save.disabled=rotate.disabled=sheet.disabled=!a.cells.length;
   notes.replaceChildren();
   x.max=String(a.width);z.max=String(a.depth);
  }
  const coords=h('details',{},h('summary',{text:t('Ange ruta med siffror','Enter coordinates')}),row(field(t('Kolumn','Column'),x),field(t('Rad','Row'),z)),btn(t('Markera ruta','Pick tile'),()=>action({x:Math.floor(Number(x.value))-1,z:Math.floor(Number(z.value))-1}),'check'));
- const drawing=panel(row(field(t('Verktyg','Tool'),tools),field(t('Rutnät','Grid'),size)),options,hint,miniCost,chart,status,row(undoBtn,redoBtn,rotate,cancel),coords);
- const result=panel(field(t('Husets namn','House name'),name),total,preview,row(save,sheet,blank));
+ const drawing=panel(field(t('Verktyg','Tool'),tools),row(field(t('Våning','Storey'),storey),field(t('Rutnät','Grid'),size)),options,hint,miniCost,chart,status,row(undoBtn,redoBtn,rotate,cancel),coords);
+ const result=panel(field(t('Husets namn','House name'),name),total,preview,row(save,sheet,blank),demo);
  tool();
  return box(grid(drawing,result),notes);
 }

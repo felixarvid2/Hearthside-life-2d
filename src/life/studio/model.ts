@@ -1,3 +1,6 @@
+import { exteriorOf } from '../../content/exterior';
+import { roofPrice } from '../../building/exteriorPlans';
+import type { Fence, Roof } from '../../core/types';
 import type { ContentDB } from '../../content/types';
 import type { Dyes, EdgeDir, FinishRef, Lot, Rot, TilePos } from '../../core/types';
 import { edgeKey, parseEdgeKey, tileKey } from '../../core/ids';
@@ -10,18 +13,21 @@ import { natural, ref } from '../shared';
 
 // Plans carry catalogue selections and relative positions only. Never copy a resident, an
 // ownership id, a bill, perishable food, the condition of an object or a purchase price.
-export interface Cell extends TilePos {finish?:FinishRef}
+export interface Cell extends TilePos {finish?:FinishRef;balcony?:boolean}
+export type Railing=Omit<Fence,'id'|'purchasePrice'|'boughtAt'>;
+export type Cover=Omit<Roof,'id'|'purchasePrice'|'boughtAt'>;
 export interface Line extends TilePos {dir:EdgeDir;height:number;sideA:FinishRef;sideB:FinishRef}
 export interface Aperture extends TilePos {dir:EdgeDir;defId:string;flip:boolean}
 export interface Piece extends TilePos {dyes?:Dyes;defId:string;rot:Rot;finishes:Record<string,string>}
 export interface Blueprint {
   kind:'room'|'house';name:string;width:number;depth:number;
+  roofs?:Cover[]; fences?:Railing[];
   cells:Cell[];walls:Line[];openings:Aperture[];objects:Piece[];
 }
 export type Design=Blueprint & {id:string};
 export type XY={x:number;z:number};
 export const key=(a:TilePos)=>tileKey(a.level,a.x,a.z);
-export const edge=(a:Line|Aperture)=>edgeKey(a.level,a.dir,a.x,a.z);
+export const edge=(a:Line|Aperture|Railing)=>edgeKey(a.level,a.dir,a.x,a.z);
 export const levels=(plan:Blueprint)=>1+Math.max(0,...plan.cells.map(t=>t.level));
 export const maxDesigns=48;
 export const copy=<T>(a:T):T=>JSON.parse(JSON.stringify(a));
@@ -52,12 +58,21 @@ export function allRooms(lot:Lot){
 export function wallPrice(db:ContentDB,w:Line){
   return structurePrice(w.height)+db.wallDesigns[w.sideA.designId]!.price+db.wallDesigns[w.sideB.designId]!.price;
 }
+export function holes(db:ContentDB,a:Blueprint){
+ const keys=new Set<string>();
+ for(const o of a.objects)if(db.objects[o.defId]?.stair)
+   for(const t of objectTiles(o,db.objects[o.defId]))keys.add(tileKey(o.level+1,t.x,t.z));
+ return keys;
+}
 export function costs(db:ContentDB,a:Blueprint){
-  const floors=a.cells.reduce((n,t)=>n+(t.finish?db.floorDesigns[t.finish.designId]!.price:0),0);
+  const skip=holes(db,a);
+  const roofs=(a.roofs??[]).reduce((n,r)=>n+roofPrice(r.styleId,r.finish,r,db),0);
+  const fences=(a.fences??[]).reduce((n,f)=>n+exteriorOf(db).fences[f.defId]!.price,0);
+  const floors=a.cells.reduce((n,t)=>n+(t.finish&&!skip.has(key(t))?db.floorDesigns[t.finish.designId]!.price:0),0);
   const walls=a.walls.reduce((n,w)=>n+wallPrice(db,w),0);
   const openings=a.openings.reduce((n,o)=>n+db.openings[o.defId]!.price,0);
   const furniture=a.objects.reduce((n,o)=>n+db.objects[o.defId]!.price,0);
-  return {floors,walls,openings,furniture,total:floors+walls+openings+furniture};
+  return {floors,walls,openings,furniture,roofs,fences,total:floors+walls+openings+furniture+roofs+fences};
 }
 export const hex=(v:unknown):v is string=>typeof v==='string'&&/^#[a-fA-F0-9]{6}$/.test(v);
 export function validFinish(db:ContentDB,a:FinishRef,wall=false){
@@ -76,6 +91,16 @@ export function validBlueprint(db:ContentDB,a:Blueprint):boolean{
       &&(w.dir==='h'?w.x<a.width&&w.z<=a.depth:w.dir==='v'&&w.x<=a.width&&w.z<a.depth)
       &&Number.isFinite(w.height)&&w.height>=0.3&&w.height<=6&&validFinish(db,w.sideA,true)&&validFinish(db,w.sideB,true)))return false;
     if(new Set(a.openings.map(edge)).size!==a.openings.length||!a.openings.every(o=>ref(o.defId)&&!!db.openings[o.defId]&&typeof o.flip==='boolean'&&lines.has(edge(o))&&validLevel(o.level)&&natural(o.x)&&natural(o.z)))return false;
+    const ex=exteriorOf(db);
+    if(a.roofs!==undefined&&(!Array.isArray(a.roofs)||a.roofs.length>128||!a.roofs.every(r=>{
+      const style=ref(r.styleId)&&ex.roofStyles[r.styleId],finish=ref(r.finish?.designId)&&ex.roofFinishes[r.finish.designId];
+      return style&&finish&&finish.palettes.some(x=>x.id===r.finish.paletteId)&&validLevel(r.level)&&
+        [r.x0,r.x1,r.z0,r.z1].every(natural)&&r.x0<r.x1&&r.z0<r.z1&&r.x1<=a.width&&r.z1<=a.depth&&
+        Number.isFinite(r.pitch)&&r.pitch>=style.pitchMin&&r.pitch<=style.pitchMax&&(r.ridge==='h'||r.ridge==='v');
+    })))return false;
+    if(a.fences!==undefined&&(!Array.isArray(a.fences)||a.fences.length>4096||new Set(a.fences.map(edge)).size!==a.fences.length||!a.fences.every(f=>ref(f.defId)&&ex.fences[f.defId]&&validLevel(f.level)&&natural(f.z)&&natural(f.x)&&
+      (f.variant===undefined||natural(f.variant)&&f.variant<ex.fences[f.defId]!.variants.length)&&
+      !lines.has(edge(f))&&(f.dir==='h'?f.x<a.width&&f.z<=a.depth:f.dir==='v'&&f.x<=a.width&&f.z<a.depth))))return false;
     return a.objects.every(o=>inside(o)&&(o.dyes===undefined||(hex(o.dyes.body)&&hex(o.dyes.detail)))&&ref(o.defId)&&!!db.objects[o.defId]&&[0,1,2,3].includes(o.rot)&&!!o.finishes&&typeof o.finishes==='object'&&!Array.isArray(o.finishes)&&resolveFinishes(db.objects[o.defId]!,o.finishes).ok
       &&objectTiles(o,db.objects[o.defId]).every(t=>tiles.has(tileKey(o.level,t.x,t.z))));
   }catch{return false;}

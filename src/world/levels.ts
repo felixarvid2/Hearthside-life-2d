@@ -274,6 +274,9 @@ export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): Le
     const m = mapOf(level);
     const i = z * lot.width + x;
     if (m.supported[i] === 1) continue;
+    // The framed opening around a staircase carries the ceiling above the stairwell.
+    // Only actual stairs inside a room count. An ordinary gap still needs a supporting wall.
+    if (level > 1 && m.roomBelow[i] === 1 && holesOf(level - 1).has(`${x},${z}`)) continue;
     if (m.roomBelow[i] === 0 && anchorNear(lot, m, x, z)) continue;
     out.push({
       kind: 'floor', level, key,

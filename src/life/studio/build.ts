@@ -1,3 +1,8 @@
+import { exteriorOf } from '../../content/exterior';
+import { roofPrice } from '../../building/exteriorPlans';
+import { roofsOverlap, hasRoofSupport } from '../../world/roofs';
+import { stairLinks, newLevelProblems } from '../../world/levels';
+import { usableLinks } from '../../world/levelNav';
 import type { ContentDB } from '../../content/types';
 import type { Lot, TilePos, WorldState } from '../../core/types';
 import type { UndoableCommand } from '../../core/commands';
@@ -11,7 +16,7 @@ import { makePlacedObject, resolveFinishes } from '../../world/objects';
 import { syncLevels } from '../../world/levels';
 import { isFree } from '../../world/navgrid';
 import { active, fail, natural, ok } from '../shared';
-import { type Blueprint, copy, costs, edge, key, levels, validBlueprint, wallPrice, type XY } from './model';
+import { type Blueprint, copy, costs, edge, holes, key, levels, validBlueprint, wallPrice, type XY } from './model';
 
 export type Proposal={ok:true;lot:Lot;cost:number;nextId:number}|{ok:false;reason:string};
 export type Project={kind:'construct';plan:Blueprint;at:XY};
@@ -54,10 +59,11 @@ export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal
   const state={...s,lots:{...s.lots,[lot.id]:lot}};
   const cost=chargeFor(s,costs(db,plan).total);
   if(!Number.isSafeInteger(cost)||cost<0)return fail('The estimate is invalid.');
+  const skip=holes(db,plan);
   const added=plan.cells.map(t=>moved(t,at));
   for(let level=0;level<levels(plan);level++){
     const diff:BuildDiff={level,walls:[],openings:[],floors:[]};
-    for(const t of added)if(t.level===level&&t.finish)diff.floors.push({key:key(t),before:null,after:copy(t.finish)});
+    for(const t of added)if(t.level===level&&t.finish&&!skip.has(tileKey(level,t.x-at.x,t.z-at.z)))diff.floors.push({key:key(t),before:null,after:copy(t.finish)});
     for(const line of plan.walls)if(line.level===level){
       const w=moved(line,at),id=edge(w);
       if(lot.walls[id]||lot.fences?.[id])return fail('There is already a wall or fence there.');
@@ -82,8 +88,33 @@ export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal
       lot.objects[obj.id]=obj;
     }
   }
+  if(plan.fences?.length){
+    lot.fences={...old.fences};
+    for(const f of plan.fences){
+      const post=moved(f,at),id=edge(post);
+      if(lot.walls[id]||lot.fences[id])return fail('There is already a wall or fence there.');
+      const def=exteriorOf(db).fences[f.defId]!;
+      if(post.level>0&&!lot.floors[key(post)]&&!lot.floors[tileKey(post.level,post.x-Number(post.dir==='v'),post.z-Number(post.dir==='h'))])return fail('Add a floor beside the railing.');
+      lot.fences[id]={...post,id,purchasePrice:chargeFor(state,def.price),boughtAt:s.clock.minutes};
+    }
+  }
+  if(plan.roofs?.length){
+    lot.roofs={...old.roofs};
+    for(const r of plan.roofs){
+      const id=newId(state,'roof');
+      const roof={...copy(r),id,x0:r.x0+at.x,x1:r.x1+at.x,z0:r.z0+at.z,z1:r.z1+at.z,purchasePrice:chargeFor(s,roofPrice(r.styleId,r.finish,r,db)),boughtAt:s.clock.minutes};
+      if(!hasRoofSupport(lot,r.level,roof)||Object.values(lot.roofs).some(o=>o.level===r.level&&roofsOverlap(o,roof)))return fail('Choose a supported area without another roof.');
+      if(added.some(t=>t.level>r.level&&t.x>=roof.x0&&t.x<roof.x1&&t.z>=roof.z0&&t.z<roof.z1))return fail('Put the roof on the highest floor.');
+      lot.roofs[id]=roof;
+    }
+  }
   syncLevels(lot);
+  const issue=newLevelProblems(old,lot,db)[0];if(issue)return fail(issue.text);
   const reach=levelReach(lot,db);
+  const stairs=stairLinks(lot,db);
+  const usable=usableLinks(reach.grids,stairs);
+  if(stairs.some(k=>!old.objects[k.objectId]&&!usable.some(u=>u.objectId===k.objectId)))return fail('Leave a clear floor tile at each end of the stairs.');
+  for(let i=1;i<levels(plan);i++)if(!usable.some(l=>l.level===i-1&&!old.objects[l.objectId]))return fail('Connect each floor with stairs.');
   const inaccessible=(t:TilePos)=>{
     const grid=reach.grids[t.level],mask=reach.masks[t.level];
     return !!grid&&isFree(grid,t.x,t.z)&&!mask?.[t.z*lot.width+t.x];
@@ -112,6 +143,8 @@ export function buildProject(s:WorldState,a:Project):UndoableCommand{
   const replace=(lot:Lot,from:Lot)=>{
     lot.walls=from.walls;lot.openings=from.openings;lot.floors=from.floors;
     lot.objects=from.objects;lot.levels=from.levels;
+    if(from.fences)lot.fences=from.fences;else delete lot.fences;
+    if(from.roofs)lot.roofs=from.roofs;else delete lot.roofs;
   };
   return {label,
     apply(ctx){
