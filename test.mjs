@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -457,4 +457,39 @@ function fresh() {
   game.advanceTicks(4);
   assert.equal(game.state().journal.traditions[0].count,2);
   console.log('PASS holiday invites a guest, cooks enough portions, runs an activity and returns next year');
+}
+
+function grownFamily(){
+  const f=fresh(),{game,s,kid,child,hh}=f;
+  s.settings.aging='custom';
+  s.settings.agingDays={child:1,teen:1};
+  for(let i=1;i<=2;i++){s.clock.minutes=i*1440-1;game.advanceTicks(4);}
+  assert.equal(child.lifeStage,'youngAdult');
+  const dest=Object.values(s.lots).find(o=>o.rent&&game.splitPreview([kid],{kind:'lot',lotId:o.id}).ok);
+  assert(dest);
+  const items=c.exports.belongings(s,db);
+  const obj=items.find(a=>!a.stored&&db.objects[a.object.defId].tags.includes('seat'))?.object??items[0].object;
+  const move={kind:'moveOut',people:[kid],destination:dest.id,objects:[obj.id]};
+  return {...f,move,dest,obj};
+}
+{
+  const {s,dad,game,hh,kid,lot,child,move,dest,obj}=grownFamily();
+  const old=hh.funds;
+  assert(!game.manage({...move,objects:[obj.id,'unknown']}).ok);
+  assert(lot.objects[obj.id]&&child.householdId===hh.id&&hh.funds===old);
+  game.select(kid);
+  ok(game.manage(move));
+  const other=s.households[child.householdId];
+  assert(!lot.objects[obj.id]&&other.inventory[0].object.id===obj.id);
+  assert.equal(other.inventory[0].object.ownerHouseholdId,other.id);
+  assert.equal(game.selected(),dad);
+  assert.equal(other.funds+hh.funds,old-dest.rent);
+  assert.deepEqual(s.journal.addresses.filter(x=>x.personId===kid).map(x=>x.lotId),[dest.id,lot.id]);
+  ok(game.switchHousehold(other.id));
+  ok(game.travel([kid],hh.homeLotId));
+  game.advanceTicks(4*55);
+  assert.equal(child.location.lotId,lot.id);
+  ok(await game.importWorld(game.exportWorld()));
+  assert.equal(game.state().households[other.id].inventory[0].object.id,obj.id);
+  console.log('PASS grown daughter moves, keeps the chosen furniture and visits her childhood home');
 }

@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["1.6.0", "Flytta hemifrån", "Moving out", "Välj ett nytt hem och vilka ägodelar som ska följa med. Se hur pengarna fördelas och hälsa på i det gamla familjehemmet.", "Choose a new home, decide what to pack and review the budget. Visit your old family home after moving."],
   ["1.5.0", "Familjetraditioner", "Family traditions", "Ge en högtid ett namn, en dag, en maträtt och egna aktiviteter. Bjud hem gäster och fira på nytt varje spelår.", "Name a holiday, set a date and choose food and activities. Invite guests and celebrate again each game year."],
   ["1.4.0", "Tonårsliv", "Teen life", "Välj ett av fyra extrajobb och avsätt en andel av lönen till ett eget sparmål. Besparingarna följer med även efter skolan.", "Take one of four part-time jobs and set aside part of each pay cheque for a personal goal. Savings stay with you after graduation."],
   ["1.3.0", "Efter skolan", "After school", "Gå med i en fritidsgrupp, träna en färdighet efter skolan och lär känna en klasskamrat. Bjud sedan hem kompisen.", "Join a club to build a skill and get to know a classmate after school. Invite them home to hang out."],

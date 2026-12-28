@@ -108,3 +108,7 @@ html.high-contrast .hb :is([aria-pressed=true],[aria-current=true]) {background:
 .hb-print.large { max-height:62dvh; max-width:860px; }
 .hb-print-button { display:block; padding:0; margin:0; width:100%; cursor:zoom-in; border:none; }
 .hb-field option { max-width:100%; }
+
+.hb-thing { width:48px; height:48px; object-fit:contain; image-rendering:pixelated; flex:none; }
+.hb details .hb-grid { padding-top:8px; max-height:min(350px,50dvh); overflow:auto; }
+.hb .hb-check { min-width:0; overflow-wrap:anywhere; }
