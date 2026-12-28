@@ -1,3 +1,4 @@
+import { type Club, type ClubCommand, clubCommand, clubValid } from './clubs';
 import { type Watch, type First, type NurseryCommand, validWatch, validFirst, nurseryCommand, nurseryEvent, nurseryTick } from './nursery';
 import { type Photo, type AlbumCommand, albumCommand, photoValid, PHOTO_LIMIT } from './album';
 import { type SeasonRecord, seasonValid, seasonEvent } from './seasons';
@@ -13,6 +14,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  clubs:Club[];
   care:Watch[];firsts:First[];
   album:Photo[];
   seasons:SeasonRecord[];
@@ -22,7 +24,7 @@ export interface Journal {
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -31,6 +33,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    clubs:entries(raw.clubs,x=>clubValid(x)&&!!s.people[x.personId]),
     care:entries(raw.care,x=>validWatch(x)&&!!s.people[x.childId]&&!!s.people[x.personId]),
     firsts:entries(raw.firsts,validFirst,400),
     album:entries(raw.album,photoValid,PHOTO_LIMIT),
@@ -45,6 +48,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'joinClub': case 'leaveClub': case 'invitePeer':return clubCommand(c,a);
     case 'carePlan': case 'giveCare': case 'removeCare': case 'celebrateFirst':return nurseryCommand(c,a);
     case 'photo': case 'caption': case 'pinPhoto': case 'deletePhoto': return albumCommand(c,a);
 
@@ -57,6 +61,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+
   nurseryEvent(c,e);
 
   seasonEvent(c,e);
@@ -66,6 +71,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
     nurseryTick(c);
 
 

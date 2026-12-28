@@ -388,3 +388,26 @@ function fresh() {
   assert(!game.manage(party).ok);
   console.log('PASS adoption, real toddler play, scheduled care and a one-time family milestone');
 }
+
+{
+  const {s,game,child,kid,dad,hh}=fresh();
+  assert(!game.manage({kind:'joinClub',personId:dad,club:'art'}).ok);
+  ok(game.manage({kind:'joinClub',personId:kid,club:'art'}));
+  const meet=c.exports.agenda(s,db,0).find(a=>a.kind==='club');
+  assert(meet);
+  game.advanceTicks(4*(meet.start+2-s.clock.minutes));
+  assert.equal(child.location.place,'school');
+  game.advanceTicks(4*45);
+  const club=s.journal.clubs[0];
+  assert(club.attended===1&&club.peer&&child.skills.creativity.xp>0,JSON.stringify(club));
+  const peer=s.people[club.peer];
+  const a={kind:'invitePeer',personId:kid};
+  ok(game.manage(a));
+  assert(!game.manage(a).ok);
+  game.advanceTicks(4*35);
+  assert.equal(peer.location.lotId,hh.homeLotId);
+  assert.equal(peer.location.kind,'lot');
+  ok(await game.importWorld(game.exportWorld()));
+  assert.equal(game.state().journal.clubs[0].peer,peer.id);
+  console.log('PASS after-school club extends the day, grants skill experience and brings a classmate home');
+}

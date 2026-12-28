@@ -1,5 +1,6 @@
 import type { ContentDB } from '../content/types';
 import type { WorldState } from '../core/types';
+import { schoolClub, CLUB_MINUTES } from './clubs';
 import { dayIndex } from '../core/clock';
 import { daysToBirthday } from '../core/lifeStages';
 import { shiftOn } from '../sim/careers';
@@ -7,7 +8,7 @@ import { schoolDayOn } from '../sim/school';
 import { active, members } from './shared';
 
 export interface Appointment {
-  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore'|'outing'|'return';
+  kind:'school'|'shift'|'birthday'|'invite'|'visit'|'bill'|'routine'|'chore'|'outing'|'return'|'club';
   start:number;
   end?:number;
   people:string[];
@@ -24,6 +25,8 @@ export function agenda(s:WorldState,db:ContentDB,day:number) {
     if(work)list.push({kind:'shift',start:work.start,end:work.end,people,label:work.career.name});
     const school=schoolDayOn(db,p,day);
     if(school)list.push({kind:'school',start:school.start,end:school.end,people,label:school.school.name});
+    const club=school&&schoolClub(s,db,p,school);
+    if(school&&club)list.push({kind:'club',start:school.end,end:school.end+CLUB_MINUTES,people,label:club.club});
     const left=daysToBirthday(s.settings,p.lifeStage,p.stageDays);
     if(left!==null&&p.lifeStage!=='elder'&&day===dayIndex(s.clock.minutes)+left)list.push({kind:'birthday',start:day*1440,people});
     const r=s.journal?.routines.find(x=>x.personId===p.id);

@@ -1,3 +1,4 @@
+import { clubInSession } from '../life/clubs';
 // School (Milestone 8). Children and teens go to school on weekdays (content/school.ts), following the careers pattern
 // (sim/careers.ts): a school day has the occurrence `school:<personId>:<day>`; the pupil sets off for school
 // SCHOOL_COMMUTE_LEAD_MINUTES before the bell (`goToSchool`, queued automatically while on the lot), is away
@@ -161,7 +162,7 @@ export function updateSchool(ctx: SimCtx): void {
     const w = schoolDayOn(ctx.content, p, today);
     if (!w || isProcessed(ctx.state, w.occurrence)) continue;
     if (attending(p)) {
-      if (ctx.now >= w.end) endSchoolDay(ctx, p, w);
+      if (ctx.now >= w.end && !clubInSession(ctx,p,w)) endSchoolDay(ctx, p, w);
       continue;
     }
     if (ctx.now < w.start - SCHOOL_COMMUTE_LEAD_MINUTES) continue;
