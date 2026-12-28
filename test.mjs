@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -747,4 +747,37 @@ function grownFamily(){
  ok(await game.importWorld(game.exportWorld()));
  assert.equal(Object.keys(game.state().lots[lot.id].pools).length,2);
  console.log('PASS affordable outdoor plan, four ladder directions, two pools, swimming and automatic clothes change');
+}
+
+{
+ const {game,s,hh,lot}=fresh();
+ const {trim,townhouse,emptyPlan,findSite,project,costs,stageDue}=c.exports;
+ const a=trim(townhouse(db,'House',emptyPlan('House')));
+ const start={kind:'scheduleBuild',plan:a,at:findSite(s,db,a),percent:25};
+ ok(game.manage(start));
+ assert(!game.manage(start).ok);
+ assert.equal(project(s).saved,0);
+ game.advanceTicks(4*750);
+ const salary=hh.ledger.find(k=>k.kind==='wage').amount;
+ assert.equal(project(s).saved,Math.floor(salary/4));
+ const balance=hh.funds+project(s).saved;
+ const stage={kind:'nextStage'};
+ ok(game.manage(stage));assert.equal(project(s).completed,1);
+ ok(game.manage({kind:'saveForBuild',amount:12000}));
+ ok(await game.importWorld(game.exportWorld()));
+ const reload=game.state(),r=project(reload),h=reload.households[hh.id];
+ assert.equal(r.saved,12000);assert.equal(r.completed,1);
+ const due=stageDue(reload,db,r),cash=h.funds;
+ h.funds=due-1;assert(!game.manage(stage).ok);
+ assert.equal(r.saved,12000);assert.equal(r.completed,1);h.funds=cash;
+ ok(game.manage(stage));assert.equal(h.funds,cash-due);
+ assert.equal(game.undo(),a.name);
+ assert.equal(r.completed,1);assert.equal(r.saved,12000);assert.equal(h.funds,cash);
+ assert.equal(game.redo(),a.name);
+ ok(game.manage(stage));
+ assert.equal(balance-h.funds,costs(db,a).total);
+ assert.equal(r.spent,costs(db,a).total);
+ assert(!game.manage(stage).ok);
+ assert.equal(reload.lots[lot.id].levels,2);
+ console.log('PASS renovation over time with wage deposits, reloaded progress and exact stage refunds');
 }

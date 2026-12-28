@@ -1,3 +1,4 @@
+import { schedule } from './renovate';
 import { routes } from './routes';
 import { allRooms,captureRoom,costs,type Blueprint,type Design,type XY } from '../../../life/studio/model';
 import { propose,findSite } from '../../../life/studio/build';
@@ -60,7 +61,7 @@ export function place(b:Book,a:Blueprint,page='library'){
    if(at)update(at);else b.message(t('Ingen ledig plats hittades. Prova en annan tomt.','No clear spot found. Try another lot.'),true);
  },'move');
  return panel(heading(lot.name,'home'),muted(t('Tryck på kartan för att placera. Den gula pilen är tomtens ingång.','Tap the map to position your design. The yellow arrow marks the lot entrance.')),
- map.el,row(field(t('Kolumn','Column'),x),field(t('Rad','Row'),z)),row(site,tag(money(home.funds))),warning,walk,buy);
+ map.el,row(field(t('Kolumn','Column'),x),field(t('Rad','Row'),z)),row(site,tag(money(home.funds))),warning,walk,buy,schedule(b,a,()=>at));
 }
 export function removeDesign(b:Book,a:Design,page='library'){
  return btn(t('Ta bort','Remove'),async()=>{

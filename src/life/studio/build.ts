@@ -50,13 +50,13 @@ export function fits(lot:Lot,used:Set<string>,plan:Blueprint,at:XY){
 
 /** Dry run on new collection maps. IDs advance only in the throwaway state.
  * The same function powers the preview, final click and automatic position finder. */
-export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal{
+export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY,continuation=false):Proposal{
   const result=editAccess(s,s.activeLotId,s.activeHouseholdId);
   if('reason'in result)return fail(result.reason);
   const {lot:old,hh}=result;
   if(hh.homeLotId!==old.id)return fail('Go home before building.');
   if(!validBlueprint(db,plan))return fail('This design cannot be built.');
-  if(!fits(old,occupied(s,db,old),plan,at))return fail('Pick an empty part of the lot.');
+  if(!fits(old,continuation?new Set():occupied(s,db,old),plan,at))return fail('Pick an empty part of the lot.');
   const lot={...old,objects:{...old.objects},floors:{...old.floors},walls:{...old.walls},openings:{...old.openings}};
   const state={...s,lots:{...s.lots,[lot.id]:lot}};
   const cost=chargeFor(s,costs(db,plan).total);
@@ -136,7 +136,7 @@ export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal
   const stairs=stairLinks(lot,db);
   const usable=usableLinks(reach.grids,stairs);
   if(stairs.some(k=>!old.objects[k.objectId]&&!usable.some(u=>u.objectId===k.objectId)))return fail('Leave a clear floor tile at each end of the stairs.');
-  for(let i=1;i<levels(plan);i++)if(!usable.some(l=>l.level===i-1&&!old.objects[l.objectId]))return fail('Connect each floor with stairs.');
+  for(let i=1;i<levels(plan);i++)if(!usable.some(l=>l.level===i-1&&(continuation||!old.objects[l.objectId])))return fail('Connect each floor with stairs.');
   const inaccessible=(t:TilePos)=>{
     const grid=reach.grids[t.level],mask=reach.masks[t.level];
     return !!grid&&isFree(grid,t.x,t.z)&&!mask?.[t.z*lot.width+t.x];
@@ -158,9 +158,19 @@ export function findSite(s:WorldState,db:ContentDB,plan:Blueprint):XY|undefined{
 }
 
 /** Undo captures only maps edited here. The studio's history is cleared as soon as the simulation advances. */
-export function buildProject(s:WorldState,a:Project):UndoableCommand{
+export interface StageFunds {
+  saved:number;completed:number;spent:number;
+}
+export function buildProject(s:WorldState,a:Project,work?:StageFunds):UndoableCommand{
   const {activeLotId:id,activeHouseholdId:owner}=s;
   const label=a.plan.name;
+  const credit=work?.saved??0;
+  let spent=0;
+  const advance=(on:boolean)=>{
+    if(!work)return;
+    const sign=on?1:-1;
+    work.saved-=sign*credit;work.completed+=sign;work.spent+=sign*spent;
+  };
   let before:Lot,after:Lot,paid=0;
   const replace=(lot:Lot,from:Lot)=>{
     lot.walls=from.walls;lot.openings=from.openings;lot.floors=from.floors;
@@ -172,23 +182,26 @@ export function buildProject(s:WorldState,a:Project):UndoableCommand{
   return {label,
     apply(ctx){
       if(s.activeLotId!==id||s.activeHouseholdId!==owner)return fail('Go home before building.');
-      const result=propose(s,ctx.content,a.plan,a.at);
+      const result=propose(s,ctx.content,a.plan,a.at,!!work?.completed);
       if(!result.ok)return result;
-      paid=result.cost;
-      if(paid>0&&!transact(s,ctx.events,owner,-paid,'build',label).ok)return fail('Not enough household funds.');
-      s.nextId=Math.max(s.nextId,result.nextId+1);
+      spent=result.cost;paid=spent-credit;
+      if(paid!==0&&!transact(s,ctx.events,owner,-paid,paid<0?'refund':'build',label).ok)return fail('Not enough household funds.');
+      advance(true);
+      s.nextId=Math.max(s.nextId,result.nextId+Number(paid!==0));
       const lot=s.lots[id]!;
       before={...lot};after=result.lot;replace(lot,after);
       emit(ctx,id,'all');return ok;
     },
     revert(ctx){
       replace(s.lots[id]!,before);
-      if(paid>0)transact(s,ctx.events,owner,paid,'refund',label);
+      if(paid!==0)transact(s,ctx.events,owner,paid,paid<0?'family':'refund',label,{allowDebt:true});
+      advance(false);
       emit(ctx,id,'all');
     },
     reapply(ctx){
       if(s.activeLotId!==id||s.activeHouseholdId!==owner||s.lots[id]?.objects!==before.objects)return fail('The lot has changed since.');
-      if(paid>0&&!transact(s,ctx.events,owner,-paid,'build',label).ok)return fail('Not enough household funds.');
+      if(paid!==0&&!transact(s,ctx.events,owner,-paid,paid<0?'refund':'build',label).ok)return fail('Not enough household funds.');
+      advance(true);
       replace(s.lots[id]!,after);emit(ctx,id,'all');return ok;
     }
   };

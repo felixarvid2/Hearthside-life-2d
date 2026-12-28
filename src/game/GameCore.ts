@@ -436,6 +436,9 @@ export class GameCore {
     if (!this.world || this.mode() !== 'live') return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
+      if(['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){
+        this.undoStack.clear();this.notify('undo');
+      }
       if(action.kind==='moveOut'||action.kind==='bequeath'){
         const ids=this.world.households[this.world.activeHouseholdId]!.memberIds;
         if(!this.sel||!ids.includes(this.sel))this.select(ids[0]!);
