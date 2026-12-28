@@ -23,6 +23,8 @@ export const SCHEMA_VERSION = 1;
 // ---------------------------------------------------------------------------------------------
 
 export interface WorldState {
+  /** Optional for worlds predating the household book. */
+  journal?: import('../life/game').Journal;
   schemaVersion: number;
   /** World seed chosen at creation; never changes. */
   seed: number;

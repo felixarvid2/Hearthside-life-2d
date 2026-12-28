@@ -1,1 +1,1 @@
-{"name":"hearthside-pixel","private":true,"version":"0.3.0","type":"module","scripts":{"build":"node build.mjs","test":"node test.mjs"},"devDependencies":{"esbuild":"0.25.12"}}
+{"name":"hearthside-pixel","private":true,"version":"0.4.0","type":"module","scripts":{"build":"node build.mjs","test":"node test.mjs"},"devDependencies":{"esbuild":"0.25.12"}}

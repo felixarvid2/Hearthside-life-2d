@@ -416,7 +416,7 @@ export interface GameAPI {
   cancel(personId: Id, actionId: Id): void;
   reorder(personId: Id, actionId: Id, toIndex: number): void;
   mood(personId: Id): { value: number; label: string; reasons: string[] };
-  /** Replaces a household member's wardrobe (wardrobe editor). */
+  manage(action: import('../life/game').LifeCommand): Result;
   /** Replaces a household member's wardrobe; `modular` (when given) also replaces the stored modular look (null removes it). */
   updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null, hair?: Haircut): Result;
 

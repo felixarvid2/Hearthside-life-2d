@@ -211,3 +211,37 @@ console.log('PASS room style validation, preview, construction cost, undo and re
   assert.equal(familyGame.state().people[liv].appearance.hair.color,look.hair.color);
   console.log('PASS favourite look, undo, validation, identity and save round trip');
 }
+
+function fresh() {
+  const game=new c.exports.GameCore({content:db,saves:null});
+  ok(game.startNewGame('create',structuredClone(berg),885));
+  const s=game.state();
+  s.settings.autonomy=false;
+  const hh=s.households[s.activeHouseholdId];
+  const [dad,kid]=hh.memberIds;
+  return {game,s,hh,dad,kid,p:s.people[dad],child:s.people[kid],lot:s.lots[s.activeLotId]};
+}
+{
+  const {s,game,p,dad}=fresh();
+  const a={kind:'routine',personId:dad,steps:['useToilet','washHands','grabSnack'],enabled:true,at:390};
+  assert.equal(game.manage({...a,at:1440}).ok,false);
+  assert.equal(game.manage({...a,steps:['sleepForever']}).ok,false);
+  ok(game.manage(a));
+  s.clock.minutes=1440+389;
+  game.advanceTicks(4);
+  const r=s.journal.routines[0];
+  assert.equal(r.last,1830);
+  assert.equal(r.queued,3);
+  assert.deepEqual(p.queue.map(x=>x.interactionId),a.steps);
+  game.advanceTicks(4);
+  assert.equal(p.queue.length+(p.currentAction?1:0)<=3,true);
+  s.clock.minutes=5*1440+389;
+  game.advanceTicks(4);
+  assert.equal(r.last,1830);
+  s.journal.routines.push({foo:'bar'});
+  ok(await game.importWorld(game.exportWorld()));
+  assert.deepEqual(game.state().journal.routines,[r]);
+  ok(game.manage({kind:'removeRoutine',personId:dad}));
+  assert.equal(game.state().journal.routines.length,0);
+  console.log('PASS morning routines queue in order on weekdays and validate on import');
+}

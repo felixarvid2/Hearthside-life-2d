@@ -13,6 +13,7 @@
 import { saleValue as saleValueOf, supportBlockReason } from '../building/plans';
 import { sellObject, setObjectFinish as setObjectFinishCommand, storeObject } from '../building/commands';
 import { migrateModularLook } from '../characters/modular/look';
+import { prepareJournal, manage, observe, type LifeCommand } from '../life/game';
 import { haircut, validHair, type Haircut } from '../life/looks';
 import type { ModularLook } from '../characters/modular/types';
 import { premadeHouseholds as buildPremades, NEIGHBOR_HOUSEHOLD, validateHousehold, validateWardrobe } from '../characters/creator';
@@ -110,6 +111,10 @@ export class GameCore {
     const getState = () => this.world ?? this.placeholder;
     this.nav = new LotNav(getState, o.content, this.events);
     this.sim = new Simulation({ getState, content: o.content, nav: this.nav, events: this.events });
+    this.events.onAny(event => {
+      if (!this.world?.journal || (event.type === 'tick' && !Number.isInteger(event.minutes))) return;
+      observe({s:this.world,db:this.content,sim:this.sim,events:this.events},event);
+    });
     this.buildTools = new BuildTools({
       content: o.content,
       events: this.events,
@@ -225,6 +230,7 @@ export class GameCore {
     ensureNeighbourhood(state, this.content);
     // Saves from before the town had children: the households that should have some get them now (ids of everyone else stay).
     ensureTownChildren(state, this.content);
+    prepareJournal(state,this.content);
     this.world = state;
     this.place = null;
     this.tool = null;
@@ -416,6 +422,13 @@ export class GameCore {
   cancel(personId: Id, actionId: Id): void { if (this.world) this.sim.cancel(personId, actionId); }
   reorder(personId: Id, actionId: Id, toIndex: number): void { if (this.world) this.sim.reorder(personId, actionId, toIndex); }
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
+
+  manage(action: LifeCommand): Result {
+    if (!this.world || this.mode() !== 'live') return fail('Return to Live mode first.');
+    const result = manage({s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
+    if (result.ok) { this.notify('state'); this.autosaves.request(); }
+    return result;
+  }
 
   /** Replaces a household member's wardrobe after checking it with the creator's outfit rules. */
   updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null, hair?: Haircut): Result {

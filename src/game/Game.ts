@@ -432,6 +432,7 @@ export class Game implements GameAPI {
   cancel(personId: Id, actionId: Id): void { this.core.cancel(personId, actionId); }
   reorder(personId: Id, actionId: Id, toIndex: number): void { this.core.reorder(personId, actionId, toIndex); }
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.core.mood(personId); }
+  manage(action: import('../life/game').LifeCommand): Result { return this.core.manage(action); }
   updateWardrobe(personId: Id, wardrobe: Wardrobe, modular?: ModularLook | null, hair?: Haircut): Result { return this.core.updateWardrobe(personId, wardrobe, modular, hair); }
   eventProblem(req: PlanEventRequest): string | null { return this.core.eventProblem(req); }
   planEvent(req: PlanEventRequest): Result & { eventId?: Id } { return this.core.planEvent(req); }
