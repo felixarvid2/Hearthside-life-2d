@@ -1,0 +1,1020 @@
+import models from './models.json';
+import { avatar, canvas, clamp, images, loadImages, Portraits, tone, rgb } from './figures';
+export { portraitKey } from './figures';
+import { currentOutfit, outfitFor } from '../src/characters/outfits';
+import { rotatedSize } from '../src/core/geometry';
+import { parseEdgeKey } from '../src/core/ids';
+import { TERRAIN_PAINTS, ROOF_FINISHES } from '../src/content/exterior';
+const V = (x, z, r) =>
+  [
+    [x, z],
+    [z, -x],
+    [-x, -z],
+    [-z, x],
+  ][r];
+const hash = (x, z) => (((x * 73856093) ^ (z * 19349663)) >>> 0) % 997;
+const shade = (color, k) => 'rgb(' + tone(color, k).join(',') + ')';
+function colors(d, p) {
+  return (d?.palettes.find((q) => q.id === p) || d?.palettes[0])?.colors || ['#dc996c', '#efba85', '#ac674b'];
+}
+export function surfaceThumbnail(d, p) {
+  const c = canvas(60, 60),
+    g = c.getContext('2d'),
+    a = colors(d, p);
+  for (let y = 0; y < 60; y += 10)
+    for (let x = 0; x < 60; x += 20) {
+      g.fillStyle = a[(y / 10 + x / 20) % Math.min(a.length, 2)];
+      g.fillRect(x, y, 20, 10);
+      g.strokeStyle = '#46252328';
+      g.strokeRect(x, y, 20, 10);
+    }
+  return c.toDataURL();
+}
+const actors = { baby: 0.46, toddler: 0.58, child: 0.76, teen: 0.92, youngAdult: 1, adult: 1, elder: 0.96 };
+const special = { 'stair-straight-basic': 'stair-oak-closed', 'sun-lounger': 'chair-deck' };
+export class GameView {
+  displayed = null;
+  lot = null;
+  selected = null;
+  highlight = null;
+  clock = 0;
+  r = 0;
+  z = 11;
+  x = 12;
+  zoom = 1;
+  level = 0;
+  walls = 'cutaway';
+  roofs = false;
+  roofEdit = false;
+  inset = { left: 0, right: 0, top: 0, bottom: 0 };
+  sprites = new Map();
+  thumbs = new Map();
+  bubbles = new Map();
+  poses = new Map();
+  portraitRenderer = new Portraits();
+  objectAssets = { loadedCount: Object.keys(models).length };
+  characterAssets = null;
+  openingThumbs = { request: (id) => ART[id.includes('window') ? 'window' : 'door'] };
+  creatorScene = {
+    view: 'front',
+    angle: 0,
+    zoomFactor: 1,
+    person: null,
+    show: (p, opts) => {
+      this.creatorScene.person = p;
+      this.creatorScene.opts = opts;
+    },
+    hide: () => {
+      this.creatorScene.person = null;
+      this.creatorScene.zoomFactor = 1;
+    },
+    setView: (view) => {
+      this.creatorScene.view = view;
+      this.creatorScene.angle = 0;
+      this.creatorScene.zoomFactor = 1;
+    },
+    rotate: (d) => {
+      this.creatorScene.angle += d;
+    },
+    zoom: (f) => {
+      this.creatorScene.zoomFactor = clamp(this.creatorScene.zoomFactor * f, 0.55, 2.4);
+    },
+  };
+  rig = {
+    setYawStep: (i) => {
+      this.r = (i + 4) % 4;
+    },
+    rotate: (d) => {
+      this.r = (this.r + d + 4) % 4;
+      this.dirty = true;
+    },
+    pan: (dx, dy) => {
+      const a = this.inverse(dx, dy);
+      this.x = clamp(this.x - a[0], -2, this.lot.width + 2);
+      this.z = clamp(this.z - a[1], -2, this.lot.depth + 2);
+      this.dirty = true;
+    },
+    zoomAt: (f, x, y) => {
+      const a = this.groundPointAt(x, y);
+      this.zoom = clamp(this.zoom * f, 0.48, 4.2);
+      this.resize();
+      const b = this.groundPointAt(x, y);
+      if (a && b) {
+        this.x += a.x - b.x;
+        this.z += a.z - b.z;
+      }
+      this.dirty = true;
+    },
+  };
+  constructor(el, db, overlay, opts) {
+    this.canvas = el;
+    this.content = db;
+    this.opts = opts;
+    this.g = el.getContext('2d', { alpha: false });
+    this.hits = [];
+    this.visible = new Map();
+    this.dirty = true;
+    this.resize();
+  }
+  async load() {
+    await loadImages();
+    const c = canvas(images.atlas.width, images.atlas.height),
+      g = c.getContext('2d');
+    g.drawImage(images.atlas, 0, 0);
+    this.atlas = g.getImageData(0, 0, c.width, c.height).data;
+    this.loaded = true;
+  }
+  furniture(id, r, finish = {}) {
+    const key = id + r + JSON.stringify(finish);
+    if (this.sprites.has(key)) return this.sprites.get(key);
+    const custom = images['prop-' + id];
+    if (custom) {
+      const w = custom.width,
+        h = custom.height,
+        c = canvas(w, h),
+        g = c.getContext('2d');
+      if (r % 2) {
+        g.translate(w, 0);
+        g.scale(-1, 1);
+      }
+      g.drawImage(custom, 0, 0);
+      const out = { c, w, h, dx: -50, dy: -54, mask: g.getImageData(0, 0, w, h).data };
+      this.sprites.set(key, out);
+      return out;
+    }
+    const model = models[id] || models[special[id]] || models['plant-potted'];
+    const [dx, dy, w, h, u, v] = model.frames[r],
+      c = canvas(w, h),
+      g = c.getContext('2d'),
+      im = g.createImageData(w, h);
+    const def = this.content.objects[id],
+      pal = [[0, 0, 0, 0]];
+    for (let [name, color] of model.mats) {
+      const region = def?.finishes?.find((t) => t.materials.includes(name));
+      const sw = region?.swatches.find((s) => s.id === finish[region.id]);
+      if (sw) color = rgb(sw.color);
+      const mean = (color[0] + color[1] + color[2]) / 3;
+      color = color.map((n) => clamp(mean + (n - mean) * 1.24, 0, 255));
+      for (let k = 0; k < 8; k++)
+        pal.push([...tone(color, [0.46, 0.54, 0.64, 0.73, 0.85, 0.96, 1.08, 1.2][k]), 255]);
+    }
+    pal[255] = [72, 41, 46, 255];
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const k = ((v + j) * 2048 + u + i) * 4,
+          idx = this.atlas[k];
+        if (!idx) continue;
+        let pixel = pal[idx];
+        if (idx !== 255) {
+          const above = this.atlas[k - 8192],
+            below = this.atlas[k + 8192];
+          if (below > 0 && below < 255 && Math.abs(idx - below) >= 8) pixel = [...tone(pixel, 0.75), 255];
+          else if (above === 255) pixel = [...tone(pixel, 1.12), 255];
+        }
+        im.data.set(pixel, (j * w + i) * 4);
+      }
+    g.putImageData(im, 0, 0);
+    const out = { c, dx, dy, w, h, mask: im.data };
+    if (this.sprites.size > 950) this.sprites.clear();
+    this.sprites.set(key, out);
+    return out;
+  }
+  thumbnail(id) {
+    if (!this.loaded) return '';
+    if (!this.thumbs.has(id)) this.thumbs.set(id, this.furniture(id, 0).c.toDataURL());
+    return this.thumbs.get(id);
+  }
+  setWorld(w, force) {
+    this.displayed = w;
+    const lot = w?.lots[w.activeLotId];
+    if (lot !== this.lot || force) {
+      this.lot = lot;
+      this.level = 0;
+      this.poses.clear();
+      this.frameLot();
+      this.dirty = true;
+    }
+  }
+  setOrbit(on) {
+    this.menu = on;
+    this.dirty = true;
+  }
+  setSelected(id) {
+    this.selected = id;
+  }
+  setObjectHighlight(id) {
+    this.highlight = id;
+  }
+  setPlacement(p) {
+    this.ghost = p;
+  }
+  setPaintPreview(h, f, ok) {
+    this.paint = h;
+    this.paintOK = ok;
+  }
+  setBuildPreview(h, ok) {
+    this.build = h;
+    this.buildOK = ok;
+  }
+  setRoomOutline(o) {
+    this.outline = o;
+  }
+  setBuildGrid(v) {
+    this.grid = v;
+    this.dirty = true;
+  }
+  setActiveLevel(l) {
+    this.level = clamp(l, 0, 2);
+    this.dirty = true;
+  }
+  getActiveLevel() {
+    return this.level;
+  }
+  levelCount() {
+    return this.lot?.levels || 1;
+  }
+  getCutaway() {
+    return this.walls;
+  }
+  setCutaway(mode) {
+    this.walls = mode;
+    this.dirty = true;
+  }
+  getRoofsVisible() {
+    return this.roofs;
+  }
+  setRoofsVisible(on) {
+    this.roofs = on;
+  }
+  setRoofEdit(on) {
+    this.roofEdit = on;
+  }
+  applyOptions(opts) {
+    this.opts = opts;
+  }
+  async setCharacterStyle() {
+    this.poses.clear();
+  }
+  onTicks() {}
+  lotChanged() {
+    this.dirty = true;
+  }
+  itemsChanged() {}
+  objectConditionChanged() {}
+  personChanged(id) {
+    this.poses.delete(id);
+  }
+  say(id, line) {
+    this.bubbles.set(id, { text: line, end: this.clock + 3 });
+  }
+  stats() {
+    return { drawCalls: this.hits.length, triangles: 0, geometries: 0, textures: this.sprites.size };
+  }
+  dispose() {
+    this.sprites.clear();
+    this.thumbs.clear();
+  }
+  setInsets(i) {
+    this.inset = { ...i };
+    this.dirty = true;
+  }
+  frameLot() {
+    this.x = (this.lot?.width || 24) / 2;
+    this.z = (this.lot?.depth || 24) / 2 - 0.8;
+    this.zoom = 1;
+    this.dirty = true;
+  }
+  personPosition(id) {
+    const t = this.displayed?.people[id]?.location;
+    return t?.kind === 'lot' && t.lotId === this.lot?.id ? t : null;
+  }
+  personLevel(id) {
+    return this.personPosition(id)?.level ?? null;
+  }
+  focusOn(x, z, close) {
+    this.x = x;
+    this.z = z;
+    if (close) this.zoom = Math.max(this.zoom, 1.55);
+    this.dirty = true;
+  }
+  reveal(p) {
+    if (!p) return;
+    const obj = this.lot?.objects[p.objectId] || p.tile || p;
+    if (obj.x != null) {
+      const pt = this.worldToScreen(obj.x, 0, obj.z);
+      if (!pt.visible) this.focusOn(obj.x, obj.z, false);
+    }
+  }
+  resize() {
+    const c = this.canvas,
+      w = c.clientWidth,
+      h = c.clientHeight;
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+      this.dirty = true;
+    }
+    const i = this.inset;
+    let left = i.left || 0,
+      right = i.right || 0,
+      top = i.top || 0,
+      bottom = i.bottom || 0;
+    if (this.menu && !this.creatorScene.person) {
+      const card = document.querySelector('.menu-card')?.getBoundingClientRect();
+      if (w > h) {
+        left = card?.right || w * 0.3;
+        right = 0;
+        top = bottom = 0;
+      } else {
+        left = right = top = 0;
+        bottom = card ? h - card.top : h * 0.45;
+      }
+    }
+    this.cx = Math.round((w + left - right) / 2);
+    this.cy = Math.round((h + top - bottom) / 2);
+    this.aw = Math.max(200, w - left - right);
+    this.ah = Math.max(150, h - top - bottom);
+    this.scale = Math.max(0.65, Math.min(this.aw / 716, this.ah / 490)) * this.zoom;
+    this.g.imageSmoothingEnabled = false;
+  }
+  project(x, z, y = 0) {
+    const [u, v] = V(x - this.x, z - this.z, this.r);
+    return [Math.round((u - v) * 24), Math.round((u + v) * 12 - y * 30)];
+  }
+  inverse(dx, dy) {
+    return V((dy / 24 + dx / 48) / this.scale, (dy / 24 - dx / 48) / this.scale, (4 - this.r) % 4);
+  }
+  groundPointAt(x, y) {
+    const [u, v] = this.inverse(x - this.cx, y - this.cy);
+    return { x: this.x + u, z: this.z + v };
+  }
+  tileAt(x, y) {
+    const p = this.groundPointAt(x, y);
+    if (!this.lot || p.x < 0 || p.z < 0 || p.x >= this.lot.width || p.z >= this.lot.depth) return null;
+    return { x: Math.floor(p.x), z: Math.floor(p.z) };
+  }
+  worldToScreen(x, y, z) {
+    const [u, v] = this.project(x, z, y);
+    return this.screen(u, v);
+  }
+  screen(u, v) {
+    const x = this.cx + u * this.scale,
+      y = this.cy + v * this.scale;
+    return { x, y, visible: Math.abs(x - this.cx) < this.aw / 2 && Math.abs(y - this.cy) < this.ah / 2 };
+  }
+  anchorOf(p) {
+    const key = p.personId || p.objectId || p.itemId || p.wallId;
+    const anchor = this.visible.get(key);
+    if (anchor) return this.screen(...anchor);
+    if (p.tile) return this.worldToScreen(p.tile.x + 0.5, 0, p.tile.z + 0.5);
+    return null;
+  }
+  pick(x, y, mode, cycle) {
+    const u = (x - this.cx) / this.scale,
+      v = (y - this.cy) / this.scale;
+    const hits = this.hits
+      .filter((h) => h.test(u, v) && (mode === 'live' || h.p.kind !== 'person'))
+      .reverse();
+    if (hits.length) {
+      const key = hits.map((h) => JSON.stringify(h.p)).join();
+      this.pickIndex = cycle && this.pickKey === key ? (this.pickIndex + 1) % hits.length : 0;
+      this.pickKey = key;
+      return hits[this.pickIndex].p;
+    }
+    const tile = this.tileAt(x, y);
+    return tile ? { kind: 'floor', tile, level: this.level } : { kind: 'none' };
+  }
+  box(x, y, w, h, color) {
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  }
+  oval(x, y, w, h, color) {
+    const g = this.ctx;
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  poly(arr, c, stroke) {
+    const g = this.ctx;
+    g.beginPath();
+    arr.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fillStyle = c;
+    g.fill();
+    if (stroke) {
+      g.strokeStyle = stroke;
+      g.stroke();
+    }
+  }
+  tile(x, z, w, d, c, stroke, y = 0) {
+    this.poly(
+      [
+        [x, z],
+        [x + w, z],
+        [x + w, z + d],
+        [x, z + d],
+      ].map(([a, b]) => this.project(a, b, y)),
+      c,
+      stroke,
+    );
+  }
+  line(x, y, a, b, c) {
+    const steps = Math.max(Math.abs(a - x), Math.abs(b - y), 1);
+    for (let i = 0; i <= steps; i++) this.box(x + ((a - x) * i) / steps, y + ((b - y) * i) / steps, 1, 1, c);
+  }
+
+  background() {
+    // Cache the lot at native resolution. Reuse it across animation ticks and zoom.
+    const lot = this.lot,
+      base = canvas(2048, 1400),
+      g = base.getContext('2d');
+    this.ctx = g;
+    g.translate(1024, 700);
+    g.imageSmoothingEnabled = false;
+    const [u, v] = this.project(lot.width / 2, lot.depth / 2);
+    for (let i = -4; i <= 4; i++)
+      for (let j = -3; j <= 3; j++) g.drawImage(images.meadow, u + i * 512, v + j * 512);
+    const clearing = 24 * Math.max(lot.width, lot.depth) + 24;
+    for (let y = -1050; y <= 1100; y += 45)
+      for (let x = -1550; x <= 1550; x += 56) {
+        const h = hash(x, y),
+          dx = x + (h % 37),
+          dy = y + (h % 25);
+        if (Math.abs(dx) + 2 * Math.abs(dy) < (dy < 0 ? clearing + 10 : clearing + 145)) continue;
+        g.drawImage(images['tree' + (h % 5)], u + dx - 58, v + dy - 115);
+      }
+    for (let i = 0; i < 110; i++) {
+      const h = hash(i + 1, 19),
+        dx = (h % 2 ? 1 : -1) * ((h % 520) + 50),
+        dy = ((i % 2 ? 1 : -1) * (clearing - Math.abs(dx))) / 2;
+      g.drawImage(images['bush' + (h % 5)], Math.round(u + dx - 30), Math.round(v + dy - 40));
+    }
+    if (this.level > 0) this.tile(0, 0, lot.width, lot.depth, '#35463455');
+    for (let x = 0; x < lot.width; x++)
+      for (let z = 0; z < lot.depth; z++) {
+        const key = this.level + ':' + x + ':' + z,
+          f = lot.floors[key],
+          seed = hash(x, z);
+        const land = lot.terrain?.[key] || lot.terrain?.[x + ':' + z];
+        if (land && !this.level) {
+          const t = TERRAIN_PAINTS.find((d) => d.id === land);
+          if (t) {
+            this.tile(x, z, 1, 1, t.color);
+            const [a, b] = this.project(x + 0.5, z + 0.5);
+            for (let n = 0; n < 10; n++)
+              this.box(a + ((seed + n * 13) % 26) - 13, b + ((n * 7 + seed) % 10) - 5, 3, 1, t.color2);
+          }
+        }
+        if (f) {
+          const d = this.content.floorDesigns[f.designId],
+            pal = colors(d, f.paletteId),
+            s = f.designId;
+          if (/wood|plank|pine|oak|timber|board|parquet/.test(s)) {
+            const base = s === 'oak-planks' && f.paletteId === 'natural-oak' ? '#f7ba7e' : pal[0];
+            for (let j = 0; j < 4; j++) {
+              const light = 0.93 + ((j * 7 + seed) % 5) * 0.032;
+              this.tile(x, z + j / 4, 1, 0.25, shade(base, light), '#88432748');
+              const p = this.project(x + 0.06, z + j / 4 + 0.06);
+              this.line(...p, p[0] + 20, p[1] + 10, '#fff6b456');
+            }
+          } else if (/tile|mosaic|stone|check|hex/.test(s)) {
+            const a = s === 'checker-tile' ? ['#ffe9c2', '#ebbb95'] : pal;
+            for (let j = 0; j < 2; j++)
+              for (let k = 0; k < 2; k++)
+                this.tile(x + j / 2, z + k / 2, 0.5, 0.5, a[(j + k) % Math.min(2, a.length)], '#793b342a');
+          } else this.tile(x, z, 1, 1, shade(pal[0], 0.99 + 0.02 * (seed % 3)), '#49302a20');
+        }
+        if (this.grid) this.tile(x, z, 1, 1, '#ffffff0d', '#4327324d');
+      }
+    if (!this.level)
+      for (const p of Object.values(lot.pools || {})) {
+        const { x0: x, z0: z } = p,
+          w = p.x1 - x + 1,
+          d = p.z1 - z + 1;
+        this.tile(x, z, w, d, '#fff2ce', '#704241');
+        for (let j = 1; j < w; j++)
+          this.poly([this.project(x + j, z), this.project(x + j, z + d)], '#b28766', '#b28766');
+        for (let j = 1; j < d; j++)
+          this.poly([this.project(x, z + j), this.project(x + w, z + j)], '#b28766', '#b28766');
+        this.tile(x + 0.17, z + 0.17, w - 0.34, d - 0.34, '#1d879f', '#285468');
+        this.tile(
+          x + 0.28,
+          z + 0.28,
+          w - 0.56,
+          d - 0.56,
+          p.styleId === 'lagoon-tile' ? '#30bca5' : '#3ccfd5',
+        );
+        for (let n = 0; n < w * d * 12; n++) {
+          const [a, b] = this.project(
+            x + 0.3 + (((n * 43) % 109) / 109) * (w - 0.6),
+            z + 0.3 + (((n * 17) % 137) / 137) * (d - 0.6),
+          );
+          this.box(a, b, 3 + (n % 8), 1, n % 3 ? '#8feee1' : '#20abc0');
+        }
+        for (const l of p.ladders) {
+          const dx = l.side === 'w' ? -0.5 : l.side === 'e' ? 0.5 : 0,
+            dz = l.side === 'n' ? -0.5 : l.side === 's' ? 0.5 : 0;
+          const [a, b] = this.project(l.x + 0.5 + dx * 0.7, l.z + 0.5 + dz * 0.7);
+          for (let n = -1; n <= 1; n += 2) {
+            this.box(a + 6 * n, b - 12 + n * 3, 3, 16, '#3b4658');
+            this.box(a + 6 * n, b - 12 + n * 3, 2, 14, '#efffff');
+            this.line(a + n * 6, b - 12 + n * 3, a + n * 6 + 5, b - 15 + n * 3, '#334451');
+          }
+          for (let n = 0; n < 3; n++) this.line(a - 6, b + n * 4 - 10, a + 6, b + n * 4 - 4, '#fffbe6');
+        }
+      }
+    this.bg = base;
+    this.dirty = false;
+  }
+  wall(w, opening, fence = false) {
+    const hor = w.dir === 'h',
+      x = w.x,
+      z = w.z;
+    let [a, b] = this.project(x, z),
+      [u, v] = this.project(x + Number(hor), z + Number(!hor));
+    const forward = (hor ? [1, 1, -1, -1] : [1, -1, -1, 1])[this.r] > 0;
+    const side = forward ? 'b' : 'a',
+      f = w[side === 'b' ? 'sideB' : 'sideA'];
+    let high =
+      this.walls === 'up' ||
+      (this.walls === 'cutaway' &&
+        forward &&
+        (hor
+          ? !this.lot.floors[this.level + ':' + x + ':' + (z - 1)]
+          : !this.lot.floors[this.level + ':' + (x - 1) + ':' + z]));
+    if (this.walls === 'cutaway' && !forward) {
+      high = hor
+        ? !this.lot.floors[this.level + ':' + x + ':' + z]
+        : !this.lot.floors[this.level + ':' + x + ':' + z];
+    }
+    const short = this.walls === 'down' ? 3 : opening ? 1 : 10;
+    let height = fence ? 22 : high ? Math.round(w.height * 22) : short;
+    if (u < a) {
+      [a, u] = [u, a];
+      [b, v] = [v, b];
+    }
+    const sign = v > b ? 1 : -1;
+    let col = f ? colors(this.content.wallDesigns[f.designId], f.paletteId)[0] : '#f7cc96';
+    const base = (l, h, n, c) => {
+      for (let i = l; i < h; i++) this.box(a + i, b + Math.floor(i / 2) * sign - n[1], 1, n[1] - n[0] + 1, c);
+    };
+    if (fence) {
+      base(0, 24, [6, 9], '#a05a42');
+      base(0, 24, [14, 18], '#ebac6c');
+      this.box(a - 2, b - 22, 5, 23, '#824535');
+      this.box(a - 1, b - 21, 3, 20, '#ffc982');
+      return;
+    }
+    base(0, 24, [0, height], shade(col, sign > 0 ? 1 : 0.92));
+    base(0, 24, [0, 3], '#8b4a39');
+    if (high) {
+      for (let j = 2; j < 24; j += 6) base(j, j + 1, [5, height - 2], '#873b341f');
+      base(0, 24, [4, 6], '#ce8452');
+      base(0, 24, [height - 5, height - 3], '#914d3b');
+      const door = opening && !opening.defId.includes('window');
+      if (opening) {
+        const low = door ? 0 : Math.floor(height * 0.38),
+          hi = height - 9;
+        base(1, 23, [low, hi], '#6c3835');
+        base(3, 21, [low + 2, hi - 2], door ? '#c27947' : '#dcf7ed');
+        if (door) {
+          base(5, 19, [low + 5, hi - 5], '#aa573b');
+          base(6, 18, [low + 7, hi - 7], '#d48c55');
+          base(5, 8, [18, 20], '#ffda56');
+        } else {
+          for (let j = 0; j < 2; j++) {
+            const l = 4 + j * 9;
+            base(l, l + 7, [low + 4, hi - 3], '#86dcf2');
+            base(l, l + 7, [low + 4, low + 9], '#a9d862');
+            for (let k = 0; k < 5; k++) base(l + k, l + k + 2, [low + 11 + k, low + 12 + k], '#caffff');
+          }
+          base(2, 22, [low + 12, low + 13], '#fff4d1');
+          base(0, 24, [hi - 1, hi + 1], '#943539');
+          for (let j = 0; j < 6; j++) {
+            base(j, j + 1, [low + 3 + j, hi - 1 - j * 2], '#e87566');
+            base(23 - j, 24 - j, [low + 3 + j, hi - 1 - j * 2], '#fba381');
+          }
+        }
+      }
+    }
+    base(0, 24, [height - 2, height], '#8a493b');
+    base(0, 24, [height, height + 2], '#ffcc7b');
+    this.line(a, b - height - 3, u, v - height - 3, '#65332c');
+    if (high && !opening && hash(x, z) % 5 === 0) {
+      const h = b - height;
+      for (let j = 0; j < 4; j++)
+        for (let k = 0; k < 3 + (hash(x + j, z) % 6); k++) {
+          const cx = a + j * 4,
+            cy = h + k * 3 + j * 2 * sign;
+          this.box(cx, cy, 1, 4, '#236249');
+          this.box(cx + (k % 2 ? 1 : -2), cy, 3, 2, k % 3 ? '#5ea541' : '#379047');
+        }
+    }
+    const pick = {
+      kind: 'wall',
+      wallId: w.id,
+      level: w.level,
+      side,
+      tile: { x: x - Number(!hor && !forward), z: z - Number(hor && !forward) },
+    };
+    this.hits.push({
+      p: pick,
+      test: (i, j) => {
+        const t = b + (i - a) * sign * 0.5 - j;
+        return i >= a && i <= u && t >= 0 && t <= height;
+      },
+    });
+    this.visible.set(w.id, [(a + u) / 2, (b + v) / 2 - height]);
+  }
+  object(o, ghost = false) {
+    const def = this.content.objects[o.defId];
+    if (!def) return;
+    const { w, d } = rotatedSize(def.footprint, o.rot);
+    const support = this.lot.objects[o.supportId];
+    const lift = support ? this.content.objects[support.defId]?.height || 0.7 : 0;
+    const [x, y] = this.project(o.x + w / 2, o.z + d / 2, lift);
+    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes),
+      g = this.ctx;
+    if (this.opts.shadows && !support && def.layer === 'floor')
+      this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');
+    const X = x + img.dx,
+      Y = y + img.dy;
+    g.save();
+    if (ghost) g.globalAlpha = 0.73;
+    if (o.id === this.highlight || ghost) g.filter = 'brightness(1.2)';
+    g.drawImage(img.c, X, Y);
+    g.restore();
+    if (ghost) return;
+    if (o.defId === 'plant-potted') {
+      g.drawImage(images.plant, x - 15, y - 42, 30, 45);
+    }
+    if (o.defId === 'rug-rectangle') {
+      for (let j = 0; j < 4; j++)
+        for (let k = 0; k < 4; k++) {
+          const [a, b] = this.project(o.x + (w * (j + 0.5)) / 4, o.z + (d * (k + 0.5)) / 4);
+          if (j === 0 || k === 0 || j === 3 || k === 3)
+            this.poly(
+              [
+                [a - 4, b],
+                [a, b - 2],
+                [a + 4, b],
+                [a, b + 2],
+              ],
+              '#fff4ccad',
+            );
+        }
+    }
+    if (o.defId === 'bed-double-oak' || o.defId === 'bed-single-pine') {
+      for (let j = 0; j < 5; j++)
+        for (let k = 0; k < 4; k++) {
+          let [a, b] = V((j - 2) * def.footprint.w * 0.15, 0.1 + k * 0.16, o.rot);
+          const [i, l] = this.project(o.x + w / 2 + a, o.z + d / 2 + b, def.height * 0.67);
+          this.poly(
+            [
+              [i - 3, l],
+              [i, l - 2],
+              [i + 3, l],
+              [i, l + 2],
+            ],
+            '#fff8d560',
+          );
+        }
+    }
+    if (o.condition?.broken) this.box(x, Y - 4, 6, 6, '#ed4c45');
+    if (o.garden?.cropId) g.drawImage(images.bush2, x - 21, y - 35, 40, 32);
+    this.hits.push({
+      p: { kind: 'object', objectId: o.id },
+      test: (u, v) => {
+        const i = Math.floor(u - X),
+          j = Math.floor(v - Y);
+        return i >= 0 && j >= 0 && i < img.w && j < img.h && img.mask[(j * img.w + i) * 4 + 3] > 0;
+      },
+    });
+    this.visible.set(o.id, [x, Y]);
+  }
+  person(p, t) {
+    const [u, v] = this.project(t.x, t.z, t.rise || 0);
+    let y = v,
+      act = p.queue[0],
+      moving = t.posture === 'walking' || act?.phase === 'route',
+      walk = moving && !this.opts.reducedMotion ? [0, 1, 0, 2][Math.floor(this.clock * 9) % 4] : 0;
+    const wet =
+      act?.data?.prevOutfit !== undefined &&
+      ['takeBath', 'takeShower', 'swimInPool', 'relaxInPool'].includes(act.interactionId) &&
+      act.data.stage !== 'toDeck';
+    const water = wet && act.interactionId !== 'takeShower';
+    const seat = t.posture === 'seated',
+      lying = t.posture === 'lying';
+    let dir = t.facing + (this.r * Math.PI) / 2,
+      back = !water && Math.sin(dir) + Math.cos(dir) < -0.1;
+    const fig = avatar(p.appearance, wet ? outfitFor(p, 'swim') : currentOutfit(p), walk, back, wet);
+    const size = actors[p.lifeStage] || 1;
+    if (this.opts.shadows && !seat && !lying)
+      this.oval(u, y, 11 * size, 4 * size, water ? '#267c9d88' : '#56273769');
+    if (lying) y -= 12;
+    if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5);
+    const g = this.ctx;
+    g.save();
+    g.translate(u, y - walk);
+    g.scale((Math.sin(dir) < Math.cos(dir) ? -1 : 1) * size, size);
+    if (water) {
+      g.beginPath();
+      g.rect(-21, -47, 42, 48);
+      g.clip();
+    }
+    if (lying) g.rotate(-1.06);
+    if (seat) {
+      g.drawImage(fig, 0, 0, 40, 42, -20, -52, 40, 42);
+      g.drawImage(fig, 12, 42, 16, 10, -6, -10, 16, 7);
+    } else g.drawImage(fig, -20, lying ? -33 : water ? -40 : -50);
+    g.restore();
+    if (water) {
+      this.oval(u, y + 2, 15, 3, '#048fac88');
+      for (let j = -2; j < 3; j++)
+        this.box(u + j * 7 - 3, y + 1 + Math.sin(this.clock * 4 + j) * 2, 6, 1, '#e3fffa');
+      for (let j of [-1, 1]) this.box(u + j * 14 - 3, y - 2, 6, 1, '#b3ffff');
+    }
+    if (wet)
+      for (let j = 0; j < 5; j++)
+        this.box(u + Math.cos(j * 2.7) * 12, y - ((this.clock * 10 + 7 * j) % 16), 2, 2, '#deffff');
+    const head = y - (lying ? 20 : water ? 40 : 51) * size;
+    if (this.selected === p.id || (this.menu && p.id === this.menuPerson)) {
+      const h = head - 8 + Math.round(Math.sin(this.clock * 3) * 1.5);
+      this.poly(
+        [
+          [u, h - 8],
+          [u - 7, h],
+          [u, h + 8],
+          [u + 7, h],
+        ],
+        '#ffac29',
+        '#612b32',
+      );
+      this.poly(
+        [
+          [u, h - 6],
+          [u - 5, h],
+          [u, h + 5],
+          [u + 1, h],
+        ],
+        '#ffee70',
+      );
+      this.box(u - 2, h - 2, 2, 2, '#fff9d8');
+    }
+    if (act?.phase === 'perform' && act.duration && this.opts.actionProgress) {
+      this.box(u - 10, head - 1, 20, 3, '#482433');
+      this.box(u - 9, head, Math.round(18 * clamp(act.elapsed / act.duration, 0, 1)), 1, '#b3ec74');
+    }
+    this.hits.push({
+      p: { kind: 'person', personId: p.id },
+      test: (x, z) => Math.abs(x - u) < 13 && z > head && z < y + 3,
+    });
+    this.visible.set(p.id, [u, head - 12]);
+  }
+
+  drawCreator() {
+    const scene = this.creatorScene,
+      { person: p, opts, view } = scene;
+    const g = this.g,
+      w = this.canvas.width,
+      h = this.canvas.height;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#ffdfad';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < w; i += 40)
+      for (let j = 0; j < h; j += 40) {
+        g.fillStyle = '#ffe9be';
+        g.fillRect(i, j, 20, 20);
+        g.fillRect(i + 20, j + 20, 20, 20);
+      }
+    g.save();
+    const ang = scene.angle + ({ back: Math.PI, side: Math.PI / 2 }[view] || 0);
+    const face = view === 'face',
+      s = scene.zoomFactor * Math.min(this.aw / 52, this.ah / 65) * (face ? 1.86 : 1);
+    const f = avatar(
+      p.appearance,
+      outfitFor(p, opts.category),
+      opts.anim?.includes('walk') ? [0, 1, 0, 2][Math.floor(this.clock * 9) % 4] : 0,
+      Math.cos(ang) < -0.55,
+      opts.category === 'swim',
+      Math.abs(Math.cos(ang)) <= 0.55,
+    );
+    g.translate(this.cx, this.cy);
+    g.scale(s, s);
+    this.ctx = g;
+    if (!face) {
+      this.oval(0, 23, 17, 5, '#93583d');
+      this.oval(0, 22, 17, 5, '#ecac6c');
+      this.oval(0, 21, 17, 4, '#ffe8ae');
+      this.oval(0, 21, 10, 3, '#d58b54');
+    }
+    g.scale((Math.sin(ang) < -0.01 ? -1 : 1) * (1 - 0.13 * Math.abs(Math.sin(ang))), 1);
+    const pose = this.opts.reducedMotion ? 'idle' : opts.anim;
+    const bounce = Math.sin(this.clock * 9);
+    if (pose === 'dance') {
+      g.translate(0, 21);
+      g.rotate(bounce * 0.18);
+      g.translate(0, -21 - Math.abs(bounce) * 2);
+    }
+    if (pose === 'laugh') g.translate(0, Math.round(1.3 * bounce));
+    g.drawImage(f, -20, face ? -18 : -29);
+    if (pose === 'wave' && !face) {
+      g.translate(8, 7);
+      g.rotate(0.65 * bounce);
+      this.box(-1, -10, 5, 11, '#3b2131');
+      this.box(0, -9, 3, 9, p.appearance.skin);
+      this.box(0, -10, 1, 2, p.appearance.skin);
+      this.box(2, -10, 1, 2, p.appearance.skin);
+    }
+    if (pose === 'laugh' && !face && Math.cos(ang) > 0.55) {
+      this.box(1, -1, 4, 2, '#763c39');
+      this.box(2, 0, 2, 1, '#ff8480');
+    }
+    g.restore();
+  }
+  roof(r) {
+    const w = r.x1 - r.x0,
+      d = r.z1 - r.z0,
+      def = ROOF_FINISHES.find((t) => t.id === r.finish.designId),
+      col = colors(def, r.finish.paletteId);
+    let p = r.styleId.includes('flat') ? 0 : Math.min(w, d) * Math.tan((r.pitch * Math.PI) / 180) * 0.5;
+    const top = (x, z) => this.project(x, z, 2.1);
+    const c = [top(r.x0, r.z0), top(r.x1, r.z0), top(r.x1, r.z1), top(r.x0, r.z1)];
+    const ridge = r.ridge === 'h';
+    const m = this.project(r.x0 + (ridge ? 0 : w / 2), r.z0 + (ridge ? d / 2 : 0), 2.1 + p);
+    const n = this.project(r.x1 - (ridge ? 0 : w / 2), r.z1 - (ridge ? d / 2 : 0), 2.1 + p);
+    const faces = ridge
+      ? [
+          [c[0], c[1], n, m],
+          [c[2], c[3], m, n],
+          [c[0], c[3], m],
+          [c[1], c[2], n],
+        ]
+      : [
+          [c[0], c[3], n, m],
+          [c[2], c[1], m, n],
+          [c[0], c[1], m],
+          [c[2], c[3], n],
+        ];
+    faces
+      .sort((a, b) => a[0][1] + a[1][1] - b[0][1] - b[1][1])
+      .forEach((a, i) =>
+        this.poly(a, a.length === 3 ? '#e7b384' : shade(col[0], i % 2 ? 0.87 : 1.04), '#552f36'),
+      );
+  }
+  render(mode, dt) {
+    this.clock += dt;
+    if (!this.loaded) return;
+    this.resize();
+    if (mode === 'creator' && this.creatorScene.person) {
+      this.drawCreator();
+      return;
+    }
+    if (!this.lot) return;
+    if (this.dirty) this.background();
+    const g = (this.ctx = this.g),
+      lot = this.lot,
+      s = this.displayed;
+    this.hits = [];
+    this.visible.clear();
+    g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
+    this.box(-4000, -4000, 8000, 8000, '#91be52');
+    g.drawImage(this.bg, -1024, -700);
+    if (!this.level)
+      for (const p of Object.values(lot.pools || {})) {
+        for (let i = 0; i < 42; i++)
+          if (Math.sin(i + this.clock * 2) > 0.35) {
+            const [x, y] = this.project(
+              p.x0 + 0.45 + (((i * 31) % 97) / 97) * (p.x1 - p.x0 + 0.1),
+              p.z0 + 0.45 + (((i * 57) % 101) / 101) * (p.z1 - p.z0 + 0.1),
+            );
+            this.box(x, y, 6 + (i % 4), 1, '#cffdf6');
+          }
+      }
+    const queue = [],
+      add = (z, fn) => queue.push([z, fn]);
+    const openings = {};
+    for (const o of Object.values(lot.openings)) openings[o.wallId] = o;
+    for (const w of [...Object.values(lot.walls), ...Object.values(lot.fences || {})]) {
+      if (w.level !== this.level) continue;
+      const f = w.dir === 'h',
+        depth = this.project(w.x + (f ? 0.5 : 0), w.z + (f ? 0 : 0.5))[1];
+      add(depth, () => this.wall(w, openings[w.id], !!w.defId));
+    }
+    for (const o of Object.values(lot.objects)) {
+      if (o.level !== this.level || (o.id === this.ghost?.objectId && this.ghost?.source === 'move'))
+        continue;
+      const def = this.content.objects[o.defId];
+      if (!def) continue;
+      const { w, d } = rotatedSize(def.footprint, o.rot);
+      let depth = this.project(o.x + w / 2, o.z + d / 2)[1];
+      if (o.defId.includes('rug') || o.defId === 'picnic-blanket' || def.layer === 'rug') depth = -1000;
+      if (o.supportId) depth += 13;
+      add(depth, () => this.object(o));
+    }
+    for (const it of Object.values(s.items)) {
+      const t = it.position;
+      if (it.stored || it.lotId !== lot.id || t.level !== this.level) continue;
+      const [x, y] = this.project(t.x, t.z, t.onObjectId ? 0.86 : 0);
+      add(y + 42, () => {
+        this.oval(x, y, 8, 4, '#78483c');
+        this.oval(x, y - 1, 8, 4, '#fff5cd');
+        this.oval(x, y - 2, 6, 3, '#df7048');
+        this.hits.push({
+          p: { kind: 'item', itemId: it.id },
+          test: (i, j) => Math.abs(i - x) < 9 && Math.abs(j - y) < 6,
+        });
+        this.visible.set(it.id, [x, y - 6]);
+      });
+    }
+    this.menuPerson = null;
+    for (const p of Object.values(s.people)) {
+      const t = this.personPosition(p.id);
+      if (!t || t.level !== this.level) continue;
+      if (!this.menuPerson) this.menuPerson = p.id;
+      const prev = this.poses.get(p.id);
+      let pos = { ...t };
+      if (prev && !this.opts.reducedMotion && Math.hypot(prev.x - t.x, prev.z - t.z) < 1.9) {
+        const k = Math.exp(-18 * dt);
+        pos.x += k * (prev.x - t.x);
+        pos.z += k * (prev.z - t.z);
+      }
+      this.poses.set(p.id, pos);
+      const shift = pos.posture === 'seated' || pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
+      add(this.project(pos.x, pos.z)[1] + shift, () => this.person(p, pos));
+    }
+    queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
+    if ((this.roofs && this.walls === 'up') || this.roofEdit)
+      for (const roof of Object.values(lot.roofs || {})) if (roof.level === this.level) this.roof(roof);
+    if (this.ghost) {
+      const o = this.ghost,
+        def = this.content.objects[o.defId],
+        { w, d } = rotatedSize(def.footprint, o.rot);
+      this.tile(o.x, o.z, w, d, o.ok ? '#85ff74a1' : '#fb504c9b', '#663932');
+      this.object(o, true);
+    }
+    for (const h of [this.paint, this.build, this.outline])
+      if (h) {
+        const col = (h === this.build ? !this.buildOK : h === this.paint ? !this.paintOK : false)
+          ? '#ff604d99'
+          : '#50ddbd99';
+        for (const a of h.tiles || []) this.tile(a.x, a.z, 1, 1, col, '#fff6a2');
+        for (const key of [
+          ...(h.newWalls || []),
+          ...(h.removedWalls || []),
+          ...(h.openingEdges || []),
+          ...(h.sides || []).map((t) => t.wallId),
+        ]) {
+          const e = parseEdgeKey(key),
+            a = this.project(e.x, e.z),
+            b = this.project(e.x + Number(e.dir === 'h'), e.z + Number(e.dir === 'v'));
+          this.poly([a, b, [b[0], b[1] - 48], [a[0], a[1] - 48]], col, '#fff4bf');
+        }
+      }
+    const hour = (s.clock.minutes / 60) % 24;
+    if (!this.menu && !this.grid) {
+      const night = clamp(Math.max((hour - 17) / 4, (7 - hour) / 2), 0, 1);
+      if (night) {
+        this.box(-3000, -3000, 6000, 6000, 'rgba(40,28,92,' + night * 0.49 + ')');
+        for (let o of Object.values(lot.objects))
+          if (o.level === this.level && o.defId.includes('lamp')) {
+            const [a, b] = this.project(o.x + 0.5, o.z + 0.5, 1.3),
+              grad = g.createRadialGradient(a, b, 0, a, b, 68);
+            grad.addColorStop(0, '#ffdb7db3');
+            grad.addColorStop(1, '#ffb74700');
+            this.box(a - 70, b - 70, 140, 140, grad);
+          }
+      }
+      const weather = s.weather?.current;
+      if (this.opts.weatherEffects && ['snow', 'rain'].includes(weather)) {
+        const snow = weather === 'snow';
+        this.box(-2500, -2500, 5000, 5000, snow ? '#ffffff44' : '#26386322');
+        for (let i = 0; i < 350; i++)
+          this.box(
+            ((i * 97) % 1093) - 546,
+            ((i * 351 + this.clock * (snow ? 42 : 225)) % 741) - 370,
+            2,
+            snow ? 2 : 6,
+            '#efffffaa',
+          );
+      }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const [id, b] of this.bubbles) {
+      if (b.end < this.clock) {
+        this.bubbles.delete(id);
+        continue;
+      }
+      const anchor = this.anchorOf({ personId: id });
+      if (!anchor?.visible) continue;
+      const label = String(b.text).slice(0, 55);
+      g.font = '16px Pixel';
+      const w = g.measureText(label).width + 18;
+      this.box(anchor.x - w / 2, anchor.y - 34, w, 27, '#563234');
+      this.box(anchor.x - w / 2 + 2, anchor.y - 32, w - 4, 23, '#fff2c9');
+      g.fillStyle = '#563234';
+      g.fillText(label, anchor.x - w / 2 + 9, anchor.y - 15);
+    }
+  }
+}

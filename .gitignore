@@ -1,0 +1,8 @@
+node_modules
+.DS_Store
+*.log
+__pycache__/
+pixel/catalog.cjs
+pixel/geometry.bin
+pixel/geometry.json
+pixel/sprites.js

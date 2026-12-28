@@ -1,0 +1,68 @@
+# Hearthside Life · Pixel Edition
+
+En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064). med grafik skapad med PixelForge.
+
+**[Ladda ner spelet](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)** · [Garderoben](screenshots/wardrobe.png) · [Poolen](screenshots/pool.png)
+
+![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Spela
+
+Öppna Hearthside-Life.html i en aktuell webbläsare. Spelets menyer är på engelska. Alla resurser som behövs under spelet finns i HTML-filen.
+
+- **Quick Play** startar med Maren i ett möblerat hus med pool. Välj **New Game → Create a Household** för att skapa ett eget hushåll.
+- Klicka på golvet för att gå. Klicka på en person eller möbel för att se aktiviteter. Dra i världen för att flytta kameran, använd mushjulet för att zooma och välj **Turn left** eller **Turn right** för att vrida kameran.
+- Välj **Wardrobe** eller tröjan på mobil. Välj kategori, plagg, färger och tillbehör. Välj **Wear now → Save outfits** för att byta direkt. Du kan spara upp till fem alternativ per kategori.
+- **Swimwear** visar badkläderna. Det första alternativet används automatiskt. Om du har skapat flera kan du välja ett annat och trycka **Use for baths and swimming → Save outfits**. En person som redan har badkläder på behåller dem.
+- Klicka på vattnet och välj **Swim in the Pool** eller **Relax in the Pool**. Starta tiden med spela-knappen om spelet är pausat. Personen tar också på sig badkläder i dusch och badkar. Efteråt byter personen tillbaka. Duschen finns i starthuset. Ett badkar kan köpas via **Buy**.
+- **Build** öppnar byggverktygen. **Map** visar andra platser i grannskapet.
+
+## Jobb och karriärer
+
+Klicka på den valda personens porträtt och välj **Career**. En arbetslös person kan välja **Take job**. Den som redan är anställd behöver lämna sitt nuvarande jobb först. Arbetspass sker utanför tomten. Du kan välja arbetsinsats och följa lön, schema, prestation och befordringskrav.
+
+- **13 vuxenkarriärer med tio nivåer var** omfattar matlagning, journalistik, mjukvaruutveckling, medicin, musik, näringsliv, trädgårdsanläggning, utbildning, bildkonst, vetenskap, idrott, design och arkitektur samt hotell och service.
+- **Fyra tonårsjobb med tre nivåer var** finns på kaféet, i matbutiken, på badet och hos hundrastningsföretaget. Passen ligger efter skolan eller på helgen.
+
+## Spara
+
+Pixelutgåvan lagrar sparfiler och inställningar separat från originalet. Lokal lagring beror på webbläsarens inställningar och kan vara begränsad för lokala HTML-filer. Exportera viktiga världar som säkerhetskopia. För att prova en äldre värld kan du exportera den från originalspelet och välja **Load Game → Import a world file** här. Spara alltid en kopia av originalet. Alla äldre versioner har inte kompatibilitetstestats. Startpoolen läggs till när starthuset skapas och byggs inte in i befintliga sparfiler.
+
+## Bygg webbutgåvan
+
+Kör följande i mappen Hearthside med Node.js 20 eller senare.
+
+```sh
+npm install
+npm test
+npm run build
+```
+
+Bygget skapar Hearthside-Life.html. För att köra via en lokal webbserver kan du använda `python -m http.server 8000 --bind 127.0.0.1` och öppna http://127.0.0.1:8000/Hearthside-Life.html. Testerna täcker köp av badkar, ångra och gör om, bad, dusch, simning, avbrott, återställning av kläder samt export och import. För varje jobb kontrolleras även anställning, ett arbetspass på första nivån, hemkomst, lön och uppsägning.
+
+## Grafik och kod
+
+Hearthside Lifes simulering, värld, hushåll, byggsystem, katalog och gränssnitt finns i src. Pixelversionen använder en isometrisk Canvas 2D-vy i pixel/view.js, figur- och porträttlager i pixel/figures.js och menytemat i pixel/ui.css. Endast moduler som behövs av src/main.ts ingår i webbygget. Äldre utvecklingsvyer och 3D-kod i källträdet används inte av pixelvyn.
+
+Utseendet är förenklat i pixelstorlek. Flera frisyrer och plagg delar grundform. Alla reglage för ansikte och kropp ger inte en unik synlig ändring. Animationer, ytmönster, tak och en del byggförhandsvisningar är förenklade. Katalogen använder 577 modeller i fyra riktningar, fyra handritade pixelobjekt och två närliggande modeller för den enkla trappan och solstolen.
+
+### Återskapa pixelgrafiken vid behov
+
+Bygget använder de färdiga bilderna i pixel. För att generera dem på nytt används Python 3.10+ med [PixelForge](https://github.com/saldestechnology/pixelforge/tree/f364063ab3a1ae4415d39cfa142e5118648d0c02). Kör i en Python-miljö med pip. Möblerna i pixel/furniture kommer från originalspelets public/assets/furniture.
+
+```sh
+python -m pip install git+https://github.com/saldestechnology/pixelforge.git@f364063ab3a1ae4415d39cfa142e5118648d0c02
+cd pixel
+python forge.py
+python land.py
+python props.py
+../node_modules/.bin/esbuild ../src/content/index.ts --bundle --platform=node --outfile=catalog.cjs
+node bake.cjs furniture
+python atlas.py
+cd ..
+npm run build
+```
+
+PixelForge används för paletter, pixelritning, konturer och rendering. bake.cjs projicerar möbelgeometrin i fyra riktningar. atlas.py sammanställer material och ljus så att möblernas färger kan ändras i spelet.
+
+Se pixel/LICENSES.md för originalspelets källor och licenser. Pixelify Sans distribueras enligt SIL Open Font License i pixel/OFL.txt.
