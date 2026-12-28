@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["1.0.0", "Ett eget liv på webben", "Your life on the web", "Skapa en familj, spela genom fyra årstider och följ årets händelser på familjebokens första sida. Ta med hela världen i en sparfil.", "Create a household, play through the seasons and follow your year in the book. Take the whole world with you in a save file."],
   ["0.9.0", "En vecka i huset", "A week at home", "Starta ett sjudagarsprov för hela familjen. Betala räkningen, umgås och må bra tillsammans för att vinna ett tillskott till hushållskassan.", "Start a seven-day household challenge. Settle the bill, spend time with others and keep everyone well to earn a cash reward."],
   ["0.8.0", "Karriär och fritid", "Careers and time off", "Välj ett personligt sjudagarsmål för jobbet. Följ lön, arbetspass och tid tillsammans och hämta en bonus när du lyckas.", "Set a seven-day career goal. Track wages, shifts and time together, then collect a bonus for meeting your target."],
   ["0.7.0", "Utflykter i grannskapet", "Neighbourhood outings", "Välj destination, resesällskap och tid för hemresa i familjeboken. Se restid, öppettider och krockar med skola eller jobb.", "Choose a place, travelling party and time to head home. Check travel times, opening hours and schedule conflicts."],

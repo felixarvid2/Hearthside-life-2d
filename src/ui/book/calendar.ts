@@ -9,7 +9,7 @@ export function seasonLabel(b:{s:import('../../core/types').WorldState},day:numb
   const title={spring:'Vår',summer:'Sommar',autumn:'Höst',winter:'Vinter'}[season];
   return seasonsOn(settings)?t(title,SEASON_NAMES[season])+' '+dayWithinSeason(day*1440,settings):t('Dag ','Day ')+(day+1);
 }
-function details(a:Appointment):[string,string]{
+export function details(a:Appointment):[string,string]{
   switch(a.kind){
     case 'outing':return ['map',a.label!];
     case 'return':return ['home',t('Hemresa','Head home')];

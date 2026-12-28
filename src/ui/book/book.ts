@@ -1,3 +1,4 @@
+import { overview } from './overview';
 import { challenge } from './challenge';
 import { work } from './work';
 import { outings } from './outings';
@@ -11,7 +12,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[calendar,routines,homeLife,outings,work,challenge];
+const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),
@@ -53,7 +54,7 @@ export function openBook(sh:Shell, initial=pages[0]!.id) {
     if(!p){m.close();return;}
     personId=p.id;
     const page=pages.find(pg=>pg.id===pageId)??pages[0]!;
-    const b:Book={s,home,p,people,sh,api,now,day,message,
+    const b:Book={chapters:pages,section:key=>groups[key](),s,home,p,people,sh,api,now,day,message,
       close:m.close,go:(id,who)=>{pageId=id;personId=who??personId;show();},
       refresh:()=>show(false),
       result:(r,success=t('Sparat','Saved'),redraw=true)=>{

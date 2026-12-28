@@ -87,3 +87,19 @@ html.high-contrast .hb :is([aria-pressed=true],[aria-current=true]) {background:
 .hb-agenda > :first-child { color:#347465; flex:none; }
 .hb-past { color:#895b46; }
 .hb-agenda[data-kind=birthday] > :first-child {color:#ac5529;}
+
+.hb summary { cursor:pointer; padding:6px; min-height:40px; }
+.hb .hb-shortcuts { grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr)); }
+.hb .hb-shortcuts .hb-card { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(156px,100%),1fr)); align-content:start; }
+.hb .hb-shortcuts h3 { grid-column:1/-1; }
+.hb .hb-shortcuts .btn { justify-content:flex-start; text-align:left; width:100%; }
+.hb .hb-shortcuts .btn .icon-wrap { flex:none; }
+.hb .btn-label { white-space:normal; overflow-wrap:anywhere; }
+.hb-nav .hb-link { min-height:40px; }
+.hb-nav h4 { position:sticky; top:-10px; padding:5px 0; background:#edbd7b; z-index:1; }
+@media (max-width:680px) {
+  .hb-modal .hb-nav { width:100%; }
+  .hb.hb-menu .hb-nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); align-content:start; }
+  .hb.hb-menu .hb-nav h4 { grid-column:1/-1; }
+  .hb-nav .hb-link { min-height:46px; }
+}

@@ -6,6 +6,14 @@ En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/He
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
+## Nytt i 1.0.0
+
+- Välj **Nytt spel → Skapa ett hushåll** eller spela familjen Berg. I garderoben kan du spara en favorit med frisyr och kläder.
+- Öppna den gröna boken bredvid porträtten. På mobil visar **Sidor** innehållsförteckningen. **Vårt år** samlar dagens tider och familjens årstider.
+- Lägg morgonrutiner och sysslor i kalendern, välj kock till familjemiddagen och planera utflykter med hemresa. Klockan pausar medan boken är öppen.
+- **Jobb och fritid** ger en person ett sjudagarsmål. **En vecka i huset** utmanar hela familjen att betala räkningar, umgås och må bra.
+- **Vårt år → Hämta sparfil** laddar ned världen som JSON. På den andra enheten väljer du **Ladda spel → Importera en värld**.
+
 ## Nytt i 0.2.1
 
 I stående läge finns två knappar nere till höger. När båda är stängda är rutan 100 × 56 pixlar vid normal textstorlek.

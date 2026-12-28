@@ -45,6 +45,9 @@ for(let day=0;day<7;day++){
   }
 }
 assert.equal(seasonFor(s.clock.minutes,s.settings),'summer');
+assert.deepEqual(s.journal.seasons.map(x=>x.season),['summer','spring']);
+assert.equal(s.journal.seasons[1].shifts,5);
+assert(s.journal.seasons[1].school>0&&s.journal.seasons[1].friends>0);
 assert(s.journal.work[0].shifts>=1);
 assert.equal(s.journal.challenges[0].outcome,'won');
 assert.equal(s.households[s.activeHouseholdId].ledger.filter(x=>x.occurrence?.startsWith('week:')).length,1);

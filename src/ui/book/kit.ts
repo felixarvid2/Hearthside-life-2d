@@ -12,6 +12,7 @@ export { h, icon, t };
 export { localize as tr } from '../language';
 export { formatMoney as money } from '../../core/money';
 export interface Book {
+  chapters:Page[];section:(group:Page['group'])=>string;
   sh:Shell; api:GameAPI; s:WorldState; home:Household; p:Person; people:Person[];
   now:number; day:number; close():void;
   go(id:string,personId?:string):void;
