@@ -1,3 +1,4 @@
+import { work } from './work';
 import { outings } from './outings';
 import { homeLife } from './home';
 import { calendar } from './calendar';
@@ -9,7 +10,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[calendar,routines,homeLife,outings];
+const pages:Page[]=[calendar,routines,homeLife,outings,work];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),

@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["0.8.0", "Karriär och fritid", "Careers and time off", "Välj ett personligt sjudagarsmål för jobbet. Följ lön, arbetspass och tid tillsammans och hämta en bonus när du lyckas.", "Set a seven-day career goal. Track wages, shifts and time together, then collect a bonus for meeting your target."],
   ["0.7.0", "Utflykter i grannskapet", "Neighbourhood outings", "Välj destination, resesällskap och tid för hemresa i familjeboken. Se restid, öppettider och krockar med skola eller jobb.", "Choose a place, travelling party and time to head home. Check travel times, opening hours and schedule conflicts."],
   ["0.6.0", "Hemma tillsammans", "Together at home", "Fördela sysslor, välj ett recept och kalla alla som är hemma till samma måltid. Följ vem som har ätit och vem som diskar.", "Assign chores, choose a recipe and call everyone home to the table. Track who has eaten and who is doing the dishes."],
   ["0.5.0", "Familjens kalender", "Family calendar", "Öppna familjeboken för att se veckans arbetspass, skola, födelsedagar och inbjudningar. Planera ett firande direkt därifrån.", "Open the household book to check shifts, school, birthdays and invitations in one week. Plan a celebration from the calendar."],

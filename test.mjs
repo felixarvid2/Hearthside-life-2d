@@ -306,3 +306,25 @@ function fresh() {
   assert(hh.memberIds.every(id=>after.people[id].location.lotId===hh.homeLotId));
   console.log('PASS group outing travels both ways and survives saving at a venue');
 }
+
+{
+  const {game,s,dad,hh,kid}=fresh();
+  assert(!game.manage({kind:'workGoal',personId:kid,goal:'shifts'}).ok);
+  ok(game.manage({kind:'workGoal',personId:dad,goal:'earn'}));
+  const w=s.journal.work[0];
+  const claim=()=>game.manage({kind:'workReward',personId:dad});
+  assert(!claim().ok);
+  game.advanceTicks(4*520);
+  assert(w.shifts===1&&w.minutes>250&&w.pay>0,JSON.stringify(w));
+  s.clock.minutes=1440+550;
+  game.advanceTicks(4*430);
+  assert.equal(w.shifts,2);
+  const before=hh.funds;
+  ok(claim());
+  assert(!claim().ok);
+  assert.equal(hh.funds,before+7500);
+  assert(!game.manage({kind:'workGoal',personId:dad,goal:'balance'}).ok);
+  ok(await game.importWorld(game.exportWorld()));
+  assert(!claim().ok);
+  console.log('PASS weekly work goals use shift pay and reward once, including after reload');
+}
