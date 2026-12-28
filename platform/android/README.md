@@ -6,7 +6,7 @@ Om Android stänger WebView kan du försöka igen eller öppna GitHub Pages i en
 
 ### Uppdatera 3.0.0
 
-[Hämta Android-paketet](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0.apk) och välj **Uppdatera**. Behåll den installerade appen så att dina sparplatser följer med. Den första APK:n för 3.0.0 kunde fastna vid en andra export i äldre WebView. Den nya APK:n har samma signatur och spelversion men ett högre internt versionsnummer (3000001). Den första sparfilen går att använda även om bekräftelsen saknades.
+[Hämta Android-paketet](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0.apk) och välj **Uppdatera**. Behåll den installerade appen så att dina sparplatser följer med. Den första APK:n för 3.0.0 kunde fastna vid en andra export i äldre WebView. Den nya APK:n har samma signatur och spelversion men ett högre internt versionsnummer (3000002). Den första exporterade filen går att använda även om bekräftelsen saknades. Bygget innehåller också en rättelse för lokala kontrollsummor på äldre Android. Om en gammal sparplats redan har skadats, prova säkerhetskopian eller en exporterad värld.
 
 I en Android 10-emulator med WebView 74 har vi testat att starta spelet, öppna Sommarängen från Hämtade filer och flytta en sparfil till GitHub Pages på dator. På de mjukvaruemulerade Android 12L- och 15-systemen i byggmiljön stängdes WebView även för en separat minimal testapp. Det gick därför inte att verifiera spelvyn på de två systemen. Testa installation från Chrome om du har problem med APK:n.
 

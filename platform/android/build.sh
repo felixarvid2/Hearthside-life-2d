@@ -5,7 +5,7 @@ set -euo pipefail
 : "${ANDROID_KEYSTORE:?Signing keystore required}" "${ANDROID_PASS_FILE:?Store password file required}"
 version=$(node -p "require('./package.json').version")
 # Keep two digits for Android-only revisions without changing the saved game's version.
-revision=1
+revision=2
 game_code=$(node -p "require('./package.json').version.split('.').reduce((n,x)=>n*100+Number(x),0)")
 code=$((game_code * 100 + revision))
 out="${1:-Hearthside-Life-$version.apk}"

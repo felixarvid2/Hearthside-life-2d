@@ -113,11 +113,14 @@ Med Python och Playwright kan du köra `python tests/mobile_hud.py` efter bygget
 ```sh
 python tests/neighbourhood.py
 python tests/offline.py
+python tests/save_recovery.py
 python tests/devices.py
 python tests/android_files.py docs/downloads/Hearthside-Life-3.0.0.apk
 ```
 
 Kvarterstestet bygger från en tom karta i svensk mobilvy och importerar båda filtyperna i separata engelska profiler. Androidtestet kör spelfilen ur APK:n i Chromium med en simulerad filväljare. Det kontrollerar också avbrott och misslyckade skrivningar. För att prova den riktiga systemdialogen behöver du en Android-enhet.
+
+Sparningstestet använder en tillfällig profil. Det öppnar alla sju sparplatser efter omstart och kontrollerar att en skadad testfil avvisas och att spelet kan läsa den senaste fungerande säkerhetskopian.
 
 Kör `python tests/upgrade.py` i en Git-kopia med taggen `v0.2.1`, eller ange sökvägen till den gamla HTML-filen. Testet sparar ett hushåll i den äldre versionen och öppnar den nya på samma adress i samma profil. Det jämför bland annat pengar, karriär, hem, möbler, kläder och fästa behov. En ny sparplats kontrolleras tillsammans med originalet efter ytterligare en omladdning.
 

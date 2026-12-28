@@ -74,10 +74,17 @@ export function serializeChecked(value: unknown): SerializeResult {
 
 /** FNV-1a over UTF-16 code units, prefixed with the length: detects truncated or altered stored data. */
 export function checksum(text: string): string {
-  let h = 0x811c9dc5;
+  // Keep the existing on-disk value, even on 32-bit WebViews where repeated
+  // Math.imul / unsigned conversions can differ between cold and hot code.
+  // 0x01000193 = 0x0100 * 65536 + 0x0193. Each intermediate fits in 27 bits.
+  let high = 0x811c;
+  let low = 0x9dc5;
   for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
+    const word = low ^ text.charCodeAt(i);
+    const product = word * 0x0193;
+    high = (high * 0x0193 + word * 0x0100 + (product >>> 16)) & 0xffff;
+    low = product & 0xffff;
   }
-  return `${text.length}:${h.toString(16)}`;
+  const hex = high ? high.toString(16) + low.toString(16).padStart(4, '0') : low.toString(16);
+  return `${text.length}:${hex}`;
 }

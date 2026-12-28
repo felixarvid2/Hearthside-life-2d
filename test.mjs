@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {readDesign,designFile,cleanPlan} from './src/life/studio/share';export {collectionFile,readCollection,mergePreview} from './src/life/studio/transfer';export {swedish} from './src/ui/language';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {checksum} from './src/persistence/json';export {BUILTIN_INTERACTIONS} from './src/content/builtins';export {collectPersonRefs, MissingCollector} from './src/persistence/references';export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {project,phases,stageDue} from './src/life/studio/renovation';export {captureHouse,previewPlot,modelHome} from './src/life/studio/district';export {readDesign,designFile,cleanPlan} from './src/life/studio/share';export {collectionFile,readCollection,mergePreview} from './src/life/studio/transfer';export {swedish} from './src/ui/language';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -1243,4 +1243,31 @@ function grownFamily() {
   );
   assert.equal(sv('1 h 30 min left · 1 of 1 here'), '1 h 30 min kvar · 1 av 1 gäst på plats');
   console.log('PASS Swedish generated conversation, career and event messages', socialCount, jobCount);
+}
+
+{
+  // Preserve the on-disk FNV value used by earlier browsers, including UTF-16 surrogate pairs.
+  const legacy = (text) => {
+    let n = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) n = Math.imul(n ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return text.length + ':' + n.toString(16);
+  };
+  const corpus = ['', 'a', 'Österäng 💚', JSON.stringify(family), 'Maj, Alva och Nils – Ekbacken!'.repeat(16000)];
+  const chars = Array.from({ length: 65536 }, (_, i) => String.fromCharCode(i)).join('');
+  corpus.push(chars);
+  for (const value of corpus) {
+    const expected = legacy(value);
+    for (let repeat = 0; repeat < 5; repeat++) assert.equal(c.exports.checksum(value), expected);
+  }
+  for (let i = 0; i < 2048; i++) assert.equal(c.exports.checksum(String(i)), legacy(String(i)));
+  console.log('PASS save checksums use the previous format for all UTF-16 units and large worlds');
+}
+{
+  const cdb = c.exports.content();
+  const person = family.people[liv];
+  const refs = new c.exports.MissingCollector();
+  const queue = [...Object.keys(c.exports.BUILTIN_INTERACTIONS), 'testMissing'].map((interactionId) => ({ interactionId }));
+  c.exports.collectPersonRefs(refs, cdb, { ...person, queue }, 'child');
+  assert.deepEqual(refs.result().filter((r) => r.kind === 'interaction').map((r) => r.id), ['testMissing']);
+  console.log('PASS school and travel actions survive loading while unknown actions are still reported');
 }

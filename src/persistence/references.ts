@@ -1,6 +1,7 @@
 // Content references: finds ids in saved data that the current content does not define. Missing references are
 // only reported - the data keeps them, so loading again with the content restores them (brief section 23).
 
+import { BUILTIN_INTERACTIONS } from '../content/builtins';
 import type { ContentDB } from '../content/types';
 import type { Appearance, Household, Lot, Person, Wardrobe, WorldItem } from '../core/types';
 import type { PersonDraft } from '../core/drafts';
@@ -81,9 +82,10 @@ export function collectPersonRefs(c: MissingCollector, content: ContentDB, p: Pe
   for (const skillId of Object.keys(p.skills)) c.check('skill', content.skills, skillId, `${where}.skills.${skillId}`);
   p.moodlets.forEach((m, i) => c.check('moodlet', content.moodlets, m.id, `${where}.moodlets[${i}]`));
   p.queue.forEach((a, i) => {
-    // Queue entries name an InteractionDef or a SocialDef.
-    if (!has(content.interactions, a.interactionId) && !has(content.socials, a.interactionId)) {
-      c.add('interaction', a.interactionId, `${where}.queue[${i}]`);
+    // The simulation also schedules system actions, including commuting to school.
+    const id = a.interactionId;
+    if (!has(content.interactions, id) && !has(BUILTIN_INTERACTIONS, id) && !has(content.socials, id)) {
+      c.add('interaction', id, `${where}.queue[${i}]`);
     }
   });
 }
