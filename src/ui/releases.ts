@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ["2.0.0", "Generationer", "Generations", "Spela mormor Maj, dottern Alva och barnbarnet Nils i familjen Ek. Följ generationernas mål, flytta isär och fortsätt samma värld på Android via sparfilen.", "Play grandmother Maj, daughter Alva and grandson Nils in the Ek family. Follow generational goals, set up new homes and continue on Android with the same save file."],
   ["1.9.0", "Familjens historia", "Family history", "Följ släktträdet mellan generationer. Se foton, bostäder, minnen och släktklenoder samlade på en tidslinje för familjen eller en person.", "Explore your family tree. See photos, homes, memories and heirlooms on a timeline for one person or the whole family."],
   ["1.8.0", "Släktklenoder", "Family heirlooms", "Ge en möbel ett namn och en historia och lämna den till ett barn eller barnbarn. Följ ägarna genom generationer och hem.", "Give a piece of furniture a name and a story, then pass it to a child or grandchild. Follow its keepers across generations and homes."],
   ["1.7.0", "Flera hem", "Several homes", "Växla mellan släktens hem i familjeboken. Se vilka som fyllt år, arbetat eller gått i skolan och hur hushållskassan förändrats.", "Switch between family homes. Catch up on birthdays, work, school and changes to household funds while you were away."],

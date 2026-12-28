@@ -124,3 +124,6 @@ html.high-contrast .hb :is([aria-pressed=true],[aria-current=true]) {background:
 .hb-story { border-left:3px solid #a36347; margin-left:6px; padding:0 0 0 14px; display:grid; gap:12px; }
 .hb-story .hb-card { position:relative; }
 .hb-story .hb-card::before { position:absolute; left:-24px; top:14px; background:#337665; border:2px solid #382632; width:9px; height:9px; content:''; transform:rotate(45deg); }
+
+.hb .hb-goal { justify-content:flex-start; text-align:left; width:100%; min-height:50px; }
+.hb .hb-goal .icon-wrap { flex:none; }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -555,4 +555,18 @@ function grownFamily(){
   assert(circle.some(a=>a.id===dad&&a.died===4320));
   assert(c.exports.timeline(after,[dad]).some(e=>e.kind==='life'));
   console.log('PASS family timeline and three-generation ancestry survive death and world transfer');
+}
+
+{
+  const game=new c.exports.GameCore({content:db,saves:null});
+  const draft=game.premadeHouseholds().find(h=>h.name==='Ek');
+  ok(game.startNewGame('create',{...draft,scenario:'generations'},735));
+  const s=game.state(),hh=s.households[s.activeHouseholdId],[grandma,mum,son]=hh.memberIds;
+  assert.equal(s.people[mum].career.careerId,'design');
+  assert.equal(s.settings.agingDays.teen,3);
+  assert(c.exports.familyGoals(s,son).ancestry);
+  assert(!game.manage({kind:'legacyPrize',personId:son}).ok);
+  ok(await game.importWorld(game.exportWorld()));
+  assert(c.exports.familyGoals(game.state(),grandma).ancestry);
+  console.log('PASS three generations starter has a child, a working parent and an elder');
 }

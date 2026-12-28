@@ -1,3 +1,4 @@
+import { setupInstall } from './ui/screens/install';
 import { setupLanguage } from './ui/language';
 // Entry point: Canvas 2D check (compatibility screen when missing), saves, GameCore, Game (renderer), the HTML
 // interface, asset loading behind the boot screen, then the main menu.
@@ -48,6 +49,7 @@ async function boot(): Promise<void> {
   if (!root || !canvas) throw new Error('Page markup is missing #ui-root or #game-canvas.');
 
   setupLanguage();
+  setupInstall();
   if (!Game.canvasAvailable()) {
     showCompatibilityScreen(root, 'This browser or device could not start Canvas 2D, which Hearthside Life uses to draw the world.');
     return;

@@ -6,6 +6,14 @@ En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/He
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
+## Nytt i 2.0.0
+
+- Välj **Nytt spel → Tre generationer**. Maj, Alva och Nils i familjen Ek har sex gemensamma mål i **Familjeboken → Generationer**. Barn och tonåringar växer upp efter tre speldagar i den här starten.
+- Fotografera familjen, dela småbarnsomsorg, gå på fritidsgrupp, ta ett extrajobb och skapa en återkommande högtid.
+- Hjälp ett vuxet barn att flytta, välj vilka möbler som följer med och växla mellan släktens hem. Ge vidare en klenod och se tidigare ägare, adresser och minnen.
+- Välj **Offline** i huvudmenyn för installationshjälp. Vänta på bekräftelsen av offlinekopian innan du stänger av nätet. Använd **Hämta sparfil** för att flytta mellan app och webbläsare. De har separata sparplatser.
+- [Bygg Android-appen](platform/android/README.md) med samma HTML och Androids filväljare. Den behöver ingen nätverksbehörighet.
+
 ## Nytt i 1.0.0
 
 - Välj **Nytt spel → Skapa ett hushåll** eller spela familjen Berg. I garderoben kan du spara en favorit med frisyr och kläder.

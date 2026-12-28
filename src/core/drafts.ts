@@ -22,6 +22,7 @@ export interface PersonDraft {
 }
 
 export interface HouseholdDraft {
+  scenario?:'generations';
   name: string;
   members: PersonDraft[];
   /** Family/household ties between members by index; `tie` is what b is to a. */

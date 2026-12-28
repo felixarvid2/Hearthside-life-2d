@@ -3,6 +3,13 @@
 
 import { h } from './dom';
 
+declare global {
+  interface Window {
+    HearthsideAndroid?: { save(name: string, text: string): void };
+    hearthsideSaved?: (status: 'saved' | 'cancel' | 'error') => void;
+  }
+}
+
 interface NativeBridge {
   getPlatform?(): string;
   nativePromise?(plugin: string, method: string, options: object): Promise<{ saved?: boolean }>;
@@ -10,6 +17,22 @@ interface NativeBridge {
 
 /** Offers `text` as a JSON file. Resolves false when the player closed the picker; throws when the file could not be written. */
 export async function saveTextFile(name: string, text: string): Promise<boolean> {
+  if (window.HearthsideAndroid) {
+    if (window.hearthsideSaved) throw new Error('A save is already in progress.');
+    return new Promise<boolean>((resolve, reject) => {
+      window.hearthsideSaved = (status) => {
+        delete window.hearthsideSaved;
+        if (status === 'error') reject(new Error('Could not write the file.'));
+        else resolve(status === 'saved');
+      };
+      try {
+        window.HearthsideAndroid!.save(name, text);
+      } catch (error) {
+        delete window.hearthsideSaved;
+        reject(error);
+      }
+    });
+  }
   const bridge = (window as { Capacitor?: NativeBridge }).Capacitor;
   if (bridge?.nativePromise && bridge.getPlatform?.() === 'android') {
     return !!(await bridge.nativePromise('SaveFile', 'saveText', { name, text })).saved;

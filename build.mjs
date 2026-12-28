@@ -1,5 +1,7 @@
 import { build } from 'esbuild';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
+import { icon } from './platform/web/icons.mjs';
 const read = (f) => fs.readFileSync(f, 'utf8');
 const data = (file, mime) => 'data:' + mime + ';base64,' + fs.readFileSync(file).toString('base64');
 const images = {},
@@ -50,6 +52,18 @@ let page = read('index.html')
 fs.writeFileSync('Hearthside-Life.html', page);
 fs.mkdirSync('docs', { recursive: true });
 fs.writeFileSync('docs/index.html', page);
+const shell = createHash('sha256').update(page);
+for (const size of [180, 192, 512]) {
+  const png = icon(size);
+  fs.writeFileSync('docs/icon-' + size + '.png', png);
+  shell.update(png);
+}
+const manifest = read('platform/web/manifest.webmanifest');
+fs.writeFileSync('docs/manifest.webmanifest', manifest);
+fs.writeFileSync(
+  'docs/sw.js',
+  read('platform/web/sw.js').replace('BUILD_HASH', shell.update(manifest).digest('hex').slice(0, 20)),
+);
 console.log(
   'Hearthside-Life.html',
   page.length,

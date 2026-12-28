@@ -1,3 +1,4 @@
+import { generations } from './generations';
 import { history } from './history';
 import { heirlooms } from './heirlooms';
 import { homes } from './homes';
@@ -21,7 +22,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history];
+const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history,generations];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),

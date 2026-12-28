@@ -217,6 +217,11 @@ export class GameCore {
     } catch (e) {
       return fail(`The new world could not be created: ${e instanceof Error ? e.message : String(e)}`);
     }
+    if(draft.scenario==='generations'){
+      state.settings.aging='custom';
+      state.settings.agingDays={child:3,teen:3};
+      state.settings.elderEndOfLife=false;
+    }
     this.enterWorld(state);
     return OK;
   }

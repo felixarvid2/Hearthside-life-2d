@@ -6,3 +6,9 @@ pixel/catalog.cjs
 pixel/geometry.bin
 pixel/geometry.json
 pixel/sprites.js
+
+*.apk
+*.p12
+*.jks
+*.keystore
+*.pass

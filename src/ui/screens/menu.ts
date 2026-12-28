@@ -1,3 +1,4 @@
+import { installDialog } from './install';
 import { edition, releases } from '../releases';
 import { languagePicker } from '../language';
 // Main menu over the live backdrop: Continue, New Game, Load Game, Settings; the start-mode chooser (Guided
@@ -53,7 +54,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   }});
   const card = h('div', { class: 'menu-card hud-box' },
     h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: edition }))),
-    status, view, h('div',{class:'edition-options'},languagePicker(),changes));
+    status, view, h('div',{class:'edition-options'},languagePicker(),changes,button({label:"Offline",icon:"save",small:true,variant:"ghost",onClick:installDialog})));
   const el = h('div', { class: 'menu-screen' }, card);
   card.addEventListener('pointerdown', (e) => e.stopPropagation());
   let destroyed = false;
@@ -142,6 +143,9 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
         rowButton({ icon: 'review', title: 'Guided Start', subtitle: 'A ready-made household in a furnished home, a comfortable budget and a short tutorial.', onClick: () => { void start('guided', premade[0]); } }),
         rowButton({ icon: 'person', title: 'Create a Household', subtitle: 'Design your own people in the creator, then move into the starter house.', onClick: () => { sh.sound('click'); handlers.createHousehold('create'); } }),
         rowButton({ icon: 'people', title: 'The Berg family', subtitle: 'Move in with Lo and his daughter Liv. Balance school, work and building a home on a budget.', onClick: () => { void start('create', premade.find(d => d.name === 'Berg')); } }),
+        rowButton({ icon:'family',title:'Three generations',subtitle:'Play Maj, Alva and Nils Ek. Childhood and the teen years last three days each. Follow their goals in the green book.',onClick:()=>{
+          const d=premade.find(d=>d.name==='Ek');if(d)void start('create',{...d,scenario:'generations'});
+        }}),
         rowButton({ icon: 'build', title: 'Build Sandbox', subtitle: 'Unlimited funds for buying and building, with a ready-made or new household.', tag: 'Unlimited building funds', onClick: () => { sh.sound('click'); go('sandbox'); } })));
   };
 

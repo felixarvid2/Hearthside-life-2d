@@ -1,0 +1,18 @@
+# Android
+
+Appen kör den självständiga spelfilen med Android System WebView. Paketet `com.hearthside.pixel` har egna sparplatser. Android 8 eller senare med uppdaterad WebView behövs. Appen läser och skriver filer genom systemets filväljare.
+
+## Bygg ditt eget paket
+
+Använd Linux, Node, en JDK med Java 17 eller senare, zip, unzip, Android SDK Platform 35 och Build Tools 35. Håll signeringsnyckeln och lösenordsfilen utanför Git. Nyckeln måste vara densamma för varje appuppdatering.
+
+```bash
+npm ci
+export ANDROID_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+export ANDROID_KEYSTORE="$HOME/private/Hearthside.p12"
+export ANDROID_PASS_FILE="$HOME/private/sign.pass"
+bash platform/android/build.sh
+```
+
+Byggskriptet förväntar sig en signeringsnyckel i nyckelbehållaren och samma lösenord för nyckel och behållare. Det kontrollerar signaturen, paketets justering och att HTML-filen i paketet är identisk med webbversionen. Använd en egen nyckel för egna byggen. Exportera dina världar före byte av signeringsnyckel eller avinstallation.

@@ -553,6 +553,27 @@ export const PREMADE_HOUSEHOLD_SPECS: readonly PremadeHouseholdSpec[] = [
     ],
     ties: [{ a: 0, b: 1, tie: 'child' }],
   },
+  {
+    id:'ek',name:'Ek',purpose:'family',
+    description:'Three generations together. Maj, Alva and Nils have a new home, school and a family legacy to build.',
+    members:[
+      {
+        firstName:'Maj',lastName:'Ek',lifeStage:'elder',pronouns:'she',frame:'b',seed:7001,skin:.38,hue:34,
+        bio:'A retired teacher who keeps the family stories alive.',
+        hair:{length:'short',texture:'wavy',color:'grey'},traits:['family-oriented','creative','neat'],aspiration:['dream-home'],career:null,likes:['topic:books'],dislikes:[],romance:['any'],
+      },
+      {
+        firstName:'Alva',lastName:'Ek',lifeStage:'adult',pronouns:'she',frame:'b',seed:7002,skin:.43,hue:189,
+        bio:'Loves sketching buildings and looking for the perfect place to settle down.',
+        hair:{length:'long',texture:'wavy',color:'auburn'},traits:['creative','cheerful','family-oriented'],aspiration:['dream-home'],career:'design',likes:['activity:cooking'],dislikes:[],romance:['any'],
+      },
+      {
+        firstName:'Nils',lastName:'Ek',lifeStage:'child',pronouns:'he',frame:'a',seed:7003,skin:.44,hue:241,
+        bio:'A curious young artist saving his first drawing for Grandma.',
+        hair:{length:'short',texture:'wavy',color:'brown'},traits:['creative','cheerful','neat'],aspiration:[],career:null,likes:['topic:books'],dislikes:[],romance:[],
+      },
+    ],ties:[{a:0,b:1,tie:'child'},{a:1,b:2,tie:'child'}]
+  },
 ];
 
 /** The friendly couple next door who visit the player's household. */
