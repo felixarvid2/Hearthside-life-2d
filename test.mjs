@@ -515,3 +515,22 @@ function grownFamily(){
   assert.equal(JSON.stringify(r),snap);
   console.log('PASS family switch records wages and changes while away and freezes the recap on return');
 }
+
+{
+  const {s,dad,game,hh,kid,child,move,dest,obj,lot}=grownFamily();
+  ok(game.manage({kind:'heirloom',personId:dad,objectId:obj.id,name:'Oaken promise',story:'A birthday present'}));
+  ok(game.manage({...move,objects:[]}));
+  const next=s.households[child.householdId];
+  const a={kind:'bequeath',objectId:obj.id,recipient:kid};
+  assert(!game.manage({...a,recipient:dad}).ok);
+  ok(game.manage(a));
+  assert(!game.manage(a).ok);
+  assert(!lot.objects[obj.id]&&next.inventory.some(x=>x.object.id===obj.id));
+  assert.equal(next.inventory[0].object.ownerHouseholdId,next.id);
+  ok(game.switchHousehold(next.id));
+  ok(await game.importWorld(game.exportWorld()));
+  const heir=game.state().journal.heirlooms[0];
+  assert.equal(heir.name,'Oaken promise');
+  assert.deepEqual(heir.history.map(k=>k.personId),[dad,kid]);
+  console.log('PASS heirloom moves once to a relative in another home, preserving owner history');
+}

@@ -53,7 +53,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         for (const lot of Object.values(st.lots)) {
           const o = lot.objects[pick.objectId];
           if (o) {
-            const name = api.content.objects[o.defId]?.name ?? humanize(o.defId);
+            const name = st.journal?.heirlooms.find(x=>x.objectId===o.id)?.name ?? api.content.objects[o.defId]?.name ?? humanize(o.defId);
             // Condition shows in the title so a disabled "Broken" entry is easy to understand.
             return o.condition?.broken ? `${name} (broken)` : (o.condition?.dirt ?? 0) >= 0.6 ? `${name} (filthy)` : (o.condition?.dirt ?? 0) >= 0.35 ? `${name} (dirty)` : name;
           }

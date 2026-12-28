@@ -23,7 +23,7 @@ export function inventoryView(api: GameAPI): InventoryView {
 
   function row(entry: InventoryEntry, index: number): HTMLElement {
     const def = api.content.objects[entry.object.defId];
-    const nm = def?.name ?? 'Unknown object';
+    const nm = api.state()?.journal?.heirlooms.find(x=>x.objectId===entry.object.id)?.name ?? def?.name ?? 'Unknown object';
     const place = button({
       icon: 'move', label: 'Place', variant: 'primary',
       onClick: () => {

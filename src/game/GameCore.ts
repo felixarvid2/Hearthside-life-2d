@@ -427,7 +427,7 @@ export class GameCore {
     if (!this.world || this.mode() !== 'live') return fail('Return to Live mode first.');
     const result = manage({s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
-      if(action.kind==='moveOut'){
+      if(action.kind==='moveOut'||action.kind==='bequeath'){
         const ids=this.world.households[this.world.activeHouseholdId]!.memberIds;
         if(!this.sel||!ids.includes(this.sel))this.select(ids[0]!);
         this.undoStack.clear();

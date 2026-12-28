@@ -1,3 +1,4 @@
+import { type Heirloom, type HeirCommand, validHeirloom, heirCommand } from './heirlooms';
 import { type Recap, recapEvent, recapValid } from './homes';
 import { type Address, type MoveCommand, validAddress, addressEvent, recordAddress, moveCommand } from './moving';
 import { type Tradition, type HolidayCommand, holidayEvent, holidayCommand, validHoliday } from './traditions';
@@ -18,6 +19,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  heirlooms:Heirloom[];
   recaps:Recap[];
   addresses:Address[];
   traditions:Tradition[];
@@ -32,7 +34,7 @@ export interface Journal {
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = HeirCommand | MoveCommand | HolidayCommand | BudgetCommand | ClubCommand | NurseryCommand | AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -41,6 +43,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    heirlooms:entries(raw.heirlooms,x=>validHeirloom(x)&&!!db.objects[x.defId]),
     recaps:entries(raw.recaps,x=>recapValid(x)&&!!s.households[x.householdId]),
     addresses:entries(raw.addresses,validAddress,1000),
     traditions:entries(raw.traditions,x=>validHoliday(x)&&!!db.recipes[x.recipe]&&!!s.households[x.householdId]),
@@ -61,6 +64,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'heirloom': case 'bequeath': return heirCommand(c,a);
 
     case 'moveOut':return moveCommand(c,a);
     case 'tradition': case 'removeTradition':return holidayCommand(c,a);
@@ -78,6 +82,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+
   recapEvent(c,e);
   addressEvent(c,e);
   holidayEvent(c,e);
@@ -92,6 +97,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 
