@@ -65,6 +65,8 @@ export function createNewWorld(content: ContentDB, opts: NewWorldOptions): World
   const { seed, mode, household, neighbor } = opts;
   if (household.members.length === 0) throw new Error('createNewWorld: the household has no members.');
   const state = createEmptyWorld(seed, mode);
+  // Give the family time to move before the first school bell.
+  if (household.scenario === 'neighbourhood') state.clock.minutes = 6 * 60 + 30;
   // Names come from a separate generator so the world rng is only advanced by the simulation (and createPerson).
   const names = new Rng(seedRng((seed ^ 0x51ee7) >>> 0));
   const street = names.pick(STREETS);

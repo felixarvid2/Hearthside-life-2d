@@ -1,3 +1,4 @@
+import { quarter } from './quarter';
 import { transfer } from './studio/transfer';
 import { share } from './studio/share';
 import { district } from './studio/district';
@@ -30,96 +31,230 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery,afterSchool,teens,traditions,move,homes,heirlooms,history,generations,library,materials,plans,outdoors,renovate,district,share,transfer];
+const pages: Page[] = [
+  overview,
+  calendar,
+  routines,
+  homeLife,
+  outings,
+  work,
+  challenge,
+  album,
+  nursery,
+  afterSchool,
+  teens,
+  traditions,
+  move,
+  homes,
+  heirlooms,
+  history,
+  generations,
+  library,
+  materials,
+  plans,
+  outdoors,
+  renovate,
+  district,
+  share,
+  transfer,
+  quarter,
+];
 const groups = {
-  day:()=>t('Vardag','Daily life'),
-  family:()=>t('Familj','Family'),
-  homes:()=>t('Hem','Homes'),
-  studio:()=>t('Byggateljé','Design studio'),
+  day: () => t('Vardag', 'Daily life'),
+  family: () => t('Familj', 'Family'),
+  homes: () => t('Hem', 'Homes'),
+  studio: () => t('Byggateljé', 'Design studio'),
 };
-export function openBook(sh:Shell, initial=pages[0]!.id) {
-  const {api}=sh;
-  const s=api.state();
-  if(!s||api.mode()!=='live'||!s.journal)return;
-  sh.closePanels();sh.closeContextMenu();sh.dismissHint();
-  const speed=api.speed();api.setSpeed(0);
-  const m=modal({title:t('Familjeboken','Household book'),wide:true,onClose:()=>{
-    if(api.mode()==='live'&&api.state()===s&&speed!==0)api.setSpeed(speed);
-  }});
+export function openBook(sh: Shell, initial?: string) {
+  const { api } = sh;
+  const s = api.state();
+  if (!s || api.mode() !== 'live' || !s.journal) return;
+  sh.closePanels();
+  sh.closeContextMenu();
+  sh.dismissHint();
+  const speed = api.speed();
+  api.setSpeed(0);
+  const m = modal({
+    title: t('Familjeboken', 'Household book'),
+    wide: true,
+    onClose: () => {
+      if (api.mode() === 'live' && api.state() === s && speed !== 0) api.setSpeed(speed);
+    },
+  });
   m.el.classList.add('hb');
-  m.body.setAttribute('translate','no');
-  const sidebar=h('nav',{class:'hb-nav',ariaLabel:t('Kapitel','Chapters')});
-  const body=h('div',{class:'hb-content'});
-  const per=h('div',{class:'hb-people'});
-  const info=h('p',{class:'hb-info',role:'status',attrs:{translate:'no'}});
-  const top=m.el.querySelector('.modal-header')!;
-  const toggle=h('button',{class:'hb-index',type:'button',onClick:()=>{if(m.el.classList.toggle('hb-menu'))sidebar.scrollTop=0;}},icon('list',20),t('Sidor','Pages'));
-  top.prepend(toggle);
-  m.body.append(sidebar,body);
-  m.body.after(info);
-  let focus:string|undefined;
-  let pageId=initial;
-  let personId=api.selected();
-  function message(text:string,error=false){
-    info.classList.toggle('bad',error);
-    info.textContent=text;
-  }
-  function show(reset=true){
-    if(!s||s!==api.state()||!s.journal){m.close();return;}
-    const now=s.clock.minutes, day=dayIndex(now);
-    const home=active(s);
-    const people=members(s);
-    const p=people.find(p=>p.id===personId)??people[0];
-    if(!p){m.close();return;}
-    personId=p.id;
-    const page=pages.find(pg=>pg.id===pageId)??pages[0]!;
-    const b:Book={chapters:pages,section:key=>groups[key](),s,home,p,people,sh,api,now,day,message,
-      close:m.close,focus,go:(id,who,key)=>{focus=key;pageId=id;personId=who??personId;show();},
-      refresh:()=>show(false),
-      result:(r,success=t('Sparat','Saved'),redraw=true)=>{
-        if(!r.ok){message(tr(r.reason),true);return false;}
-        if(redraw)show(false);message(success);return true;
+  m.body.setAttribute('translate', 'no');
+  const sidebar = h('nav', { class: 'hb-nav', ariaLabel: t('Kapitel', 'Chapters') });
+  const body = h('div', { class: 'hb-content' });
+  const per = h('div', { class: 'hb-people' });
+  const info = h('p', { class: 'hb-info', role: 'status', attrs: { translate: 'no' } });
+  const top = m.el.querySelector('.modal-header')!;
+  const toggle = h(
+    'button',
+    {
+      class: 'hb-index',
+      type: 'button',
+      onClick: () => {
+        if (m.el.classList.toggle('hb-menu')) sidebar.scrollTop = 0;
       },
-      run:(a,success,redraw)=>b.result(api.manage(a),success,redraw)
+    },
+    icon('list', 20),
+    t('Sidor', 'Pages'),
+  );
+  top.prepend(toggle);
+  m.body.append(sidebar, body);
+  m.body.after(info);
+  let focus: string | undefined;
+  let pageId = initial ?? (s.journal.pinnedDistrict ? 'quarter' : pages[0]!.id);
+  let personId = api.selected();
+  function message(text: string, error = false) {
+    info.classList.toggle('bad', error);
+    info.textContent = text;
+  }
+  function show(reset = true) {
+    if (!s || s !== api.state() || !s.journal) {
+      m.close();
+      return;
+    }
+    const now = s.clock.minutes,
+      day = dayIndex(now);
+    const home = active(s);
+    const people = members(s);
+    const p = people.find((p) => p.id === personId) ?? people[0];
+    if (!p) {
+      m.close();
+      return;
+    }
+    personId = p.id;
+    const page = pages.find((pg) => pg.id === pageId) ?? pages[0]!;
+    const b: Book = {
+      chapters: pages,
+      section: (key) => groups[key](),
+      s,
+      home,
+      p,
+      people,
+      sh,
+      api,
+      now,
+      day,
+      message,
+      close: m.close,
+      focus,
+      go: (id, who, key) => {
+        focus = key;
+        pageId = id;
+        personId = who ?? personId;
+        show();
+      },
+      refresh: () => show(false),
+      result: (r, success = t('Sparat', 'Saved'), redraw = true) => {
+        if (!r.ok) {
+          message(tr(r.reason), true);
+          return false;
+        }
+        if (redraw) show(false);
+        message(success);
+        return true;
+      },
+      run: (a, success, redraw) => b.result(api.manage(a), success, redraw),
     };
     m.el.classList.remove('hb-menu');
-    const scroll=reset?0:body.scrollTop;
-    const finder=h('input',{class:'text-input',type:'search',placeholder:t('Sök sida','Find a page'),ariaLabel:t('Sök sida','Find a page')});
-    const jumps=h('div',{class:'hb-jumps'});
-    const headings:HTMLElement[]=[];
-    sidebar.replaceChildren(jumps,finder);
-    finder.oninput=()=>{
-      const str=finder.value.trim().toLocaleLowerCase();
-      for(const heading of headings){
-        let any=false;
-        for(let l=heading.nextElementSibling;l&&l.classList.contains('hb-link');l=l.nextElementSibling){
-          const ok=(l.textContent+' '+heading.textContent).toLocaleLowerCase().includes(str);
-          (l as HTMLElement).hidden=!ok;
-          if(ok)any=true;
+    const scroll = reset ? 0 : body.scrollTop;
+    const finder = h('input', {
+      class: 'text-input',
+      type: 'search',
+      placeholder: t('Sök sida', 'Find a page'),
+      ariaLabel: t('Sök sida', 'Find a page'),
+    });
+    const jumps = h('div', { class: 'hb-jumps' });
+    const headings: HTMLElement[] = [];
+    sidebar.replaceChildren(jumps, finder);
+    finder.oninput = () => {
+      const str = finder.value.trim().toLocaleLowerCase();
+      for (const heading of headings) {
+        let any = false;
+        for (
+          let l = heading.nextElementSibling;
+          l && l.classList.contains('hb-link');
+          l = l.nextElementSibling
+        ) {
+          const ok = (l.textContent + ' ' + heading.textContent).toLocaleLowerCase().includes(str);
+          (l as HTMLElement).hidden = !ok;
+          if (ok) any = true;
         }
-        heading.hidden=!any;
+        heading.hidden = !any;
       }
     };
-    for(const key of Object.keys(groups) as Page['group'][]){
-      const ps=pages.filter(x=>x.group===key);
-      if(!ps.length)continue;
-      const heading=h('h4',{text:groups[key]()});
+    for (const key of Object.keys(groups) as Page['group'][]) {
+      const ps = pages.filter((x) => x.group === key);
+      if (!ps.length) continue;
+      const heading = h('h4', { text: groups[key]() });
       headings.push(heading);
       sidebar.append(heading);
-      const jump=h('button',{class:'hb-jump',type:'button',attrs:{'aria-pressed':String(page.group===key)},onClick:()=>{
-        finder.value='';finder.dispatchEvent(new Event('input'));
-        sidebar.scrollTop=Math.max(0,heading.offsetTop-sidebar.offsetTop-8);
-        (heading.nextElementSibling as HTMLElement)?.focus({preventScroll:true});
-      }},groups[key]());
+      const jump = h(
+        'button',
+        {
+          class: 'hb-jump',
+          type: 'button',
+          attrs: { 'aria-pressed': String(page.group === key) },
+          onClick: () => {
+            finder.value = '';
+            finder.dispatchEvent(new Event('input'));
+            sidebar.scrollTop = Math.max(0, heading.offsetTop - sidebar.offsetTop - 8);
+            (heading.nextElementSibling as HTMLElement)?.focus({ preventScroll: true });
+          },
+        },
+        groups[key](),
+      );
       jumps.append(jump);
-      for(const x of ps)sidebar.append(h('button',{type:'button',class:'hb-link',attrs:{'aria-current':String(page.id===x.id)},dataset:{page:x.id},onClick:()=>b.go(x.id)},icon(x.icon,20),x.title()));
+      for (const x of ps)
+        sidebar.append(
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'hb-link',
+              attrs: { 'aria-current': String(page.id === x.id) },
+              dataset: { page: x.id },
+              onClick: () => b.go(x.id),
+            },
+            icon(x.icon, 20),
+            x.title(),
+          ),
+        );
     }
-    per.replaceChildren(...people.map(x=>h('button',{type:'button',class:'hb-person',attrs:{'aria-pressed':String(x===p)},onClick:()=>b.go(page.id,x.id)},portrait(x),h('span',{text:x.firstName}))));
-    const header=h('div',{class:'hb-date'},h('span',{text:home.name}),h('span',{text:dayName(day)+' · '+time(now)}));
-    body.dataset.page=page.id;
-    body.replaceChildren(header,per,h('h2',{class:'hb-title'},icon(page.icon,24),page.title()),page.draw(b));
-    body.scrollTop=scroll;
-    if(sidebar.clientHeight>0)sidebar.querySelector<HTMLElement>('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+    const keepFocus = ['quarter', 'district', 'move'].includes(page.id);
+    per.replaceChildren(
+      ...people.map((x) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'hb-person',
+            attrs: { 'aria-pressed': String(x === p) },
+            onClick: () => b.go(page.id, x.id, keepFocus ? focus : undefined),
+          },
+          portrait(x),
+          h('span', { text: x.firstName }),
+        ),
+      ),
+    );
+    const header = h(
+      'div',
+      { class: 'hb-date' },
+      h('span', { text: home.name }),
+      h('span', { text: dayName(day) + ' · ' + time(now) }),
+    );
+    body.dataset.page = page.id;
+    body.replaceChildren(
+      header,
+      per,
+      h('h2', { class: 'hb-title' }, icon(page.icon, 24), page.title()),
+      page.draw(b),
+    );
+    body.scrollTop = scroll;
+    if (sidebar.clientHeight > 0)
+      sidebar.querySelector<HTMLElement>('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
     message('');
   }
   show();

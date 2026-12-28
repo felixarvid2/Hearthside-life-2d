@@ -1,3 +1,4 @@
+import './ui/compat';
 import { setupInstall } from './ui/screens/install';
 import { setupLanguage } from './ui/language';
 // Entry point: Canvas 2D check (compatibility screen when missing), saves, GameCore, Game (renderer), the HTML

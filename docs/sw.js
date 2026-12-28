@@ -1,7 +1,7 @@
 // Cache only this game's shell. Saves stay in IndexedDB and never leave the device.
 const base = self.registration.scope;
 const prefix = 'hearthside-pixel:' + base + ':';
-const name = prefix + 'ebdd62c7827f47802b85';
+const name = prefix + '3f737c60138184518129';
 const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'].map(
   (f) => base + f,
 );

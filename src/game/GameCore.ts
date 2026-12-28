@@ -13,6 +13,7 @@
 import { saleValue as saleValueOf, supportBlockReason } from '../building/plans';
 import { sellObject, setObjectFinish as setObjectFinishCommand, storeObject } from '../building/commands';
 import { migrateModularLook } from '../characters/modular/look';
+import { startQuarter } from '../life/quarter';
 import { prepareJournal, manage, observe, type LifeCommand } from '../life/game';
 import { haircut, validHair, type Haircut } from '../life/looks';
 import type { ModularLook } from '../characters/modular/types';
@@ -221,10 +222,14 @@ export class GameCore {
     } catch (e) {
       return fail(`The new world could not be created: ${e instanceof Error ? e.message : String(e)}`);
     }
-    if(draft.scenario==='generations'){
+    if(draft.scenario==='generations'||draft.scenario==='neighbourhood'){
       state.settings.aging='custom';
       state.settings.agingDays={child:3,teen:3};
       state.settings.elderEndOfLife=false;
+    }
+    if(draft.scenario==='neighbourhood'){
+      prepareJournal(state,this.content);
+      startQuarter(state,'Ekbacken');
     }
     this.enterWorld(state);
     return OK;

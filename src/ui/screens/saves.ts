@@ -9,6 +9,7 @@ import { spinner } from '../kit/controls';
 import { exportFileName, formatGameTime, formatMoney, relativeTime } from '../hud/format';
 import type { Shell } from '../hud/shell';
 import { saveTextFile } from '../kit/saveFile';
+import { readPostcard } from '../../life/studio/neighbourhoodFile';
 import { readExtras,receiveExtras,type Extras } from '../device';
 import { t } from '../book/text';
 import { busyOverlay, errorDialog, reportDialog } from './common';
@@ -220,21 +221,30 @@ export async function importWorldFile(sh: Shell, onImported?: () => void): Promi
     await errorDialog({ title: 'File too large', message: `${file.name} is larger than 25 MB and is not a Hearthside Life world.`, note: 'Nothing was changed.' });
     return;
   }
-  if (api.state()) {
-    const ok = await confirmDialog({ title: 'Import this world?', text: `Replace the current game with "${file.name}"? Progress since your last save will be lost (the import is checked first; if it fails, nothing changes).`, confirm: 'Import' });
-    if (!ok) return;
-  }
   let extras:Extras|null=null;
-  const done = busyOverlay('Checking the file…');
+  let done=()=>{};
   let r: Awaited<ReturnType<typeof api.importWorld>>;
   try {
     const text = await file.text();
     const data=JSON.parse(text);
+    if(data?.postcard!==undefined){
+      const cover=readPostcard(data);
+      if(!cover)throw new Error(t('Kunde inte läsa kvartersfilen.','Invalid neighbourhood file.'));
+      const accepted=await confirmDialog({title:cover.name+' · '+cover.household,
+        text:cover.count+t(' bebyggda tomter. Hela spelvärlden och familjens historia öppnas pausad.',' developed plots. Opens the whole world with its family history, paused.')+
+          (api.state()?t(' Osparade framsteg försvinner om du fortsätter.',' Continuing replaces unsaved progress.'):''),confirm:t('Öppna kvarteret','Open neighbourhood')});
+      if(!accepted)return;
+    }else if (api.state()) {
+    const ok = await confirmDialog({ title: 'Import this world?', text: `Replace the current game with "${file.name}"? Progress since your last save will be lost (the import is checked first; if it fails, nothing changes).`, confirm: 'Import' });
+    if (!ok) return;
+  }
+    done=busyOverlay('Checking the file…');
     if(data?.creatorShelves!==undefined){
       extras=readExtras(api.content,data.creatorShelves);
       if(!extras)throw new Error(t('Filen innehåller ogiltiga favoritlooks eller rumsstilar.','The file contains invalid looks or room styles.'));
     }
     r = await api.importWorld(text);
+    if(r.ok&&data?.postcard)api.setSpeed(0);
   } catch (err) {
     r = { ok: false, reason: err instanceof Error ? err.message : 'The file could not be read.' };
   }

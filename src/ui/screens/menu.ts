@@ -1,4 +1,5 @@
 import { installDialog } from './install';
+import { openBook } from '../book/book';
 import { edition, releases } from '../releases';
 import { languagePicker } from '../language';
 // Main menu over the live backdrop: Continue, New Game, Load Game, Settings; the start-mode chooser (Guided
@@ -82,6 +83,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     setBusy(`Moving the ${draft.name} household in…`);
     let r: Awaited<ReturnType<typeof api.startNewGame>>;
     try { r = await api.startNewGame(mode, draft); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Something went wrong.' }; }
+    if (r.ok && draft.scenario === 'neighbourhood') openBook(sh, 'quarter');
     if (destroyed) return;
     setBusy(null);
     if (!r.ok) { showError(`Could not start the game: ${r.reason}`); sh.sound('error'); }
@@ -140,6 +142,9 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     setChildren(view,
       h('div', { class: 'menu-head' }, back('main'), h('h2', { text: 'Start a new game' })),
       h('div', { class: 'menu-choices' },
+        rowButton({ icon:'map',title:'Family neighbourhood',tag:'3.0',subtitle:'Build homes for three generations of the Ek family. Start with nine plots and host your first neighbourhood party.',onClick:()=>{
+          const d=premade.find(d=>d.name==='Ek');if(d)void start('create',{...d,scenario:'neighbourhood'});
+        }}),
         rowButton({ icon: 'review', title: 'Guided Start', subtitle: 'A ready-made household in a furnished home, a comfortable budget and a short tutorial.', onClick: () => { void start('guided', premade[0]); } }),
         rowButton({ icon: 'person', title: 'Create a Household', subtitle: 'Design your own people in the creator, then move into the starter house.', onClick: () => { sh.sound('click'); handlers.createHousehold('create'); } }),
         rowButton({ icon: 'people', title: 'The Berg family', subtitle: 'Move in with Lo and his daughter Liv. Balance school, work and building a home on a budget.', onClick: () => { void start('create', premade.find(d => d.name === 'Berg')); } }),

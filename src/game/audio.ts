@@ -7,6 +7,9 @@
 
 import type { GameSettings, SoundId } from './api';
 
+// build.mjs embeds the sound files in the standalone page.
+declare const SFX: Record<string, string>;
+
 type Ctx = AudioContext;
 
 const CHORDS: number[][] = [

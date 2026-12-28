@@ -112,7 +112,7 @@ export function createHud(sh: Shell): Hud {
     if (sh.isPanelOpen('feed')) { sh.closePanels(); sh.sound('close'); } else { sh.openPanel('feed'); sh.sound('open'); }
   });
 
-  const journal = hudButton({icon:'book',label:'Household book',className:'book-btn',onClick:()=>{sh.sound('open');openBook(sh);}});
+  const journal = hudButton({icon:'book',label:'Household book',showLabel:true,className:'book-btn',onClick:()=>{sh.sound('open');openBook(sh);}});
   const clothes = hudButton({icon:'shirt',label:'Wardrobe',showLabel:true,className:'clothes',onClick:()=>{
     const personId = api.selected();
     if(personId && mode === 'live') api.events.emit({type:'ui.request',what:'editOutfits',personId});

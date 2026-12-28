@@ -4,10 +4,11 @@
 // player settings (localStorage), sound, thumbnails, portraits and the main-menu backdrop.
 
 import { GameView, portraitKey, surfaceThumbnail } from '../../pixel/view';
+import { localize } from '../ui/language';
 import { currentOutfit } from '../characters/outfits';
 import { NEIGHBOR_HOUSEHOLD, setStageBodyAvailability } from '../characters/creator';
 import { outfitFor } from '../characters/outfits';
-import type { ContentDB, OpeningDef } from '../content/types';
+import type { ContentDB } from '../content/types';
 import type { Speed } from '../core/clock';
 import type { HouseholdDraft, PersonDraft } from '../core/drafts';
 import type { EventBus } from '../core/events';
@@ -17,7 +18,6 @@ import type { Haircut } from '../life/looks';
 import type { ModularLook } from '../characters/modular/types';
 import type { Cents, FinishRef, Id, SimSettings, StartMode, Wardrobe, WorldState } from '../core/types';
 import { resolveSlots } from '../world/slots';
-import { DEFAULT_WALL_HEIGHT } from '../world/walls';
 import type {
   BuildApplyResult, BuildPreview, BuildTarget, BuildTool, CreatorPreviewOptions, CutawayMode, DevStats, GameAPI, GameMode, GameSettings,
   AdoptionPreview, AdoptionSpec, FamilyInfo, GiftChoice, MenuOption, MoveOptions, MovePreview, NeighbourhoodInfo, SplitPreview, SplitTarget, PaintPreview, PaintTool, PersonPlace, PickResult, PlacementState, PlanEventRequest, Result, RoomInfo,
@@ -79,12 +79,11 @@ export class Game implements GameAPI {
     applyDocumentSettings(this.settingsValue);
     this.audio = new GameAudio(this.assetBase, this.settingsValue);
     const s = this.settingsValue;
-    this.gameView = new GameView(opts.canvas, this.content, opts.overlay, { quality: s.quality, shadows: s.shadows, reducedMotion: s.reducedMotion, weatherEffects: s.weatherEffects, actionProgress: s.actionProgress }, this.assetBase);
-    this.gameView.onCamera = () => this.emit('camera');
+    this.gameView = new GameView(opts.canvas, this.content, opts.overlay, { quality: s.quality, shadows: s.shadows, reducedMotion: s.reducedMotion, weatherEffects: s.weatherEffects, actionProgress: s.actionProgress });
     this.view = this.makeViewApi();
     this.creator = this.makeCreatorApi();
     this.thumbnails = {
-      blueprint:(a, level, rotation, roof, night) => this.gameView.blueprint(a,level,rotation,roof,night),
+      blueprint:(a, level, rotation, roof, night, isolated) => this.gameView.blueprint(a,level,rotation,roof,night,isolated),
       furniture: (defId) => {
         const def = this.content.objects[defId];
         return def ? this.gameView.thumbnail(def.id) : '';
@@ -92,12 +91,10 @@ export class Game implements GameAPI {
       surface: (kind, designId, paletteId) => {
         const d = kind === 'wall' ? this.content.wallDesigns[designId] : this.content.floorDesigns[designId];
         if (!d) return '';
-        try { return surfaceThumbnail(d, paletteId, 96); } catch { return ''; }
+        try { return surfaceThumbnail(d, paletteId); } catch { return ''; }
       },
       opening: (defId) => this.gameView.openingThumbs.request(defId),
     };
-    this.gameView.openingThumbs.onReady = () => this.emit('thumbnails');
-    this.gameView.onSurfaceMaps = () => this.emit('thumbnails');
     this.cleanups.push(core.onChange((w) => this.onCoreChange(w)));
     this.cleanups.push(core.events.onAny((e) => {
       const v = this.gameView;
@@ -111,14 +108,14 @@ export class Game implements GameAPI {
           // another lot is in detail now: show it and frame it
           if (isWorldMode(core.mode())) { this.framedWorld = null; this.roomHighlight = null; this.showCoreWorld(false); }
           break;
-        case 'lot.changed': if (live) { v.lotChanged(e.what); if (this.roomHighlight) this.drawRoomHighlight(); } break;
+        case 'lot.changed': if (live) { v.lotChanged(); if (this.roomHighlight) this.drawRoomHighlight(); } break;
         case 'item.changed': if (live) v.itemsChanged(); break;
         case 'object.changed': if (live) v.objectConditionChanged(); break;
         case 'person.changed':
           if (live && (e.what === 'appearance' || e.what === 'outfit' || e.what === 'all')) v.personChanged(e.personId);
           if (e.what === 'appearance' || e.what === 'outfit' || e.what === 'all') this.emit('portraits');
           break;
-        case 'social': if (live) v.say(e.actorId, e.line); break;
+        case 'social': if (live) v.say(e.actorId, localize(e.line)); break;
         default: break;
       }
     }));
@@ -164,19 +161,17 @@ export class Game implements GameAPI {
     this.raf = requestAnimationFrame(frame);
   }
 
-  /** One frame: simulation (fixed ticks), then rendering with interpolation. Exposed for tests. */
+  /** One frame: simulation (fixed ticks), then pixel rendering. Exposed for tests. */
   step(dt: number): void {
     const t0 = performance.now();
-    let alpha = 1;
     // Error boundary: a fault is reported once (recovery dialog) and the simulation stays halted until the player chooses.
     if (!this.crashGuard.halted) {
       this.crashGuard.run('simulation', () => {
         const r = this.core.update(dt);
-        alpha = r.alpha;
         if (r.ticks > 0) this.gameView.onTicks();
       });
     }
-    this.crashGuard.run('render', () => { this.gameView.render(this.core.mode(), dt, alpha); });
+    this.crashGuard.run('render', () => { this.gameView.render(this.core.mode(), dt); });
     const ms = performance.now() - t0;
     if (dt > 0) this.fps += (1 / dt - this.fps) * 0.1;
     this.frameMs += (ms - this.frameMs) * 0.1;
@@ -246,7 +241,7 @@ export class Game implements GameAPI {
       v.setCutaway('cutaway');
       v.setOrbit(true);
       v.rig.setYawStep(0);
-      v.frameLot(true);
+      v.frameLot();
     } else if (isWorldMode(m)) {
       v.setOrbit(false);
       this.showCoreWorld(false);
@@ -266,7 +261,7 @@ export class Game implements GameAPI {
     if (st && this.framedWorld !== st) {
       this.framedWorld = st;
       v.rig.setYawStep(0);
-      v.frameLot(true);
+      v.frameLot();
     }
   }
 
@@ -280,24 +275,7 @@ export class Game implements GameAPI {
   /** Draws the build tool's preview (ghost walls, tiles, openings, conflicts) for the current highlight. */
   private refreshBuildPreview(): void {
     const hl = this.core.buildHighlight();
-    const tool = this.core.buildTool();
-    const lot = this.core.state()?.lots[this.core.state()?.activeLotId ?? ''];
-    const openings: Array<{ def: OpeningDef; flip: boolean }> = [];
-    if (tool?.kind === 'opening') {
-      const def = this.content.openings[tool.defId];
-      if (def) openings.push({ def, flip: !!tool.flip });
-    } else if (tool?.kind === 'moveOpening' && tool.openingId) {
-      const o = lot?.openings[tool.openingId];
-      const def = o ? this.content.openings[o.defId] : undefined;
-      if (o && def) openings.push({ def, flip: tool.flip ?? o.flip });
-    } else if (tool?.kind === 'room') {
-      for (const d of tool.doors ?? []) { const def = this.content.openings[d.defId]; if (def) openings.push({ def, flip: false }); }
-    }
-    this.gameView.setBuildPreview(hl?.highlight ?? null, hl?.ok ?? true, {
-      wallHeight: (tool?.kind === 'wall' || tool?.kind === 'room') && tool.spec?.height ? tool.spec.height : DEFAULT_WALL_HEIGHT,
-      tileMode: tool?.kind === 'eraseFloor' || tool?.kind === 'deleteRoom' || tool?.kind === 'eraseStairs' ? 'remove' : 'add',
-      openings,
-    });
+    this.gameView.setBuildPreview(hl?.highlight ?? null, hl?.ok ?? true);
   }
 
   private roomHighlight: { uid: string; style: 'hover' | 'selected' } | null = null;
@@ -305,7 +283,7 @@ export class Game implements GameAPI {
   private drawRoomHighlight(): void {
     const h = this.roomHighlight;
     const room = h ? this.core.rooms(this.gameView.getActiveLevel()).find((r) => r.uid === h.uid) : undefined;
-    this.gameView.setRoomOutline(room && h ? { outlines: room.outlines, tiles: room.tiles } : null, h?.style ?? 'hover');
+    this.gameView.setRoomOutline(room && h ? { outlines: room.outlines, tiles: room.tiles } : null);
   }
 
   /** A throwaway furnished starter house for the main-menu backdrop (never saved). */
@@ -368,10 +346,8 @@ export class Game implements GameAPI {
 
   private makeCreatorApi(): GameAPI['creator'] {
     return {
-      modular: () => {
-        const rt = this.gameView.characterAssets?.modular;
-        return rt ? { manifest: rt.manifest, url: (path: string) => rt.cache.urlFor(path) } : null;
-      },
+      // Pixel characters use the in-game wardrobe and have no external 3D asset cache.
+      modular: () => null,
       show: (person: PersonDraft, opts: CreatorPreviewOptions) => {
         const scene = this.gameView.creatorScene;
         if (this.core.mode() !== 'creator') {
@@ -609,7 +585,7 @@ export class Game implements GameAPI {
     if (hit) return hit;
     if (!this.portraitPending.has(key)) {
       this.portraitPending.add(key);
-      void pr.request(p.appearance, outfit, p.lifeStage).then((url) => {
+      void pr.request(p.appearance, outfit, p.lifeStage).then((url: string) => {
         this.portraitPending.delete(key);
         if (url) this.emit('portraits');
       });
@@ -630,7 +606,7 @@ export class Game implements GameAPI {
     applyDocumentSettings(next);
     this.audio.setSettings(next);
     this.gameView.applyOptions({ quality: next.quality, shadows: next.shadows, reducedMotion: next.reducedMotion, weatherEffects: next.weatherEffects, actionProgress: next.actionProgress });
-    if (next.characterStyle !== prev.characterStyle) void this.gameView.setCharacterStyle(next.characterStyle).then(() => this.emit('portraits'), (e) => console.error('[game] character style', e));
+    if (next.characterStyle !== prev.characterStyle) void this.gameView.setCharacterStyle().then(() => this.emit('portraits'), (e) => console.error('[game] character style', e));
     this.emit('settings');
   }
 
@@ -650,7 +626,7 @@ export class Game implements GameAPI {
       triangles: r.triangles,
       geometries: r.geometries,
       textures: r.textures,
-      loadedAssets: this.gameView.objectAssets.loadedCount + (this.gameView.characterAssets ? 4 : 0),
+      loadedAssets: this.gameView.objectAssets.loadedCount,
       agents: c.agents,
       routeRequests: c.routeRequests,
       simTickMs: c.simTickMs,

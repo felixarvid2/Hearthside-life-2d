@@ -60,7 +60,7 @@ const data = game.exportWorld();
 game = newGame();
 ok(await game.importWorld(data));
 assert(!game.manage(cmd).ok);
-c.exports.pruneProcessed(game.state(),game.state().clock.minutes+15*1440);
+c.exports.pruneProcessed(game.state(), game.state().clock.minutes + 15 * 1440);
 assert(!game.manage(cmd).ok);
 assert.equal(game.state().journal.heirlooms[0].history.length, 3);
 console.log('PASS three generations, six days, two moves of an heirloom, family visit and a one-time prize');

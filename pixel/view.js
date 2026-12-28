@@ -43,6 +43,7 @@ export class GameView {
   x = 12;
   zoom = 1;
   level = 0;
+  /** @type {import('../src/game/api').CutawayMode} */
   walls = 'cutaway';
   roofs = false;
   roofEdit = false;
@@ -53,7 +54,6 @@ export class GameView {
   poses = new Map();
   portraitRenderer = new Portraits();
   objectAssets = { loadedCount: Object.keys(models).length };
-  characterAssets = null;
   openingThumbs = { request: (id) => ART[id.includes('window') ? 'window' : 'door'] };
   creatorScene = {
     view: 'front',
@@ -201,7 +201,7 @@ export class GameView {
   }
   // Draw a miniature on its own canvas, sharing only the loaded atlas and sprite cache.
   // No changes to the camera, picking buffers or people in the live scene.
-  blueprint(a, level = 0, rotation = 0, roof = false,night=false) {
+  blueprint(a, level = 0, rotation = 0, roof = false,night=false,isolated=false) {
     const c = canvas(540, 330);
     if (!this.loaded) return c;
     const lot = {
@@ -233,9 +233,10 @@ export class GameView {
       loaded:true, dirty:true, content:this.content, opts:this.opts, atlas:this.atlas, sprites:this.sprites,
       clock:0, r:rotation, level, walls:roof?'up':'cutaway', roofs:roof, x:lot.width/2, z:lot.depth/2, lot,
       displayed:{people:{},items:{},clock:{minutes:night?1320:720}}, visible:new Map(), bubbles:new Map(),
-      scale, g, cx:c.width/2,cy:Math.round(c.height/2+(38+(peak-stack)/2)*scale), resize(){}, menu:!night,
+      isolated, scale, g, cx:c.width/2,cy:Math.round(c.height/2+(38+(peak-stack)/2)*scale), resize(){}, menu:!night,
     });
     sample.render('live',0);
+    sample.bg.width=1;
     return c;
   }
   setWorld(w, force) {
@@ -244,6 +245,7 @@ export class GameView {
     if (lot !== this.lot || force) {
       this.lot = lot;
       this.level = 0;
+      this.bubbles.clear();
       this.poses.clear();
       this.frameLot();
       this.dirty = true;
@@ -320,7 +322,28 @@ export class GameView {
     this.poses.delete(id);
   }
   say(id, line) {
-    this.bubbles.set(id, { text: line, end: this.clock + 3 });
+    this.bubbles.set(id, { text: line, end: this.clock + clamp(line.length / 16, 3, 6) });
+  }
+  // Measure only when the line appears or the player rotates the screen.
+  speechLines(text, limit) {
+    const lines = [];
+    const measure = (s) => this.ctx.measureText(s).width;
+    let line = '';
+    for (const word of text.split(/\s+/)) {
+      const next = line ? line + ' ' + word : word;
+      if (line && measure(next) > limit) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    lines.push(line);
+    if (lines.length > 3) {
+      lines.length = 3;
+      lines[2] = lines[2].replace(/[,.:;!?]$/, '') + '…';
+    }
+    return { lines, limit, width: Math.min(limit, Math.ceil(Math.max(...lines.map(measure)))) + 18 };
   }
   stats() {
     return { drawCalls: this.hits.length, triangles: 0, geometries: 0, textures: this.sprites.size };
@@ -488,22 +511,24 @@ export class GameView {
     g.translate(1024, 700);
     g.imageSmoothingEnabled = false;
     const [u, v] = this.project(lot.width / 2, lot.depth / 2);
-    for (let i = -4; i <= 4; i++)
-      for (let j = -3; j <= 3; j++) g.drawImage(images.meadow, u + i * 512, v + j * 512);
-    const clearing = 24 * Math.max(lot.width, lot.depth) + 24;
-    for (let y = -1050; y <= 1100; y += 45)
-      for (let x = -1550; x <= 1550; x += 56) {
-        const h = hash(x, y),
-          dx = x + (h % 37),
-          dy = y + (h % 25);
-        if (Math.abs(dx) + 2 * Math.abs(dy) < (dy < 0 ? clearing + 10 : clearing + 145)) continue;
-        g.drawImage(images['tree' + (h % 5)], u + dx - 58, v + dy - 115);
+    if (!this.isolated) {
+      for (let i = -4; i <= 4; i++)
+        for (let j = -3; j <= 3; j++) g.drawImage(images.meadow, u + i * 512, v + j * 512);
+      const clearing = 24 * Math.max(lot.width, lot.depth) + 24;
+      for (let y = -1050; y <= 1100; y += 45)
+        for (let x = -1550; x <= 1550; x += 56) {
+          const h = hash(x, y),
+            dx = x + (h % 37),
+            dy = y + (h % 25);
+          if (Math.abs(dx) + 2 * Math.abs(dy) < (dy < 0 ? clearing + 10 : clearing + 145)) continue;
+          g.drawImage(images['tree' + (h % 5)], u + dx - 58, v + dy - 115);
+        }
+      for (let i = 0; i < 110; i++) {
+        const h = hash(i + 1, 19),
+          dx = (h % 2 ? 1 : -1) * ((h % 520) + 50),
+          dy = ((i % 2 ? 1 : -1) * (clearing - Math.abs(dx))) / 2;
+        g.drawImage(images['bush' + (h % 5)], Math.round(u + dx - 30), Math.round(v + dy - 40));
       }
-    for (let i = 0; i < 110; i++) {
-      const h = hash(i + 1, 19),
-        dx = (h % 2 ? 1 : -1) * ((h % 520) + 50),
-        dy = ((i % 2 ? 1 : -1) * (clearing - Math.abs(dx))) / 2;
-      g.drawImage(images['bush' + (h % 5)], Math.round(u + dx - 30), Math.round(v + dy - 40));
     }
     if (this.level > 0) {
       // Ground the selected storey in the rest of the house. Each lower floor is
@@ -516,7 +541,7 @@ export class GameView {
       lower.render('live',0);
       lower.bg.width=1;
       g.setTransform(1,0,0,1,1024,700);
-      if(this.walls!=='up'||!this.roofs)this.box(-1024,-700,2048,1400,'#262f4559');
+      if(!this.isolated && (this.walls!=='up'||!this.roofs))this.box(-1024,-700,2048,1400,'#262f4559');
       g.imageSmoothingEnabled=false;
     }
     for (let x = 0; x < lot.width; x++)
@@ -979,7 +1004,7 @@ export class GameView {
     this.hits = [];
     this.visible.clear();
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
-    this.box(-4000, -4000, 8000, 8000, '#91be52');
+    if(!this.isolated)this.box(-4000, -4000, 8000, 8000, '#91be52');
     g.drawImage(this.bg, -1024, -700);
     if (!this.level)
       for (const p of Object.values(lot.pools || {})) {
@@ -1108,13 +1133,17 @@ export class GameView {
       }
       const anchor = this.anchorOf({ personId: id });
       if (!anchor?.visible) continue;
-      const label = String(b.text).slice(0, 55);
       g.font = '16px Pixel';
-      const w = g.measureText(label).width + 18;
-      this.box(anchor.x - w / 2, anchor.y - 34, w, 27, '#563234');
-      this.box(anchor.x - w / 2 + 2, anchor.y - 32, w - 4, 23, '#fff2c9');
+      const limit = clamp(this.canvas.width - 34, 32, 336);
+      if (b.layout?.limit !== limit) b.layout = this.speechLines(b.text, limit);
+      const { lines, width: w } = b.layout;
+      const h = 9 + 18 * lines.length;
+      const x = Math.round(clamp(anchor.x - w / 2, 8, this.canvas.width - w - 8));
+      const y = Math.round(Math.max((this.inset.top || 0) + 4, anchor.y - h - 7));
+      this.box(x, y, w, h, '#563234');
+      this.box(x + 2, y + 2, w - 4, h - 4, '#fff2c9');
       g.fillStyle = '#563234';
-      g.fillText(label, anchor.x - w / 2 + 9, anchor.y - 15);
+      lines.forEach((line, i) => g.fillText(line, x + 9, y + 19 + 18 * i, w - 18));
     }
   }
 }

@@ -2,9 +2,33 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela direkt i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/)** · **[Ladda ner spelet](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)** · [Garderoben](screenshots/wardrobe.png) · [Poolen](screenshots/pool.png)
+**[Spela 3.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=3.0.0)** · [Spelguide](SPELGUIDE.md) · [Alla 30 versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Nytt i 3.0.0
+
+Välj **Nytt spel → Familjens kvarter**. Det är måndag morgon i Ekbacken. Maj, Alva och Nils behöver två hem och en plats där de kan ses. Du bestämmer hur de nio tomterna ska användas.
+
+- **Byggateljén** har möblerade rum, egna färgpaletter, ritningar på upp till tre plan, trappor, balkonger, tak och pooler. Se vad allt kostar, prova gångvägar och bygg i etapper.
+- **Familjens kvarter** har sex mål. Flytta in släkten i olika hem, hitta en tid för en kvartersfest och skriv i gästboken. När du är klar kan du fästa ett vykort med kvarteret och festens deltagare i albumet.
+- Under **Dela** väljer du mellan en spelbar värld med familjehistoria och en kopia av husen och mötesplatserna utan boende. **Byt enhet** flyttar också dina sparade ritningar och färgpaletter.
+
+![Kvarterskartan i familjeboken med villan, torpet, kaféet, parken, biblioteket och badhuset](screenshots/neighbourhood.png)
+
+Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Sommarangen-familjen-Ek.json) och välj **Ladda spel → Importera en värld**. Världen öppnas pausad med två möblerade hus, fyra mötesplatser och tre lediga tomter. [Spelguiden](SPELGUIDE.md) visar även hur du får in husen i en befintlig värld.
+
+### Spela offline
+
+På webben öppnar du **Offline** i huvudmenyn. Vänta tills spelet bekräftar att kopian är sparad. Där finns även anvisningar för att installera från webbläsaren och länkar till separata paket.
+
+| Plattform | Hämta version 3.0.0 | Så körs spelet |
+| --- | --- | --- |
+| Android | [APK](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0.apk) | Kräver Android 8 eller senare med uppdaterad Android System WebView. Installation från Chrome fungerar också. |
+| Windows 64-bit | [Installationsfil](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0-windows-x64.exe) | Installeras för ditt konto och använder din webbläsare. Filen är osignerad och Windows kan varna för okänd utgivare. |
+| Debian och Ubuntu | [Debianpaket](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0-linux.deb) | Öppna via programmenyn i datorns webbläsare. |
+
+Sparplatser är lokala. **Exportera världen innan du byter webbläsare, enhet eller app, eller avinstallerar.** [Kontrollsummor för paketen och exempelfilerna](docs/downloads/SHA256SUMS) · [Bygg Android-paketet](platform/android/README.md) · [Bygg datorpaketen](platform/desktop/README.md)
 
 ## Nytt i 2.0.0
 
@@ -37,10 +61,10 @@ I stående läge finns två knappar nere till höger. När båda är stängda ä
 - Välj **SV** eller **EN** i huvudmenyn eller inställningarna. Språkvalet sparas på enheten. Svenskan är preliminär. Delar av katalogen och spelets meddelanden är maskinöversatta med Argos Translate och vissa texter är fortfarande på engelska. Språkbytet fungerar offline.
 - **Nytt spel → Skapa ett hushåll → Identitet** har Man och Kvinna på svenska och Man och Woman på engelska. Pronomen och romantiska intressen väljs separat. De interna värdena i äldre sparfiler är oförändrade.
 - **Nytt spel → Familjen Berg** låter dig spela Lo och hans dotter Liv med jobb, skola och en gemensam budget. Klicka på ett porträtt för att välja person. Tryck på hjärtat för att visa behov och aktiviteter. Tryck på aktiviteterna för att hantera kön.
-- **Bygg → Rum → Rumsstilar** sparar dörrar, fönster, vägghöjd och valda ytskikt lokalt på enheten. Använd en sparad stil i ett annat hus och rita själv rummets mått. Möbler och ritningar ingår inte i stilen. Rumsstilar följer inte med vid världsexport.
+- **Bygg → Rum → Rumsstilar** sparar dörrar, fönster, vägghöjd och valda ytskikt lokalt på enheten. Använd en sparad stil i ett annat hus och rita själv rummets mått. Möbler och ritningar ingår inte i stilen. Från 2.9.0 kan du ta med rumsstilar via **Byt enhet**.
 - **Guidad start** innehåller nu garderoben och bad. Nya sparfiler visar hushållets förnamn.
 
-[Utvecklingsplan fram till 3.0.0](ROADMAP.md) · [Karaktärsskaparen](screenshots/creator.png) · [Familjen Berg](screenshots/family.png)
+[Karaktärsskaparen](screenshots/creator.png) · [Familjen Berg](screenshots/family.png) · [Garderoben](screenshots/wardrobe.png) · [Poolen](screenshots/pool.png)
 
 ## Spela
 
@@ -69,16 +93,33 @@ Pixelutgåvan lagrar sparfiler och inställningar separat från originalet. Loka
 Kör följande i projektmappen med Node.js 20 eller senare.
 
 ```sh
-npm install
+npm ci
+npm run typecheck
 npm test
+npm run test:season
+npm run test:generations
+npm run test:neighbourhood
 npm run build
 ```
 
 Bygget skapar Hearthside-Life.html och en identisk kopia i docs/index.html. GitHub Pages publicerar rotmappen på grenen `gh-pages`. När spelet uppdateras behöver innehållet i docs, inklusive .nojekyll, läggas i roten på den grenen. För att köra via en lokal webbserver kan du använda `python -m http.server 8000 --bind 127.0.0.1` och öppna http://127.0.0.1:8000/Hearthside-Life.html. Testerna täcker köp av badkar, ångra och gör om, bad, dusch, simning, avbrott, återställning av kläder samt export och import. För varje jobb kontrolleras även anställning, ett arbetspass på första nivån, hemkomst, lön och uppsägning.
 
-### Testa mobilvyn
+Kör `node platform/web/examples.mjs` för att återskapa och kontrollera Sommarängen. Skriptet startar en ny värld med en fast startfamilj och använder spelets egna byggkommandon. Om du byter ut installationspaket eller exempelfiler uppdaterar du även `docs/downloads/SHA256SUMS`.
+
+### Testa mobilvyn, delning och offline
 
 Med Python och Playwright kan du köra `python tests/mobile_hud.py` efter bygget. Installera vid behov med `python -m pip install playwright` och `python -m playwright install chromium`. Testet öppnar en egen webbläsarprofil och kontrollerar bland annat personbyte, alla sju kameraknappar, skärmrotation, byggläge och att hjärtats inställning finns kvar efter omladdning.
+
+```sh
+python tests/neighbourhood.py
+python tests/offline.py
+python tests/devices.py
+python tests/android_files.py docs/downloads/Hearthside-Life-3.0.0.apk
+```
+
+Kvarterstestet bygger från en tom karta i svensk mobilvy och importerar båda filtyperna i separata engelska profiler. Androidtestet kör spelfilen ur APK:n i Chromium med en simulerad filväljare. Det kontrollerar också avbrott och misslyckade skrivningar. För att prova den riktiga systemdialogen behöver du en Android-enhet.
+
+Kör `python tests/upgrade.py` i en Git-kopia med taggen `v0.2.1`, eller ange sökvägen till den gamla HTML-filen. Testet sparar ett hushåll i den äldre versionen och öppnar den nya på samma adress i samma profil. Det jämför bland annat pengar, karriär, hem, möbler, kläder och fästa behov. En ny sparplats kontrolleras tillsammans med originalet efter ytterligare en omladdning.
 
 ## Grafik och kod
 

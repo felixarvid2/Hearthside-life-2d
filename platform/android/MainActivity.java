@@ -10,6 +10,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -26,10 +27,40 @@ import java.nio.charset.StandardCharsets;
 // No network or broad storage permissions. No untrusted page can navigate into the bridge.
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
+    private static final String WEB_GAME = "https://felixarvid2.github.io/Hearthside-life-2d/";
     private static final int EXPORT = 10, IMPORT = 11;
     private WebView game;
     private String pending;
     private ValueCallback<Uri[]> chooser;
+    private boolean showingRecovery;
+
+    private String message(String sv, String en) {
+        return "sv".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()) ? sv : en;
+    }
+
+    // The browser is a separate installation. Only launch the published site
+    // after an explicit choice, without exposing app files or the native bridge.
+    private void recover() {
+        if (showingRecovery || isFinishing() || isDestroyed()) return;
+        showingRecovery = true;
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Hearthside Life")
+            .setMessage(message(
+                "Android kunde inte visa spelet. Prova igen eller uppdatera Android System WebView. Webbversionen har egna sparplatser. För att fortsätta där behöver du en exporterad sparfil.",
+                "Android could not display the game. Try again or update Android System WebView. The web version has separate save slots. To continue there, you need an exported save file."))
+            .setPositiveButton(message("Försök igen", "Retry"), (dialog, button) -> recreate())
+            .setNegativeButton(message("Stäng", "Close"), (dialog, button) -> finish())
+            .setNeutralButton(message("Spela på webben", "Play on the web"), (dialog, button) -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WEB_GAME)));
+                    finish();
+                } catch (android.content.ActivityNotFoundException e) {
+                    Toast.makeText(this, message("Ingen webbläsare hittades.", "No browser found."), Toast.LENGTH_LONG).show();
+                    showingRecovery = false;
+                    recover();
+                }
+            }).setCancelable(false).show();
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -43,7 +74,13 @@ public final class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        game = new WebView(this);
+        try {
+            game = new WebView(this);
+        } catch (RuntimeException unavailable) {
+            setContentView(root);
+            recover();
+            return;
+        }
         game.setBackgroundColor(0xffffedc5);
         root.addView(game);
         setContentView(root);
@@ -65,21 +102,19 @@ public final class MainActivity extends Activity {
                         // Stream the bundle, avoiding a multi-megabyte data URL on older WebViews.
                         return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
                     } catch (IOException e) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not read the game.", Toast.LENGTH_LONG).show());
+                        runOnUiThread(MainActivity.this::recover);
                     }
                 }
                 return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) recover();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view == game) game = null;
                 root.removeView(view);
                 view.destroy();
-                new android.app.AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Hearthside Life")
-                    .setMessage("The game stopped. Reopen it to load your latest save. If this keeps happening, update Android System WebView.")
-                    .setPositiveButton("Reopen", (dialog, button) -> recreate())
-                    .setNegativeButton("Close", (dialog, button) -> finish())
-                    .setCancelable(false).show();
+                recover();
                 return true;
             }
         });
@@ -147,12 +182,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (game == null) { finish(); return; }
-        game.evaluateJavascript("(()=>{if(!document.querySelector('.modal')&&window.hearthside?.game.mode()==='menu')return true;"
-            + "document.activeElement?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));return false})()",
+        game.evaluateJavascript("(()=>{if(!document.querySelector('.modal')&&window.hearthside&&hearthside.game.mode()==='menu')return true;"
+            + "if(document.activeElement)document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));return false})()",
             value -> { if ("true".equals(value)) moveTaskToBack(true); });
     }
     @Override protected void onPause() {
-        if (game != null) { game.evaluateJavascript("window.hearthside?.core.autosave()", null); game.onPause(); }
+        if (game != null) { game.evaluateJavascript("if(window.hearthside)hearthside.core.autosave()", null); game.onPause(); }
         super.onPause();
     }
     @Override protected void onResume() { super.onResume(); if (game != null) game.onResume(); }

@@ -111,6 +111,9 @@ export function atVenueEvent(state: WorldState, personId: Id, now: GameMinutes):
 const guestIsAt = (p: Person, lotId: Id): boolean => (p.location.kind === 'lot' ? p.location.lotId === lotId
   : !p.location.transit && p.location.place === 'visiting' && p.location.lotId === lotId);
 
+// Keep the spelling of neighbourhood and family names in the event feed.
+const eventName = (ev: HomeEvent) => ev.title.includes(' · ') ? ev.title : ev.title.toLowerCase();
+
 /** Marks the guests of active events at this lot as arrived when they are there (on it, or at the venue off-lot). */
 export function gatherAtVenue(ctx: SimCtx, lotId: Id): void {
   for (const ev of eventsOf(ctx.state)) {
@@ -119,13 +122,19 @@ export function gatherAtVenue(ctx: SimCtx, lotId: Id): void {
       const g = ctx.state.people[gid];
       if (!g || ev.arrivedIds.includes(gid) || !guestIsAt(g, lotId)) continue;
       ev.arrivedIds.push(gid);
-      if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `${g.firstName} arrived for the ${ev.title.toLowerCase()}.`, g.id);
+      if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `${g.firstName} arrived for the ${eventName(ev)}.`, g.id);
       emit(ctx, ev, 'goal');
     }
   }
 }
 
-const memberIds = (ctx: SimCtx, ev: HomeEvent): Id[] => [ev.hostId, ...ev.guestIds.filter((id) => ctx.state.people[id]?.householdId === ev.householdId)];
+function memberIds(ctx: SimCtx, ev: HomeEvent): Id[] {
+  // Neighbourhood reunions include free members of the host household on both
+  // legs. Other events (especially dates) keep their own invitation rules.
+  const family = ctx.state.journal?.gatherings?.some(g => g.eventId === ev.id);
+  const group = family ? (ctx.state.households[ev.householdId]?.memberIds ?? []) : ev.guestIds;
+  return [ev.hostId, ...group.filter(id => id !== ev.hostId && ctx.state.people[id]?.householdId === ev.householdId)];
+}
 
 /** The guests go home from the venue: those on the lot leave by the door, those off-lot are simply home again. */
 function sendGuestsHome(ctx: SimCtx, ev: HomeEvent, spread: boolean): void {
@@ -139,7 +148,7 @@ function sendGuestsHome(ctx: SimCtx, ev: HomeEvent, spread: boolean): void {
 
 function failVenueEvent(ctx: SimCtx, ev: HomeEvent, why: string): void {
   cancelEvent(ctx, ev.id);
-  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'warning', `The ${ev.title.toLowerCase()} at ${ctx.state.lots[ev.lotId]?.name ?? 'the venue'} fell through: ${why}`, ev.hostId);
+  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'warning', `The ${eventName(ev)} at ${ctx.state.lots[ev.lotId]?.name ?? 'the venue'} fell through: ${why}`, ev.hostId);
 }
 
 /** eventTravel 'out': the household sets off, and the guests are at the venue. Tries again every 10 minutes until the start. */
@@ -407,7 +416,7 @@ export function cancelEvent(ctx: SimCtx, id: Id): { ok: boolean; reason?: string
     if (ev.arrivedIds.includes(gid) && lotLoc(g)) setDeparture(ctx, gid, ctx.now + 5 + (hashString(gid + id) % EVENT_LEAVE_SPREAD));
   }
   if (isVenueEvent(ctx.state, ev)) sendGuestsHome(ctx, ev, false);
-  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `The ${ev.title.toLowerCase()} was called off.`, ev.hostId);
+  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `The ${eventName(ev)} was called off.`, ev.hostId);
   emit(ctx, ev, 'cancelled');
   return { ok: true };
 }
@@ -433,7 +442,7 @@ function serveCatering(ctx: SimCtx, ev: HomeEvent, def: EventDef): void {
   const cost = def.cateringPerPerson * portions;
   const paid = transact(ctx.state, ctx.events, ev.householdId, -cost, 'groceries', `${ev.title}: food`, { occurrence: `event:${ev.id}:food` });
   if (!paid.ok) {
-    if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'warning', `There was no money for the food at the ${ev.title.toLowerCase()}.`, ev.hostId);
+    if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'warning', `There was no money for the food at the ${eventName(ev)}.`, ev.hostId);
     return;
   }
   const t = table.free[0]!;
@@ -445,7 +454,7 @@ function serveCatering(ctx: SimCtx, ev: HomeEvent, def: EventDef): void {
   ctx.state.items[item.id] = item;
   ev.catered = cost;
   ctx.events.emit({ type: 'item.changed', itemId: item.id, lotId: item.lotId });
-  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'info', `Food is on the table for the ${ev.title.toLowerCase()}.`, ev.hostId);
+  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'info', `Food is on the table for the ${eventName(ev)}.`, ev.hostId);
 }
 
 /** eventStart: the event begins, the food is set out and the goals become visible. Processed once. */
@@ -463,7 +472,7 @@ export function startEvent(ctx: SimCtx, id: Id): void {
   ev.status = 'running';
   if (ev.ceremonyAt !== undefined) ev.stage = 'ceremony';
   serveCatering(ctx, ev, def);
-  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `The ${ev.title.toLowerCase()} has begun.`, ev.hostId);
+  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `The ${eventName(ev)} has begun.`, ev.hostId);
   emit(ctx, ev, 'started');
 }
 
@@ -472,7 +481,7 @@ export function guestArrived(ctx: SimCtx, p: Person, eventId: Id): GameMinutes |
   const ev = findEvent(ctx.state, eventId);
   if (!ev || !isActive(ev)) return null;
   if (!ev.arrivedIds.includes(p.id)) ev.arrivedIds.push(p.id);
-  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `${p.firstName} arrived for the ${ev.title.toLowerCase()}.`, p.id);
+  if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `${p.firstName} arrived for the ${eventName(ev)}.`, p.id);
   emit(ctx, ev, 'goal');
   return Math.max(ev.endAt, ctx.now + 30) + (hashString(p.id + ev.id) % EVENT_LEAVE_SPREAD);
 }
@@ -714,7 +723,7 @@ export function endEvent(ctx: SimCtx, id: Id): void {
   // Guests go home at the departure scheduled when they were invited or arrived (event end + a small spread); see visitors.ts depart().
   if (playableHost(ctx, ev)) {
     const word = present.length === 0 ? 'Nobody came to the' : rating === 'great' ? 'A great' : rating === 'good' ? 'A good' : rating === 'fair' ? 'An okay' : 'A disappointing';
-    addFeed(ctx.state, ctx.events, 'social', present.length === 0 ? `${word} ${ev.title.toLowerCase()}.` : `${word} ${ev.title.toLowerCase()} (${ev.score}/100).`, ev.hostId);
+    addFeed(ctx.state, ctx.events, 'social', present.length === 0 ? `${word} ${eventName(ev)}.` : `${word} ${eventName(ev)} (${ev.score}/100).`, ev.hostId);
   }
   emit(ctx, ev, 'ended');
   trimHistory(ctx.state);

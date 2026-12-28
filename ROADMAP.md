@@ -1,15 +1,15 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **2.0.0**. De första tjugo stegen är genomförda. Se **Nyheter** i huvudmenyn för att läsa om varje uppdatering.
+Den spelbara utgåvan är **[3.0.0](https://felixarvid2.github.io/Hearthside-life-2d/)**. Alla 30 versionsmål har fått spelbara funktioner. Välj **Nyheter** i huvudmenyn för att läsa om varje uppdatering.
 
-Versionsmålen nedan är en arbetsplan som kan ändras efter speltester. Varje rad beskriver vad spelaren ska kunna prova. En del bygger vidare på funktioner som redan finns i originalspelets simulering.
+Varje rad beskriver något du kan prova. Funktionerna bygger vidare på originalspelets simulering. [Spelguiden](SPELGUIDE.md) visar hur du börjar från en tom karta, flyttar in släkten och sparar kvarteret.
 
 ## Från inflyttning till vardagsliv
 
 | Version | Tema | Spelbart mål |
 | --- | --- | --- |
 | 0.1.0 | Första hemmet | Spela i isometrisk vy, möblera, byta kläder, bada och arbeta. Grundversion. |
-| **0.2.0** | **Min person och mitt hushåll** | **Välj Man eller Woman, byt språk, följ behoven och kön, spela familjen Berg och återanvänd egna rumsstilar. Svenskan är en första version.** |
+| 0.2.0 | Min person och mitt hushåll | Välj Man eller Woman, byt språk, följ behoven och aktivitetskön, spela familjen Berg och återanvänd egna rumsstilar. |
 | 0.3.0 | Personlig stil | Spara en favoritlook med frisyr och kläder och använd den på en annan person med förhandsvisning. |
 | 0.4.0 | Morgonrutiner | Planera en kedja av aktiviteter före skolan eller arbetet och återanvänd den nästa vardag. |
 | 0.5.0 | Familjens kalender | Se alla arbetspass, skoldagar, födelsedagar och inbjudningar i samma veckovy. |

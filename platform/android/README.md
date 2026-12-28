@@ -2,6 +2,10 @@
 
 Appen kör den självständiga spelfilen med Android System WebView. Paketet `com.hearthside.pixel` har egna sparplatser. Android 8 eller senare med uppdaterad WebView behövs. Appen läser och skriver filer genom systemets filväljare.
 
+Om Android stänger WebView kan du försöka igen eller öppna GitHub Pages i en separat webbläsare. Webbversionen har egna sparplatser. En exporterad värld behövs för att fortsätta där. Appen har ingen egen nätverksbehörighet.
+
+Version 3.0.0 har startats i en Android 10-emulator. På de mjukvaruemulerade Android 12L- och 15-systemen i byggmiljön stängdes WebView även för en separat minimal testapp. Det gick därför inte att verifiera spelvyn på de två systemen. Testa installation från Chrome om du har problem med APK:n.
+
 ## Bygg ditt eget paket
 
 Använd Linux, Node, en JDK med Java 17 eller senare, zip, unzip, Android SDK Platform 35 och Build Tools 35. Håll signeringsnyckeln och lösenordsfilen utanför Git. Nyckeln måste vara densamma för varje appuppdatering.

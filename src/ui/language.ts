@@ -15,7 +15,7 @@ const patterns = Object.keys(strings)
       s.includes('@') &&
       !s.includes('@@') &&
       s.replace(/@/g, '').trim().length >= 4 &&
-      s.split('@').length <= 5,
+      s.split('@').length <= 6,
   )
   .sort((a, b) => b.length - a.length)
   .map((s) => {
@@ -52,7 +52,11 @@ function phrase(text: string, depth = 0): string {
     return String((Number(clock[1]) % 12) + (clock[3] === 'PM' ? 12 : 0)).padStart(2, '0') + ':' + clock[2];
   const numbered = text.match(/^(\d+\. )(.+)$/);
   if (numbered) return numbered[1]! + phrase(numbered[2]!, depth + 1);
-  if (text.includes(' · '))
+  // Named reunions can contain a middle dot inside an otherwise ordinary feed
+  // sentence. Translate the sentence before breaking a HUD row into columns.
+  const announcement = /^(?:Food is on the table|Nobody came to the|The .* (has begun|was called off|fell through)|A great |A good |An okay |A disappointing )/.test(text)
+    || text.includes(' arrived for the ') || text.endsWith(' - done!');
+  if (text.includes(' · ') && !announcement)
     return text
       .split(' · ')
       .map((x) => phrase(x, depth + 1))
@@ -60,8 +64,10 @@ function phrase(text: string, depth = 0): string {
   for (const { parts, template } of patterns) {
     const values = match(text, parts);
     if (values)
-      return template.replace(/\$([1-4])/g, (_, n) => phrase(values[Number(n) - 1] ?? '', depth + 1));
+      return template.replace(/\$([1-5])/g, (_, n) => phrase(values[Number(n) - 1] ?? '', depth + 1));
   }
+  const names = text.match(/^([\p{Lu}][\p{L},'’ -]{0,80}) and ([\p{Lu}][\p{L}'’-]{0,30})$/u);
+  if (names) return names[1] + ' och ' + names[2];
   const labeled = text.match(/^([^:]{1,48}): (.+)$/);
   if (labeled) return phrase(labeled[1]!, depth + 1) + ': ' + phrase(labeled[2]!, depth + 1);
   const bonus = text.match(/^(.+?) (\([+-]\d+\))$/);
@@ -72,6 +78,10 @@ function phrase(text: string, depth = 0): string {
 }
 export function localize(raw: string): string {
   if (locale === 'en' || !raw) return raw;
+  return swedish(raw);
+}
+/** Locale-independent entry point for checking catalogue and generated lines. */
+export function swedish(raw: string): string {
   const hit = cache.get(raw);
   if (hit !== undefined) return hit;
   const result = raw.replace(/\S(?:.*\S)?/g, (part) => phrase(part));

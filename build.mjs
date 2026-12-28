@@ -26,7 +26,8 @@ const files = await build({
   write: false,
   platform: 'browser',
   format: 'iife',
-  target: 'es2021',
+  // Stock WebView on Android 10 cannot parse optional chaining or nullish coalescing.
+  target: ['es2021', 'chrome74'],
   legalComments: 'inline',
   metafile: true,
 });

@@ -50,10 +50,14 @@ export function createVitals(sh: Shell) {
     title: 'Needs',
     onClick: () => show('needs'),
   });
+  // Keep the grid inside the button. Older Android WebViews insert their own
+  // anonymous button content box and otherwise stack all six meters vertically.
+  const grid = h('span', { class: 'vitals-grid' });
+  needs.append(grid);
   const bars = NEED_IDS.map((id) => {
     const bar = h('i');
     const value = h('span');
-    needs.append(
+    grid.append(
       h(
         'span',
         { class: 'vital', dataset: { need: id } },

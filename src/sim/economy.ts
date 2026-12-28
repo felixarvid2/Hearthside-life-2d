@@ -158,7 +158,9 @@ function payPensions(ctx: SimCtx, week: number): void {
       const p = state.people[id];
       if (!p || p.lifeStage !== 'elder' || p.career || p.location.kind !== 'lot') continue;
       const occurrence = `pension:${p.id}:${week}`;
-      if (isProcessed(state, occurrence)) continue;
+      // transact treats repeats as successful no-ops. Use its persisted money
+      // marker so duplicate notices cannot crowd out the rest of the feed.
+      if (isProcessed(state, `money:${occurrence}`)) continue;
       const r = transact(state, ctx.events, hh.id, ELDER_PENSION, 'wage', `Pension (${p.firstName})`, { occurrence });
       if (r.ok) addFeed(state, ctx.events, 'money', `${p.firstName} received the weekly pension: $${(ELDER_PENSION / 100).toFixed(2)}.`, p.id);
     }

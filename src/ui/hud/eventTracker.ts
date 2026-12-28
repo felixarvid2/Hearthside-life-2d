@@ -88,8 +88,21 @@ export function createEventTracker(sh: Shell): EventTracker {
     if (!root) return 999;
     const r = card && !card.hidden && card.offsetParent !== null ? card.getBoundingClientRect() : null;
     const shellTop = Number.parseFloat(document.documentElement.style.getPropertyValue('--shell-top')) || 0;
-    const top = r ? Math.round(r.bottom - root.top + 6) : Math.round(shellTop + 8);
+    let top = r ? Math.round(r.bottom - root.top + 6) : Math.round(shellTop + 8);
     const bottom = Number.parseFloat(document.documentElement.style.getPropertyValue('--shell-bottom')) || 0;
+    // On wide screens the pinned needs share this corner. On phones they are
+    // attached to the camera in the opposite corner and need no extra space.
+    const vitals = document.querySelector<HTMLElement>('body:not(.is-portrait):not(.is-compact) .hud > .vitals');
+    if (vitals?.offsetParent) {
+      const needs = vitals.getBoundingClientRect();
+      const below = Math.round(needs.bottom - root.top + 10);
+      if (root.height - bottom - below > 78) {
+        top = Math.max(top, below);
+        el.style.removeProperty('left');
+      } else {
+        el.style.left = `${Math.ceil(needs.right - root.left + 10)}px`;
+      }
+    } else el.style.removeProperty('left');
     const room = Math.max(48, Math.round(root.height - top - bottom - 8));
     if (el.style.top !== `${top}px`) el.style.top = `${top}px`;
     if (el.style.maxHeight !== `${room}px`) el.style.maxHeight = `${room}px`;
@@ -97,12 +110,12 @@ export function createEventTracker(sh: Shell): EventTracker {
   };
 
   const refresh = () => {
-    const room = fitCorner();
-    if (!userChose && (room < 150) !== collapsed) { collapsed = room < 150; sig = ''; }
     const st = api.state();
     const live = api.mode() === 'live';
     const ev = st && live ? trackedEvent(st, dismissed) : undefined;
     if (!st || !ev) { if (!el.hidden) { el.hidden = true; el.replaceChildren(); sig = ''; sh.requestLayout(); } return; }
+    const room = fitCorner();
+    if (!userChose && (room < 150) !== collapsed) { collapsed = room < 150; sig = ''; }
     if (ev.id !== shownId) { shownId = ev.id; userChose = false; collapsed = room < 150; sig = ''; }
     const now = st.clock.minutes;
     const s = `${ev.id}|${ev.status}|${collapsed}|${ev.status === 'invited' ? Math.floor((ev.startAt - now) / 5) : ev.status === 'running' ? Math.floor((ev.endAt - now) / 5) : 0}|${ev.arrivedIds.length}|${ev.goals.map((g) => `${g.progress}${g.done ? 'd' : ''}`).join(',')}|${ev.rating ?? ''}`;

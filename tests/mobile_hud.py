@@ -62,6 +62,11 @@ def exercise(page, url):
     verify_person()
     pinned = find(".camera-dock").bounding_box()
     assert pinned["width"] <= 180 and pinned["height"] <= 128, pinned
+    bounds = [meter.bounding_box() for meter in find(".vital").all()]
+    assert len(bounds) == 6
+    assert len({round(b["x"]) for b in bounds}) == 2, bounds
+    assert len({round(b["y"]) for b in bounds}) == 3, bounds
+    assert all(b["width"] >= 66 and b["height"] >= 15 for b in bounds), bounds
     for name in ["Liv", "Lo"]:
         if page.evaluate("game.state().people[game.selected()].firstName") != name:
             find(".member").filter(has_text=name).tap()
