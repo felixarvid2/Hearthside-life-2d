@@ -7,6 +7,7 @@ the user-controlled system file picker. Native launch is a separate test.
 """
 
 import json
+import re
 from pathlib import Path
 from shutil import which
 import sys
@@ -19,9 +20,14 @@ apk = Path(sys.argv[1])
 origin = "https://appassets.androidplatform.net/"
 root = Path(__file__).resolve().parents[1]
 errors = []
+activity = (root / "platform/android/MainActivity.java").read_text()
+callback = re.search(r'SAVE_RESULT =\s*"([^"]+)"', activity).group(1)
+# evaluateJavascript snippets bypass esbuild. Optional calls are invalid on WebView 74.
+assert "?." not in callback and "'%s'" in callback
 with ZipFile(apk) as archive:
     assert not archive.testzip()
     assert {"classes.dex", "AndroidManifest.xml", "assets/index.html"} <= set(archive.namelist())
+    assert callback.encode() in archive.read("classes.dex"), "APK lacks the tested callback"
     payload = archive.read("assets/index.html")
     assert payload == (root / "Hearthside-Life.html").read_bytes()
     assert payload == (root / "docs/index.html").read_bytes()
@@ -43,10 +49,10 @@ def launch(browser):
         window.HearthsideAndroid = {
             save(name, value) {
                 if (window.action === 'saved') window.files.push({name, value});
-                queueMicrotask(() => window.hearthsideSaved(window.action));
+                queueMicrotask(() => { /* notify */ });
             }
         };
-    """)
+    """.replace("/* notify */", callback.replace("'%s'", "window.action")))
     page.goto(origin)
     page.wait_for_function("window.hearthside?.ready === true")
     assert not page.evaluate("document.querySelector('link[rel=manifest]')")

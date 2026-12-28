@@ -28,6 +28,9 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
     private static final String WEB_GAME = "https://felixarvid2.github.io/Hearthside-life-2d/";
+    // This snippet runs outside the game bundler, including on pre-Chrome 80 WebViews.
+    private static final String SAVE_RESULT =
+        "if (typeof window.hearthsideSaved === 'function') window.hearthsideSaved('%s');";
     private static final int EXPORT = 10, IMPORT = 11;
     private WebView game;
     private String pending;
@@ -153,7 +156,7 @@ public final class MainActivity extends Activity {
     }
 
     private void result(String status) {
-        if (game != null) game.evaluateJavascript("window.hearthsideSaved?.('" + status + "')", null);
+        if (game != null) game.evaluateJavascript(SAVE_RESULT.replace("%s", status), null);
     }
 
     @Override protected void onActivityResult(int request, int code, Intent data) {

@@ -4,7 +4,10 @@ set -euo pipefail
 : "${ANDROID_TOOLS:?SDK build-tools 35 directory required}" "${ANDROID_JAR:?android-35/android.jar required}"
 : "${ANDROID_KEYSTORE:?Signing keystore required}" "${ANDROID_PASS_FILE:?Store password file required}"
 version=$(node -p "require('./package.json').version")
-code=$(node -p "require('./package.json').version.split('.').reduce((n,x)=>n*100+Number(x),0)")
+# Keep two digits for Android-only revisions without changing the saved game's version.
+revision=1
+game_code=$(node -p "require('./package.json').version.split('.').reduce((n,x)=>n*100+Number(x),0)")
+code=$((game_code * 100 + revision))
 out="${1:-Hearthside-Life-$version.apk}"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
