@@ -53,7 +53,7 @@ export function photoCard(b:Book,x:Photo) {
 }
 export const album:Page={id:'album',group:'family',icon:'camera',title:()=>t('Familjealbum','Family album'),draw(b){
   const choices=familyMoments(b.s,b.p);
-  const event=select(choices.map(m=>[m.id,m.id==='now'?t('Här och nu','Here and now'):dateTime(m.at)+' · '+tr(m.text)]));
+  const event=select(choices.map(m=>[m.id,m.id==='now'?t('Här och nu','Here and now'):dateTime(m.at)+' · '+tr(m.text)]),b.focus);
   const memory=muted('');
   event.onchange=()=>{memory.textContent=tr(choices.find(x=>x.id===event.value)!.text)};
   const text=textInput('',140);
@@ -67,7 +67,7 @@ export const album:Page={id:'album',group:'family',icon:'camera',title:()=>t('Fa
     else b.message(t('Det gick inte att ta bilden.','Could not capture photo.'),true);
     add.disabled=!image;
   }
-  shoot(true);memory.textContent=choices[0]!.text;
+  shoot(true);memory.textContent=tr(choices.find(x=>x.id===event.value)?.text??choices[0]!.text);
   const photos=householdPhotos(b.s);
   const saved=grid(...photos.map(x=>photoCard(b,x)));
   return box(panel(grid(box(preview,row(btn(t('Porträtt','Portrait'),()=>shoot(true),'people'),btn(t('Spelvy','Scene'),()=>shoot(false),'camera'))),

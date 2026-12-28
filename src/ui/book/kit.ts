@@ -15,7 +15,8 @@ export interface Book {
   chapters:Page[];section:(group:Page['group'])=>string;
   sh:Shell; api:GameAPI; s:WorldState; home:Household; p:Person; people:Person[];
   now:number; day:number; close():void;
-  go(id:string,personId?:string):void;
+  focus?:string;
+  go(id:string,personId?:string,focus?:string):void;
   refresh():void;
   message(text:string,error?:boolean):void;
   run(action:LifeCommand,success?:string,redraw?:boolean):boolean;

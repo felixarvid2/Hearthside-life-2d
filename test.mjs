@@ -366,3 +366,25 @@ function fresh() {
   assert.equal(game.state().journal.album.length,0);
   console.log('PASS family album retains pinned snapshots and rejects external and vector images');
 }
+
+{
+  const {s,dad,kid,game}=fresh();
+  const result=game.adopt(dad,{stage:'toddler',sex:'girl',firstName:'Elli'});
+  ok(result);
+  const childId=result.personId;
+  s.people[childId].needs.fun=45;
+  const a={kind:'carePlan',childId,personId:dad,task:'carePlay',at:481};
+  assert(!game.manage({...a,personId:kid}).ok);
+  ok(game.manage(a));
+  game.advanceTicks(4*55);
+  const first=s.journal.firsts.find(f=>f.childId===childId&&f.task==='carePlay');
+  assert(first&&s.people[childId].needs.fun>50,JSON.stringify([s.journal.care,s.journal.firsts]));
+  assert.equal(s.journal.care[0].status,'done');
+  const party={kind:'celebrateFirst',memory:first.memory};
+  ok(game.manage(party));
+  assert(!game.manage(party).ok);
+  assert(s.people[childId].memories.some(m=>m.id===first.memory));
+  ok(await game.importWorld(game.exportWorld()));
+  assert(!game.manage(party).ok);
+  console.log('PASS adoption, real toddler play, scheduled care and a one-time family milestone');
+}

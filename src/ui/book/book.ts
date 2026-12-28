@@ -1,3 +1,4 @@
+import { nursery } from './nursery';
 import { album } from './album';
 import { overview } from './overview';
 import { challenge } from './challenge';
@@ -13,7 +14,7 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
-const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album];
+const pages:Page[]=[overview,calendar,routines,homeLife,outings,work,challenge,album,nursery];
 const groups = {
   day:()=>t('Vardag','Daily life'),
   family:()=>t('Familj','Family'),
@@ -40,6 +41,7 @@ export function openBook(sh:Shell, initial=pages[0]!.id) {
   top.prepend(toggle);
   m.body.append(sidebar,body);
   m.body.after(info);
+  let focus:string|undefined;
   let pageId=initial;
   let personId=api.selected();
   function message(text:string,error=false){
@@ -56,7 +58,7 @@ export function openBook(sh:Shell, initial=pages[0]!.id) {
     personId=p.id;
     const page=pages.find(pg=>pg.id===pageId)??pages[0]!;
     const b:Book={chapters:pages,section:key=>groups[key](),s,home,p,people,sh,api,now,day,message,
-      close:m.close,go:(id,who)=>{pageId=id;personId=who??personId;show();},
+      close:m.close,focus,go:(id,who,key)=>{focus=key;pageId=id;personId=who??personId;show();},
       refresh:()=>show(false),
       result:(r,success=t('Sparat','Saved'),redraw=true)=>{
         if(!r.ok){message(tr(r.reason),true);return false;}

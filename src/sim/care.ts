@@ -213,6 +213,7 @@ export const careBehavior: Behavior = {
     if (fx.skill && t.lifeStage === 'toddler') addSkillXp(ctx, t, fx.skill.id, fx.skill.xp);
     changeNeed(ctx, p, 'social', 6);
     delete t.careSince;
+    ctx.events.emit({type:'care.given',personId:p.id,childId:t.id,interactionId:a.interactionId});
   },
   end(ctx, _p, a) {
     const t = targetOf(ctx, a);

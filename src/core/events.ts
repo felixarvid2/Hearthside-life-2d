@@ -40,6 +40,7 @@ export type GameEvent =
   | { type: 'birthday'; personId: Id; stage: LifeStage; via: 'time' | 'cake' }
   | { type: 'school'; personId: Id; what: 'left' | 'returned' | 'missed' | 'homework' | 'report'; grade?: string }
   /** A baby or toddler was looked after by an emergency sitter after being neglected. */
+  | { type: 'care.given'; personId: Id; childId:Id; interactionId:string }
   | { type: 'care'; personId: Id; what: 'sitter' }
   /** Family changes: somebody was adopted, moved out, moved in or passed away; the household list changed. */
   | { type: 'family'; what: 'adopted' | 'split' | 'moveIn' | 'passedAway'; personIds: Id[]; householdId?: Id };
