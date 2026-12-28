@@ -42,7 +42,7 @@ export interface PoolRect { x0: number; z0: number; x1: number; z1: number }
 
 export type PoolRequest =
   /** Builds a pool; `ladder` is an explicit edge tile, or absent to auto-place on a short side. */
-  | { kind: 'pool'; rect: PoolRect; styleId: string; ladder?: Point }
+  | { kind: 'pool'; rect: PoolRect; styleId: string; ladder?: Point & {side?:PoolLadder['side']} }
   | { kind: 'erasePool'; poolId?: Id; tile?: Point }
   | { kind: 'moveLadder'; poolId: Id; from: Point; to: Point }
   | { kind: 'addLadder'; poolId: Id; tile: Point }
@@ -261,7 +261,9 @@ function planBuild(state: WorldState, content: ContentDB, lot: Lot, req: Extract
   let candidates: PoolLadder[];
   if (req.ladder) {
     if (!isPoolEdgeTile(base, req.ladder.x, req.ladder.z)) { d.reasons.push('A ladder has to sit on the edge of the pool.'); return d; }
-    candidates = [{ x: req.ladder.x, z: req.ladder.z, side: sideFor(rect, req.ladder.x, req.ladder.z)! }];
+    const {x,z,side}=req.ladder;
+    const matches=side==='n'?z===rect.z0:side==='s'?z===rect.z1:side==='w'?x===rect.x0:side==='e'&&x===rect.x1;
+    candidates = [{ x,z, side: matches ? side! : sideFor(rect, x, z)! }];
   } else {
     candidates = shortSideLadders(base);
   }

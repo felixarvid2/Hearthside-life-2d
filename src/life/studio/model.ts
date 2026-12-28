@@ -1,6 +1,8 @@
 import { exteriorOf } from '../../content/exterior';
+import { poolPrice } from '../../building/poolPlans';
+import { isPoolEdgeTile,POOL_MAX_EDGE,POOL_MIN_LONG,POOL_MIN_SHORT } from '../../world/pools';
 import { roofPrice } from '../../building/exteriorPlans';
-import type { Fence, Roof } from '../../core/types';
+import type { Fence, Roof, Pool } from '../../core/types';
 import type { ContentDB } from '../../content/types';
 import type { Dyes, EdgeDir, FinishRef, Lot, Rot, TilePos } from '../../core/types';
 import { edgeKey, parseEdgeKey, tileKey } from '../../core/ids';
@@ -13,15 +15,16 @@ import { natural, ref } from '../shared';
 
 // Plans carry catalogue selections and relative positions only. Never copy a resident, an
 // ownership id, a bill, perishable food, the condition of an object or a purchase price.
-export interface Cell extends TilePos {finish?:FinishRef;balcony?:boolean}
+export interface Cell extends TilePos {finish?:FinishRef;balcony?:boolean;patio?:boolean}
 export type Railing=Omit<Fence,'id'|'purchasePrice'|'boughtAt'>;
+export type Basin=Omit<Pool,'id'|'purchasePrice'|'boughtAt'>;
 export type Cover=Omit<Roof,'id'|'purchasePrice'|'boughtAt'>;
 export interface Line extends TilePos {dir:EdgeDir;height:number;sideA:FinishRef;sideB:FinishRef}
 export interface Aperture extends TilePos {dir:EdgeDir;defId:string;flip:boolean}
 export interface Piece extends TilePos {dyes?:Dyes;defId:string;rot:Rot;finishes:Record<string,string>}
 export interface Blueprint {
   kind:'room'|'house';name:string;width:number;depth:number;
-  roofs?:Cover[]; fences?:Railing[];
+  pools?:Basin[]; roofs?:Cover[]; fences?:Railing[];
   cells:Cell[];walls:Line[];openings:Aperture[];objects:Piece[];
 }
 export type Design=Blueprint & {id:string};
@@ -66,13 +69,14 @@ export function holes(db:ContentDB,a:Blueprint){
 }
 export function costs(db:ContentDB,a:Blueprint){
   const skip=holes(db,a);
+  const pools=(a.pools??[]).reduce((n,r)=>n+poolPrice(r.styleId,r,db),0);
   const roofs=(a.roofs??[]).reduce((n,r)=>n+roofPrice(r.styleId,r.finish,r,db),0);
   const fences=(a.fences??[]).reduce((n,f)=>n+exteriorOf(db).fences[f.defId]!.price,0);
   const floors=a.cells.reduce((n,t)=>n+(t.finish&&!skip.has(key(t))?db.floorDesigns[t.finish.designId]!.price:0),0);
   const walls=a.walls.reduce((n,w)=>n+wallPrice(db,w),0);
   const openings=a.openings.reduce((n,o)=>n+db.openings[o.defId]!.price,0);
   const furniture=a.objects.reduce((n,o)=>n+db.objects[o.defId]!.price,0);
-  return {floors,walls,openings,furniture,roofs,fences,total:floors+walls+openings+furniture+roofs+fences};
+  return {floors,walls,openings,furniture,roofs,fences,pools,total:pools+floors+walls+openings+furniture+roofs+fences};
 }
 export const hex=(v:unknown):v is string=>typeof v==='string'&&/^#[a-fA-F0-9]{6}$/.test(v);
 export function validFinish(db:ContentDB,a:FinishRef,wall=false){
@@ -92,6 +96,14 @@ export function validBlueprint(db:ContentDB,a:Blueprint):boolean{
       &&Number.isFinite(w.height)&&w.height>=0.3&&w.height<=6&&validFinish(db,w.sideA,true)&&validFinish(db,w.sideB,true)))return false;
     if(new Set(a.openings.map(edge)).size!==a.openings.length||!a.openings.every(o=>ref(o.defId)&&!!db.openings[o.defId]&&typeof o.flip==='boolean'&&lines.has(edge(o))&&validLevel(o.level)&&natural(o.x)&&natural(o.z)))return false;
     const ex=exteriorOf(db);
+    if(a.pools!==undefined&&(!Array.isArray(a.pools)||a.pools.length>32||!a.pools.every(p=>{
+      const w=p.x1-p.x0+1,d=p.z1-p.z0+1;
+      if(p.level!==0||!ref(p.styleId)||!ex.poolStyles[p.styleId]||![p.x0,p.x1,p.z0,p.z1].every(natural)||
+        p.x1>=a.width||p.z1>=a.depth||Math.min(w,d)<POOL_MIN_SHORT||Math.max(w,d)<POOL_MIN_LONG||Math.max(w,d)>POOL_MAX_EDGE)return false;
+      for(let x=p.x0;x<=p.x1;x++)for(let z=p.z0;z<=p.z1;z++)if(!tiles.has(tileKey(0,x,z)))return false;
+      return Array.isArray(p.ladders)&&p.ladders.length>0&&p.ladders.length<=48&&p.ladders.every(l=>natural(l.x)&&natural(l.z)&&isPoolEdgeTile(p as Pool,l.x,l.z)&&
+        (l.side==='n'?l.z===p.z0:l.side==='w'?l.x===p.x0:l.side==='e'?l.x===p.x1:l.side==='s'&&l.z===p.z1));
+    })))return false;
     if(a.roofs!==undefined&&(!Array.isArray(a.roofs)||a.roofs.length>128||!a.roofs.every(r=>{
       const style=ref(r.styleId)&&ex.roofStyles[r.styleId],finish=ref(r.finish?.designId)&&ex.roofFinishes[r.finish.designId];
       return style&&finish&&finish.palettes.some(x=>x.id===r.finish.paletteId)&&validLevel(r.level)&&

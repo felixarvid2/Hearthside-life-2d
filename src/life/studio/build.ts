@@ -1,4 +1,6 @@
 import { exteriorOf } from '../../content/exterior';
+import { planPool } from '../../building/poolPlans';
+import { ladderDeckTile } from '../../world/pools';
 import { roofPrice } from '../../building/exteriorPlans';
 import { roofsOverlap, hasRoofSupport } from '../../world/roofs';
 import { stairLinks, newLevelProblems } from '../../world/levels';
@@ -110,7 +112,27 @@ export function propose(s:WorldState,db:ContentDB,plan:Blueprint,at:XY):Proposal
   }
   syncLevels(lot);
   const issue=newLevelProblems(old,lot,db)[0];if(issue)return fail(issue.text);
+  if(plan.pools?.length){
+    // Use the ordinary pool tool's safety checks without charging for each phase of a quote.
+    lot.pools={...old.pools};
+    const temp={...state,households:{...state.households,[hh.id]:{...hh,funds:Number.MAX_SAFE_INTEGER}}};
+    for(const pool of plan.pools){
+      const rect={x0:pool.x0+at.x,z0:pool.z0+at.z,x1:pool.x1+at.x,z1:pool.z1+at.z};
+      const ladders=pool.ladders.map(l=>moved(l,at));
+      const q=planPool(temp,db,lot.id,hh.id,{kind:'pool',styleId:pool.styleId,rect,ladder:ladders[0]});
+      const built=q.diff.pools[0]?.after;
+      if(!q.ok||!built)return fail(q.reasons[0]??'The pool needs a ladder.');
+      const id=newId(state,'pool');
+      lot.pools[id]={...built,id,ladders};
+    }
+  }
   const reach=levelReach(lot,db);
+  for(const p of Object.values(lot.pools??{}))if(!old.pools?.[p.id]){
+    for(const l of p.ladders){
+      const v=ladderDeckTile(l);
+      if(!isFree(reach.grids[0]!,v.x,v.z)||!reach.masks[0]?.[v.z*lot.width+v.x])return fail('Leave a free deck tile beside each ladder.');
+    }
+  }
   const stairs=stairLinks(lot,db);
   const usable=usableLinks(reach.grids,stairs);
   if(stairs.some(k=>!old.objects[k.objectId]&&!usable.some(u=>u.objectId===k.objectId)))return fail('Leave a clear floor tile at each end of the stairs.');
@@ -145,6 +167,7 @@ export function buildProject(s:WorldState,a:Project):UndoableCommand{
     lot.objects=from.objects;lot.levels=from.levels;
     if(from.fences)lot.fences=from.fences;else delete lot.fences;
     if(from.roofs)lot.roofs=from.roofs;else delete lot.roofs;
+    if(from.pools)lot.pools=from.pools;else delete lot.pools;
   };
   return {label,
     apply(ctx){

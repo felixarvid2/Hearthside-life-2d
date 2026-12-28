@@ -1,3 +1,4 @@
+import { patio,pond,ladder,gardenPiece,poolGarden, type Deck } from '../../../life/studio/garden';
 import { exteriorOf } from '../../../content/exterior';
 import { balcony, staircase,cover,townhouse } from '../../../life/studio/storeys';
 import { routes } from './routes';
@@ -15,15 +16,16 @@ import { estimate, place, removeDesign, stash } from './library';
 // Keep an unfinished drawing while switching between book pages. Only saved blueprints
 // are written to the player's world and shared across homes.
 const pads=new WeakMap<WorldState,Blueprint>();
-type Mode='stairs'|'balcony'|'roof'|'room'|'opening'|'object'|'erase'|'insert';
+type Mode='garden'|'patio'|'pool'|'ladder'|'stairs'|'balcony'|'roof'|'room'|'opening'|'object'|'erase'|'insert';
 const sides=()=>select([['s',t('Söder','South')],['n',t('Norr','North')],['w',t('Väster','West')],['e',t('Öster','East')]]);
 const names=(b:Book,a:Design[])=>a.map(x=>[x.id,x.name+' · '+x.width+'×'+x.depth] as const);
-export function pad(b:Book,source?:Blueprint){
+export function pad(b:Book,source?:Blueprint,outside=false){
  const {s,api,home}=b,db=api.content;
  let a=copy(source??pads.get(s)??emptyPlan(t('Mitt hus','My house')));
- let level=0,mode:Mode='room',rot:Rot=0,start:XY|undefined;
+ let level=0,mode:Mode=outside?'patio':'room',rot:Rot=0,start:XY|undefined;
  const undo:Blueprint[]=[],redo:Blueprint[]=[];
  const store=()=>{a.name=name.value;pads.set(s,copy(a));};
+ if(outside&&a.cells.length===0)a.name=t('Min uteplats','My patio');
  const rooms=s.journal!.designs.filter(x=>x.kind==='room');
  const palettes=s.journal!.palettes;
  const palette=select([['',t('Standard','Default')],...palettes.map(p=>[p.id,p.name] as const)]);
@@ -32,7 +34,16 @@ export function pad(b:Book,source?:Blueprint){
  name.oninput=store;
  const sizes=[8,12,16,24,32,48];
  const size=select(sizes.map(v=>[String(v),v+' × '+v] as const),String(a.width));
- const tools=select([['room',t('Rita rum','Draw room')],['opening',t('Dörr och fönster','Doors and windows')],['object',t('Möblera','Furniture')],['erase',t('Ta bort möbel','Remove furniture')],['insert',t('Infoga rum','Insert room')],['stairs',t('Trappa','Stairs')],['balcony',t('Balkong','Balcony')],['roof',t('Tak','Roof')]]);
+ const tools=select([['room',t('Rita rum','Draw room')],['opening',t('Dörr och fönster','Doors and windows')],['object',t('Möblera','Furniture')],['erase',t('Ta bort möbel','Remove furniture')],['insert',t('Infoga rum','Insert room')],['stairs',t('Trappa','Stairs')],['balcony',t('Balkong','Balcony')],['roof',t('Tak','Roof')],['patio',t('Uteplats','Patio')],['pool',t('Pool','Pool')],['ladder',t('Flytta stege','Move ladder')],['garden',t('Växter och belysning','Garden and lights')]],mode);
+ const deck=select([['wood',t('Trätrall','Timber deck')],['stone',t('Stenplattor','Paving slabs')],['brick',t('Marktegel','Red brick')],['grass',t('Gräs','Grass')]]);
+ const water=select([['azure-mosaic',t('Blå mosaik','Azure mosaic')],['lagoon-tile',t('Lagun','Lagoon')],['terracotta-tile',t('Terrakotta','Terracotta')]]);
+ const access=sides();
+ const garden=select(['plant-potted','lamp-floor-paper','lamp-floor-rattan','lamp-floor-round','bench-garden','sun-lounger','chair-dining-oak','table-coffee'].map(id=>[id,tr(db.objects[id]!.name)+' · '+money(db.objects[id]!.price)] as const));
+ const orient=select([['0',t('Framåt ↓','Front ↓')],['3',t('Vänster ←','Left ←')],['2',t('Bakåt ↑','Back ↑')],['1',t('Höger →','Right →')]]);
+ const examplePool=btn(t('Exempel med pool','Pool example'),async()=>{
+  if(a.cells.length&&!await confirmDialog({title:t('Öppna exemplet?','Load the example?'),text:t('Den osparade ritningen ersätts.','The unsaved drawing will be replaced.'),confirm:t('Visa exemplet','Open example')}))return;
+  name.value=t('Sommarkväll','Summer evening');level=0;push(poolGarden(db,name.value));
+ },'sun');
  const storey=select([['0',t('Plan 1','Floor 1')],['1',t('Plan 2','Floor 2')],['2',t('Plan 3','Floor 3')]]);
  storey.onchange=()=>{level=Number(storey.value);start=undefined;draw()};
  const flight=select(Object.values(db.objects).filter(x=>x.stair&&x.status==='ready').map(o=>[o.id,tr(o.name)+' · '+o.footprint.w+'×'+o.footprint.d+' · '+money(o.price)] as const),'stair-oak-open');
@@ -90,7 +101,7 @@ export function pad(b:Book,source?:Blueprint){
  const sheet=btn(t('Välj byggplats','Choose building site'),()=>{
    const p=trim(a);
    if(!p.name.trim()){b.message(t('Ge huset ett namn.','Name your house.'),true);return;}
-   const item=place(b,p,'plans');
+   const item=place(b,p,outside?'outdoors':'plans');
    notes.replaceChildren(item);item.scrollIntoView({block:'start'});
  },'build',true);
  const save=btn(t('Spara ritning','Save plan'),()=>{
@@ -112,6 +123,14 @@ export function pad(b:Book,source?:Blueprint){
    const next=copy(a);
    let r:Result;
    switch(mode){
+    case 'garden':r=gardenPiece(db,next,p,garden.value,Number(orient.value) as Rot);break;
+    case 'patio':
+     if(!start){start=p;draw();return;}
+     r=patio(next,start,p,deck.value as Deck,scheme());break;
+    case 'pool':
+     if(!start){start=p;draw();return;}
+     r=pond(db,next,start,p,water.value,access.value as TileSide);break;
+    case 'ladder':r=ladder(next,p);break;
     case 'stairs':
      r=staircase(db,next,p,level,Number(direction.value) as Rot,flight.value);break;
     case 'balcony':
@@ -137,7 +156,12 @@ export function pad(b:Book,source?:Blueprint){
  }
  function tool(){
    mode=tools.value as Mode;start=undefined;options.replaceChildren();
+   storey.disabled=['garden','patio','pool','ladder'].includes(mode);
+   if(storey.disabled)level=0;
    switch(mode){
+    case 'garden':options.append(field(t('Trädgård','Garden'),garden),field(t('Riktning','Direction'),orient));break;
+    case 'patio':options.append(row(field(t('Underlag','Surface'),deck),field(t('Palett för trä','Timber palette'),palette)));break;
+    case 'pool':options.append(row(field(t('Vatten','Water'),water),field(t('Stege','Ladder'),access)));break;
     case 'stairs':
      options.append(field(t('Trappa','Stairs'),flight),field(t('Uppgång','Ascending direction'),direction));break;
     case 'roof':
@@ -163,6 +187,10 @@ export function pad(b:Book,source?:Blueprint){
  tools.onchange=tool;
  function draw(){
   storey.value=String(level);size.value=String(a.width);hint.textContent=
+    mode==='garden'?t('Tryck på en torr ruta. Månen i förhandsvisningen visar kvällsljuset.','Tap a dry tile. Use the moon in the preview to see evening lighting.'):
+    mode==='pool'?t('Välj två hörn för poolen, minst 2 × 3. Lämna fri plats vid stegen.','Choose two pool corners, at least 2 × 3. Leave space by the ladder.'):
+    mode==='patio'?t('Välj två hörn för uteplatsen. Pool och växter kan läggas till efteråt.','Choose two corners for the patio. Add the pool and plants afterwards.'):
+    mode==='ladder'?t('Tryck på poolkanten för att flytta stegen.','Tap the pool edge to move the ladder.'):
     mode==='stairs'?t('Markera trappans översta vänstra ruta här på det nedre planet. Lämna en fri ruta i båda ändarna.','Pick the top left tile on the lower storey. Leave one free tile at each end.'):
     mode==='balcony'?t('Markera två hörn intill rummet på ett övre plan. Räcken och dörr ingår.','Pick two corners beside an upstairs room. Railings and door included.'):
     mode==='roof'?t('Markera två hörn på översta planet. Ett överlappande tak ersätts.','Pick two corners on the top floor. Overlapping roofs are replaced.'):
@@ -189,7 +217,7 @@ export function pad(b:Book,source?:Blueprint){
  }
  const coords=h('details',{},h('summary',{text:t('Ange ruta med siffror','Enter coordinates')}),row(field(t('Kolumn','Column'),x),field(t('Rad','Row'),z)),btn(t('Markera ruta','Pick tile'),()=>action({x:Math.floor(Number(x.value))-1,z:Math.floor(Number(z.value))-1}),'check'));
  const drawing=panel(field(t('Verktyg','Tool'),tools),row(field(t('Våning','Storey'),storey),field(t('Rutnät','Grid'),size)),options,hint,miniCost,chart,status,row(undoBtn,redoBtn,rotate,cancel),coords);
- const result=panel(field(t('Husets namn','House name'),name),total,preview,row(save,sheet,blank),demo);
+ const result=panel(field(outside?t('Uterummets namn','Outdoor area name'):t('Husets namn','House name'),name),total,preview,row(save,sheet,blank),outside?null:demo,examplePool);
  tool();
  return box(grid(drawing,result),notes);
 }

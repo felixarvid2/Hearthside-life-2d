@@ -201,7 +201,7 @@ export class GameView {
   }
   // Draw a miniature on its own canvas, sharing only the loaded atlas and sprite cache.
   // No changes to the camera, picking buffers or people in the live scene.
-  blueprint(a, level = 0, rotation = 0, roof = false) {
+  blueprint(a, level = 0, rotation = 0, roof = false,night=false) {
     const c = canvas(540, 330);
     if (!this.loaded) return c;
     const lot = {
@@ -232,8 +232,8 @@ export class GameView {
     const sample = Object.assign(Object.create(GameView.prototype),{
       loaded:true, dirty:true, content:this.content, opts:this.opts, atlas:this.atlas, sprites:this.sprites,
       clock:0, r:rotation, level, walls:roof?'up':'cutaway', roofs:roof, x:lot.width/2, z:lot.depth/2, lot,
-      displayed:{people:{},items:{},clock:{minutes:720}}, visible:new Map(), bubbles:new Map(),
-      scale, g, cx:c.width/2,cy:Math.round(c.height/2+(38+(peak-stack)/2)*scale), resize(){}, menu:true,
+      displayed:{people:{},items:{},clock:{minutes:night?1320:720}}, visible:new Map(), bubbles:new Map(),
+      scale, g, cx:c.width/2,cy:Math.round(c.height/2+(38+(peak-stack)/2)*scale), resize(){}, menu:!night,
     });
     sample.render('live',0);
     return c;
@@ -560,18 +560,18 @@ export class GameView {
         const { x0: x, z0: z } = p,
           w = p.x1 - x + 1,
           d = p.z1 - z + 1;
-        this.tile(x, z, w, d, '#fff2ce', '#704241');
+        this.tile(x, z, w, d, p.styleId==='terracotta-tile'?'#f1bc8a':'#fff2ce', '#704241');
         for (let j = 1; j < w; j++)
           this.poly([this.project(x + j, z), this.project(x + j, z + d)], '#b28766', '#b28766');
         for (let j = 1; j < d; j++)
           this.poly([this.project(x, z + j), this.project(x + w, z + j)], '#b28766', '#b28766');
-        this.tile(x + 0.17, z + 0.17, w - 0.34, d - 0.34, '#1d879f', '#285468');
+        this.tile(x + 0.17, z + 0.17, w - 0.34, d - 0.34, p.styleId==='terracotta-tile'?'#c16f54':'#1d879f', '#285468');
         this.tile(
           x + 0.28,
           z + 0.28,
           w - 0.56,
           d - 0.56,
-          p.styleId === 'lagoon-tile' ? '#30bca5' : '#3ccfd5',
+          p.styleId === 'lagoon-tile' ? '#30bca5' : p.styleId==='terracotta-tile'?'#62c6ca':'#3ccfd5',
         );
         for (let n = 0; n < w * d * 12; n++) {
           const [a, b] = this.project(

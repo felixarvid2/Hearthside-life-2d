@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {belongings} from './src/life/moving';export {timeline,familyCircle} from './src/life/history';export {familyGoals} from './src/life/generations';export {captureRoom,allRooms,costs,validBlueprint} from './src/life/studio/model';export {propose,findSite} from './src/life/studio/build';export {tinted,furnishings} from './src/life/studio/palettes';export {emptyPlan,trim,rotatePlan,drawRoom,furnish,changeOpening,joinPlan} from './src/life/studio/draw';export {balcony,staircase,cover,townhouse,walkPreview,routeTo} from './src/life/studio/storeys';export {poolGarden,gardenPiece,pond,patio,ladder} from './src/life/studio/garden';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -711,4 +711,40 @@ function grownFamily(){
  ok(up);assert.equal(up.route.at(-1).level,2);
  assert(validBlueprint(db,big));
  console.log('PASS three-storey navigation, roof rotation, charged railings, actual stair walk and saving on a balcony');
+}
+
+{
+ const {game,s,hh,lot,p,dad}=fresh();
+ const {trim,poolGarden,rotatePlan,findSite,walkPreview,costs}=c.exports;
+ let plan=trim(poolGarden(db,'Fireflies'));
+ const before=structuredClone(lot),balance=hh.funds;
+ for(const dir of ['w','n','e','s']){
+   assert.equal(plan.pools[0].ladders[0].side,dir);
+   ok(walkPreview(s,db,plan));
+   assert.equal(costs(db,plan).total,99900);
+   plan=rotatePlan(db,plan);
+ }
+ const at=findSite(s,db,plan);assert(at);
+ const a={kind:'construct',plan,at};
+ ok(game.manage(a));
+ assert.equal(balance-hh.funds,99900);
+ assert.equal(game.undo(),plan.name);
+ assert.deepEqual(lot,before);
+ assert.equal(game.redo(),plan.name);
+ const pool=Object.values(lot.pools).at(-1);
+ assert.equal(pool.styleId,'lagoon-tile');
+ const swim=game.options(dad,{kind:'floor',tile:{x:pool.x0,z:pool.z0},level:0}).find(x=>x.interactionId==='swimInPool');
+ const everyday=structuredClone(p.outfits.current);
+ ok(game.queue(dad,swim));
+ let inWater=false;
+ for(let i=0;i<1000&&p.queue.length;i++){
+    game.advanceTicks(1);
+    if(p.location.posture==='swimming'||p.outfits.current.category==='swim'){
+      assert.equal(p.outfits.current.category,'swim');inWater=true;
+    }
+ }
+ assert(inWater);assert.deepEqual(p.outfits.current,everyday);
+ ok(await game.importWorld(game.exportWorld()));
+ assert.equal(Object.keys(game.state().lots[lot.id].pools).length,2);
+ console.log('PASS affordable outdoor plan, four ladder directions, two pools, swimming and automatic clothes change');
 }

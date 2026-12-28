@@ -15,6 +15,7 @@ export function estimate(b:Book,a:Blueprint){
  const details=h('details',{},h('summary',{text:a.objects.length+t(' möbler och föremål',' furnishings')+' · '+a.openings.length+t(' dörrar och fönster',' doors and windows')}),
   muted(t('Väggar ','Walls ')+money(price.walls)+' · '+t('Golv ','Floor ')+money(price.floors)),
   muted(t('Dörrar och fönster ','Doors and windows ')+money(price.openings)+' · '+t('Inredning ','Furnishings ')+money(price.furniture)),
+  price.pools>0&&muted(t('Pool ','Pool ')+money(price.pools)),
   (price.roofs+price.fences>0)&&muted(t('Tak ','Roof ')+money(price.roofs)+' · '+t('Räcken ','Railings ')+money(price.fences)),list);
  return box(row(tag(a.width+' × '+a.depth),tag(a.cells.length+t(' rutor',' tiles')),strong(money(price.total))),details);
 }

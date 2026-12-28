@@ -7,12 +7,12 @@ import { type Book, btn, h, row, small, t, tag } from '../kit';
 import './studio.css';
 
 export function miniature(b:Book,a:Blueprint,withControls=true,first=0,covered=false){
-  let angle=0,level=Math.min(first,levels(a)-1),roof=covered;
+  let angle=0,level=Math.min(first,levels(a)-1),roof=covered,night=false;
   const skip=holes(b.api.content,a);
   const clean=skip.size?{...a,cells:a.cells.filter(t=>!skip.has(key(t)))}:a;
   const frame=h('div',{class:'hb-mini'});
   const draw=()=>{
-    const view=b.api.thumbnails.blueprint?.(clean,level,angle,roof);
+    const view=b.api.thumbnails.blueprint?.(clean,level,angle,roof,night);
     if(view){
       view.setAttribute('role','img');
       view.setAttribute('aria-label',a.name+' · '+a.width+' × '+a.depth);
@@ -22,6 +22,7 @@ export function miniature(b:Book,a:Blueprint,withControls=true,first=0,covered=f
     const tools=row(small(t('Rotera vyn åt vänster','Rotate view left'),'rotateLeft',()=>{angle=(angle+3)%4;draw()}));
     if(levels(a)>1)tools.append(btn(t('Plan ','Floor ')+(level+1),()=>{level=(level+1)%levels(a);draw()},'build'));
     if(a.roofs?.length)tools.append(small(t('Visa eller dölj tak','Toggle roof'),'home',()=>{roof=!roof;if(roof)level=Math.max(...a.roofs!.map(r=>r.level));draw()}));
+    if(a.cells.some(c=>c.patio)||a.objects.some(o=>o.defId.includes('lamp')))tools.append(small(t('Växla dag och kväll','Toggle day and evening'),night?'sun':'moon',()=>{night=!night;draw()}));
     tools.append(small(t('Rotera vyn åt höger','Rotate view right'),'rotateRight',()=>{angle=(angle+1)%4;draw()}));
     frame.append(tools);
   };
@@ -60,7 +61,7 @@ export function board(width:number,depth:number,click?:(p:XY)=>void,label=t('Tom
     g.save();g.translate(at.x,at.z);
     const open=new Map<string,string>();
     if('cells' in plan){
-      for(const q of plan.cells)if(q.level===level)inset(q.x,q.z,1,1,cellColor(db,q.finish));
+      for(const q of plan.cells)if(q.level===level&&q.finish)inset(q.x,q.z,1,1,cellColor(db,q.finish));
       for(const a of plan.openings)open.set(edge(a),a.defId);
     }else{
       for(const [k,f] of Object.entries(plan.floors)){
@@ -69,9 +70,18 @@ export function board(width:number,depth:number,click?:(p:XY)=>void,label=t('Tom
       }
       for(const a of Object.values(plan.openings))open.set(a.wallId,a.defId);
       if(!level){
-        for(const p of Object.values(plan.pools??{}))inset(p.x0,p.z0,p.x1-p.x0+1,p.z1-p.z0+1,'#52c9cf');
+
         const {x,z}=plan.entry;
         inset(x,z,1,1,'#fff6b0');path(x+.5,z+1,x+.5,z+.18,'#407163',.2);path(x+.1,z+.7,x+.5,z+.14,'#407163');path(x+.5,z+.14,x+.9,z+.7,'#407163');
+      }
+    }
+    if(!level)for(const p of Object.values(plan.pools??{})){
+      inset(p.x0,p.z0,p.x1-p.x0+1,p.z1-p.z0+1,'#227787');
+      inset(p.x0,p.z0,p.x1-p.x0+1,p.z1-p.z0+1,p.styleId==='lagoon-tile'?'#50c0ac':'#52c9cf',.12);
+      for(const l of p.ladders){
+        const x=l.x+.5+Number(l.side==='e')*.5-Number(l.side==='w')*.5;
+        const z=l.z+.5+Number(l.side==='s')*.5-Number(l.side==='n')*.5;
+        ring(x-.38,z-.38,.76,.76,'#fff6ca');
       }
     }
     for(const o of Object.values(plan.objects)){
