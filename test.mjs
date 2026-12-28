@@ -347,3 +347,22 @@ function fresh() {
   assert.equal(s.journal.challenges.length,2);
   console.log('PASS household challenge checks real needs, expires and permits another attempt');
 }
+
+{
+  const {s,game,p}=fresh();
+  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const a={kind:'photo',personId:p.id,sourceId:p.memories[0]?.id??'now',image,caption:'Morning'};
+  assert(!game.manage({...a,image:'https://example.com/image.jpg'}).ok);
+  ok(game.manage(a));
+  const {id}=s.journal.album[0];
+  ok(game.manage({kind:'pinPhoto',id}));
+  ok(game.manage({kind:'caption',id,caption:'Family day'}));
+  s.journal.album.push({...s.journal.album[0],image:'data:image/svg+xml;base64,AAAA'});
+  ok(await game.importWorld(game.exportWorld()));
+  const photos=game.state().journal.album;
+  assert.equal(photos.length,1);
+  assert(photos[0].pinned&&photos[0].image===image&&photos[0].caption==='Family day');
+  ok(game.manage({kind:'deletePhoto',id}));
+  assert.equal(game.state().journal.album.length,0);
+  console.log('PASS family album retains pinned snapshots and rejects external and vector images');
+}

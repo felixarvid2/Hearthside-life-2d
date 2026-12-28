@@ -1,3 +1,4 @@
+import { type Photo, type AlbumCommand, albumCommand, photoValid, PHOTO_LIMIT } from './album';
 import { type SeasonRecord, seasonValid, seasonEvent } from './seasons';
 import { type Challenge, type ChallengeCommand, challengeCommand, challengeEvent, challengeValid } from './challenge';
 import { type WorkWeek, type WorkCommand, workEvent, workCommand, validWork } from './careers';
@@ -11,6 +12,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  album:Photo[];
   seasons:SeasonRecord[];
   challenges:Challenge[];
   work:WorkWeek[];
@@ -18,7 +20,7 @@ export interface Journal {
   chores:Chore[]; dinners:Dinner[];
   routines:Routine[];
 }
-export type LifeCommand = ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
+export type LifeCommand = AlbumCommand | ChallengeCommand | WorkCommand | OutingCommand | HomeCommand | RoutineCommand;
 
 export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=200):T[] {
   return Array.isArray(v)?v.slice(0,max).filter(x=>{try{return !!x && validate(x);}catch{return false;}}):[];
@@ -27,6 +29,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    album:entries(raw.album,photoValid,PHOTO_LIMIT),
     seasons:entries(raw.seasons,seasonValid,80),
     challenges:entries(raw.challenges,x=>challengeValid(x)&&!!s.households[x.householdId]),
     work:entries(raw.work,w=>validWork(w)&&!!db.careers[w.job]&&!!s.people[w.personId]),
@@ -38,6 +41,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+    case 'photo': case 'caption': case 'pinPhoto': case 'deletePhoto': return albumCommand(c,a);
 
     case 'challenge': return challengeCommand(c);
     case 'workGoal': case 'workReward':return workCommand(c,a);
@@ -48,6 +52,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+
   seasonEvent(c,e);
   challengeEvent(c,e);
   workEvent(c,e);
@@ -55,6 +60,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 

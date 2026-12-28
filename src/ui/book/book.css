@@ -103,3 +103,8 @@ html.high-contrast .hb :is([aria-pressed=true],[aria-current=true]) {background:
   .hb.hb-menu .hb-nav h4 { grid-column:1/-1; }
   .hb-nav .hb-link { min-height:46px; }
 }
+
+.hb-print { display:block; background:#422935; width:100%; min-width:0; max-height:222px; object-fit:contain; border:6px solid #fff9ec; outline:1px solid #be9861; box-shadow:1px 3px #71412844; image-rendering:pixelated; }
+.hb-print.large { max-height:62dvh; max-width:860px; }
+.hb-print-button { display:block; padding:0; margin:0; width:100%; cursor:zoom-in; border:none; }
+.hb-field option { max-width:100%; }
