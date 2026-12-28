@@ -1,3 +1,4 @@
+import { type Recap, recapEvent, recapValid } from './homes';
 import { type Address, type MoveCommand, validAddress, addressEvent, recordAddress, moveCommand } from './moving';
 import { type Tradition, type HolidayCommand, holidayEvent, holidayCommand, validHoliday } from './traditions';
 import { type Account, type BudgetCommand, budgetCommand, budgetEvent, validAccount } from './budget';
@@ -17,6 +18,7 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  recaps:Recap[];
   addresses:Address[];
   traditions:Tradition[];
   accounts:Account[];
@@ -39,6 +41,7 @@ export function entries<T>(v: T[] | undefined, validate:(item:T)=>boolean, max=2
 export function prepareJournal(s:WorldState,db:ContentDB) {
   const raw:Partial<Journal>=s.journal??{};
   s.journal={
+    recaps:entries(raw.recaps,x=>recapValid(x)&&!!s.households[x.householdId]),
     addresses:entries(raw.addresses,validAddress,1000),
     traditions:entries(raw.traditions,x=>validHoliday(x)&&!!db.recipes[x.recipe]&&!!s.households[x.householdId]),
     accounts:entries(raw.accounts,x=>validAccount(x)&&!!s.people[x.personId]),
@@ -58,6 +61,7 @@ export function prepareJournal(s:WorldState,db:ContentDB) {
 }
 export function manage(c:LifeContext,a:LifeCommand):Result {
   switch(a.kind) {
+
     case 'moveOut':return moveCommand(c,a);
     case 'tradition': case 'removeTradition':return holidayCommand(c,a);
     case 'budget': case 'withdraw':return budgetCommand(c,a);
@@ -74,6 +78,7 @@ export function manage(c:LifeContext,a:LifeCommand):Result {
   }
 }
 export function observe(c:LifeContext,e:GameEvent) {
+  recapEvent(c,e);
   addressEvent(c,e);
   holidayEvent(c,e);
   budgetEvent(c,e);
@@ -87,6 +92,7 @@ export function observe(c:LifeContext,e:GameEvent) {
   homeEvent(c,e);
   if(e.type==='tick' && Number.isInteger(e.minutes)) {
     routineTick(c);
+
 
 
 

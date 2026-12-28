@@ -493,3 +493,25 @@ function grownFamily(){
   assert.equal(game.state().households[other.id].inventory[0].object.id,obj.id);
   console.log('PASS grown daughter moves, keeps the chosen furniture and visits her childhood home');
 }
+
+{
+  const {game,s,hh,kid,child,move,dad}=grownFamily();
+  ok(game.manage(move));
+  const other=child.householdId;
+  ok(game.switchHousehold(other));
+  const before=hh.funds;
+  game.advanceTicks(4*990);
+  ok(await game.importWorld(game.exportWorld()));
+  ok(game.switchHousehold(hh.id));
+  const after=game.state(),r=after.journal.recaps.find(x=>x.householdId===hh.id);
+  assert.equal(after.activeHouseholdId,hh.id);
+  assert.equal(r.change,after.households[hh.id].funds-before);
+  const paid=after.households[hh.id].ledger.filter(x=>x.kind==='wage'&&x.at>=r.start);
+  assert(r.people[0].shifts===paid.length&&r.wages>0&&r.end>r.start,JSON.stringify(r));
+  assert.equal(r.wages,paid.reduce((total,x)=>total+x.amount,0));
+  assert.equal(r.change,r.wages-r.bills);
+  const snap=JSON.stringify(r);
+  game.advanceTicks(4*5);
+  assert.equal(JSON.stringify(r),snap);
+  console.log('PASS family switch records wages and changes while away and freezes the recap on return');
+}
