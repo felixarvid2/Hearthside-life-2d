@@ -77,3 +77,12 @@ html.high-contrast .hb :is([aria-pressed=true],[aria-current=true]) {background:
   body.is-landscape .hud-bottom .camera-bar { display:grid; grid-template-columns:repeat(4,44px); }
   body.is-landscape .hud-bottom .centre-btn { grid-column:span 2; }
 }
+
+.hb-week .hb-card { justify-content:flex-start; gap:5px; }
+.hb .hb-week .hb-today { border-color:#287061; background:#e5efcc; box-shadow:0 3px #548368; }
+.hb .hb-week .hb-today h3 {color:#185645}
+.hb-agenda { display:flex; gap:9px; align-items:center; padding:6px 0; border-top:1px dashed #bb825a; }
+.hb-agenda > .hb-stack { gap:3px; }
+.hb-agenda > :first-child { color:#347465; flex:none; }
+.hb-past { color:#895b46; }
+.hb-agenda[data-kind=birthday] > :first-child {color:#ac5529;}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
+      "export {agenda} from './src/life/calendar';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {setStageBodyAvailability,CreatorSession,importHouseholdTemplate,exportHouseholdTemplate} from './src/characters/creator';export {emptyProgress,applySignal} from './src/ui/hud/tutorialSteps';export {validStyle} from './src/ui/build/roomStyleModel'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -244,4 +244,25 @@ function fresh() {
   ok(game.manage({kind:'removeRoutine',personId:dad}));
   assert.equal(game.state().journal.routines.length,0);
   console.log('PASS morning routines queue in order on weekdays and validate on import');
+}
+
+{
+  const {s,dad,kid,hh,child}=fresh();
+  const day=d=>c.exports.agenda(s,db,d);
+  s.settings.aging='custom';
+  s.settings.agingDays={child:7};
+  child.stageDays=6;
+  const guest=Object.keys(s.people).find(id=>!hh.memberIds.includes(id));
+  s.schedule=[];
+  s.homeEvents=[{id:'party',title:'Tea',startAt:910,endAt:945,hostId:dad,guestIds:[guest],status:'invited'}];
+  s.schedule.push({kind:'visitArrive',at:911,personId:guest,data:{eventId:'party'}},{kind:'visitArrive',at:1200,personId:guest,data:{invitedBy:dad}});
+  const today=day(0);
+  assert(today.some(a=>a.kind==='shift'&&a.people.includes(dad)));
+  assert(today.some(a=>a.kind==='school'&&a.people.includes(kid)));
+  assert.deepEqual(today.filter(a=>['invite','visit'].includes(a.kind)).map(a=>a.start),[910,1200]);
+  assert(day(1).some(a=>a.kind==='birthday'&&a.people.includes(kid)));
+  assert(!day(6).some(a=>a.kind==='school'));
+  s.settings.aging='off';
+  assert(!day(1).some(a=>a.kind==='birthday'));
+  console.log('PASS family calendar includes shifts, school, visitors, events and birthdays once');
 }
