@@ -85,7 +85,7 @@ export function nextShift(state: WorldState, content: ContentDB, p: Person, from
   const today = dayIndex(from);
   for (let d = today - 1; d <= today + 8; d++) {
     const w = shiftOn(content, p, d);
-    if (w && shiftCountsFor(p, w) && w.end > from && !isProcessed(state, w.occurrence)) return w;
+    if (w && !onLeave(state,p,w.start)&&shiftCountsFor(p, w) && w.end > from && !isProcessed(state, w.occurrence)) return w;
   }
   return null;
 }
@@ -129,7 +129,9 @@ export function careerInfo(state: WorldState, content: ContentDB, p: Person): {
 }
 
 /** The shift that can be commuted to right now (goToWork), or null. */
+import {onLeave} from '../life/coast'
 export function commutableShift(ctx: SimCtx, p: Person): ShiftWindow | null {
+  if(onLeave(ctx.state,p,ctx.now))return null;
   if((ctx.state.journal?.years?.[p.householdId]?.leave[p.id]??0)>ctx.now)return null;
   const cs = p.career;
   if (!cs) return null;
@@ -168,7 +170,7 @@ export function updateCareers(ctx: SimCtx): void {
       const w = shiftOn(ctx.content, p, d);
       if (!w || !shiftCountsFor(p, w) || ctx.now >= w.end || isProcessed(ctx.state, w.occurrence)) continue;
       const leave=ctx.state.journal?.years?.[p.householdId]?.leave[p.id]??0;
-      if(w.start<leave){if(ctx.now>=w.start)markProcessed(ctx.state,w.occurrence);continue;}
+      if(onLeave(ctx.state,p,w.start)||w.start<leave){if(ctx.now>=w.start)markProcessed(ctx.state,w.occurrence);continue;}
       if (ctx.now < w.start - SHIFT_WINDOW_MINUTES) continue;
       if (cs.shift?.occurrence !== w.occurrence) cs.shift = { occurrence: w.occurrence, status: 'upcoming', workedMinutes: 0, lateMinutes: 0 };
       const sh = cs.shift;

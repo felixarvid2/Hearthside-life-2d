@@ -9,6 +9,7 @@ import { currentOutfit, outfitFor } from '../src/characters/outfits';
 import { rotatedSize } from '../src/core/geometry';
 import { parseEdgeKey } from '../src/core/ids';
 import { TERRAIN_PAINTS, ROOF_FINISHES } from '../src/content/exterior';
+import {cornerStair, gameTable} from './hobbies'
 const V = (x, z, r) =>
   [
     [x, z],
@@ -128,9 +129,17 @@ export class GameView {
     this.atlas = g.getImageData(0, 0, c.width, c.height).data;
     this.loaded = true;
   }
-  furniture(id, r, finish = {}, dyes) {
-    const key = id + r + JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
+  furniture(id, r, finish = {}, dyes, frame=0) {
+    const key = id + r + ':'+frame+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
     if (this.sprites.has(key)) return this.sprites.get(key);
+    if(id==='stair-landing'){
+      const out=cornerStair(r,dyes)
+      this.sprites.set(key,out);return out
+    }
+    if(id==='model-railway'||id==='billiard-table'){
+      const out=gameTable(id==='model-railway',r,frame,dyes)
+      this.sprites.set(key,out);return out
+    }
     const custom = images['prop-' + id];
     if (custom) {
       const w = custom.width,
@@ -789,7 +798,7 @@ export class GameView {
       base(0, 24, [height - 5, height - 3], '#914d3b');
       const door = opening && !opening.defId.includes('window');
       if (opening) {
-        const low = door ? 0 : Math.floor(height * 0.38),
+        const low = door ? 0 : Math.floor(height * (opening.trim===1?.49:opening.trim===2||opening.trim===3?.18:.38)),
           hi = height - 9;
         base(1, 23, [low, hi], '#6c3835');
         base(3, 21, [low + 2, hi - 2], door ? '#c27947' : '#dcf7ed');
@@ -805,6 +814,15 @@ export class GameView {
             for (let k = 0; k < 5; k++) base(l + k, l + k + 2, [low + 11 + k, low + 12 + k], '#caffff');
           }
           base(2, 22, [low + 12, low + 13], '#fff4d1');
+          if(opening.trim===1){base(1,6,[low,hi],col);base(18,23,[low,hi],col)}
+          if(opening.trim===2)base(1,23,[low-1,low+1],'#ffde98')
+          if(opening.trim===3){
+            for(let k=0;k<6;k++){
+              const i=k*4,v=b+2*k*sign-hi
+              this.poly([[a+i,v],[a+i+4,v+2*sign],[a+i+4-7*sign,v+10+2*sign],[a+i-7*sign,v+10]],k%2?'#ffebc5':'#e04b39','#83372c')
+            }
+            return
+          }
           base(0, 24, [hi - 1, hi + 1], '#943539');
           for (let j = 0; j < 6; j++) {
             base(j, j + 1, [low + 3 + j, hi - 1 - j * 2], '#e87566');
@@ -849,7 +867,8 @@ export class GameView {
     const support = this.lot.objects[o.supportId];
     const lift = support ? this.content.objects[support.defId]?.height || 0.7 : 0;
     const [x, y] = this.project(o.x + w / 2, o.z + d / 2, lift);
-    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes),
+    const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id)
+    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,playing?Math.floor(this.clock*9)%32:0),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');
@@ -1175,8 +1194,17 @@ export class GameView {
     this.hits = [];
     this.visible.clear();
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
-    if (!this.isolated) this.box(-4000, -4000, 8000, 8000, '#91be52');
+    const island=!!s.journal?.coast?.lots.includes(lot.id)
+    if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
     g.drawImage(this.bg, -1024, -700);
+    if(island&&!this.level){
+      for(const [x,z,w,d] of [[-60,-60,lot.width+120,60],[-60,lot.depth,lot.width+120,60],[-60,0,60,lot.depth],[lot.width,0,60,lot.depth]])this.tile(x,z,w,d,'#57bbcc')
+      for(let i=0;i<800;i++){
+        const a=i%4,b=(i*19.73)%(lot.width+22)-11,c=hash(i,8)%30+1
+        const [x,y]=this.project(...[[-c,b],[lot.width+c,b],[b,-c],[b,lot.depth+c]][a])
+        this.box(x+Math.sin(this.clock+i)*3,y,4+i%11,1,i%3?'#98e2e3':'#359daa')
+      }
+    }
     if (!this.level)
       for (const p of Object.values(lot.pools || {})) {
         for (let i = 0; i < 42; i++)
@@ -1224,11 +1252,32 @@ export class GameView {
         this.visible.set(it.id, [x, y - 6]);
       });
     }
+    // Customers follow the public path to the counter, queuing a tile apart.
+    for(const [hid,t] of Object.entries(s.journal?.trades||{})){
+      for(const shop of t.shops){
+        const b=shop.branch
+        if(!b?.arrival||b.lot!==lot.id||!b.path.length||b.closed)continue
+        const guests=Object.values(s.people).filter(p=>p.householdId!==hid&&p.location.kind!=='lot'&&p.lifeStage==='adult'&&p.location.place!=='work')
+        const elapsed=s.clock.minutes-b.arrival
+        const count=Math.min(guests.length,shop.stock,shop.ad>Math.floor(s.clock.minutes/1440)?4:2)
+        for(let i=0;i<count;i++){
+          const p=guests[(i+shop.sales)%guests.length],end=b.path.length-1
+          const t=elapsed-i*2,progress=t<0?(10+t)/10:t<17?1:1-(t-17)/10
+          if(progress<0)continue
+          const idx=Math.max(0,progress*(end-i)),a=b.path[Math.floor(idx)],z=b.path[Math.ceil(idx)]
+          if(!a||!z||a.level!==this.level)continue
+          const f=idx%1,[x,y]=this.project(a.x+.5+f*(z.x-a.x),a.z+.5+f*(z.z-a.z))
+          add(y,()=>{const fig=avatar(p.appearance,currentOutfit(p),this.opts.reducedMotion||progress===1?0:Math.sin(this.clock*9),t<0,false,false,'',p.lifeStage)
+            this.oval(x,y,10,4,'#35293255');g.drawImage(fig,x-20,y-50)
+          })
+        }
+      }
+    }
     this.menuPerson = null;
     const home = s.households?.[s.activeHouseholdId];
     const story = s.journal?.years?.[home?.id];
-    if (story && this.level === 0 && lot.id === home.homeLotId) {
-      story.pets.forEach((pet, i) => {
+    if (story && this.level === 0 && (lot.id === home.homeLotId||island&&s.journal.coast.festival>s.clock.minutes)) {
+      if(!island)story.pets.forEach((pet, i) => {
         const owner = s.people[pet.owner]?.location;
         const pos = owner?.kind === 'lot' && owner.lotId === lot.id && !owner.level ? owner : lot.entry;
         const [x, y] = this.project(pos.x, pos.z);
@@ -1271,7 +1320,16 @@ export class GameView {
     }
     queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
     if ((this.roofs && this.walls === 'up') || this.roofEdit)
-      for (const roof of Object.values(lot.roofs || {})) if (roof.level === this.level) this.roof(roof);
+      for (const roof of Object.values(lot.roofs || {})) if (roof.level === this.level){
+       this.roof(roof)
+       if(roof.dormer){
+         const [x,y]=this.project((roof.x0+roof.x1)/2,(roof.z0+roof.z1)/2,2.1+Math.min(roof.x1-roof.x0,roof.z1-roof.z0)*Math.tan(roof.pitch*Math.PI/180)*.25)
+         this.poly([[x-16,y],[x-16,y-20],[x,y-34],[x+16,y-20],[x+16,y]],'#ffd598','#5c3640')
+         this.poly([[x-20,y-19],[x,y-38],[x+20,y-19],[x+17,y-15],[x,y-30],[x-17,y-15]],'#ba523a','#592e37')
+         this.box(x-10,y-19,20,19,'#653833')
+         for(let j=0;j<2;j++)for(let i=0;i<2;i++)this.box(x-8+i*9,y-17+j*8,7,7,'#adedea')
+       }
+      }
     if (this.ghost) {
       const o = this.ghost,
         def = this.content.objects[o.defId],

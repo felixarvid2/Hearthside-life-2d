@@ -53,6 +53,8 @@ function originOf(state: WorldState, p: Person): Lot | undefined {
 
 /** Why these people cannot set out for the lot now, or null. Pure. */
 function duration(state:WorldState,from:Lot|undefined,lot:Lot){
+ const coast=state.journal?.coast
+ if(coast&&(coast.lots.includes(lot.id)||coast.lots.includes(from?.id||'')))return coast.trips[state.activeHouseholdId]?.bikes?35:45
  const city=state.journal?.city
  const mode=city?.vehicles[state.activeHouseholdId]??0
  if(from&&(city?.cellars[from.id]===lot.id||city?.cellars[lot.id]===from.id||city?.apartments[from.id]?.includes(lot.id)||city?.apartments[lot.id]?.includes(from.id)))return 2
@@ -63,6 +65,11 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
   const lot = state.lots[lotId];
   if (!lot) return 'There is no such place.';
   const hh = state.households[state.activeHouseholdId];
+  const k=state.journal?.coast
+  if(k?.lots.includes(lotId)){
+    const r=k.trips[state.activeHouseholdId]
+    if(!r||r.lot!==lotId||ctx.now<r.start||ctx.now>=r.back||personIds.some(x=>!r.people.includes(x)))return 'Book the ferry first.'
+  }
   const ids = [...new Set(personIds)];
   if (!hh || ids.length === 0) return 'Choose who goes.';
   const people: Person[] = [];

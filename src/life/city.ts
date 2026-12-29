@@ -196,7 +196,7 @@ export function cityTick(c: LifeContext) {
   const empty = [...lots, ...units].find(
     (l) =>
       l.kind === 'residential' &&
-      !l.ownerHouseholdId &&
+      !s.journal?.coast?.lots.includes(l.id)&&!l.ownerHouseholdId &&
       !Object.values(s.households).some((h) => h.homeLotId === l.id),
   );
   if (s.settings.townLife !== false && empty && lots.some((l) => l.kind === 'venue'))

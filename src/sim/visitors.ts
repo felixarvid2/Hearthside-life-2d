@@ -167,6 +167,7 @@ function introduce(ctx: SimCtx, visitor: Person): boolean {
 }
 
 function depart(ctx: SimCtx, p: Person): void {
+  if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return;
   if (!lotLoc(p)) return;
   for (const a of [...p.queue]) requestCancel(ctx, p, a.id);
   p.queue = p.queue.filter((a) => a.phase !== 'queued');
@@ -201,6 +202,7 @@ export function ensureDepartures(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const loc = lotLoc(p);
     if (!loc || ctx.state.households[p.householdId]?.homeLotId === loc.lotId) continue;
+    if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
     if (!p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;
     if (p.queue.some((a) => a.interactionId === 'leaveLot')) continue;
     if (ctx.state.schedule.some((e) => e.kind === 'visitLeave' && e.personId === p.id)) continue;

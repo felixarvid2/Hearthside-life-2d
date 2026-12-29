@@ -96,10 +96,11 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
   const openings = Object.values(lot.openings).map((o) => ({
     ...parseEdgeKey(o.wallId),
     defId: o.defId,
-    flip: o.flip,
+    flip: o.flip,trim:o.trim,
   }));
   const roofs = Object.values(lot.roofs ?? {}).map(
-    ({ level, x0, z0, x1, z1, styleId, ridge, pitch, finish }) => ({
+    ({ level, x0, z0, x1, z1, styleId, ridge, pitch, finish,dormer }) => ({
+      dormer,
       level,
       x0,
       z0,

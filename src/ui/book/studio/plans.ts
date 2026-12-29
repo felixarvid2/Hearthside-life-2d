@@ -1,3 +1,4 @@
+import {bakery,kitchen} from '../../../life/atelier'
 import { exportDesign, shareLink } from './files';
 import { patio, pond, ladder, gardenPiece, poolGarden, type Deck } from '../../../life/studio/garden';
 import { exteriorOf } from '../../../content/exterior';
@@ -51,6 +52,7 @@ import { estimate, place, removeDesign, stash } from './library';
 // are written to the player's world and shared across homes.
 const pads = new WeakMap<WorldState, Blueprint>();
 type Mode =
+  | 'kitchen'
   | 'garden'
   | 'patio'
   | 'pool'
@@ -109,6 +111,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
       ['object', t('Möblera', 'Furniture')],
       ['erase', t('Ta bort möbel', 'Remove furniture')],
       ['insert', t('Infoga rum', 'Insert room')],
+      ['kitchen',t('Hörnkök med köksö','Corner kitchen with island')],
       ['stairs', t('Trappa', 'Stairs')],
       ['balcony', t('Balkong', 'Balcony')],
       ['roof', t('Tak', 'Roof')],
@@ -392,6 +395,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     const next = copy(a);
     let r: Result;
     switch (mode) {
+      case 'kitchen':r=kitchen(db,next,p,level);break
       case 'chamfer':
         r=chamfer(next,p,level);break
       case 'porch':
@@ -553,6 +557,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     storey.value = String(level);
     size.value = String(a.width);
     hint.textContent =
+      mode==='kitchen'?t('Välj kökets övre vänstra hörn på 5 × 4 lediga rutor.','Pick the top left corner of a free 5 × 4 area.'):
       mode === 'garden'
         ? t(
             'Tryck på en torr ruta. Månen i förhandsvisningen visar kvällsljuset.',
@@ -676,6 +681,10 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     preview,
     row(save, sheet, blank),
     outside ? null : demo,
+    !outside&&btn(t('Bageri med bostad','Bakery and home'),async()=>{
+      if(a.cells.length&&!await confirmDialog({title:t('Öppna exemplet?','Load the example?'),text:t('Den osparade ritningen ersätts.','The unsaved drawing will be replaced.'),confirm:t('Visa exemplet','Open example')}))return
+      name.value=t('Bageriet på hörnet','Corner bakery');level=0;push(bakery(db,name.value))
+    },'pot'),
     examplePool,
   );
   tool();

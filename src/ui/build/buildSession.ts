@@ -19,6 +19,7 @@ export interface SessionHooks {
   toast(text: string, kind?: 'info' | 'success' | 'warning' | 'error', ms?: number): void;
 }
 
+type SideResize='e'|'s'|'w'|'n'
 export type ToolMode = 'none' | 'drag' | 'click';
 
 /** Drag tools shape something with two points; click tools act on what is under one point. */
@@ -282,12 +283,13 @@ export class BuildSession {
   // ---- dragging the room being moved ----
 
   /** Where the room move drag started (tile) and the offset the tool had then. */
+  private resizing?:{side:SideResize,delta:number}
   private roomDrag: { tx: number; tz: number; dx: number; dz: number } | null = null;
 
   /** True while the room Move or Copy tool is active, so a drag on the (preview) room moves it (the pointer layer then lets the camera pan elsewhere). */
   roomDragActive(): boolean {
     const t = this.api.buildTool();
-    return !!t && t.kind === 'roomEdit' && (t.edit === 'move' || t.edit === 'duplicate');
+    return !!t && t.kind === 'roomEdit' && (t.edit === 'move' || t.edit === 'duplicate'||t.edit==='resize');
   }
 
   /** True when the screen point is on the room being moved (the room under the tool's target). */
@@ -308,6 +310,15 @@ export class BuildSession {
     const t = this.api.buildTool();
     const g = this.ground(x, y);
     if (!g || !t || t.kind !== 'roomEdit') return;
+    this.resizing=undefined
+    if(t.edit==='resize'&&this.target){
+      const room=this.api.roomAt({x:Math.floor(this.target.from.x),z:Math.floor(this.target.from.z)},this.target.level??0)
+      if(!room)return
+      const xs=room.tiles.map(v=>v.x),zs=room.tiles.map(v=>v.z)
+      const sides:[SideResize,number][]=[['n',g.z-Math.min(...zs)],['s',Math.max(...zs)+1-g.z],['w',g.x-Math.min(...xs)],['e',Math.max(...xs)+1-g.x]]
+      const side=sides.sort((a,b)=>a[1]-b[1])[0][0]
+      this.resizing={side,delta:0}
+    }
     this.roomDrag = { tx: Math.floor(g.x), tz: Math.floor(g.z), dx: t.dx ?? 0, dz: t.dz ?? 0 };
     this.dragging = true;
   }
@@ -319,6 +330,11 @@ export class BuildSession {
     if (!d || !g || !t || t.kind !== 'roomEdit') return;
     const dx = d.dx + Math.floor(g.x) - d.tx;
     const dz = d.dz + Math.floor(g.z) - d.tz;
+    if(t.edit==='resize'&&this.resizing){
+      const side=this.resizing.side,delta=this.resizing.delta+({n:-dz,s:dz,w:-dx,e:dx})[side]
+      if(t.side!==side||t.delta!==delta)this.adjustRoomEdit({side,delta},true)
+      return
+    }
     if (dx === (t.dx ?? 0) && dz === (t.dz ?? 0)) return;
     this.adjustRoomEdit({ dx, dz }, true);
     this.dragging = true; // adjustRoomEdit leaves the drag flag alone, kept explicit for the preview guard

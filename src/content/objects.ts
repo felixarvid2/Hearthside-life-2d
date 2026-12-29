@@ -1031,6 +1031,18 @@ const treadmillFit = fit('treadmill', FP12, 2);
 const weightBenchFit = fit('weightBench', FP12, 2);
 const chessFit = fit('chessTable', FP11, 2);
 const HOBBY_OBJECTS: ObjectDef[] = [
+  obj(diningTable, {
+    id:'billiard-table',name:'Billiard Table',category:'hobby',subcategory:'games',rooms:['living','study'],style:'classic',
+    description:'Practise bank shots on green felt.',tags:['game','billiards'],packs:['classic-townhouse'],tier:'standard',price:dollars(650),quality:3,functional:true,
+    footprint:FP21,layer:'floor',blocksMovement:true,slots:[useFront('use',1,diningTable,1)],
+    interactions:['playBilliards'], stats:{fun:1,skill:1,environment:1},finishes:[woodR()],
+  }),
+  obj(diningTable, {
+    id:'model-railway',name:'Model Railway',category:'hobby',subcategory:'games',rooms:['living','study'],style:'classic',
+    description:'Drive the miniature train around the pines.',tags:['game','train'],packs:['classic-townhouse'],tier:'standard',price:dollars(325),quality:3,functional:true,
+    footprint:FP21,layer:'floor',blocksMovement:true,slots:[useFront('use',1,diningTable,1)],
+    interactions:['runTrain'], stats:{fun:1,skill:1,environment:1},finishes:[woodR()],
+  }),
   obj(easelFit, {
     id: 'easel-studio', name: 'Studio Easel', category: 'hobby', subcategory: 'art', rooms: ['living', 'study', 'bedroom'], style: 'classic',
     description: 'A folding wooden easel with a half-finished landscape and a tray of paint pots. Paint for fun, and the practice builds Painting.',

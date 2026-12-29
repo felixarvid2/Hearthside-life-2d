@@ -68,7 +68,7 @@ export function createVitals(sh: Shell) {
     );
     return { id, bar, value };
   });
-  const label = h('span', { class: 'vitals-current' });
+  const label = icon("list",18);
   const rest = h('span', { class: 'vitals-next' });
   const progress = h('i');
   const actions = h(
@@ -114,7 +114,7 @@ export function createVitals(sh: Shell) {
     const sig = p.queue.map((a) => a.interactionId).join('|') + '/' + p.queue.length;
     if (sig !== last) {
       last = sig;
-      setText(label, current ? interactionName(api.content, current.interactionId) : 'Idle');
+      label.replaceChildren(icon(current?interactionIcon(api.content,current.interactionId):'list',18));
       rest.replaceChildren();
       for (const a of upcoming.slice(0, 2)) {
         rest.append(
@@ -125,7 +125,7 @@ export function createVitals(sh: Shell) {
           ),
         );
       }
-      if (upcoming.length > 2) rest.append('+' + (upcoming.length - 2));
+
     }
     const f = current && actionProgress(current, p, api.content);
     progress.style.width = Math.round((f || 0) * 100) + '%';

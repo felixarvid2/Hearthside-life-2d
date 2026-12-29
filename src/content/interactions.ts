@@ -275,6 +275,18 @@ const HOBBY: InteractionDef[] = [
     autonomy: { enabled: true, ads: { fun: 4 }, tags: ['active', 'fitness', 'skill'] },
   }),
   def({
+    id:'runTrain',name:'Run the Train',description:'Drive the miniature train around the pines.',ages:['child','teen','youngAdult','adult','elder'],
+    icon:'train',kind:'object',slotKinds:['use'],behavior:'generic',posture:'standing',anims:{perform:'interact'},
+    duration:{kind:'fixed',minutes:35},needsPerHour:{fun:38,energy:-2},skill:{id:'logic',xpPerHour:40},
+    moodletOnComplete:'playtime',autonomy:{enabled:true,ads:{fun:19},tags:['game','fun']},allowVisitors:true,
+  }),
+  def({
+    id:'playBilliards',name:'Play Billiards',description:'Practise bank shots on green felt.',ages:['child','teen','youngAdult','adult','elder'],
+    icon:'billiards',kind:'object',slotKinds:['use'],behavior:'generic',posture:'standing',anims:{perform:'interact'},
+    duration:{kind:'fixed',minutes:35},needsPerHour:{fun:38,energy:-2},skill:{id:'logic',xpPerHour:40},
+    moodletOnComplete:'playtime',autonomy:{enabled:true,ads:{fun:19},tags:['game','fun']},allowVisitors:true,
+  }),
+  def({
     id: 'playChess', name: 'Play Chess', description: 'Think a few moves ahead over the board, seated at a chair facing it when there is one. Trains Logic.',
     icon: 'book', kind: 'object', slotKinds: ['use'], behavior: 'computer', posture: 'seated',
     anims: { perform: 'computer' },
@@ -410,6 +422,12 @@ const SELF: InteractionDef[] = [
     anims: { perform: 'walk' },
     duration: { kind: 'fixed', minutes: 0 },
     autonomy: { enabled: false, ads: {}, tags: ['work'] },
+  }),
+  def({
+    id:'bakeryStep',name:'Bakery shift',description:'Work at the next bakery station.',
+    icon:'pot',kind:'tile',behavior:'bakeryStep',posture:'standing',
+    anims:{perform:'cook'},duration:{kind:'fixed',minutes:20},
+    skill:{id:'baking',xpPerHour:48},autonomy:{enabled:false,ads:{},tags:['work']},allowVisitors:true,
   }),
   def({
     id: 'goHere', name: 'Go Here', description: 'Walk to this spot.',

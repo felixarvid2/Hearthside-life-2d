@@ -16,6 +16,9 @@ import {
   field,
   muted,
   grid,
+  textInput,
+  numberInput,
+  dateTime,
 } from './kit';
 import { shift, type TradeAction } from '../../life/enterprise';
 const run = (b: Book, action: TradeAction['action'], choice = 0, value = '', index = 0) =>
@@ -131,6 +134,7 @@ export const shifts: Page = {
     );
   },
 };
+import { sectors, supplies, jobs, units, running } from '../../life/branches';
 export const shops: Page = {
   id: 'shops',
   group: 'day',
@@ -142,10 +146,17 @@ export const shops: Page = {
       class: 'text-input',
       attrs: { maxlength: '30', placeholder: t('Namn', 'Name') },
     });
-    const kind = list('Butik|Kafé|Restaurang', 'Shop|Café|Restaurant');
+    const kind = select(sectors.map(([sv, en], i) => [String(i), t(sv, en)]));
     return box(
       panel(
         row(
+          tag(
+            t('Veckans resultat ', 'Weekly net ') +
+              (x?.shops || []).reduce(
+                (sum, z) => sum + (z.branch?.week === Math.floor(b.day / 7) ? z.branch.total : 0),
+                0,
+              ),
+          ),
           name,
           kind,
           btn(t('Öppna · 200', 'Open · 200'), () => run(b, 'open', +kind.value, name.value), 'plus', true),
@@ -162,6 +173,107 @@ export const shops: Page = {
       ),
       ...(x?.shops || []).map((shop, i) => {
         const act = (a: TradeAction['action'], n = 0, v = '') => run(b, a, n, v, i);
+        const details = shop.branch;
+        const manager = textInput(details?.manager || '', 24),
+          wage = numberInput(details?.wage ?? 22, 10, 100);
+        const staffView = row(
+          field(t('Ansvarig', 'Manager'), manager),
+          field(t('Dagslön', 'Daily wage'), wage),
+          btn(t('Spara schema', 'Set schedule'), () => act('supervise', +wage.value, manager.value)),
+        );
+        const lot = b.s.lots[b.s.activeLotId],
+          site = details?.lot && b.s.lots[details.lot];
+        const choices = Object.values(lot.objects).filter((o) =>
+          ['tables', 'kitchen', 'hobby', 'outdoor', 'study'].includes(
+            b.api.content.objects[o.defId]?.category,
+          ),
+        );
+        const names = t('Arbetsbänk|Ugn|Disk|Kassa', 'Workbench|Oven|Counter|Till').split('|');
+        const recipe = select([
+          ['', t('Vanligt bröd', 'Bread')],
+          ...b.s
+            .journal!.family.recipes.filter((r) => r.learned.includes(b.p.id))
+            .map((r) => [r.name, r.name] as const),
+        ]);
+        const stations = h(
+          'details',
+          { attrs: { id: 'stations-' + i } },
+          h('summary', {
+            text: t('Inred arbetsplats', 'Fit out premises') + ' · ' + (site ? site.name : lot.name),
+          }),
+          muted(
+            t(
+              'Välj möbler på den aktuella tomten. Ett bord eller en bänk kan vara kassa.',
+              'Pick furniture on this lot. A table or counter can be a till.',
+            ),
+          ),
+          ...names.flatMap((label, k) => {
+            if (k !== 3 && shop.type !== 3) return [];
+            const obj = select(
+              choices
+                .filter((o) => k !== 1 || b.api.content.objects[o.defId].subcategory === 'stove')
+                .map((o) => [o.id, tr(b.api.content.objects[o.defId].name) + ' · ' + o.x + ',' + o.z]),
+              details?.station[k],
+            );
+            return [
+              row(
+                field(label, obj),
+                btn(t('Koppla', 'Link') + (details?.station[k] ? ' ✓' : ''), () => {
+                  if (act('station', k, obj.value))
+                    document.getElementById('stations-' + i)?.setAttribute('open', '');
+                }),
+              ),
+            ];
+          }),
+        );
+        const jobsView =
+          shop.type < 3
+            ? box()
+            : box(
+                row(
+                  tag(t('Lediga / lager ', 'Available / stock ') + shop.stock),
+                  btn(t(...supplies[shop.type]) + ' · ' + units[shop.type], () => act('prepare')),
+                ),
+                btn(t(...jobs[shop.type]) + ' · ' + shop.price, () => act('service'), 'money', true),
+                shop.type === 3 &&
+                  row(
+                    recipe,
+                    btn(
+                      t('Jobba vid ', 'Work at ') +
+                        names[details?.phase || 0] +
+                        ' · 20 min' +
+                        (!details?.phase ? ' · 18' : ''),
+                      () => act('bake', 0, recipe.value),
+                      'pot',
+                    ),
+                  ),
+                ...(details?.returns || []).map((r, k) =>
+                  row(
+                    tag(dateTime(r.end)),
+                    r.tended
+                      ? tag('✓')
+                      : btn(
+                          t(
+                            [
+                              '',
+                              '',
+                              '',
+                              '',
+                              'Mata och rasta',
+                              'Serva cykeln',
+                              'Servera frukost',
+                              'Kontrollera båten',
+                              '',
+                              'Städa stugan',
+                              'Återbruka material',
+                            ][shop.type],
+                            'Extra service',
+                          ) + ' · 5',
+                          () => act('tend', k),
+                        ),
+                  ),
+                ),
+              );
         const product = shop.type
           ? list('Sallad|Bakverk', 'Salad|Pastry', shop.product)
           : list('Grönsaker|Bakverk|Tavlor|Möbler', 'Produce|Pastries|Art|Furniture', shop.product);
@@ -182,33 +294,54 @@ export const shops: Page = {
             tag('★ ' + shop.stars),
             tag(t('Resultat ', 'Net ') + shop.net),
           ),
+          row(
+            tag(t(...sectors[shop.type])),
+            tag(running(shop, b.now) ? t('Öppet', 'Open') : t('Stängt', 'Closed')),
+            tag(t('Kassa ', 'Till ') + (details?.till || 0)),
+            tag(t('Vecka ', 'Week ') + (details?.week === Math.floor(b.day / 7) ? details.total : 0)),
+            details?.manager && tag(details.manager),
+          ),
+          stations,
+          site &&
+            site.id !== lot.id &&
+            btn(t('Åk till ', 'Go to ') + site.name, () => {
+              const r = b.api.travel?.([b.p.id], site.id);
+              if (r && b.result(r, undefined, false)) b.close();
+            }),
           grid(
-            box(
-              row(
-                product,
-                btn(t('Byt vara', 'Change item'), () => act('menu', +product.value)),
-              ),
-              row(
-                tag(t('Lager ', 'Stock ') + shop.stock),
-                tag(t('Kvalitet ', 'Quality ') + shop.quality + '/5'),
-              ),
-              btn(shop.type ? t('Tillaga 3', 'Cook 3') : t('Tillverka 3', 'Make 3'), () => act('make')),
-            ),
+            shop.type >= 3
+              ? jobsView
+              : box(
+                  row(
+                    product,
+                    btn(t('Byt vara', 'Change item'), () => act('menu', +product.value)),
+                  ),
+                  row(
+                    tag(t('Lager ', 'Stock ') + shop.stock),
+                    tag(t('Kvalitet ', 'Quality ') + shop.quality + '/5'),
+                  ),
+                  btn(shop.type ? t('Tillaga 3', 'Cook 3') : t('Tillverka 3', 'Make 3'), () => act('make')),
+                ),
             box(
               field(t('Pris', 'Price'), price),
               btn(t('Sätt pris', 'Set price'), () => act('price', +price.value)),
             ),
           ),
           row(
+            shop.type < 3 &&
+              btn(
+                shop.order
+                  ? t('Servera eller sälj × ', 'Serve or sell × ') + shop.order
+                  : t('Ta beställning', 'Take order'),
+                () => act(shop.order ? 'serve' : 'order'),
+                'check',
+                true,
+              ),
             btn(
-              shop.order
-                ? t('Servera eller sälj × ', 'Serve or sell × ') + shop.order
-                : t('Ta beställning', 'Take order'),
-              () => act(shop.order ? 'serve' : 'order'),
-              'check',
-              true,
+              details?.closed ? t('Öppna igen', 'Reopen') : t('Stäng tills vidare', 'Close temporarily'),
+              () => act('close'),
             ),
-            btn(shop.evening ? '16–23 ⇄' : '07–16 ⇄', () => act('hours')),
+            btn(shop.evening ? '16:00–23:00 ⇄' : '07:00–16:00 ⇄', () => act('hours')),
             btn(t('Annonsera · 30', 'Advertise · 30'), () => act('advertise')),
           ),
           h(
@@ -216,8 +349,17 @@ export const shops: Page = {
             {},
             h('summary', { text: t('Personal, omdömen och ägarbyte', 'Staff, reviews and ownership') }),
             row(
-              field(t('Personal · 22 per dag', 'Staff · 22 per day'), staff),
+              field(t('Personal', 'Staff') + ' · ' + (details?.wage ?? 22), staff),
               btn(t('Spara', 'Save'), () => act('hire', +staff.value)),
+            ),
+            staffView,
+            muted(
+              t('Föregående vecka ', 'Last week ') +
+                (details?.week === Math.floor(b.day / 7)
+                  ? details.prior
+                  : details?.week === Math.floor(b.day / 7) - 1
+                    ? details.total
+                    : 0),
             ),
             ...shop.history.map(muted),
             heir.options.length

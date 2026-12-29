@@ -127,6 +127,8 @@ export function yearEvent(c: LifeContext, e: GameEvent) {
     if (!y) return;
     if (day > y.lastDay) {
       for (const pet of y.pets) {
+        const holiday=s.journal.coast?.trips[s.activeHouseholdId]
+        if(holiday?.sitter&&holiday.start<=s.clock.minutes&&holiday.back>s.clock.minutes)continue
         pet.health = Math.max(0, pet.health - (day - pet.day > 56 ? 4 : 2));
         pet.bond = Math.max(0, pet.bond - 1);
       }

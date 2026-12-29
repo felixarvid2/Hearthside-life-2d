@@ -157,7 +157,7 @@ export function completeHomework(ctx: SimCtx, p: Person, help = false): boolean 
 export function updateSchool(ctx: SimCtx): void {
   const today = dayIndex(ctx.now);
   for (const p of Object.values(ctx.state.people)) {
-    if (p.isNpc || !isSchoolStage(p.lifeStage)) continue;
+    if ((p.isNpc&&!attending(p)) || !isSchoolStage(p.lifeStage)) continue;
     if (!p.school) ensureSchool(ctx.content, p);
     const w = schoolDayOn(ctx.content, p, today);
     if (!w || isProcessed(ctx.state, w.occurrence)) continue;

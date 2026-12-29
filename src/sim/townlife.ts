@@ -81,7 +81,7 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
   if (p.career) {
     for (const d of [day - 1, day]) {
       const w = shiftOn(content, p, d);
-      if (w && now >= w.start - WORK_LEAD_MINUTES && now < w.end) return { kind: 'work' };
+      if (w && !onLeave(state,p,w.start) && now >= w.start - WORK_LEAD_MINUTES && now < w.end) return { kind: 'work' };
     }
   }
   if (mod < DAY_START || mod >= DAY_END) return HOME;
@@ -111,6 +111,7 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
 }
 
 /** Everyone outside the player's household. */
+import {onLeave} from '../life/coast'
 export function npcPeople(state: WorldState): Person[] {
   return Object.values(state.people).filter((p) => !isControlled(state, p));
 }
@@ -237,6 +238,7 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
 export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
+    if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
     if (atVenueEvent(ctx.state, p.id, ctx.now)) continue; // called to a venue event: the event moves them
     const busy = engagement(ctx, p);
     if (busy === 'hard' && (!force || (p.location.kind === 'offlot' && p.location.transit))) continue;
@@ -269,7 +271,7 @@ export function lightCareers(ctx: SimCtx): void {
     if (!cs || !career) continue;
     for (const d of [today - 1, today]) {
       const w = shiftOn(ctx.content, p, d);
-      if (!w || ctx.now < w.end || isProcessed(ctx.state, w.occurrence)) continue;
+      if (!w || onLeave(ctx.state,p,w.start)||ctx.now < w.end || isProcessed(ctx.state, w.occurrence)) continue;
       // A shift that ended before this person started the job does not count.
       if (w.start + 60 < cs.joinedAt) { markProcessed(ctx.state, w.occurrence); continue; }
       markProcessed(ctx.state, w.occurrence);

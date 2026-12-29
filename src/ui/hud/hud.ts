@@ -1,4 +1,5 @@
 import { openBook } from '../book/book';
+import { actionRail } from './actionRail';
 import { createVitals } from './vitals';
 // Live/Buy/Build HUD: top bar (menu, day and time, speed, funds), household strip, mode bar, feed button and
 // camera controls. Portrait: compact top bar, strip row under it, bottom bar with modes, floating camera
@@ -177,8 +178,9 @@ export function createHud(sh: Shell): Hud {
   const row2 = h('div', { class: 'hud-row2' });
   const bottomBar = h('nav', { class: 'hud-bottom hud-box', ariaLabel: 'Modes and camera' });
   const cluster = h('div', { class: 'camera-cluster' });
+  const rail=actionRail(sh);
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el, rail.el);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -250,7 +252,7 @@ export function createHud(sh: Shell): Hud {
   const refresh = () => {
     const st = api.state();
     if (!st) return;
-    vitals.refresh();
+    vitals.refresh();rail.refresh();
     const m = st.clock.minutes;
     const portrait = !!portraitLayout;
     const ck = `${Math.floor(m)}|${portrait}`;
@@ -389,7 +391,7 @@ export function createHud(sh: Shell): Hud {
     refresh,
     onSpeed,
     onCamera,
-    onSelection: () => { vitals.refresh(); strip.refresh(); updateCentre(); },
+    onSelection: () => { rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
     onPortraits: () => strip.refreshPortraits(),
     markFeedSeen: () => { feedSeen = api.state()?.feed.at(-1)?.id ?? ''; refresh(); },
     setOpenPanel: (kind) => {

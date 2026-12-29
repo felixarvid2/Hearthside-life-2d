@@ -3,6 +3,13 @@ import { version } from '../../package.json';
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
   [
+    '9.0.0',
+    'Från bageriet till bryggan',
+    'From the bakery to the pier',
+    'Boka övernattningar, bygg ett bageri och ta färjan till Lindö. Köp tågbana och biljardbord. Tryck på en ikon i kön för att avbryta.',
+    'Book sleepovers, build a bakery and take the ferry to Lindö. Buy a model railway and a billiard table. Tap an action icon to cancel.',
+  ],
+  [
     '6.1.1',
     'Dygnsrytm',
     'Daily rhythm',

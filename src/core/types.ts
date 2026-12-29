@@ -323,6 +323,7 @@ export interface Fence {
 
 /** Milestone 9: a roof over a tile rectangle [x0,x1) x [z0,z1), resting on top of `level` (its walls' top). */
 export interface Roof {
+  dormer?:boolean
   id: Id;
   level: number;
   x0: number;
@@ -372,6 +373,10 @@ export interface FinishRef {
 }
 
 export interface Opening {
+  access?:number
+  guestKey?:string
+  trim?:number
+
   id: Id;
   defId: string; // OpeningDef id
   /** Edge key of the wall this opening sits in (first edge, the one with the smallest x/z, for multi-tile openings). */

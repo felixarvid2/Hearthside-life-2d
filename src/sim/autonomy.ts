@@ -139,6 +139,7 @@ export function candidatesFor(ctx: SimCtx, p: Person): Candidate[] {
       if (venueRestriction(ctx, p, def)) continue; // no naps in the cafe, no games on the library computers
       if (visitor && !(def.allowVisitors && VISITOR_BEHAVIORS.has(beh))) continue;
       if (def.cost && def.cost > funds) continue;
+      if(beh==='sleep'&&ctx.state.journal?.family?.stays.some(x=>!x.daycare&&x.here&&ctx.state.households[x.host]?.homeLotId===loc.lotId&&(x.child===p.id?x.bed!==ref.obj.id:x.bed===ref.obj.id)))continue
       if (beh === 'cook') {
         if (!hasStove || meals.length > 0 || householdCooking(ctx, p)) continue;
         const portions = mealPortions(ctx, p);

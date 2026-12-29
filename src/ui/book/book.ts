@@ -34,9 +34,12 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
+import {atelier} from './atelier'
+import {coast} from './coast'
+import {kinship} from './kinship'
 const pages: Page[] = [
   overview,cityPage,council,
-  familyYear,pets,shifts,shops,bank,
+  kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
   routines,
   homeLife,
@@ -53,7 +56,7 @@ const pages: Page[] = [
   heirlooms,
   history,
   generations,
-  library,
+  atelier,library,
   materials,
   plans,
   outdoors,

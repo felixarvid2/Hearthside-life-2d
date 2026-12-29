@@ -90,7 +90,11 @@ import type { ContentDB } from '../content/types';
 import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
+import {familyAction,familyFrom,familyTick,type Family,type FamilyAction} from './kinship'
+import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
 export interface Journal {
+  coast:Coast;
+  family:Family;
   city: City;
   trades: Record<string, Trade>;
   years: Record<string, Year>;
@@ -122,7 +126,11 @@ export interface Journal {
   dinners: Dinner[];
   routines: Routine[];
 }
+import {detail,type FinishAction} from './atelier'
 export type LifeCommand =
+  | FinishAction
+  | CoastAction
+  | FamilyAction
   | CityAction
   | import('../sim/workday').WorkAction
   | TradeAction
@@ -163,6 +171,8 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    coast:coastFrom(s,raw.coast),
+    family:familyFrom(s,raw.family),
     city: cityFrom(s, raw.city),
     trades: tradesFrom(s, raw.trades),
     years: yearsFrom(s, raw.years),
@@ -216,6 +226,9 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
+    case 'detail':return detail(c,a);
+    case 'coast':return coastAction(c,a);
+    case 'kinship':return familyAction(c,a);
     case 'city':
       return cityAction(c, a);
     case 'workday':
@@ -331,6 +344,8 @@ export function observe(c: LifeContext, e: GameEvent) {
   outingEvent(c, e);
   homeEvent(c, e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
+    coastTick(c);
+    familyTick(c);
     routineTick(c);
 
     nurseryTick(c);

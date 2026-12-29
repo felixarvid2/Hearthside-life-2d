@@ -1,3 +1,4 @@
+import { syncGuests } from './stays';
 import { workday, type WorkAction } from './workday';
 // The Simulation: one fixed tick advances the whole world (docs/ARCHITECTURE.md "Simulation flow per tick").
 // All outcomes depend only on WorldState (including its rng), so the same seed gives the same world no
@@ -116,6 +117,7 @@ export class Simulation {
   }
 
   /** One fixed tick (TICK_MINUTES game minutes). */
+  syncGuests(){syncGuests(this.ctx())}
   tick(): void {
     const t0 = performance.now();
     const state = this.getState();
@@ -137,6 +139,7 @@ export class Simulation {
     processSchedule(ctx);
     // 3. Careers and household bills
     updateCareers(ctx);
+    if(Number.isInteger(ctx.now))syncGuests(ctx);
     updateSchool(ctx);
     updateCare(ctx);
     updateBills(ctx);
@@ -461,7 +464,9 @@ export class Simulation {
   }
 
   switchHousehold(householdId: Id): { ok: boolean; reason?: string } {
-    return switchHousehold(this.ctx(), householdId);
+    const result=switchHousehold(this.ctx(), householdId)
+    if(result.ok)this.syncGuests()
+    return result
   }
 
   movePreview(lotId: Id, opts?: MoveOptions): MovePreview {

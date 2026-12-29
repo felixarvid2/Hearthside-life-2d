@@ -1,12 +1,13 @@
 {
   "name": "hearthside-pixel",
   "private": true,
-  "version": "6.1.1",
+  "version": "9.0.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test.mjs",
     "test:generations": "node tests/generations.mjs",
+    "test:expansion": "node tests/hobbies.mjs && node tests/islands.mjs",
     "test:rhythm": "node tests/rhythm.mjs",
     "test:year": "node tests/year.mjs",
     "test:trade": "node tests/trade.mjs",

@@ -95,6 +95,7 @@ export interface StairGeometry {
 
 /** Local footprint cells of a stair column, foot row first. */
 function stairPathCells(def: ObjectDef): Array<[number, number]>[] {
+  if(def.id==='stair-landing')return [[[0,1],[0,0],[1,0]]]
   const spec = def.stair!;
   const { w, d } = def.footprint;
   if (spec.kind === 'straight') {
@@ -125,7 +126,7 @@ export function stairGeometry(obj: PlacedObject, def: ObjectDef | undefined): St
   for (const col of stairPathCells(def)) {
     const first = col[0]!, last = col[col.length - 1]!;
     const foot = at(first[0], first[1] + 1);
-    const head = at(last[0], last[1] - 1);
+    const head = def.id==='stair-landing'?at(last[0]+1,last[1]):at(last[0], last[1] - 1);
     const cells = col.map(([cx, cz]) => at(cx, cz));
     links.push({
       objectId: obj.id, level: obj.level,

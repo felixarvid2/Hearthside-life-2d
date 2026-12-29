@@ -4,6 +4,9 @@
 
 import { TICK_MINUTES } from '../core/clock';
 import { facingTo } from '../core/geometry';
+import {buildNavGrid,isFree} from '../world/navgrid'
+import {stairLinks} from '../world/levels'
+import {findPathAll,usableLinks} from '../world/levelNav'
 import type { Tile } from '../core/nav';
 import type { ActionInstance, Person } from '../core/types';
 import type { LotLocation, SimCtx } from './context';
@@ -20,6 +23,17 @@ export function planRoute(ctx: SimCtx, p: Person, goals: Tile[]): Tile[] | null 
   if (!loc || goals.length === 0) return null;
   unstick(ctx, p);
   ctx.counters.routeRequests++;
+  const lot=ctx.state.lots[loc.lotId]
+  if(lot&&ctx.state.households[p.householdId]?.homeLotId!==lot.id){
+    const doors=Object.entries(lot.openings)
+    if(doors.some(([,o])=>o.access)){
+      const visit=ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id)
+      const staff=Object.values(ctx.state.journal?.trades||{}).some(t=>t.shops.some(x=>x.branch?.lot===lot.id&&x.branch.manager===p.firstName+' '+p.lastName))
+      const openings=Object.fromEntries(doors.filter(([,o])=>!o.access||o.guestKey===p.id||(o.access===1&&(visit||p.isNpc))||(o.access===3&&staff)))
+      const grids=Array.from({length:lot.levels},(_,i)=>buildNavGrid({...lot,openings},ctx.content,i))
+      return findPathAll({grids,links:usableLinks(grids,stairLinks(lot,ctx.content))},{...tileOfLoc(loc),level:loc.level},goals.map(t=>({...t,level:t.level??loc.level})),l=>(x,z)=>isFree(grids[l],x,z))
+    }
+  }
   return ctx.nav.findPath(loc.lotId, loc.level, tileOfLoc(loc), goals);
 }
 

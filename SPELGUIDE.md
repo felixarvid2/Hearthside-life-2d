@@ -1,6 +1,45 @@
-# Hearthside Life 6.1.1
+# Hearthside Life 9.0.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.1). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Från bageriet till bryggan
+
+### Se och ändra kön
+
+Välj en person i **Leva**. Ikonerna till vänster visar aktiviteterna uppifrån och ner. Den gröna ringen visar hur långt den första har kommit. Tryck en gång för att avbryta valfri aktivitet. Rulla om kön är lång. Byt person för att se den personens kö. En tom kö tar ingen plats.
+
+### Två nya saker att köpa
+
+Öppna **Köp**, tryck på förstoringsglaset och sök på namnet. Båda tar två rutor bredvid varandra. Lämna gångyta intill. Gå tillbaka till **Leva** och tryck på föremålet. Barn och äldre får både nöje och träning i logik.
+
+| Sök efter | Pris | Välj |
+| --- | ---: | --- |
+| Tågbana | 325 | Kör tåget |
+| Biljardbord | 650 | Spela biljard |
+
+### Familjens vecka
+
+Öppna den gröna boken och välj **Sidor → Två hem**. För ett första besök behövs ett barn i ett hem och en vuxen i ett annat. Om du spelar familjen Ek kan du låta Maj flytta till en egen bostad först.
+
+1. Välj barn, vuxen och dag. Boka barnvakt till 20:00 eller reservera en ledig säng för en till sex nätter. Markera upprepning om samma upplägg ska gälla nästa vecka.
+2. Kontrollera arbetspass och vem som får hämta, natta och hjälpa till med läxorna. Besöket syns hos båda hushållen. Barnet behåller sitt hem och sin skola.
+3. Prova favoritmöbel, kläder vid besök och barnets önskemål. För att träffa en kompis behöver det finnas ett annat barn i världen. Om du missar ett löfte kan du be om ursäkt.
+4. Ge familjens recept ett namn och en hälsning. Lär ut det till nästa generation och använd det i bageriet.
+
+### Bygg ett bageri och öppna fler verksamheter
+
+- Under **Ritningar** finns **Bageri med bostad** med vinkeltrappa och separat entré. **Hörnkök med köksö** behöver 5 × 4 lediga rutor. I byggläget kan du ändra storlek på ett rektangulärt rum genom att dra i väggen.
+- Öppna **Fasad och nycklar**. Granska från fyra håll, välj fönster, markis, tak och kupa. Ställ in vilka som får passera en dörr och ge ut reservnyckel.
+- Öppna **Familjeföretag**. Ett företag kostar 200 att starta. För ett bageri väljer du **Inred arbetsplats** på tomten. Koppla arbetsbänk, ugn, disk och kassa med **Koppla** vid varje val. Använd en spis som ugn och ett bord eller en bänk som kassa. Välj recept och låt bagaren gå mellan stationerna.
+- Hushållet kan ha upp till 24 företag. Fördela ansvar och pass så att ingen är dubbelbokad. Följ resultat och lager per företag, sköt bokningar och överlåt ett företag i taget. Hushållet delar pengarna.
+- Välj bland butik, kafé, restaurang, bageri, hund- och kattpensionat, cykeluthyrning, bed & breakfast, båtuthyrning, fiskebutik, stuguthyrning och renoveringsfirma.
+
+### Ta färjan till Lindö
+
+1. Välj **Skärgården → Öppna färjelinjen**. Jämför Talltorpet och Solviken. Välj sällskap, dag, avgång, antal nätter och hemfärja. Kontrollera skoldagar, cykel och djurvakt. Tryck på **Boka och sök ledigt** och låt klockan gå till avgången.
+2. Vill du bo kvar flera somrar kan du köpa torpet för 2 200, dela ägandet och reservera familjens vistelser innan du hyr ut. Under **Besiktning** kan du återbruka, laga eller byta delar.
+3. På plats vid torpet väljer du **Badbrygga** eller **Brygga och båthus**. Prova att bada, välj bete för fisket och ta med ett barn. Släpp tillbaka fisken eller grilla tillsammans.
+4. Fira midsommar och välj **Ta om fotot** för att spara ett familjeporträtt. Nästa år kan du jämföra bilderna i albumet.
 
 ## Dygnsrytm i 6.1.1
 
@@ -53,7 +92,7 @@ Välj **Nytt spel → Skapa ett hushåll**. Tryck på håret och öppna **Hårf�
 - **Husdjur** låter en vuxen adoptera en katt eller hund. Lek, träna eller ta en promenad. Djuret behöver vila en timme mellan aktiviteterna.
 - **Familjeåret** samlar bilder och händelser. Planera ett barn med en ung vuxen eller vuxen hemma. Barnet kommer efter tre speldagar om familjen har plats. Föräldern får tre dagars ledighet. Välj ett par för en dejt och gifta personer för en bröllopsfest.
 - **Följ med** blir aktivt under skol- och arbetstid. Välj vem du vill följa. För vanliga heltidsjobb, deltidsjobb och skola har uppgifterna 20 minuters väntetid. Under tiden kan du spela med andra familjemedlemmar. Skolgång och arbete fortsätter automatiskt.
-- **Familjeföretag** kostar 200 att öppna. Börja med tre varor, sätt ett pris, ta en beställning och leverera. Byt meny när lagret är tomt. Personal säljer ur lagret och kostar 22 per person och dag. Öppna personalrutan för att överlåta företaget till någon i hushållet från tonåren och uppåt.
+- **Familjeföretag** kostar 200 att öppna. Börja med tre varor, sätt ett pris, ta en beställning och leverera. Byt meny när lagret är tomt. Personal säljer ur lagret. Dagslönen börjar på 22 per person och går att ändra. Öppna personalrutan för att överlåta företaget till någon i hushållet från tonåren och uppåt.
 - **Bank och hyra** låter dig spara och låna. En hyresandel ger dagliga intäkter. Den ändrar inte vem som får bo på tomten.
 
 ## Bygg en stad
@@ -64,7 +103,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.1) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

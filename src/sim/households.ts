@@ -136,7 +136,9 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   }
 
   // 3. The new household's home is the active lot.
-  const r = activateLot(ctx, homeLot.id, []);
+  const trip=state.journal?.coast?.trips[next.id]
+  const onIsland=trip?.aboard&&trip.back>ctx.now&&state.lots[trip.lot]
+  const r=onIsland?activateLot(ctx,trip.lot,trip.people.map(id=>state.people[id]).filter(p=>p&&p.householdId===next.id&&p.location.kind==='offlot'&&p.location.place==='home')):activateLot(ctx,homeLot.id,[]);
   if (!r.ok) return { ok: false, reason: r.reason };
   addFeed(state, ctx.events, 'info', `You are now playing the ${next.name} household at ${homeLot.name}. The ${old.name} household carries on by itself: their jobs and bills are looked after automatically.`, next.memberIds[0]);
   ctx.events.emit({ type: 'household.switched', fromId: old.id, toId: next.id });
@@ -186,7 +188,7 @@ export interface MovePreview {
 
 /** True when nobody lives at the lot. */
 export function isVacant(state: WorldState, lot: Lot): boolean {
-  return lot.kind === 'residential' && !Object.values(state.households).some((h) => h.homeLotId === lot.id);
+  return !state.journal?.coast?.lots.includes(lot.id)&&lot.kind === 'residential' && !Object.values(state.households).some((h) => h.homeLotId === lot.id);
 }
 
 /** The pieces of furniture in `old` that belong to the household and can leave with it (not stairs, not planted beds). */

@@ -31,6 +31,7 @@ export interface Line extends TilePos {
   sideB: FinishRef;
 }
 export interface Aperture extends TilePos {
+  trim?:number
   dir: EdgeDir;
   defId: string;
   flip: boolean;

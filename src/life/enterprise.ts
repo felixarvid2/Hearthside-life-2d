@@ -47,7 +47,9 @@ export const assignments: Record<string, string[]> = {
 };
 type Course = { track: number; credits: number; last: number; aid: boolean; housing: boolean };
 type Shift = { key: string; step: number; last: number; rapport: number };
+import {validBranch,branch,manageBranch,settled,competing,storeTick,sectors,type Branch} from './branches'
 export interface Shop {
+  branch?:Branch;
   name: string;
   owner: string;
   type: number;
@@ -79,6 +81,7 @@ export interface Trade {
 export type TradeAction = {
   kind: 'trade';
   action:
+    | 'close'|'supervise'|'station'|'bake'|'service'|'prepare'|'tend'
     | 'task'
     | 'college'
     | 'housing'
@@ -154,7 +157,7 @@ export function tradesFrom(s: WorldState, data?: Record<string, Trade>) {
               x.order,
               x.stars,
             ].every(natural) &&
-            x.type <= 2 &&
+            x.type < sectors.length && (!x.branch||validBranch(x.branch)) &&
             x.product <= 3 &&
             x.price <= 120 &&
             x.staff <= 3 &&
@@ -162,7 +165,7 @@ export function tradesFrom(s: WorldState, data?: Record<string, Trade>) {
             Array.isArray(x.history) &&
             x.history.every((v) => typeof v === 'string'),
         )
-        .slice(0, 8);
+        .slice(0, 24);
   }
   return out;
 }
@@ -177,6 +180,7 @@ export function tradeTick(c: LifeContext) {
     id = s.activeHouseholdId,
     t = s.journal?.trades[id],
     day = Math.floor(s.clock.minutes / 1440);
+  if(s.clock.minutes%5===0)for(const [owner,record] of Object.entries(s.journal?.trades||{}))if(s.households[owner])storeTick(c,owner,record,day)
   if (!t || t.day >= day) return;
   t.day = day;
   const pay = (n: number, name: string) =>
@@ -189,21 +193,6 @@ export function tradeTick(c: LifeContext) {
   }
   if (day % 7 === 0) t.bank += Math.floor(t.bank * 0.01);
   if (t.properties.length) pay(45 * t.properties.length, 'Rent');
-  for (const shop of t.shops) {
-    if (!shop.staff) continue;
-    const n = Math.min(
-      Math.max(0, shop.stock - shop.order),
-      shop.staff + (shop.ad > day ? 2 : 0) + (shop.stars > 3 ? 1 : 0),
-    );
-    const sold = shop.price <= 35 + shop.quality * 12 ? n : 0;
-    shop.stock -= sold;
-    shop.sales += sold;
-    const revenue = sold * shop.price - shop.staff * 22;
-    pay(revenue, shop.name + ' · sales / wages');
-    shop.net += revenue;
-    shop.history.unshift('☀ ' + day + ' · ' + sold + ' × ' + shop.price + ' − ' + shop.staff * 22);
-    shop.history.length = Math.min(7, shop.history.length);
-  }
 }
 export function tradeAction(c: LifeContext, a: TradeAction) {
   const { s } = c,
@@ -304,8 +293,8 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
       t.properties.push(v);
       return ok;
     case 'open':
-      if (!v || v.length > 30 || i > 2 || t.shops.length >= 8 || !pay(-200, 'Start business'))
-        return fail('Choose a name and save 200. Maximum eight businesses.');
+      if (!v || v.length > 30 || i >= sectors.length || t.shops.length >= 24 || !pay(-200, 'Start business'))
+        return fail('Choose a name and save 200. Maximum 24 businesses.');
       t.shops.push({
         owner: p.id,
         name: v,
@@ -324,14 +313,20 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
         order: 0,
         history: [],
       });
+      const initial=branch(t.shops[t.shops.length-1],day)
+      initial.total=-200
       log(s, p, v + ' öppnade', v + ' opened');
       return ok;
   }
   const x = t.shops[j];
   if (!x || (!home.memberIds.includes(x.owner) && a.action !== 'hand')) return fail('Choose your business.');
+  if(['close','supervise','station','bake','service','prepare','tend'].includes(a.action))return manageBranch(c,a,t,x,day)
+  if(x.type>=3&&['make','menu','order','serve'].includes(a.action))return fail('Choose a business activity.')
+  if(a.action==='hours'&&competing(t,x,x.branch?.manager||'',!x.evening))return fail('Manager already booked for this shift.')
+  if(x.branch?.closed&&['order','serve'].includes(a.action))return fail('Closed. Check opening hours.')
   const expense = (n: number) => {
     if (!pay(-n, x.name)) return false;
-    x.net -= n;
+    settled(x,-n,day);
     return true;
   };
   switch (a.action) {
@@ -358,7 +353,7 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
       break;
     case 'hire':
       if (i > 3) return fail('Maximum three employees.');
-      x.staff = i;
+      x.staff = i;if(!i&&x.branch)x.branch.manager='';
       break;
     case 'hours':
       x.evening = !x.evening;
@@ -387,7 +382,7 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
       if (!x.order || x.stock < x.order) return fail('Prepare stock and take an order first.');
       x.stock -= x.order;
       x.sales += x.order;
-      x.net += x.order * x.price;
+      settled(x,x.order*x.price,day);
       pay(x.order * x.price, x.name);
       x.stars = Math.min(5, x.stars + 1);
       x.history.unshift('★'.repeat(x.stars) + ' · ' + x.order + ' × ' + x.price);

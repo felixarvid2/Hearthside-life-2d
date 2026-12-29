@@ -230,6 +230,11 @@ function stair(asset: string, spec: StairSpec, d: Base & { footprint: { w: numbe
 
 /** The twelve staircase designs: eight straight and four spiral. */
 export const STAIR_OBJECTS: ObjectDef[] = [
+  stair('stairSpiralWood',{length:3,kind:'spiral'},{
+    id:'stair-landing',name:'Quarter Turn Stair',subcategory:'landing',style:'classic',footprint:{w:2,d:2},
+    description:'Two oak flights joined by a square landing.',tags:['stairs','wood'],price:dollars(880),quality:3,
+    finishes:[region('wood','Treads and spindles',['wood'],WOOD),region('frame','Stringers and rail',['woodDark'],WOOD_DARK)],
+  }),
   stair('stairOakOpen', { length: 3, kind: 'straight' }, {
     id: 'stair-oak-open', name: 'Open-Riser Oak Stair', subcategory: 'straight', style: 'classic', footprint: { w: 1, d: 3 },
     description: 'Oak treads on dark stringers with spindle balusters and a heavy handrail.', tags: ['stairs', 'wood', 'spindle'], packs: ['classic-townhouse', 'cozy-cottage'],

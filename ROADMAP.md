@@ -1,8 +1,15 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[6.1.1](https://felixarvid2.github.io/Hearthside-life-2d/)**. Efter 3.0.0 samlades följande delmål i en gemensam uppdatering. Versionsnumren visar arbetets indelning.
+Den spelbara utgåvan är **[9.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
 
-Varje rad beskriver något du kan prova. Funktionerna bygger vidare på originalspelets simulering. [Spelguiden](SPELGUIDE.md) visar hur du börjar från en tom karta, flyttar in släkten och sparar kvarteret.
+## 9.0.0 · Från bageriet till bryggan
+
+[Planen för 6.0–9.0](PLAN-6-9.md) beskriver delmålen. Efter 6.1.1 samlades de i en gemensam utgåva.
+
+- **7.0** Barn kan övernatta och ha ett återkommande schema i två hem.
+- **8.0** Bygg en bostad ovanför bageriet och driv flera företag samtidigt.
+- **9.0** Boka en vistelse på Lindö och dela torpet med ett annat hushåll.
+- **I spelvyn** Aktiviteter syns som ikoner i vänsterkanten. Tågbana och biljardbord går att köpa och använda.
 
 ## 6.1.1 · Dygnsrytm
 

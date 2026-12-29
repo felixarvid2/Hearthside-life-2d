@@ -32,10 +32,22 @@ export interface Appointment {
 export function agenda(s: WorldState, db: ContentDB, day: number) {
   const list: Appointment[] = [];
   const home = active(s);
+  const trip=s.journal?.coast?.trips[home.id]
+  if(trip&&trip.start<(day+1)*1440&&trip.back>day*1440)list.push({kind:'outing',label:'Lindö · '+s.lots[trip.lot].name,start:Math.max(day*1440,trip.start),end:Math.min((day+1)*1440,trip.back),people:trip.people})
+  for(const x of s.journal?.family?.stays||[]){
+    if(home.id!==x.host&&!home.memberIds.includes(x.child))continue
+    const skip=x.weekly?Math.max(0,Math.floor((day*1440-x.start)/10080)):0
+    for(const k of x.weekly?[skip,skip+1]:[0]){
+      const start=x.start+10080*k,end=x.end+10080*k
+      if(start<(day+1)*1440&&end>day*1440)list.push({kind:'outing',start:Math.max(day*1440,start),end:Math.min((day+1)*1440,end),label:(x.daycare?'☀ ':'☾ ')+s.people[x.child]?.firstName+' · '+s.households[x.host]?.name,people:[x.child,x.helper]})
+    }
+  }
+  for(const d of s.journal?.family?.dates||[])if(Math.floor(d.at/1440)===day&&[d.adult,d.child,d.friend].some(id=>home.memberIds.includes(id)))list.push({kind:'outing',label:'★ '+s.people[d.child]?.firstName+' + '+s.people[d.friend]?.firstName,start:d.at,people:[d.adult,d.child,d.friend]})
+
   for (const p of members(s)) {
     const people = [p.id];
     const work = shiftOn(db, p, day);
-    if (work) list.push({ kind: 'shift', start: work.start, end: work.end, people, label: work.career.name });
+    if (work&&!(trip?.people.includes(p.id)&&work.start>=Math.floor(trip.start/1440)*1440&&work.start<trip.back)) list.push({ kind: 'shift', start: work.start, end: work.end, people, label: work.career.name });
     const school = schoolDayOn(db, p, day);
     if (school)
       list.push({ kind: 'school', start: school.start, end: school.end, people, label: school.school.name });

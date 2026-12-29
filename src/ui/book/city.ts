@@ -328,7 +328,7 @@ export const cityPage: Page = {
     };
     return box(
       row(
-        heading(city.name),
+        heading(city.name),btn(t('Skärgården','Archipelago'),()=>b.go('coast'),'sun'),
         tag(Object.keys(b.s.households).length + ' ' + t('hushåll', 'households')),
         btn(t('Stadshuset', 'Town hall'), () => b.go('council')),
       ),
