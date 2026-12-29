@@ -2,7 +2,7 @@
 
 Spelet fungerar lokalt också utan denna tjänst. GitHub Pages kan leverera spelet, men kan inte köra servern. Ingen serveradress eller åtkomstnyckel levereras med spelet.
 
-En process hanterar en privat värld och en delad katalog med högst 100 poster för en betrodd grupp. Servern saknar separata användarkonton, moderering och automatisk versionshistorik. Den lagrar filerna som klartext. Säkerhetskopiera katalogen och begränsa åtkomst på servern.
+En process hanterar en privat värld och en delad katalog med högst 100 poster för en betrodd grupp. Vid uppdatering sparar tjänsten den föregående världen i `/world-previous.json` med samma krav på privat nyckel. Servern saknar separata användarkonton och moderering. De tio senaste lokala kopiorna i webbläsaren är separata från serverns historik. Den lagrar filerna som klartext. Säkerhetskopiera katalogen och begränsa åtkomst på servern.
 
 ## Drift
 

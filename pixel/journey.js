@@ -1,3 +1,4 @@
+import { position } from '../src/life/square/street'
 import { avatar } from './figures';
 import { currentOutfit } from '../src/characters/outfits';
 import { following, journey } from '../src/sim/journey';
@@ -59,6 +60,7 @@ export function followRoad(view, s, dt, speed) {
   const route = journey(s);
   if (!route || !following(route.event)) return false;
   const { event, people, mode, from, to, progress, duration } = route;
+  if(event.data?.walk&&s.journal?.square)return avenue(view,s,route,dt,speed)
   let cache = pictures.get(event);
   if (!cache || cache.target!==to.id) {
     const points = [];
@@ -478,3 +480,58 @@ export function followRoad(view, s, dt, speed) {
   g.restore();
   return true;
 }
+// The same parcel always occupies the same place. A turn changes the target, never the camera origin.
+const streetCache=new WeakMap()
+function avenue(v,s,route,dt,speed){
+ const g=v.g, e=route.event, time=v.opts.reducedMotion?0:v.clock
+ let data=streetCache.get(e)
+ if(!data){data={images:new Map(),minute:-1,sub:0};streetCache.set(e,data)}
+ if(data.minute!==s.clock.minutes||!speed||!time){data.minute=s.clock.minutes;data.sub=0}
+ else data.sub=Math.min(.99,data.sub+dt*([0,1,4,15][speed]||0))
+ const {road,x,dir}=position(s,e,data.sub)
+ const scale=Math.max(1,Math.min(v.canvas.width/310,v.canvas.height/268,3.8))
+ const w=v.canvas.width/scale,h=v.canvas.height/scale
+ g.save();g.setTransform(scale,0,0,scale,Math.round(v.canvas.width*.5),Math.round(v.canvas.height*.54))
+ const night=s.clock.minutes%1440<360||s.clock.minutes%1440>=1170
+ const snow=s.weather?.current==='snow'
+ v.box(-w,-h,2*w,2*h,snow?'#e0eadc':'#94c862')
+ const grade=.19,spacing=288
+ const band=(y,d,color)=>v.poly([[-w,-w*grade+y],[w,w*grade+y],[w,w*grade+y+d],[-w,-w*grade+y+d]],color)
+ band(-27,104,'#f1cb96');band(15,48,'#897a71');band(13,2,creamRoad);band(63,2,creamRoad)
+ const first=Math.floor(x-w/spacing)-1,last=Math.ceil(x+w/spacing)+1
+ for(let i=first;i<=last;i++){
+ const a=r((i-x)*spacing),b=r(a*grade),l=road[i]
+ for(let j=0;j<spacing;j+=24){
+ const z=a+j,y=b+r(j*grade)
+ v.box(z,y+38,12,2,creamRoad)
+ v.box(z,y-26,1,38,'#b8835840')
+ v.box(z,y+68,1,8,'#b8835840')
+ for(let n=0;n<6;n++)plant(g,z+n*4,y+84+noise(n+i)*.5,.4,n%2?'#ffd55a':light)
+ }
+ if(!l)continue
+ if(!data.images.has(l.id))data.images.set(l.id,ends(v,l))
+ const img=data.images.get(l.id)
+ v.box(a-14,b-55,28,44,'#e1b585')
+ g.drawImage(img,a-145,b-183,290,181)
+ const green=s.journal.square.books[l.id]?.n.green||50
+ for(let j=0;j<2+(green>55?2:0);j++){
+ const tx=a+105+j*9,ty=b-12-j*6
+ v.box(tx-2,ty-25,5,26,wood)
+ v.oval(tx,ty-35,15,20,snow?'#e8fafa':'#297a59')
+ v.oval(tx-4,ty-41,11,14,snow?'#ffffff':'#50ac62')
+ }
+ g.font='bold 10px sans-serif';g.textAlign='center'
+ const wid=Math.min(196,Math.ceil(g.measureText(l.name).width)+14)
+ v.box(a-wid/2-1,b-57,wid+2,16,ink);v.box(a-wid/2,b-56,wid,14,l===route.to?teal:'#70423b')
+ g.fillStyle=light;g.fillText(l.name,a,b-45,wid-8)
+ if(l===route.to){const y=b-32+r(Math.sin(time*4)*2);v.poly([[a-6,y],[a+6,y],[a,y+7]],brass)}
+ }
+ const person=route.people[0]
+ if(night)v.box(-w,-h,2*w,2*h,'#2c214c66')
+ v.oval(0,1,12,4,'#42303677')
+ g.scale(dir,1)
+ const frame=time&&speed?[0,1,0,2][Math.floor(time*7)%4]:0
+ g.drawImage(avatar(person.appearance,currentOutfit(person),frame,false,false,false,'',person.lifeStage),-20,-51)
+ g.restore();return true
+}
+const creamRoad='#ffecb9'

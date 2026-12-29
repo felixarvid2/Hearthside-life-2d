@@ -74,6 +74,11 @@ export function farmPage(v: View) {
           () => {
             n[k + 'care'] = day + 1;
             add(h, product, n[k]);
+            const q = ['🥚', '🥛', '🧶'].indexOf(product);
+            if (q >= 0) {
+              n['quality' + q] = clamp((n[k + 'health'] ?? 90) + (n.feed ? 5 : 0) + (t['pen' + k] ? 5 : 0));
+              t['source' + q] = t['origin' + k] = t[k] + ' · ' + lot.name + ' · D' + (day + 1);
+            }
             train('ranch');
           },
           { cost: n[k] * 2, why: n[k + 'care'] === day + 1 ? '✓' : '' },
@@ -160,6 +165,7 @@ export function farmPage(v: View) {
         5,
         () => {
           n.nectar = day + 1;
+          t.vineyard = p.firstName + ' · ' + lot.name;
         },
         { cost: 12 },
       );
@@ -260,7 +266,15 @@ export function farmPage(v: View) {
         36,
         (c, id) => {
           lot.objects[id].condition = { dirt: 0, broken: false, wear: 0 };
-          if (i) n['upgrade.' + id] = 1;
+          if (i) {
+            n['upgrade.' + id] = 1;
+            t['maker.' + id] = p.firstName + ' · D' + (day + 1);
+            if (u.t.asset === id) {
+              u.n.doneItem = 1;
+              add(h, 'prestige');
+              log(s, home.id, p.firstName, '✓ ' + u.t.assetName);
+            }
+          }
           c.events.emit({ type: 'object.changed', objectId: id, lotId: lot.id, what: 'condition' });
         },
         {
@@ -322,7 +336,7 @@ export function farmPage(v: View) {
       }
       act(
         'will',
-        'Testamente · 25%|Will · 25%',
+        'Testamente|Will',
         (_, id) => {
           u.t.beneficiary = id;
           u.t.signer = p.firstName;
@@ -395,7 +409,9 @@ export function farmPage(v: View) {
         i ? 88 : 69,
         (_, id) => {
           train('mourning');
-          for (const q of local) {
+          for (const q of Object.values(s.people).filter(
+            (z) => z.location.kind === 'lot' && z.location.lotId === lot.id,
+          )) {
             const z = book(x, q.id);
             z.n.grief = Math.max(0, (z.n.grief || 0) - 1);
             bond(s, p, q, 4);

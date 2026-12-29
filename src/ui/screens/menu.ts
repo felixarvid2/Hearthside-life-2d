@@ -41,12 +41,12 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     onClick: () => {
       const m = modal({ title: t('Spelstatus', 'Game status') });
       const sections = [
-        [t('Förhandsversion', 'Preview'), t(
-          'Välj Familjeboken → Livet vid torget. De 60 nya kapitlen är under utveckling. Läs om varje steg nedan.',
-          'Open Family book → Life on the square. The 60 new chapters are in development. See the checklist below.')],
+        [t('Livet vid torget', 'Life on the square'), t(
+          'Välj Familjeboken → Livet vid torget. Välj bland 60 kapitel. I Arvet kan du låta nästa generation ta över familjens hus och kafé.',
+          'Open Family book → Life on the square. Choose from 60 chapters. In Legacy you can pass the house and café on to the next generation.')],
         [t('Delning', 'Sharing'), t(
-          'Du kan dela filer lokalt. För synk och en gemensam katalog behöver du en egen lagringstjänst.',
-          'You can share local files. Sync and a shared catalogue require your own storage service.')],
+          'Dela hus och tillägg i galleriet. Spara kopior lokalt eller anslut en egen HTTPS-tjänst för privat synk.',
+          'Share houses and add-ons in the gallery. Save local copies or connect a private HTTPS sync service.')],
         [t('Bygga', 'Building'), t(
           'Sneda och böjda väggar följer rutnätet för gångvägar och rum. Källaren tar ett av fem plan. En vriden soffa behöver fortfarande sin ursprungliga golvyta.',
           'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes one of five levels. Rotated sofas still need their original floor space.')],
@@ -64,7 +64,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
         m.body.append(h('h3', { text: heading }), h('p', { text }));
       }
       const checklist=h('a', {
-        text: t('Alla 118 steg och vad som återstår', 'All 118 steps and outstanding work (Swedish)'),
+        text: t('Alla 118 steg och avgränsningar', 'All 118 steps and limitations (Swedish)'),
         attrs: { href: './STATUS-30.md' },
       });
       const contents=document.getElementById('release-checklist')
@@ -73,7 +73,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
         const list=modal({title:t('Alla 118 steg','All 118 steps · Swedish'),wide:true})
         list.body.setAttribute('translate','no')
         for(const [v,done,left] of JSON.parse(contents.textContent||'[]')){
-          list.body.append(h('h3',{text:v}),h('p',{text:done}),h('p',{},h('strong',{text:'Återstår · '}),left))
+          list.body.append(h('h3',{text:v}),h('p',{text:done}),h('p',{},h('strong',{text:'Avgränsning · '}),left))
         }
         list.footer.append(button({label:'Close',onClick:()=>list.close()}))
       })

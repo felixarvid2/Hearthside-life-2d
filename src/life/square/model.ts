@@ -46,7 +46,8 @@ export function restore(s: WorldState, raw?: Square) {
     for (const [k, v] of Object.entries(b.n || {}))
       if ((ref(k) || ['🥚', '🥛', '🧶', '🐴'].includes(k)) && Number.isSafeInteger(v) && Math.abs(v) < 1e10)
         out.n[k] = v;
-    for (const [k, v] of Object.entries(b.t || {})) if (ref(k) && clean(v, 320)) out.t[k] = v;
+    for (const [k, v] of Object.entries(b.t || {}))
+      if (ref(k) && clean(v, /^(previous\.)?pack\d+$/.test(k) ? 900 : 320)) out.t[k] = v;
   }
   if (Array.isArray(raw?.leases))
     for (const a of raw.leases.slice(0, 100)) {
@@ -108,7 +109,12 @@ export const add = (b: Entry, k: string, n = 1) => (b.n[k] = (b.n[k] || 0) + n);
 export const rentDue = (u: Lease) => Math.round((u.rent * (50 + u.condition / 2)) / 100);
 export function restricted(s: WorldState, p: Person, lot: string) {
   const leases = s.journal?.square?.leases.filter(
-    (a) => a.lot === lot && a.tenant && a.tenant !== p.householdId && a.key !== p.id,
+    (a) =>
+      a.lot === lot &&
+      a.tenant &&
+      a.tenant !== p.householdId &&
+      a.key !== p.id &&
+      !s.journal?.square.books[a.tenant]?.n['key.' + p.id],
   );
   if (!leases?.length) return;
   const blocked = new Set(leases.flatMap((u) => u.tiles));

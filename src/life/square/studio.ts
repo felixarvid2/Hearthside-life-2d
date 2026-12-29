@@ -1,4 +1,7 @@
 import { type View, type Entry, add, book, clamp, bond, pay, log, clean } from './model';
+import { makePlacedObject } from '../../world/objects';
+import { agenda } from '../calendar';
+import { peekRel } from '../../sim/relationships';
 import { fail } from '../shared';
 import { isAdult } from '../../core/relations';
 import { addHousehold } from '../../core/state';
@@ -52,7 +55,14 @@ export function settleFamily(c: LifeContext, a: Place) {
   applyHouseholdTies(s, hh.memberIds, d.ties);
   return { ok: true as const };
 }
-export const kinds = ['job', 'social', 'wish', 'rule', 'ink'];
+export const bases = [
+  'chair-dining-oak',
+  'chair-dining-cushion',
+  'armchair-lounge',
+  'sofa-tweed',
+  'bench-garden',
+];
+export const kinds = ['chair', 'job', 'social', 'wish', 'rule', 'ink'];
 export const inkPattern = /^[01]{64}$/;
 export type Pack = {
   format: 'hearthside-addon';
@@ -63,6 +73,17 @@ export type Pack = {
   tag: string;
   level: number;
   pattern: string;
+  revision?: number;
+  dependency?: string;
+  license?: string;
+  scope?: string;
+  days?: string;
+  hour?: number;
+  base?: string;
+  colour?: string;
+  branch?: string;
+  answer?: string;
+  cost?: number;
 };
 export function parsePack(text: string): Pack | undefined {
   try {
@@ -76,6 +97,21 @@ export function parsePack(text: string): Pack | undefined {
       !clean(obj.author, 32) ||
       !clean(obj.tag, 32) ||
       ![0, 1, 2, 3].includes(obj.level) ||
+      (obj.revision !== undefined &&
+        (!Number.isInteger(obj.revision) || obj.revision < 1 || obj.revision > 999)) ||
+      (obj.license !== undefined && !['use', 'remix', 'credit'].includes(obj.license)) ||
+      (obj.dependency !== undefined && (!clean(obj.dependency, 36) || obj.dependency === obj.name)) ||
+      (obj.scope !== undefined && !['all', 'teen', 'adult', 'friend'].includes(obj.scope)) ||
+      (obj.days !== undefined && !/^[0-6]{0,7}$/.test(obj.days)) ||
+      (obj.hour !== undefined && (!Number.isInteger(obj.hour) || obj.hour < 6 || obj.hour > 20)) ||
+      (obj.branch !== undefined && !clean(obj.branch, 28)) ||
+      (obj.answer !== undefined && !clean(obj.answer, 36)) ||
+      (obj.type === 'chair' &&
+        (!bases.includes(obj.base) ||
+          !/^#[0-9a-f]{6}$/i.test(obj.colour) ||
+          !Number.isInteger(obj.cost) ||
+          obj.cost < 40 ||
+          obj.cost > 2000)) ||
       (obj.type === 'ink' && (!clean(obj.pattern) || !inkPattern.test(obj.pattern)))
     )
       return;
@@ -88,6 +124,13 @@ export function parsePack(text: string): Pack | undefined {
       tag: obj.tag,
       level: obj.level,
       pattern: obj.type === 'ink' ? obj.pattern : '',
+      revision: obj.revision ?? 1,
+      license: obj.license ?? 'use',
+      dependency: obj.dependency || '',
+      scope: obj.scope || 'all',
+      ...(obj.type === 'job' ? { days: obj.days || '', hour: obj.hour ?? 9, branch: obj.branch || '★' } : {}),
+      ...(obj.type === 'chair' ? { base: obj.base, colour: obj.colour, cost: obj.cost } : {}),
+      ...(obj.type === 'social' ? { answer: obj.answer || '✓' } : {}),
     };
   } catch {
     return;
@@ -100,7 +143,12 @@ export const packs = (b: Entry) =>
       const a = parsePack(v);
       return a ? [{ k, a }] : [];
     });
-export function studioPage(v: View) {
+export function enabled(b: Entry, name: string, seen: string[] = []): boolean {
+  if (b.n.pause || seen.includes(name)) return false;
+  const found = packs(b).find((o) => o.a.name === name);
+  return !!found && !b.n[found.k] && (!found.a.dependency || enabled(b, found.a.dependency, [...seen, name]));
+}
+export function studioPage(v: View, end = false, startedAt?: number) {
   const {
     step,
     s,
@@ -146,9 +194,18 @@ export function studioPage(v: View) {
   const installed = packs(h);
   act('install', 'Lägg till|Install', (_, value) => {
     const a = parsePack(value);
-    if (!a || JSON.stringify(a).length > 320 || value.length > 320 || installed.length >= 32)
+    if (!a || JSON.stringify(a).length > 900 || value.length > 900)
       return fail('Invalid add-on or library full.');
-    if (installed.some((b) => b.a.type === a.type && b.a.name === a.name)) return fail('Already installed.');
+    const old = installed.find((b) => b.a.name === a.name);
+    if (old) {
+      if (old.a.author !== a.author || a.type !== old.a.type || (old.a.revision || 1) >= (a.revision || 1))
+        return fail('Already installed.');
+      h.t['previous.' + old.k] = h.t[old.k];
+      h.t[old.k] = JSON.stringify(a);
+      log(s, home.id, p.firstName, a.name + ' · v' + a.revision);
+      return;
+    }
+    if (installed.length >= 32) return fail('Library full.');
     const k = 'pack' + add(h, 'serial');
     h.t[k] = JSON.stringify(a);
     if (a.type === 'ink') h.t.motif = a.pattern;
@@ -157,6 +214,7 @@ export function studioPage(v: View) {
     if (
       ![48, 49].includes(step) &&
       !(
+        (step === 45 && ['rule', 'chair'].includes(a.type)) ||
         (step === 46 && a.type === 'job') ||
         (step === 47 && ['social', 'wish'].includes(a.type)) ||
         (step === 44 && a.type === 'ink')
@@ -165,44 +223,178 @@ export function studioPage(v: View) {
       continue;
     const id = 'score.' + k;
     if (step === 48) {
+      show(
+        a.name +
+          ' · v' +
+          a.revision +
+          ' · ' +
+          a.license +
+          (a.dependency ? ' → ' + a.dependency + (enabled(h, a.dependency) ? ' ✓' : ' ⚠') : ''),
+      );
+      if (h.t['previous.' + k])
+        act('rollback.' + k, '↶ ' + a.name, () => {
+          const prev = h.t['previous.' + k];
+          if (!parsePack(prev)) return fail('Invalid add-on');
+          h.t['previous.' + k] = h.t[k];
+          h.t[k] = prev;
+        });
       act('disable.' + k, (h.n[k] ? '○ ' : '✓ ') + a.name, () => {
         h.n[k] = +!h.n[k];
       });
       act('remove.' + k, '✕ ' + a.name, () => {
         delete h.t[k];
+        delete h.t['previous.' + k];
         delete h.n[k];
       });
     }
-    if (h.n.pause || h.n[k]) continue;
+    if (!enabled(h, a.name)) {
+      if (step !== 48) show('⏸ ' + a.name + ' · ' + (a.dependency || '28.9'));
+      continue;
+    }
+    if (
+      (a.scope === 'adult' && !adult) ||
+      (a.scope === 'teen' && !adult && p.lifeStage !== 'teen') ||
+      ['baby', 'toddler'].includes(p.lifeStage)
+    )
+      continue;
+    if (a.type === 'chair' && a.base && a.cost) {
+      const def = db.objects[a.base];
+      if (!def || !def.slots.some((z) => z.kind === 'sit')) {
+        show('⚠ ' + a.base);
+        continue;
+      }
+      show(
+        a.name +
+          ' · ' +
+          def.footprint.w +
+          ' × ' +
+          def.footprint.d +
+          ' · ' +
+          def.slots.filter((z) => z.kind === 'sit').length +
+          ' 🪑 · ' +
+          a.scope,
+      );
+      act(
+        'craft.' + k,
+        '🪑 ' + a.name,
+        (c) => {
+          const obj = makePlacedObject(
+            s,
+            def,
+            { x: 0, z: 0, level: 0, rot: 0 },
+            { ownerHouseholdId: home.id, purchasePrice: a.cost! * 100 },
+          );
+          obj.dyes = { body: a.colour!, detail: '#ffd395' };
+          home.inventory.push({ object: obj, storedAt: now });
+          const world = book(x, 'town');
+          world.t['piece.' + obj.id] = a.name;
+          world.t['age.' + obj.id] = a.scope || 'all';
+          log(s, home.id, p.firstName, a.name + ' → ⌂');
+        },
+        { cost: a.cost },
+      );
+    }
     if (a.type === 'ink')
       act('set.' + k, '✎ ' + a.name, () => {
         h.t.motif = a.pattern;
       });
     if (a.type === 'job' && (adult || p.lifeStage === 'teen')) {
       const xp = (u.n.experience || 0) + (u.n[id] || 0);
+      const full = !!a.days;
+      const shiftDay = startedAt === undefined ? day : Math.floor(startedAt / 1440);
+      const start = shiftDay * 1440 + (a.hour ?? 9) * 60;
+      if (full && !adult) continue;
+      const busy =
+        full &&
+        [...agenda(s, db, shiftDay), ...agenda(s, db, shiftDay + 1)].some(
+          (q) =>
+            ['shift', 'school', 'outing', 'club', 'return'].includes(q.kind) &&
+            q.people.includes(p.id) &&
+            q.start < start + 480 &&
+            (q.end || q.start + 30) > start,
+        );
+      const advanced = u.t['branch.' + k];
+      if (u.n[id] >= 2 && !advanced)
+        act(
+          'branch.' + k,
+          a.name + ' ★',
+          (_, id) => {
+            u.t['branch.' + k] = id;
+          },
+          {
+            options: [
+              ['lead', a.branch || '★'],
+              ['craft', 'Specialist'],
+            ],
+          },
+        );
+      if (full)
+        show(
+          a.name +
+            ' · ' +
+            [...a.days!].map((z) => Number(z) + 1).join('/') +
+            ' · ' +
+            String(a.hour).padStart(2, '0') +
+            ':00',
+        );
       work(
         k,
         a.name + ' · ★ ' + (u.n[id] || 0),
         36,
         (c) => {
-          pay(c, home.id, 15 + Math.min(50, xp) * 2, 'Contract');
+          pay(
+            c,
+            home.id,
+            (full ? 80 : 15) + Math.min(50, xp) * 2 + (advanced === 'lead' ? 30 : 0),
+            'Contract',
+          );
+          if (full) u.n['worked.' + k] = 1 + shiftDay;
+          if (advanced === 'craft') add(u, 'experience');
           train(id);
           add(u, 'experience');
         },
-        { minutes: 90, why: xp < a.level ? '★ ' + a.level : '' },
+        {
+          minutes: full ? 450 : 90,
+          why:
+            xp < a.level
+              ? '★ ' + a.level
+              : full &&
+                  (!a.days!.includes(String(shiftDay % 7)) ||
+                    u.n['worked.' + k] === shiftDay + 1 ||
+                    (!end && (busy || now < start || now > start + 30)))
+                ? '⏳'
+                : '',
+        },
       );
     }
     if (a.type === 'social' && local.length > 1)
-      for (const q of local.filter((a) => a !== p))
+      for (const q of local.filter(
+        (q) =>
+          q !== p &&
+          q.lifeStage !== 'toddler' &&
+          (a.scope !== 'adult' || isAdult(q)) &&
+          (a.scope !== 'friend' || peekRel(s, p.id, q.id).friendship >= 20) &&
+          (a.scope !== 'teen' || isAdult(q) || q.lifeStage === 'teen'),
+      ))
         work(
           k + '.' + q.id,
           a.name + ' · ' + q.firstName,
           88,
-          () => {
+          (_, reply) => {
+            if (reply === 'no') {
+              log(s, home.id, q.firstName, '✕ ' + a.name);
+              return;
+            }
             bond(s, p, q, a.level + 2);
             train(id);
           },
-          { group: [q] },
+          {
+            group: [q],
+            options: [
+              ['yes', a.answer || '✓'],
+              ['no', 'Nej|No'],
+            ],
+          },
         );
     if (a.type === 'wish' && u.n[id] !== day + 1)
       work(k, a.name, 41, () => {

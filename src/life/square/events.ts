@@ -1,10 +1,14 @@
+import { scheduleVisit, isVisitPending } from '../../sim/visitors';
+import { heatCost, farmDay, householdTick, accident } from './homeLife';
+import { cafeRooms, roomCode } from '../cafe';
+import { syncUnits, noise, civicDay } from './district';
 import { stations } from '../../content/square';
 import { task, type Job } from '../chapter';
 import { addMemory } from '../../sim/relationships';
 import type { GameEvent } from '../../core/events';
 import type { Person, Household } from '../../core/types';
 import { type LifeContext, note } from '../shared';
-import { book, add, clamp, log, pay, rentDue, type Entry } from './model';
+import { book, add, clamp, log, pay, bond, rentDue, type Entry } from './model';
 import { isAdult } from '../../core/relations';
 import { year, coats } from '../year';
 import { partnerOf } from '../../sim/family';
@@ -12,12 +16,12 @@ import { agenda } from '../calendar';
 import { slots, wage, shiftStart } from './work';
 import { climate } from './farm';
 import { cell } from '../../sim/cafeTraffic';
-import { packs } from './studio';
+import { enabled, packs } from './studio';
 import { forms } from './legacy';
 
 function neighbours(c: LifeContext, a: Household, h: Entry, day: number) {
   const { s } = c;
-  if (!a.homeLotId || s.activeHouseholdId === a.id) return;
+  if (!a.homeLotId || s.activeHouseholdId === a.id || h.n.safe || a.funds < 10000) return;
   const adults = a.memberIds.map((id) => s.people[id]).filter((p) => p && isAdult(p));
   const parent = adults[0];
   if (!parent) return;
@@ -68,6 +72,7 @@ function neighbours(c: LifeContext, a: Household, h: Entry, day: number) {
 function daily(c: LifeContext, day: number) {
   const { s } = c,
     x = s.journal!.square;
+  civicDay(s, day);
   for (const a of x.leases) {
     if (!a.tenant || !s.households[a.tenant] || !s.households[a.owner] || a.since >= day) continue;
     const due = rentDue(a);
@@ -88,6 +93,7 @@ function daily(c: LifeContext, day: number) {
     const { n, t } = h,
       lot = s.lots[a.homeLotId || ''];
     neighbours(c, a, h, day);
+    farmDay(h, day);
     if (n.hatch && day >= n.hatch) {
       n.hatch = 0;
       add(h, 'hen');
@@ -98,29 +104,32 @@ function daily(c: LifeContext, day: number) {
       n.clean = clamp(n.clean - 12);
     }
     if (!lot) continue;
-    const climateCost = n.heat ? Math.ceil(Math.abs(n.heat - climate(s)[0]) / 3) : 0;
+    const climateCost = heatCost(h, s);
     const cost = climateCost + Math.ceil((n.water || 0) / 100);
     if (cost && pay(c, a.id, -cost, 'Water & heat')) n.water = 0;
     const butler = n.butler && pay(c, a.id, -25, 'Butler');
+    const remoteRobot = n.robot && (a.id !== s.activeHouseholdId || lot.id !== s.activeLotId);
+    if (butler && s.people[t.helper] && s.people[t.helper].householdId !== a.id)
+      pay(c, s.people[t.helper].householdId, 25, 'Housekeeping');
     for (let l = 0; l < lot.levels; l++) {
       const k = 'dust' + l;
-      n[k] = butler || n.robot ? 0 : clamp((n[k] || 0) + 12);
+      n[k] = (butler && !n.skip2) || remoteRobot ? 0 : clamp((n[k] || 0) + 12);
     }
     if (n.robot) {
       n.service = clamp(n.service - 12);
       if (!n.service) n.robot = 0;
     }
-    if (butler) {
+    if (butler && !n.skip0) {
       if (n.laundry) add(h, 'water', 45);
       n.laundry = n.wet = 0;
     }
     for (const o of Object.values(lot.objects)) {
-      if (n.rabbit >= 3 && o.garden) {
+      if ((n.rabbit >= 3 || (butler && !n.skip1)) && o.garden) {
         o.garden.water = Math.max(0.7, o.garden.water);
         o.garden.weeds = 0;
       }
       if (n['upgrade.' + o.id]) o.condition.wear = Math.max(0, (o.condition.wear || 0) - 0.12);
-      if (butler || n.robot) o.condition.dirt = 0;
+      if ((butler && !n.skip2) || remoteRobot) o.condition.dirt = 0;
     }
   }
   for (const lot of Object.values(s.lots)) {
@@ -152,6 +161,9 @@ export function campResult(c: LifeContext, job: Job) {
   for (const id of job.who) {
     const a = s.people[id];
     if (!a) continue;
+    for (const other of job.who) if (other !== id && s.people[other]) bond(s, a, s.people[other], 3);
+    if (job.id === 'toast') a.needs.hunger = 100;
+    if (job.id === 'story') book(x, id).n.nightmare = 1;
     add(book(x, id), job.id === 'songs' ? 'music34.0' : job.id);
     a.needs.fun = clamp(a.needs.fun + 18);
     addMemory(s, a, { kind: 'party', text: '⛺ ' + s.lots[job.lot].name + ' · ' + job.id, importance: 2 });
@@ -175,13 +187,21 @@ function hour(c: LifeContext, day: number, hour: number) {
       n.fire = 0;
       log(s, a.id, a.name, '🔥');
     }
-    if (n.trip && hour === 10 && day >= n.nextCamp && a.id === s.activeHouseholdId && s.lots[t.site]) {
-      const conflict = [day, day + 1]
+    const days = [2, 3, 4, 5].includes(n.duration) ? n.duration : 2;
+    if (
+      n.trip &&
+      !n.campBack &&
+      hour === 10 &&
+      day >= n.nextCamp &&
+      a.id === s.activeHouseholdId &&
+      s.lots[t.site]
+    ) {
+      const conflict = Array.from({ length: days }, (_, i) => day + i)
         .flatMap((d) => agenda(s, c.db, d))
         .some(
           (e) =>
             ['school', 'shift'].includes(e.kind) &&
-            e.start < (day + 1) * 1440 + 960 &&
+            e.start < (day + days - 1) * 1440 + 960 &&
             (e.end || e.start) > now,
         );
       const ids = a.memberIds.filter((id) => {
@@ -192,31 +212,62 @@ function hour(c: LifeContext, day: number, hour: number) {
           !p.queue.some((q) => q.source !== 'autonomy')
         );
       });
-      if (!conflict && ids.length === a.memberIds.length && c.sim.travel(ids, t.site).ok) {
-        n.campBack = day + 1;
+      if (!conflict && ids.length === a.memberIds.length && t.site !== s.activeLotId) {
+        const beds = Object.values(s.lots[t.site].objects).filter((o) => o.defId.startsWith('bed')).length;
+        const short = Math.max(0, ids.length - beds - (n.tents || 0) * 2);
+        if (short * 500 > a.funds || Math.ceil(short / 2) * 1000 > a.funds || !c.sim.travel(ids, t.site).ok) {
+          n.nextCamp = day + 1;
+          log(s, a.id, a.name, '⏳ ⛺ · $' + Math.ceil(short / 2) * 10);
+          continue;
+        }
+        n.hired = Math.ceil(short / 2);
+        if (short) pay(c, a.id, -n.hired * 10, 'Tent hire');
+        n.campBack = day + days - 1;
         n.nextCamp = day + 7;
       } else {
         n.nextCamp = day + 1;
         log(s, a.id, a.name, '⏳ 10:00');
       }
     }
+    if (n.campBack && hour === 11 && a.id === s.activeHouseholdId && s.activeLotId === t.site) {
+      const guest = s.people[t.campGuest];
+      if (
+        guest &&
+        guest.location.kind === 'offlot' &&
+        !guest.location.transit &&
+        !isVisitPending(s, guest.id)
+      )
+        scheduleVisit(s, guest.id, now + 2, 'camp:' + day + ':' + guest.id, {
+          lotId: t.site,
+          invitedBy: a.memberIds[0],
+          curfew: now + 600,
+        });
+    }
     if (
       n.campBack &&
       t.site === s.activeLotId &&
       a.id === s.activeHouseholdId &&
-      (hour === 12 || hour === 18)
+      (hour === (n.slot12 || 12) || hour === (n.slot18 || 18))
     ) {
-      const key = t['program' + hour];
-      const team = a.memberIds
+      const key = t['program' + (hour < 16 ? 12 : 18)];
+      const guide = t['camp' + (key === 'bow' ? 127993 : key === 'fire' ? 128293 : 127858)] || t.guide;
+      const team = [...new Set([...a.memberIds, t.campGuest])]
         .map((id) => s.people[id])
-        .filter((p) => p && p.lifeStage !== 'baby' && p.location.kind === 'lot' && !p.queue.length);
-      team.sort((p, q) => Number(q.id === t.guide) - Number(p.id === t.guide));
-      if (team.length && ['bow', 'fire', 'songs'].includes(key)) {
+        .filter(
+          (p) =>
+            p &&
+            p.lifeStage !== 'baby' &&
+            p.location.kind === 'lot' &&
+            p.location.lotId === t.site &&
+            !p.queue.length,
+        );
+      team.sort((p, q) => Number(q.id === guide) - Number(p.id === guide));
+      if (team.length && ['bow', 'fire', 'songs', 'toast', 'story'].includes(key)) {
         const r = task(
           c,
           team,
           'outing.square',
-          key === 'fire' ? 69 : key === 'bow' ? 55 : 35,
+          key === 'fire' ? 69 : key === 'bow' ? 55 : key === 'story' ? 42 : key === 'toast' ? 5 : 35,
           40,
           undefined,
           key,
@@ -224,12 +275,20 @@ function hour(c: LifeContext, day: number, hour: number) {
         if (!r.ok) log(s, a.id, a.name, r.reason);
       }
     }
-    if (n.campBack && hour === 16 && day >= n.campBack && a.id === s.activeHouseholdId && a.homeLotId) {
-      if (s.activeLotId === a.homeLotId || c.sim.travel(a.memberIds, a.homeLotId).ok) n.campBack = 0;
+    if (
+      n.campBack &&
+      (day > n.campBack || (day === n.campBack && hour >= 16)) &&
+      a.id === s.activeHouseholdId &&
+      a.homeLotId
+    ) {
+      if (s.activeLotId === a.homeLotId || c.sim.travel(a.memberIds, a.homeLotId).ok) {
+        n.campBack = 0;
+        n.hired = 0;
+      }
     }
     if (hour === 12 && !n.pause)
       for (const { k, a: pack } of packs(h))
-        if (!n[k] && pack.type === 'rule')
+        if (pack.type === 'rule' && enabled(h, pack.name))
           for (const id of a.memberIds) {
             const p = s.people[id];
             p.needs.energy = clamp(p.needs.energy + 1 + pack.level);
@@ -239,7 +298,15 @@ function hour(c: LifeContext, day: number, hour: number) {
     const h = x.books[p.householdId],
       u = x.books[p.id];
     if (!u || !h) continue;
-    if (u.n.nightmare > 0 && hour === 3) p.needs.energy = clamp(p.needs.energy - 8);
+    if (u.n.fame >= 2 && !u.n.privacy && hour === 18) {
+      p.needs.social = clamp(p.needs.social + 10);
+      p.needs.fun = clamp(p.needs.fun - 4);
+      log(s, p.householdId, p.firstName, '📢 ★ ' + u.n.fame);
+    }
+    if (u.n.nightmare > 0 && hour === 3) {
+      p.needs.energy = clamp(p.needs.energy - 8);
+      u.n.nightmare--;
+    }
     if (hour === 2 && h.n.haunt && h.n.magic && u.t.form !== 'ghost')
       p.needs.energy = clamp(p.needs.energy - 10);
     for (const [j, slot] of slots.entries())
@@ -250,25 +317,43 @@ function hour(c: LifeContext, day: number, hour: number) {
     if (h.n.magic && forms.includes(u.t.form)) {
       const drain =
         u.t.form === 'vampire' && hour > 6 && hour < 19
-          ? 7
+          ? u.n.shade
+            ? 2
+            : 7
           : u.t.form === 'mermaid' && p.outfits.current.category === 'swim'
             ? -10
             : 2;
       u.n.power = clamp((u.n.power ?? 100) - drain);
+      if (hour === 7 && u.t.familiar) {
+        add(u, 'leaves');
+        const house = s.lots[s.households[p.householdId].homeLotId || ''];
+        const bed = Object.values(house?.objects || {}).find((o) => o.garden?.crop && o.garden.water < 0.6);
+        if (bed?.garden) bed.garden.water = 1;
+      }
+      if (isAdult(p) && ['wolf', 'vampire'].includes(u.t.form) && (hour >= 20 || hour < 5) && u.n.power > 0)
+        p.needs.energy = clamp(p.needs.energy + 3);
+      if (u.t.form === 'fairy' && hour === 8) u.n.power = clamp(u.n.power + 30);
       if (!u.n.power) p.needs.fun = clamp(p.needs.fun - 5);
     }
+    if (u.n.recovery > now && hour === 12) p.needs.energy = clamp(p.needs.energy - 5);
     if (u.n.grief && hour === 12) p.needs.social = clamp(p.needs.social - 4);
     const l = p.location;
     if (l.kind === 'lot' && h.n.chapter23) {
       const outside = !s.lots[l.lotId]?.floors[cell(l)],
-        temp = outside ? climate(s)[0] : h.n.heat || 19;
+        room =
+          !outside && Object.keys(h.n).some((k) => k.startsWith('zone.'))
+            ? cafeRooms(s.lots[l.lotId]).find(
+                (r) => r.level === l.level && r.tiles.some((t) => cell(t, l.level) === cell(l)),
+              )
+            : undefined,
+        temp = outside ? climate(s)[0] : (room && h.n['zone.' + roomCode(room)]) || h.n.heat || 19;
       const cold = temp < 4 && !u.n.warm,
         hot = temp > 30 && p.outfits.current.category !== 'swim';
       u.n.exposure = clamp((u.n.exposure || 0) + (hot || cold ? 18 : -20));
       if (u.n.exposure > 50) p.needs.energy = clamp(p.needs.energy - 8);
     }
-    const risk = s.activeHouseholdId === p.householdId ? h.n.stress : h.n.risk;
-    if (risk && isAdult(p) && p.needs.fun < 3 && p.needs.energy < 3 && hour === 22) c.sim.accident(p);
+    const risk = s.activeHouseholdId === p.householdId ? h.n.stress : !h.n.safe && h.n.risk;
+    if (risk && isAdult(p) && p.needs.fun < 3 && p.needs.energy < 3 && hour === 22) accident(c, p);
   }
 }
 export function squareEvent(c: LifeContext, e: GameEvent) {
@@ -285,9 +370,10 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
         const entry = x.books[p.id];
         if (!entry?.n.accident) continue;
         delete entry.n.accident;
-        if (isAdult(p)) c.sim.accident(p);
+        if (isAdult(p)) accident(c, p);
       }
     }
+    if (e.minutes % 5 === 0) householdTick(c, now);
     if (e.minutes % 60 !== 0) return;
     const state = book(x, 'town');
     if (state.n.tick === now) return;
@@ -297,8 +383,19 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     return;
   }
   if (e.type === 'lot.changed' && s.lots[e.lotId]) {
+    if (['walls', 'floors', 'all'].includes(e.what)) syncUnits(s, s.lots[e.lotId]);
     const a = book(x, e.lotId);
-    add(a, 'revision');
+    const rev = add(a, 'revision');
+    const author = s.people[c.builder || ''];
+    if (c.builder || s.households[s.activeHouseholdId].homeLotId === e.lotId) {
+      a.t['change.' + rev] = [
+        '#' + rev,
+        'D' + (day + 1),
+        author?.firstName || s.households[s.activeHouseholdId].name,
+        e.what,
+      ].join(' · ');
+      delete a.t['change.' + (rev - 24)];
+    }
     const h = x.books[s.activeHouseholdId];
     if ((h?.t.promise || h?.t.last) && e.lotId === h.t.house) {
       const builder = s.people[c.builder || ''];
@@ -324,17 +421,34 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       const b = x.books[id];
       if (b) {
         const target = s.people[b.t.beneficiary],
-          amount = Math.floor(hh.funds / 400);
+          amount = Math.floor(
+            (hh.funds * ([10, 25, 50, 75, 100].includes(b.n.share) ? b.n.share : 25)) / 10000,
+          );
+        const gift = hh.inventory.findIndex((z) => z.object.id === b.t.bequest);
+        if (target && target.householdId !== hh.id && gift >= 0) {
+          const [asset] = hh.inventory.splice(gift, 1);
+          asset.object.ownerHouseholdId = target.householdId;
+          s.households[target.householdId].inventory.push(asset);
+        }
         if (target && amount && target.householdId !== hh.id && pay(c, hh.id, -amount, 'Will'))
           pay(c, target.householdId, amount, 'Inheritance');
         for (let i = 0; i < 5; i++) if (b.n['goal' + i]) delete b.t['goal' + i];
         x.books['late.' + id] = b;
         delete x.books[id];
       }
-      if (h.t.leader === id) h.t.leader = h.t.heir || '';
+      if (h.t.leader === id)
+        h.t.leader =
+          hh.memberIds.includes(h.t.heir) && isAdult(s.people[h.t.heir])
+            ? h.t.heir
+            : hh.memberIds.find((k) => isAdult(s.people[k])) || '';
+      for (const shop of s.journal!.arc.cafes[hh.id] || [])
+        if (shop.manager === id) shop.manager = h.t.leader || undefined;
     }
     for (const [i, id] of hh.memberIds.entries()) book(x, id).n.grief = 2 + (i % 4);
-    const guardian = s.people[h.t.guard];
+    const guardian =
+      hh.memberIds.includes(h.t.guard) && isAdult(s.people[h.t.guard])
+        ? s.people[h.t.guard]
+        : hh.memberIds.map((id) => s.people[id]).find(isAdult);
     if (guardian && guardian.householdId === hh.id && isAdult(guardian))
       for (const pet of year(s, hh.id).pets) pet.owner = guardian.id;
   }
@@ -354,6 +468,12 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       log(s, p.householdId, p.firstName, station.action);
     }
   }
+  if (
+    e.type === 'action.finished' &&
+    e.result === 'done' &&
+    /music|stereo|dance|party|piano|guitar|practice.dj|TV|radio/i.test(e.interactionId)
+  )
+    noise(s, p);
   const h = x.books[p.householdId];
   if (!h) return;
   if (e.type === 'person.added' && h.n.magic && p.lifeStage === 'baby') {
@@ -375,9 +495,21 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
   if (e.type === 'action.finished' && e.result === 'done') {
     const k = e.interactionId;
     if (/shower|bath|wash|flush/i.test(k)) add(h, 'water', /bath/i.test(k) ? 75 : 12);
-    if (h.n.hazard && !h.n.fire && /cook|bake/i.test(k) && add(h, 'cooks') % 7 === 0) {
+    if (h.n.hazard && !h.n.fire && /cook|bake/i.test(k)) {
       const target = Object.values(s.lots[s.activeLotId].objects).find((o) => /stove|oven/.test(o.defId));
-      if (target) {
+      if (
+        target &&
+        add(h, 'cooks') >=
+          Math.max(
+            2,
+            9 -
+              Math.floor(4 * target.condition.dirt + 4 * (target.condition.wear || 0)) +
+              (h.n['upgrade.' + target.id] ? 4 : 0),
+          )
+      ) {
+        h.n.cooks = 0;
+        h.n.burn = 0;
+        for (const k of Object.keys(h.n)) if (k.startsWith('char.')) delete h.n[k];
         h.t.kitchen = s.activeLotId;
         h.t.fire = target.id;
         h.n.fire = now;
@@ -389,6 +521,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       p.needs.energy < 5 &&
       ((h.n.swim && /swim/i.test(k)) || (h.n.shock && /repair/i.test(k)))
     ) {
+      book(x, p.id).t.cause = /swim/i.test(k) ? '🌊' : '⚡';
       book(x, p.id).n.accident = 1;
       book(x, 'town').n.accident = 1;
     }

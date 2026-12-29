@@ -1,4 +1,4 @@
-import {characterDetails,yard,stationImage} from './square'
+import {actionProps,characterDetails,yard,stationImage} from './square'
 import {roofDraft} from '../src/building/roofDraft'
 import {summer,details,bag,bench,benchPlan} from './summer'
 import {sitting,foreground} from './seating'
@@ -1058,7 +1058,7 @@ export class GameView {
       act?.data?.prevOutfit !== undefined &&
       ['takeBath', 'takeShower', 'swimInPool', 'relaxInPool'].includes(act.interactionId) &&
       act.data.stage !== 'toDeck';
-    const water = (act?.phase==='perform'&&['campwade','campswim'].includes(act.data.chapter))||wet && act.interactionId !== 'takeShower';
+    const water = (act?.phase==='perform'&&['campwade','campswim','square.spa0','square.tub','square.reef','square.dive','square.slide'].includes(act.data.chapter))||wet && act.interactionId !== 'takeShower';
     const seat = t.posture === 'seated',
       lying = t.posture === 'lying';
     let dir = t.facing + (this.r * Math.PI) / 2+(chair?.angle||0),
@@ -1188,6 +1188,7 @@ export class GameView {
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
     else pose(g,fig,m,outfit,seat,lying,water,back)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
+    if(act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
     g.restore();
     if(act?.phase==='perform'&&act.data.chapter==='arc.friend'){
       const y0=y-14+(this.opts.reducedMotion?0:Math.round(Math.sin(this.clock*4)*3)),x0=u+21
@@ -1415,6 +1416,16 @@ export class GameView {
       return;
     }
     if (!this.lot) return;
+    const islandBook = mode==='live' && !this.menu && !this.isolated && this.displayed?.journal?.square?.books
+    if(islandBook && islandBook.town?.t.site2===this.lot.id){
+      const skipper=islandBook[this.displayed.activeHouseholdId]?.n
+      const bx=skipper?.boatX||0,bz=skipper?.boatY||0
+      const cell=bx+','+bz
+      if(cell!==this.lastBoatCell){
+        this.lastBoatCell=cell
+        this.focusOn(9.5+bx,22.5+bz,false)
+      }
+    }else this.lastBoatCell=null
     if (this.dirty) this.background();
     const g = (this.ctx = this.g),
       lot = this.lot,
@@ -1429,7 +1440,7 @@ export class GameView {
     this.following=mode==='live'&&!this.menu&&!this.grid&&!this.isolated&&!!s.schedule&&followRoad(this,s,dt,speed)
     if(this.following)return
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
-    const island=s.journal?.square?.books.town?.t.harbour===lot.id||!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
+    const island=s.journal?.square?.books.town?.t.site2===lot.id||s.journal?.square?.books.town?.t.harbour===lot.id||!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
     if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
     g.drawImage(this.bg, -1024, -700);
     if(lot.basement&&(this.level===0||this.level===4)){
@@ -1612,14 +1623,21 @@ export class GameView {
     const story = s.journal?.years?.[home?.id];
     if (story && this.level === 0 && (lot.id === home.homeLotId||island&&s.journal.coast.festival>s.clock.minutes)) {
       if(!island)story.pets.forEach((pet, i) => {
-        const owner = s.people[pet.owner]?.location;
+        const trainer=Object.values(s.people).find(q=>q.queue[0]?.data?.chapter==='square.agility'+i)
+        const owner = (trainer||s.people[pet.owner])?.location;
+        const bed=lot.objects[s.journal?.square?.books[home.id]?.t['pet'+i+'bed']]
+        if(!trainer&&bed&&bed.level===0&&pet.playing<=s.clock.minutes&&pet.last<=s.clock.minutes){
+          const [px,py]=this.project(bed.x+.5,bed.z+.5)
+          add(py+4,()=>petSprite(g,pet,px,py,0,Math.floor(s.clock.minutes/1440)-pet.day,s.journal?.square?.books[home.id]?.t['pet'+i]))
+          return
+        }
         const pos = owner?.kind === 'lot' && owner.lotId === lot.id && !owner.level ? owner : lot.entry;
         const [x, y] = this.project(pos.x, pos.z);
         const t = this.opts.reducedMotion ? 0 : this.clock * (pet.trait === 'playful' ? 1.5 : 1);
         if(pet.playing>s.clock.minutes&&!this.opts.reducedMotion){
           add(y+14,()=>petPlay(g,pet,x+8,y+13,t,Math.floor(s.clock.minutes/1440)-pet.day));return
         }
-        const energized = pet.last > s.clock.minutes;
+        const energized = trainer || pet.last > s.clock.minutes;
         const dx = (i % 2 ? -1 : 1) * (25 + Math.sin(t + i) * (energized ? 15 : 4)),
           dy = 14 + Math.floor(i / 2) * 15 - (energized ? Math.abs(Math.sin(t * 5)) * 5 : 0);
         add(y + dy, () => petSprite(g, pet, x + dx, y + dy, t, Math.floor(s.clock.minutes / 1440) - pet.day,s.journal?.square?.books[home.id]?.t["pet"+i]));

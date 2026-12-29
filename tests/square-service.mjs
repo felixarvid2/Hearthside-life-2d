@@ -40,6 +40,10 @@ try {
   );
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 412]);
   console.log('PASS concurrent devices cannot overwrite the winning version');
+  assert.equal((await read(marketKey, 'world-previous')).status, 401);
+  assert.deepEqual(await (await read(worldKey, 'world-previous')).json(), world);
+  assert.equal((await put(worldKey, 'world-previous', world)).status, 405);
+  console.log('PASS private recovery file after competing updates');
   const item = {
     author: 'A',
     tag: 'home',

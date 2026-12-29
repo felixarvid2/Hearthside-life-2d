@@ -1,3 +1,4 @@
+import { booked, referred } from './profession';
 import { isAdult } from '../../core/relations';
 import { newId } from '../../core/ids';
 import { addMemory } from '../../sim/relationships';
@@ -47,6 +48,7 @@ export function wage(c: LifeContext, p: Person, b: Entry, j: number, day: number
   const score =
     p.needs.energy +
     p.needs.fun +
+    (b.n.recovery > c.s.clock.minutes ? -20 : 0) +
     (contact ? peekRel(c.s, p.id, contact).friendship / 3 : 0) +
     (b.t.perk === 'flex' ? 25 : 0);
   if (off) b.n['leave' + j] = 0;
@@ -57,6 +59,7 @@ export function wage(c: LifeContext, p: Person, b: Entry, j: number, day: number
     }
     return;
   } else {
+    if (b.n['warn' + j] > 0 && score >= 130) add(b, 'warn' + j, -1);
     add(b, 'xp' + j);
     add(b, 'experience');
     add(b, 'credit');
@@ -258,7 +261,7 @@ export function workPage(v: View) {
             '✉ ' + dog.name,
             (_, val) => {
               h.t['referral' + i] = val;
-              book(x, val).t.request = id;
+              log(s, val, dog.name, '✉ ' + home.name);
             },
             { options },
           );
@@ -275,6 +278,7 @@ export function workPage(v: View) {
         'Öppna klinik|Open clinic',
         () => {
           h.n.clinic = 1;
+          h.n.meds = 3;
         },
         { cost: 120 },
       );
@@ -301,17 +305,41 @@ export function workPage(v: View) {
           if (police) {
             t.suspect = others[(others.findIndex((a) => a.id === id) + 1) % others.length].id;
             n.evidence = 0;
+            n.photoEvidence = 0;
+            n.sceneDay = day;
+            n.sceneHour = Math.floor(v.now / 60) % 24;
+            const witness = s.people[id],
+              loc = witness.location;
+            t.sceneLot = loc.lotId || s.households[witness.householdId].homeLotId || v.lot.id;
+            t.statement =
+              s.lots[t.sceneLot].name +
+              ' · ' +
+              (n[key + 'type'] ? '🧶' : '🔵') +
+              ' · ' +
+              s.people[t.suspect].lastName;
+            addMemory(s, witness, {
+              kind: 'other',
+              importance: 2,
+              text: '⌖ ' + t.statement,
+              withId: t.suspect,
+            });
           }
         },
         {
           options: vet
             ? pets
-                .filter((a) => a.pet.health < 100 || h.t.request === a.id)
+                .filter(
+                  (a) =>
+                    !booked(s, a.id, p, key) &&
+                    (referred(s, home.id, a.id) ||
+                      (!x.books[a.id.split('.')[0]]?.t['referral' + a.id.split('.')[1]] &&
+                        a.pet.health < 100)),
+                )
                 .map((a) => [
                   a.id,
-                  (a.id === h.t.request ? '✉ ' : '') + a.pet.name + ' · ♥ ' + a.pet.health,
+                  (referred(s, home.id, a.id) ? '✉ ' : '') + a.pet.name + ' · ♥ ' + a.pet.health,
                 ])
-            : people(others),
+            : people(others.filter((q) => !booked(s, q.id, p, key))),
         },
       );
       if (vet) link('pets', 'Husdjur|Pets');
@@ -389,6 +417,10 @@ export function workPage(v: View) {
             : 'Blanda medicin|Compound medicine',
         police ? 88 : 36,
         () => {
+          if (vet) {
+            if (!h.n.meds) return fail('Pharmacy empty');
+            add(h, 'meds', -1);
+          }
           n[key] = 4;
         },
       );
@@ -401,7 +433,7 @@ export function workPage(v: View) {
           if (pet) {
             const [house, i] = entry!.id.split('.'),
               client = book(x, house);
-            if (pet.name !== t.patient || (pet.health === 100 && h.t.request !== entry!.id))
+            if (pet.name !== t.patient || (pet.health === 100 && !referred(s, home.id, entry!.id)))
               return fail('Check the patient.');
             if (house !== home.id) {
               if (!pay(c, house, -65, 'Vet · ' + pet.name)) return fail('Not enough funds.');
@@ -409,7 +441,9 @@ export function workPage(v: View) {
             }
             pet.health = 100;
             delete client.t['referral' + i];
-            if (h.t.request === entry!.id) delete h.t.request;
+            client.t['follow' + i] = home.id;
+            client.n['return' + i] = day + 2;
+            pet.bond = clamp(pet.bond + 4);
             client.t['record' + i] = p.firstName + ' · D' + (day + 1) + ' · ' + (type ? '🩹' : '⚗');
             log(s, house, pet.name, client.t['record' + i]);
           }
@@ -417,6 +451,10 @@ export function workPage(v: View) {
             bond(s, p, q, 5);
             if (!police) {
               q.needs.energy = 100;
+              const rec = book(x, q.id);
+              rec.t.doctor = p.id;
+              rec.n.follow = v.now + 1440;
+              rec.n.recovery = v.now + (type === 1 ? 2880 : 720);
               book(x, q.id).t.treatment = p.firstName + ' · D' + (day + 1) + ' · ' + (type ? '🩹' : '⚗');
             }
           }
@@ -494,6 +532,10 @@ export function workPage(v: View) {
     }
   }
   if (step === 15) {
+    if (!adult) {
+      show('18+');
+      return;
+    }
     if (t.ink) show('✓ ' + t.placement);
 
     if (h.t.motif)
@@ -505,7 +547,7 @@ export function workPage(v: View) {
           t.placement = id;
           t.ink = h.t.motif;
           train('ink');
-          if (h.n.studio) pay(c, home.id, 25 + 5 * n.ink, 'Tattoo');
+          t.artist = p.id;
         },
         {
           options: [
@@ -576,7 +618,10 @@ export function workPage(v: View) {
         if (add(u, 'scene') === 4) {
           n.scene = 0;
           train('fame');
-          pay(c, home.id, 95 + 10 * n.fame, 'Film');
+          const crowd = others.filter((a) => a.location.kind === 'lot' && a.location.lotId === v.lot.id);
+          for (const q of crowd) bond(s, p, q, 4);
+          if (!n.privacy) log(s, home.id, p.firstName, '📢 ' + v.lot.name + ' · ' + crowd.length);
+          pay(c, home.id, 95 + 10 * n.fame + 5 * crowd.length, 'Film');
         }
       },
     );
@@ -635,6 +680,9 @@ export function workPage(v: View) {
             55,
             () => {
               add(h, a);
+              add(u, a);
+              add(u, k + 'team');
+              pet.bond = clamp(pet.bond + 2);
               pet.skill = Math.min(100, pet.skill + 4);
               pet.playing = s.clock.minutes + 20;
               pet.last = s.clock.minutes + 60;

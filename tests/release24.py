@@ -9,9 +9,10 @@ with sync_playwright() as pw:
         p.wait_for_selector('.menu-card')
         p.screenshot(path='/tmp/h24-menu.png')
         click(p,'Version 30 · Spelstatus')
-        expect(p.get_by_role('link', name='Alla 118 steg och vad som återstår')).to_be_visible()
-        p.get_by_role('link', name='Alla 118 steg och vad som återstår').tap()
+        expect(p.get_by_role('link', name='Alla 118 steg och avgränsningar')).to_be_visible()
+        p.get_by_role('link', name='Alla 118 steg och avgränsningar').tap()
         expect(p.get_by_role('heading',name='24.0',exact=True)).to_have_count(1)
+        expect(p.get_by_role('heading',name='30.0',exact=True)).to_have_count(1)
         assert p.evaluate("JSON.parse(document.getElementById('release-checklist').textContent).length") == 118
         p.keyboard.press('Escape')
         p.keyboard.press('Escape')

@@ -86,6 +86,10 @@ function powerHouseholdOf(ctx: SimCtx, p: Person): string {
 export function interactionCheck(ctx: SimCtx, p: Person, a: ActionInstance, ignoreCost = false): string | null {
   const def = interactionDef(ctx, a.interactionId);
   if (!def) return 'That interaction is not available.';
+  if(a.target.kind==='object'){
+    const scope=ctx.state.journal?.square?.books.town?.t['age.'+a.target.objectId]
+    if(scope==='adult'&&!['adult','youngAdult','elder'].includes(p.lifeStage)||scope==='teen'&&['child','baby','toddler'].includes(p.lifeStage))return 'Check the age requirement.'
+  }
   if (isVisitor(ctx, p) && !def.allowVisitors) return 'Only residents can do that.';
   const restricted = venueRestriction(ctx, p, def);
   if (restricted) return restricted;

@@ -45,13 +45,16 @@ with sync_playwright() as pw:
         p.evaluate('hearthside.debug.step(240)')
         expect(p.locator('.sq-junction')).to_be_hidden()
         print('PASS journey controls',flush=True)
-        for chapter,action,venue in [(12,'office','Torghuset'),(58,'sail','Solsund')]:
+        for chapter,action,venue in [(12,'office','Torghuset'),(58,'sail','Solsund'),(8,'visit','Torgets museum'),(39,'visit','Lindvallen'),(31,'visit','Tegelbruket'),(36,'visit','Stjärnberget'),(40,'visit','Solvik')]:
             p.evaluate('([n,key])=>{doSquare(n,key);hearthside.debug.step(320)}',[chapter,action])
             p.wait_for_function('name=>s.lots[s.activeLotId].name===name',arg=venue)
             p.wait_for_timeout(300)
             p.screenshot(path='/tmp/square-'+venue+'.png')
             assert not p.evaluate('g.crashGuard.totalErrors'), p.evaluate('g.crashGuard.recent')
             print('PASS rendered venue',venue,flush=True)
+        expect(p.locator('.sq-boat')).to_be_visible()
+        p.locator('.sq-boat button').last.tap()
+        expect(p.locator('.sq-boat')).to_have_attribute('data-coords','⛵ 1,0')
         p.route('https://square.test/market.json',lambda route:route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','ETag':'"1"','Access-Control-Expose-Headers':'ETag'},json={'format':'hearthside-market','version':1,'items':[]}))
         book(p,'square')
         p.locator('.sq-tabs button').nth(4).tap()

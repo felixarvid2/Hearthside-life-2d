@@ -48,6 +48,17 @@ export function characterDetails(g, b, form, t, front = false) {
       r(-6, -36, 13, 2, '#efaf50');
     }
   }
+  if (form && b.t.familiar) {
+    const x = 18 + Math.round(Math.sin(t * 2) * 4),
+      y = -25 + pulse * 2;
+    patch(x - 5, y, 11, 9, '#65468a');
+    r(x - 5, y - 3, 3, 5, edge);
+    r(x + 3, y - 3, 3, 5, edge);
+    r(x - 3, y + 3, 2, 2, '#b3ff96');
+    r(x + 2, y + 3, 2, 2, '#b3ff96');
+    r(x + 6, y + 4, 3, 2, edge);
+    r(x + 8, y + pulse, 2, 6 - pulse, edge);
+  }
   if (form === 'alien')
     for (const dir of [-1, 1]) {
       r(dir * 7, -40, 1, 7, edge);
@@ -140,7 +151,53 @@ export function yard(view, s, lot, add) {
       });
     }
   }
+  if (b?.n.fire && b.t.kitchen === lot.id)
+    for (const o of Object.values(lot.objects)) {
+      if (!b.n['char.' + o.id] || o.level !== view.level) continue;
+      const [x, y] = view.project(o.x + 0.5, o.z + 0.5);
+      add(y + 20, () => {
+        for (let i = 0; i < 5; i++) {
+          const h = 14 + Math.round(6 * Math.sin(t * 7 + i));
+          r(x + i * 3 - 8, y - h - 12, 5, h, '#e6502b');
+          r(x + i * 3 - 7, y - h - 5, 3, h - 4, '#ffb932');
+          r(x - 8 + i * 4, y - 22 - ((t * 12 + 7 * i) % 32), 7, 5, '#6251519c');
+        }
+      });
+    }
+  if (b?.n.robot && home.homeLotId === lot.id && view.level === (b.n.botLevel || 0)) {
+    const [x, y] = view.project((b.n.botX ?? lot.entry.x) + 0.5, (b.n.botZ ?? lot.entry.z) + 0.5);
+    add(y + 1, () => {
+      patch(x - 8, y - 9, 15, 9, '#86abc2');
+      r(x - 5, y - 7, 9, 3, edge);
+      r(x - 2 + Math.sin(t * 5) * 3, y - 7, 2, 2, b.n.service < 20 ? '#f25938' : '#aff275');
+      for (const d of [-1, 1]) r(x + d * 7 - 1, y - 2, 4, 2, '#443440');
+    });
+  }
   if (view.level) return;
+  districtArt(view, s, lot, add, t, b, records.books.town);
+  if (b?.n.rocket && (lot.id === records.books.town?.t.site4 || home.homeLotId === lot.id)) {
+    const station = lot.id === records.books.town?.t.site4;
+    const [rx, base] = view.project(station ? 12 : 2.5, station ? 8 : lot.depth - 5);
+    const flight = Object.values(s.people)
+      .map((q) => q.queue[0])
+      .find((a) => a?.phase === 'perform' && a.data?.chapter === 'square.space');
+    const lift =
+      flight && !view.opts.reducedMotion
+        ? Math.round(Math.sin(Math.PI * Math.min(1, flight.elapsed / (flight.duration || 1))) * 140)
+        : 0;
+    add(base, () => {
+      const ry = base - lift;
+      patch(rx - 15, base - 3, 30, 5, '#635569');
+      if (lift)
+        for (let j = 0; j < 12; j++) r(rx - 5 + j * 0.4, ry + j - 1, 11 - j, 2, j % 2 ? '#ff8b38' : cream);
+      patch(rx - 9, ry - 8, 20, 8, '#b44b47');
+      patch(rx - 6, ry - 11 * b.n.rocket, 14, 11 * b.n.rocket - 3, cream);
+      if (b.n.rocket >= 3) {
+        patch(rx - 4, ry - 26, 10, 10, '#4e9aaf');
+        for (let j = 0; j < 7; j++) r(rx - j + 1, ry - 39 + j, j * 2, 1, '#b34147');
+      }
+    });
+  }
   if (records.books.town?.t.harbour === lot.id) {
     // The trade counters fly a different pennant for each guild.
     for (const east of [false, true]) {
@@ -229,17 +286,15 @@ export function yard(view, s, lot, add) {
           2 + ((slot * 2) % (lot.width - 4)) + 0.24 * Math.sin(t + slot),
           lot.depth - 2.6 + (slot % 2),
         );
+      if (b.t['pen' + name])
+        add(y + 3, () => {
+          for (const d of [-1, 1]) patch(x + d * 16, y - 10, 4, 14, '#975233');
+          for (const line of [-7, -2]) patch(x - 16, y + line, 36, 4, '#de9250');
+        });
       add(y, () => animal(g, name, x, y, t + slot, Math.floor(s.clock.minutes / 1440) - b.n[name + 'born']));
     }
   }
   const [x, y] = view.project(lot.entry.x + 1.6, lot.entry.z - 0.4);
-  if (b.n.robot)
-    add(y, () => {
-      const dx = Math.round(10 * Math.sin(t));
-      patch(x + dx, y - 9, 15, 9, '#86abc2');
-      r(x + dx + 3, y - 7, 9, 3, edge);
-      r(x + dx + 6, y - 7, 2, 2, '#aff275');
-    });
   if (b.t.display)
     add(y, () => {
       const pumpkin = b.t.display.startsWith('art35');
@@ -248,17 +303,6 @@ export function yard(view, s, lot, add) {
       r(x - 16, y - 7, 3, 2, cream);
       r(x - 10, y - 7, 3, 2, cream);
     });
-  if (b.n.rocket) {
-    const [rx, ry] = view.project(2.5, lot.depth - 5);
-    add(ry, () => {
-      patch(rx - 9, ry - 8, 20, 8, '#b44b47');
-      patch(rx - 6, ry - 11 * b.n.rocket, 14, 11 * b.n.rocket - 3, cream);
-      if (b.n.rocket >= 3) {
-        patch(rx - 4, ry - 26, 10, 10, '#4e9aaf');
-        for (let j = 0; j < 7; j++) r(rx - j + 1, ry - 39 + j, j * 2, 1, '#b34147');
-      }
-    });
-  }
 }
 export function stationImage(id, rotation, tick, dyes) {
   const w = 168,
@@ -375,4 +419,223 @@ export function stationImage(id, rotation, tick, dyes) {
     }
   }
   return { c, w, h, dx: -84, dy: -98, mask: g.getImageData(0, 0, w, h).data };
+}
+
+// Props follow the actor's transform, facing and age scale. Progress is frozen on pause.
+export function actionProps(g, p, act, clock, still) {
+  const { r, patch } = brush(g),
+    key = act.data.chapter.slice(7),
+    role = Number(act.data.roleIndex) || 0;
+  const f = still ? 0.5 : Math.min(1, act.elapsed / Math.max(1, act.duration));
+  const t = still ? 0 : clock * (p.lifeStage === 'elder' ? 3 : p.lifeStage === 'child' ? 6 : 4) + role;
+  const lift = Math.round(Math.sin(t) * 3);
+  if (key === 'pass') {
+    const x = role ? -14 + 6 * f : 6 + 8 * f;
+    if ((role === 0) === f < 0.5) {
+      patch(x, -16 + lift, 6, 6, '#ffb535');
+      r(x + 3, -13 + lift, 7, 2, '#ffce42');
+      r(x + 8, -12 + lift, 2, 3, '#ec9420');
+    }
+  } else if (key === 'duel') {
+    const dir = role ? -1 : 1;
+    for (let i = 0; i < 17; i++)
+      r(dir * (8 + i), -13 + Math.floor((lift - 2) * i * 0.25), 2, 2, i < 3 ? '#e1a34b' : '#d0edf6');
+    r(dir * 11, -17, 2, 8, '#ffbc47');
+  } else if (key === 'bowl') {
+    const release = Math.max(0, (f - 0.46) * 2),
+      x = 5 + 23 * release,
+      y = -11 + Math.min(1, f * 2) * 9 - release * 8;
+    patch(x, y, 9, 8, '#794987');
+    r(x + 2, y + 2, 2, 1, cream);
+    r(x + 4, y + 4, 2, 1, edge);
+  } else if (/^(exam|treat|prepare|resolve|vet|diagnos|medic)/.test(key)) {
+    if (role) {
+      r(-7, -17, 14, 2, cream);
+      return;
+    }
+    patch(5, -16 + lift, 10, 12, '#598785');
+    r(7, -14 + lift, 6, 7, cream);
+    r(9, -13 + lift, 2, 5, '#c73647');
+    r(8, -11 + lift, 4, 1, '#c73647');
+  } else if (/^(snow|peak)/.test(key)) {
+    for (const dir of [-1, 1]) {
+      const x = dir * (4 + lift);
+      patch(x - 10, -3 + dir, 22, 4, '#ce5353');
+      r(x + 10, -5 + dir, 2, 4, edge);
+      r(dir * (9 + lift), -16, 1, 14, edge);
+    }
+  } else if (/^(bow$|round)/.test(key)) {
+    for (let i = -9; i <= 9; i++) r(13 - i * i * 0.07, -14 + i, 2, 1, '#a26539');
+    r(7, -23, 1, 19, cream);
+    r(2 + 20 * Math.max(0, f - 0.5), -14, 15, 1, edge);
+  } else if (/^(card|puppets|pack|trade)/.test(key)) {
+    for (let i = 0; i < 3; i++) {
+      patch(3 + i * 4, -14 + lift - (i % 2) * 2, 6, 8, cream);
+      r(5 + i * 4, -12 + lift - (i % 2) * 2, 2, 3, ['#dd4757', '#4b838b', '#d48731'][i]);
+    }
+  } else if (/^(gift|moon|form|brew|ward|seance|spirit|journey|clue|concert|perform|dance)/.test(key)) {
+    for (let i = 0; i < 5; i++) {
+      const x = Math.cos(t * 0.55 + i * 5) * 17,
+        y = -5 - ((clock * (still ? 0 : 13) + i * 9) % 45);
+      r(x - 1, y, 4, 2, '#f8cb57');
+      r(x, y - 1, 2, 4, cream);
+    }
+  } else if (/^(dig|fix|pen|repair|build|upgrade|drill|labor|proto|restore)/.test(key)) {
+    const x = 9 + lift;
+    r(x, -20 + lift * 2, 2, 12, '#7f4828');
+    patch(x - 4, -23 + lift * 2, 10, 5, '#789499');
+    if (lift === 3) for (let i = 0; i < 3; i++) r(16 + i * 2, -16 - i, 1, 2, '#fabe4a');
+  } else if (/^(tub|spa0|reef|slide|dive)/.test(key)) {
+    for (let i = 0; i < 9; i++)
+      r(i * 3 - 13, -5 + Math.round(Math.sin(t + i)), 4, 2, i % 2 ? cream : '#6bcfde');
+  }
+}
+function districtArt(view, s, lot, add, t, b, town) {
+  if (!town) return;
+  const { r, patch } = brush(view.ctx);
+  if (lot.id === town.t.site0) {
+    for (const [i, [tx, tz]] of [
+      [6, 5],
+      [14, 5],
+      [17, 5],
+      [6, 14],
+      [12, 10],
+    ].entries()) {
+      const [x, y] = view.project(tx + 0.5, tz + 0.5);
+      add(y + 4, () => {
+        patch(x - 10, y - 19, 21, 6, '#986342');
+        if (!town.n['find' + i]) return;
+        const dye = ['#ffbf35', '#c15955', '#368c9e', '#72cceb', '#be7549'][i];
+        patch(x - 8, y - 37, 17, 19, '#c5f8ff70');
+        for (let j = 0; j < 12; j++) {
+          const w = Math.round(
+            [
+              2 + 2 * Math.sin(j / 4),
+              6 - j / 3,
+              6 * Math.sin(j / 3.6),
+              6 - Math.abs(j - 6) * 0.8,
+              2 + Math.sin(j * 0.5 - 2) * 2 + 2,
+            ][i],
+          );
+          r(x - w, y - 32 + j, w * 2 + 1, 1, dye);
+        }
+        r(x - 6, y - 35, 1, 14, '#f1ffff');
+        r(x - 3, y - 35, 3, 1, cream);
+        r(x - 1, y - 17, 5, 2, '#f8d480');
+      });
+    }
+  }
+  if (lot.id === b?.t.site && b.n.campBack) {
+    for (let i = 0; i < Math.min(6, (b.n.hired || 0) + (b.n.tents || 0)); i++) {
+      const [x, y] = view.project(3 + i * 2.7, lot.depth - 4);
+      add(y, () => {
+        const color = i % 2 ? '#d06036' : '#358071';
+        for (let row = 0; row < 25; row++) {
+          const w = 2 + row * 0.8;
+          r(x - w, y - 25 + row, w * 2, 1, color);
+          r(x - w, y - 25 + row, 3, 1, '#fac06a');
+          if (row > 7) r(x - w * 0.4, y - 25 + row, w * 0.8, 1, edge);
+        }
+        r(x - 3, y - 29, 2, 6, '#54312f');
+        r(x - 1, y - 29, 9, 4, cream);
+      });
+    }
+  }
+  if (lot.id === town.t.site1) {
+    for (const [i, start] of [6, 9, 12].entries()) {
+      for (let j = 0; j < 10; j++) {
+        const tx = start + Math.floor(Math.sin(j * 0.5)),
+          tz = 4 + j;
+        view.tile(tx, tz, 3, 1, j % 2 ? '#eaf6ff' : '#e0f0f8');
+        if (j % 3) continue;
+        const [x, y] = view.project(tx + (j % 2 ? 2.75 : 0.25), tz);
+        add(y, () => {
+          r(x, y - 22, 2, 22, edge);
+          patch(x, y - 22, 11, 8, ['#338369', '#3562af', '#b84045'][i]);
+          r(x + 2, y - 20, 2, 4, cream);
+        });
+      }
+    }
+    view.tile(15, 11, 5, 3.8, '#7a615a');
+    view.tile(15.25, 11.25, 4.5, 3.3, '#5bbbbd', '#cae7d5');
+    for (let i = 0; i < 12; i++) {
+      const [x, y] = view.project(15.5 + (i % 4), 11.5 + Math.floor(i / 4));
+      add(y + 1, () => {
+        r(x, y, 8, 2, '#b3f6e5');
+        for (let j = 0; j < 3; j++)
+          r(x + Math.sin(t + i + j) * 3, y - ((t * 8 + i * 7 + j * 3) % 24), 4, 3, '#ffffff90');
+      });
+    }
+  }
+  if (lot.id === town.t.site2) {
+    for (let i = 0; i < 24; i++) {
+      const waves = 0.15 * Math.sin(i * 3 + t * 2);
+      if (i !== 12) view.tile(i, 22 + waves, 1, 2.1 - waves, '#ecc582');
+      view.tile(i, 23.6 + waves, 1, 0.65, '#ffe4a3');
+      view.tile(i, 24.2 + waves, 1, 0.16, '#e1fded');
+      const [x, y] = view.project(i + 0.5, 23 + 0.25 * Math.cos(i * 13));
+      r(x, y, 3, 2, i % 4 ? '#dca969' : cream);
+      r(x + 5, y + 4, 3, 1, '#da9a64');
+    }
+    for (let i = 0; i < 11; i++)
+      view.tile(11.7, 23.25 + 0.22 * i, 1.2, 0.22, i % 3 ? '#ae633c' : '#d18b53', '#643c35');
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = view.project(11.8 + (i % 2), 23.5 + 1.9 * Math.floor(i / 2));
+      add(y, () => {
+        patch(x - 3, y - 15, 7, 17, '#8e4a32');
+        r(x - 2, y - 14, 5, 3, '#ecba85');
+        r(x - 3, y - 7, 7, 2, cream);
+      });
+    }
+    const bx = b?.n.boatX || 0,
+      bz = b?.n.boatY || 0;
+    for (let i = 0; i < Math.floor((b?.n.island || 0) / 10); i++) {
+      const [x, y] = view.project(8 + (i % 6) + Math.sin(t * 0.6 + i), 24.5 + (i % 4));
+      patch(x, y, 9, 5, i % 2 ? '#fabe4b' : '#de7568');
+      r(x - 3, y, 4, 4, '#ffdb7b');
+      r(x + 6, y + 2, 1, 1, edge);
+    }
+    const [x, y] = view.project(8.5 + bx, 24.5 + bz);
+    const [mx, my] = view.project(13.5, 26.5);
+    add(my, () => {
+      patch(mx, my - 12, 7, 12, '#e34e3c');
+      r(mx + 1, my - 8, 5, 3, cream);
+      r(mx - 4, my, 14, 2, '#9bedea');
+    });
+    add(y + 5, () => {
+      const z = y + Math.round(Math.sin(t * 3) * 2);
+      r(x - 18, z, 42, 3, '#84e1de');
+      r(x - 11, z + 3, 22, 2, '#cff8f9');
+      for (let i = 0; i < 7; i++) r(x - 18 + i, z - 8 + i, 36 - i * 2, 1, i < 2 ? cream : '#9e5736');
+      r(x - 2, z - 39, 2, 32, edge);
+      for (let i = 0; i < 25; i++)
+        r(x, z - 38 + i, 1 + Math.floor(i * 0.63), 1, i % 10 < 4 ? '#d15351' : cream);
+      patch(x - 10, z - 16, 6, 7, '#ffc980');
+    });
+    for (const [tx, tz] of [
+      [6, 4],
+      [15, 4],
+      [6, 10],
+      [15, 10],
+    ]) {
+      const [x, y] = view.project(tx + 0.5, tz + 0.5);
+      add(y + 2, () => {
+        for (let i = 0; i < 5; i++) {
+          patch(x - 10, y - 9 * i - 9, 21, 10, i % 2 ? '#c29860' : '#b69360');
+          r(x - 8, y - 9 * i - 8, 4, 7, '#ebc98f');
+        }
+        patch(x - 13, y - 52, 27, 9, '#6b8640');
+        r(x - 8, y - 50, 11, 3, '#a5cb50');
+      });
+    }
+    for (const tx of [8, 14]) {
+      const [xx, yy] = view.project(tx, 8);
+      add(yy, () => {
+        patch(xx - 7, yy - 42, 14, 42, '#85765c');
+        patch(xx - 10, yy - 48, 20, 9, '#a0a577');
+        r(xx - 4, yy - 39, 2, 31, '#c2af8a');
+        r(xx + 3, yy - 34, 2, 22, '#615952');
+      });
+    }
+  }
 }

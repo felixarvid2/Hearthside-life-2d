@@ -1,3 +1,5 @@
+import { position } from './street';
+import { donate } from './district';
 import { client } from './design';
 import { lotIsOpen, travelMinutes } from '../../world/neighbourhood';
 import { type WorldState } from '../../core/types';
@@ -15,6 +17,7 @@ export function walkStops(s: WorldState, from = s.activeLotId) {
   return Object.values(s.lots).filter(
     (l) =>
       l.id !== from &&
+      l.id !== s.journal?.square?.books.town?.t.site2 &&
       l.id !== s.journal?.square?.books.town?.t.harbour &&
       !l.buildSiteFor &&
       !skip.includes(l.id) &&
@@ -100,6 +103,10 @@ export function townPage(v: View) {
             land.n.revealed = day + 1;
             add(u, 'design', (color === style ? 3 : 1) + (land.n.day === day + 1 ? land.n.match || 0 : 0));
             pay(c, home.id, 30, 'Design fee');
+            if (land.n.brief === day + 1 && color === style && land.n.match && land.n.day === day + 1) {
+              add(h, 'prestige');
+              for (const id of owner.memberIds) bond(s, p, s.people[id], 7);
+            }
             log(s, home.id, owner.name, color === style ? '★★★' : '★');
           },
           { options: choices(rooms.filter((r) => !brief?.room || roomCode(r) === brief.room)) },
@@ -279,7 +286,13 @@ export function townPage(v: View) {
               a.issue = day + 1;
             });
         }
-        if (a.previous && (!mine || (day - a.since >= 3 && (!a.issue || a.debt >= a.rent * 3))))
+        if (
+          a.previous &&
+          (!mine ||
+            (a.debt >= a.rent * 3 &&
+              !!x.books[a.tenant]?.n.notice &&
+              day + 1 - x.books[a.tenant].n.notice >= 2))
+        )
           act('end.' + a.id, '✕ ' + label, () => {
             tenant.homeLotId = a.previous!;
             for (const id of tenant.memberIds) {
@@ -287,6 +300,10 @@ export function townPage(v: View) {
               if (q.location.kind === 'offlot' && q.location.place === 'home')
                 q.location = homeLocation(s, q, s.clock.minutes);
             }
+            const b = book(x, tenant.id);
+            for (const k of Object.keys(b.n)) if (k.startsWith('key.') || k === 'notice') delete b.n[k];
+            delete b.t.noise;
+            delete b.t.receipt;
             delete a.previous;
             a.tenant = '';
             a.key = '';
@@ -361,10 +378,10 @@ export function townPage(v: View) {
           const l = s.lots[id],
             origin = s.lots[String(data.fromLotId)],
             previous = String(data.lotId);
-          const left = Math.max(
-            4,
-            Math.round((travelMinutes(origin, l) * (trip.at - v.now)) / (trip.at - Number(data.start))),
-          );
+          const pos = position(s, trip);
+          const target = pos.road.findIndex((q) => q.id === id);
+          if (target < 0) return fail('Choose a street address.');
+          const left = Math.max(2, Math.min(55, Math.ceil(Math.abs(target - pos.x) * 6)));
           const at = v.now + left;
           if (!lotIsOpen(l, at % 1440)) return fail('Closed');
           const loc = p.location;
@@ -377,6 +394,8 @@ export function townPage(v: View) {
             a.data.lotId = id;
             a.data.arriveAt = at;
           }
+          data.street = pos.x;
+          data.start = v.now;
           data.lotId = id;
           trip.at = at;
           s.schedule.sort((a, b) => a.at - b.at);
@@ -433,8 +452,7 @@ export function townPage(v: View) {
       if (h.n[key])
         act('give' + i, name + ' → 🏛', (c) => {
           add(h, key, -1);
-          add(town, key);
-          h.n.donor = 1;
+          donate(v, i);
           if (!town.n.award && [0, 1, 2].every((j) => town.n['find' + j])) {
             town.n.award = 1;
             for (const a of Object.values(s.households))

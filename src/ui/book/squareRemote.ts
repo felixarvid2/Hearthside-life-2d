@@ -15,6 +15,8 @@ import {
 } from './kit';
 import type { View } from '../../life/square/model';
 import { parsePack, packs } from '../../life/square/studio';
+import { checkpoints, identify } from './checkpoints';
+import { recoverPlan, previewPlan } from './gallery';
 import { readDesign, designFile } from '../../life/studio/share';
 import { importWorld } from '../../persistence/exportImport';
 import { writeJson } from './studio/files';
@@ -91,6 +93,7 @@ export function remotePanel(b: Book, v: View) {
     stage = box();
   endpoint.type = 'url';
   endpoint.autocomplete = 'off';
+  const history = cloud ? checkpoints(b) : null;
   const key = textInput('', 128);
   key.type = 'password';
   key.autocomplete = 'off';
@@ -143,7 +146,7 @@ export function remotePanel(b: Book, v: View) {
         }
       };
       if (cloud) {
-        const local = b.api.exportWorld();
+        const local = history!.local();
         if (!local) return;
         const remote = text ? importWorld(text, b.api.content) : undefined;
         if (remote && !remote.ok) throw Error('JSON');
@@ -156,7 +159,19 @@ export function remotePanel(b: Book, v: View) {
         stage.append(line(t('Här', 'Local') + ' · ' + label(b.s)));
         if (remote) {
           stage.append(
-            line(t('Där', 'Remote') + ' · ' + label(remote.state)),
+            line(
+              t('Där', 'Remote') +
+                ' · ' +
+                label(remote.state) +
+                ' · ' +
+                identify(text) +
+                ' · #' +
+                remote.state.seed,
+            ),
+            btn(
+              t('Spara båda i webbläsaren', 'Keep both in this browser'),
+              () => void history!.remember(local, text),
+            ),
             btn(t('Hämta båda som filer', 'Download both files'), () => {
               void writeJson(b, 'local.json', local);
               void writeJson(b, 'remote.json', text);
@@ -171,6 +186,7 @@ export function remotePanel(b: Book, v: View) {
                 )
               )
                 return;
+              if (!(await history!.remember(local, text))) return;
               const r = await b.api.importWorld(text);
               if (r.ok) b.close();
               else b.message(r.reason, true);
@@ -188,7 +204,26 @@ export function remotePanel(b: Book, v: View) {
                   ),
                 )
               )
-                void write(local);
+                void history!.remember(...(text ? [local, text] : [local])).then((ok) => {
+                  if (ok) void write(local);
+                });
+            }),
+          );
+        if (url.endsWith('/world.json') && text)
+          stage.append(
+            btn(t('Hämta föregående serverkopia', 'Previous server copy'), async () => {
+              try {
+                const earlier = await exchange(
+                  url.replace(/world\.json$/, 'world-previous.json'),
+                  undefined,
+                  undefined,
+                  token,
+                );
+                if (!earlier.text) throw Error('–');
+                await history!.remember(local, earlier.text);
+              } catch (e) {
+                error(e);
+              }
             }),
           );
         return;
@@ -209,8 +244,8 @@ export function remotePanel(b: Book, v: View) {
         items.replaceChildren();
         for (const a of list) {
           const pack = parsePack(a.data),
-            r = pack ? undefined : readDesign(b.api.content, a.data),
-            plan = r?.ok ? r.plan : undefined;
+            r = pack ? undefined : recoverPlan(b.api.content, a.data),
+            plan = r?.plan;
           if ((!pack && !plan) || (kind.value && kind.value !== (plan?.kind || 'addon'))) continue;
           const name = pack?.name || plan?.name || '';
           if (
@@ -224,7 +259,7 @@ export function remotePanel(b: Book, v: View) {
             panel(
               heading(name),
               muted(a.author + ' · ' + a.tag),
-              plan && miniature(b, plan, false),
+              plan && previewPlan(b, plan, r!.missing),
               btn(t('Hämta', 'Get'), () => {
                 if (plan) b.run({ kind: 'shelve', plan });
                 else
@@ -288,6 +323,7 @@ export function remotePanel(b: Book, v: View) {
     }
   }
   return panel(
+    history?.el,
     heading(panelTitle, 'swap'),
     muted(warning),
     field('HTTPS · JSON', endpoint),

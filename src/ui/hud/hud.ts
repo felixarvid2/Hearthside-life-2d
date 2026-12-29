@@ -17,6 +17,7 @@ import { WEATHER_NAMES, currentWeather } from '../../sim/weather';
 import { h, setText, toggleClass } from '../kit/dom';
 import { icon } from '../kit/icons';
 import { layout, onLayoutChange } from '../kit/layout';
+import {nearby} from '../../life/square/street'
 import {walkStops} from '../../life/square/town'
 import { journey, following, toggleJourney, routeModes } from '../../sim/journey';
 import { createLevelSelector } from './levelSelector';
@@ -144,6 +145,32 @@ export function createHud(sh: Shell): Hud {
     if(!r.ok)tripSub.textContent=r.reason
     junction.selectedIndex=0
   }
+  const steer=h('div',{class:'sq-steer'})
+  steer.hidden=true
+  steer.addEventListener('pointerdown',e=>e.stopPropagation())
+  const directions=['←','⌂','→'].map((label,i)=>{
+    const b=h('button',{type:'button',text:label,onClick:()=>{
+      const st=api.state(),route=st&&journey(st)
+      if(!st||!route?.event.data?.walk)return
+      const dest=nearby(st,route.event)[i]
+      if(!dest||dest.id===route.to.id)return
+      const res=api.manage({kind:'square',step:6,key:'turn',value:dest.id,personId:route.people[0].id})
+      if(!res.ok)tripSub.textContent=res.reason
+    }})
+    steer.append(b)
+    return b
+  })
+  const boat=h('div',{class:'sq-steer sq-boat'})
+  boat.hidden=true
+  boat.addEventListener('pointerdown',e=>e.stopPropagation())
+  const rudder=['←','↑','↓','→'].map((text,i)=>{
+    const b=h('button',{type:'button',text,onClick:()=>{
+      const res=api.manage({kind:'square',step:40,key:'move'+i,personId:api.selected()||''})
+      boat.dataset.error=res.ok?'':'⛈'
+    }})
+    boat.append(b)
+    return b
+  })
   let lastTrip = '';
 
   // ---- strip ----
@@ -202,7 +229,7 @@ export function createHud(sh: Shell): Hud {
   const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction, vitals.el, rail.el,match,streetNotice);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, vitals.el, rail.el,match,streetNotice);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -344,11 +371,28 @@ export function createHud(sh: Shell): Hud {
   const updateTrip = () => {
     const st = api.state();
     const route = st && mode === 'live' && journey(st)
+    boat.hidden=!(st&&mode==='live'&&!route&&st.journal?.square?.books.town?.t.site2===st.activeLotId)
+    if(st&&!boat.hidden){
+      const ship=st.journal!.square.books[st.activeHouseholdId]?.n
+      const x=ship?.boatX||0,z=ship?.boatY||0
+      boat.dataset.coords='⛵ '+x+','+z
+      rudder.forEach((b,i)=>b.disabled=[!x,!z,z===4,x===6][i])
+    }
     const show = !!route && following(route.event)
     const k=route ? [route.event.occurrence,route.event.data?.walk,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
     if(k===lastTrip)return
     lastTrip=k
     junction.hidden=!(route&&show&&route.event.data?.walk===true)
+    steer.hidden=junction.hidden
+    if(route&&st&&!junction.hidden){
+      nearby(st,route.event).forEach((l,i)=>{
+        const b=directions[i]
+        b.disabled=!l||l.id===route.to.id
+        b.title=l?.name||'–'
+        b.setAttribute('aria-label',(i===1?localText('Gå in','Enter'):localText('Gå till','Walk to'))+' · '+b.title)
+        if(i===1)setText(b,'⌂ '+b.title)
+      })
+    }
     if(route&&st&&!junction.hidden&&junction.dataset.dest!==route.event.occurrence+route.to.id){
       junction.dataset.dest=route.event.occurrence+route.to.id
       junction.dataset.who=route.people[0].id

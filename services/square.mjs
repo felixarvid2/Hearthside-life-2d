@@ -32,13 +32,14 @@ export function squareServer({ folder, origin, worldKey, marketKey }) {
     res.setHeader('Access-Control-Allow-Methods', 'GET,PUT,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,If-Match,If-None-Match');
     res.setHeader('Access-Control-Expose-Headers', 'ETag');
-    const world = req.url === '/world.json';
+    const previous = req.url === '/world-previous.json';
+    const world = previous || req.url === '/world.json';
     if (!world && req.url !== '/market.json') return end(404);
     if (req.method === 'OPTIONS') return end(204);
     const token = Buffer.from(req.headers.authorization || ''),
       expected = Buffer.from('Bearer ' + (world ? worldKey : marketKey));
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) return end(401);
-    const file = join(folder, world ? 'world.json' : 'market.json');
+    const file = join(folder, previous ? 'world-previous.json' : world ? 'world.json' : 'market.json');
     try {
       if (req.method === 'GET') {
         if (!existsSync(file)) return end(404);
@@ -46,7 +47,7 @@ export function squareServer({ folder, origin, worldKey, marketKey }) {
         res.setHeader('ETag', etag(data));
         return end(200, data);
       }
-      if (req.method !== 'PUT') return end(405);
+      if (previous || req.method !== 'PUT') return end(405);
       if (!req.headers['content-type']?.startsWith('application/json')) return end(415);
       const chunks = [];
       let size = 0;
@@ -100,6 +101,11 @@ export function squareServer({ folder, origin, worldKey, marketKey }) {
           return end(409);
       }
       writeFileSync(file + '.new', body, { mode: 0o600 });
+      if (world && old) {
+        const prev = join(folder, 'world-previous.json');
+        writeFileSync(prev + '.new', old, { mode: 0o600 });
+        renameSync(prev + '.new', prev);
+      }
       renameSync(file + '.new', file);
       res.setHeader('ETag', etag(body));
       return end(old ? 200 : 201);

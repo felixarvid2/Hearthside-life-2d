@@ -68,7 +68,7 @@ import { floorTime,settleBaby,updateCare } from './care';
 import { familyInfo } from './familyView';
 import type { FamilyInfo } from './familyView';
 import { completeHomework, reportCards, updateSchool } from './school';
-import { splitHousehold, splitPreview } from './split';
+import { moveInNpc, splitHousehold, splitPreview } from './split';
 import type { SplitPreview, SplitResult, SplitTarget } from './split';
 import { cakeOnLot } from './care';
 import { HOMEWORK_INTERACTION, offeredInteractionIds } from '../content/capabilities';
@@ -602,6 +602,7 @@ export class Simulation {
     passAway(c,p)
     return true
   }
+  welcomeSuccessor(actor:Person,guest:Person){return moveInNpc(this.ctx(),actor,guest)}
   welcomeBaby(id:Id,firstName:string,sex:'boy'|'girl') {return adopt(this.ctx(),id,{stage:'baby',firstName,sex},true)}
   adopt(adopterId: Id, spec: AdoptionSpec): AdoptResult { return adopt(this.ctx(), adopterId, spec); }
 

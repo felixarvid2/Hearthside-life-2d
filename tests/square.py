@@ -25,6 +25,15 @@ with sync_playwright() as pw:
                 if step==40:
                     click(p,'→')
                     expect(p.locator('.sq-sea span').nth(1)).to_have_text('⛵')
+                if step==42:
+                    p.get_by_label('Enhetsnamn').fill('Telefon')
+                    p.get_by_text('Spara kopia',exact=True).tap()
+                    expect(content).to_contain_text('Telefon · ')
+                if step==43:
+                    query=p.get_by_label('Sök i galleriet')
+                    query.fill('Sjöboden')
+                    expect(content).to_contain_text('Sjöboden')
+                    query.fill('')
                 if step==46:
                     p.get_by_label('Namn',exact=True).first.fill('Papperskonst')
                     click(p,'Skapa tillägg')

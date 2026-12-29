@@ -1,3 +1,4 @@
+import { roll } from './outings';
 import { type View, type Option, add, book, clamp, bond, pay, log } from './model';
 import { addMemory } from '../../sim/relationships';
 import { climate } from './farm';
@@ -108,36 +109,14 @@ export function leisurePage(v: View) {
       '● '.repeat(left),
       ['↖', '↑', '↗'][target],
     );
-    work(
-      'bowl',
-      'Kasta|Roll',
-      55,
-      (_, id) => {
-        const hit = Math.max(
-          0,
-          Math.min(left, 8 + Math.min(2, Math.floor((n.bowl || 0) / 5)) - 4 * Math.abs(target - +id)),
-        );
-        add(u, 'points', hit);
-        n.pins = left - hit;
-        train('bowl');
-        if (!n.pins || n.ball) {
-          n.ball = 0;
-          n.pins = 10;
-          if (add(u, 'turn') === 10) {
-            n.best = Math.max(n.best || 0, n.points);
-            n.points = n.turn = 0;
-          }
-        } else n.ball = 1;
-      },
-      {
-        options: [
-          ['0', '↖'],
-          ['1', '↑'],
-          ['2', '↗'],
-        ],
-        minutes: 6,
-      },
-    );
+    work('bowl', 'Kasta|Roll', 55, (_, id) => roll(v, id), {
+      options: [
+        ['0', '↖'],
+        ['1', '↑'],
+        ['2', '↗'],
+      ],
+      minutes: 6,
+    });
     show('🏆 ' + (n.best || 0));
     activity('games', 'E-sport|Gaming', 17);
     if (n.games >= 2)
@@ -321,7 +300,7 @@ export function leisurePage(v: View) {
     if (s.lots[h.t.site]) {
       show(
         s.lots[h.t.site].name,
-        'D' + ((h.n.nextCamp || day) + 1) + ' · 10:00 → 16:00 · 2 d',
+        'D' + ((h.n.nextCamp || day) + 1) + ' · 10:00 → 16:00 · ' + (h.n.duration || 2) + ' d',
         'Om skola eller jobb krockar flyttas avresan en dag.|Conflicts with school or work move departure forward one day.',
       );
       act(
@@ -353,10 +332,11 @@ export function leisurePage(v: View) {
       );
       for (const hour of [12, 18]) {
         const key = 'program' + hour;
-        show(hour + ':00 · ' + (h.t[key] || '–'));
+        const start = h.n['slot' + hour] || hour;
+        show(start + ':00 · ' + (h.t[key] || '–'));
         act(
           key,
-          hour + ':00',
+          start + ':00',
           (_, id) => {
             h.t[key] = id;
           },
@@ -365,6 +345,8 @@ export function leisurePage(v: View) {
               ['bow', 'Bågskytte|Archery'],
               ['fire', 'Lägereld|Campfire'],
               ['songs', 'Sång|Singing'],
+              ['toast', 'Marshmallows'],
+              ['story', 'Spökhistoria|Ghost story'],
             ],
           },
         );

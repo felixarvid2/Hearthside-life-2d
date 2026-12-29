@@ -21,10 +21,11 @@ import {
 } from './kit';
 import { spread } from '../../life/square';
 import { type View, type Option } from '../../life/square/model';
-import { parsePack, packs, familyTemplate, inkPattern, type Pack } from '../../life/square/studio';
+import { bases, parsePack, packs, familyTemplate, inkPattern, type Pack } from '../../life/square/studio';
 import { writeJson, readButton, safeName } from './studio/files';
 import { importHouseholdTemplate } from '../../characters/creator';
 import { miniature } from './studio/board';
+import { gallery } from './gallery';
 import { remotePanel } from './squareRemote';
 import titles from './square.json';
 import './square.css';
@@ -110,6 +111,7 @@ function creators(b: Book, v: View) {
     b.run({ kind: 'square', step, personId: b.p.id, key: 'install', value: JSON.stringify(pack) });
   if (step === 42 || step === 49) area.append(remotePanel(b, v));
   if (step === 43 || step === 49) {
+    area.append(gallery(b));
     const filter = textInput('', 48),
       list = box();
     const draw = () => {
@@ -136,6 +138,16 @@ function creators(b: Book, v: View) {
   }
   if (step === 44) {
     const family = familyTemplate(b.s);
+    const fields = h(
+      'details',
+      {},
+      h('summary', { text: t('Exakta fält', 'Exact fields') }),
+      h('pre', {
+        text: JSON.stringify(JSON.parse(family), null, 2),
+        attrs: { style: 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto' },
+      }),
+    );
+    area.append(fields);
     area.append(
       panel(
         heading(t('Hushållsmall', 'Household template'), 'family'),
@@ -187,7 +199,10 @@ function creators(b: Book, v: View) {
       tags = textInput('', 32);
     const list: Option[] =
       step === 45
-        ? [['rule', '⚡ ' + t('Vila', 'Rest')]]
+        ? [
+            ['rule', '⚡ ' + t('Vila', 'Rest')],
+            ['chair', t('Egen sittmöbel', 'Custom seating')],
+          ]
         : step === 46
           ? [['job', t('Uppdrag', 'Contract')]]
           : [
@@ -196,6 +211,58 @@ function creators(b: Book, v: View) {
             ];
     const type = select(list),
       level = select([0, 1, 2, 3].map((i) => [String(i), String(i)]));
+    const scope = select([
+      ['all', t('Alla', 'All')],
+      ['teen', '13+'],
+      ['adult', '18+'],
+      ...(step === 47 ? [['friend', t('Vänner', 'Friends')] as Option] : []),
+    ]);
+    const revision = textInput('1', 3),
+      dependency = textInput('', 36),
+      terms = select([
+        ['use', t('Endast användning', 'Use only')],
+        ['credit', t('Ange skapare', 'Credit required')],
+        ['remix', t('Får ändras', 'Remix allowed')],
+      ]);
+    const base = select(bases.map((id) => [id, tr(b.api.content.objects[id].name)]));
+    const colour = textInput('#338a76', 7);
+    colour.type = 'color';
+    const cost = textInput('120', 4),
+      extra = box(),
+      days = select([
+        ['', t('Frilans', 'Freelance')],
+        ['01234', t('Mån–fre · 18+', 'Mon–Fri · 18+')],
+        ['024', '1/3/5 · 18+'],
+        ['56', '6/7 · 18+'],
+      ]),
+      hour = select([6, 8, 9, 10, 12, 14].map((n) => [String(n), String(n).padStart(2, '0') + ':00'])),
+      branch = textInput('Chef', 28),
+      answer = textInput('✓', 36);
+    const update = () => {
+      const d = b.api.content.objects[base.value];
+      extra.replaceChildren();
+      if (type.value === 'chair')
+        extra.append(
+          field(t('Grundform', 'Base'), base),
+          field(t('Färg', 'Colour'), colour),
+          field('$ 40–2000', cost),
+          line(
+            d.footprint.w + ' × ' + d.footprint.d + ' · 🪑 ' + d.slots.filter((q) => q.kind === 'sit').length,
+          ),
+          muted(
+            t('Tillverka möbeln nedan och placera från förrådet.', 'Craft below and place from storage.'),
+          ),
+        );
+      if (type.value === 'job')
+        extra.append(
+          field(t('Arbetsdagar', 'Shifts'), days),
+          field(t('Start', 'Start'), hour),
+          field(t('Karriärgren', 'Career path'), branch),
+        );
+      if (type.value === 'social') extra.append(field(t('Ja-svar', 'Accept reply'), answer));
+    };
+    type.onchange = base.onchange = update;
+    update();
     area.append(
       panel(
         heading(title(step), 'build'),
@@ -203,15 +270,20 @@ function creators(b: Book, v: View) {
         field(t('Namn', 'Name'), name),
         field(t('Skapare', 'Creator'), author),
         field(t('Taggar', 'Tags'), tags),
+        extra,
+        field(t('Målgrupp', 'Audience'), scope),
+        field(t('Revision', 'Revision'), revision),
+        field(t('Kräver paket', 'Requires add-on'), dependency),
+        field(t('Villkor', 'Licence'), terms),
         field(step === 46 ? t('Erfarenhet som krävs', 'Experience needed') : t('Styrka', 'Strength'), level),
         muted(
           step === 46
             ? t(
-                '90 minuter per uppdrag. Erfarenhet ger bättre lön.',
-                '90 minutes per contract. Experience increases pay.',
+                'Frilans tar 90 minuter. Schemalagda pass tar 7,5 timmar och kräver en vuxen.',
+                'Freelance takes 90 minutes. Scheduled shifts take 7.5 hours and require an adult.',
               )
             : step === 45
-              ? t('Familjen får extra energi vid 12:00.', 'Family energy bonus at 12:00.')
+              ? t('Viloregeln ger energi vid 12:00.', 'The rest rule gives energy at 12:00.')
               : t('Önskningar kan uppfyllas en gång per dag.', 'Wishes may be fulfilled once per day.'),
         ),
         btn(
@@ -221,6 +293,17 @@ function creators(b: Book, v: View) {
               format: 'hearthside-addon',
               version: 1,
               type: type.value,
+              scope: scope.value,
+              revision: +revision.value,
+              dependency: dependency.value,
+              license: terms.value,
+              base: base.value,
+              cost: +cost.value,
+              colour: colour.value,
+              days: days.value,
+              hour: +hour.value,
+              branch: branch.value,
+              answer: answer.value,
               name: name.value,
               tag: tags.value,
               author: author.value,
@@ -363,7 +446,7 @@ export const square: Page = {
                 personId: b.p.id,
                 caption: mem.text.slice(0, 40),
                 sourceId: mem.id,
-                image: capture(step === 15 ? [b.p] : b.people, true),
+                image: capture(step === 15 ? [b.s.people[v.u.t.model] || b.p] : b.people, true),
               }),
             'camera',
           ),
@@ -394,7 +477,7 @@ export const square: Page = {
           );
           if (
             success &&
-            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office'].includes(a.key))
+            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival'].includes(a.key))
           )
             b.close();
         },

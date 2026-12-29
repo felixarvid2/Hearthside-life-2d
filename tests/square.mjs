@@ -2,7 +2,8 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
-    contents: ` export {spread} from "./src/life/square"
+    contents: ` export {scoreGame} from './src/life/square/outings'
+       export {spread} from "./src/life/square"
        export {client} from './src/life/square/design'
        export {ageUp} from './src/sim/aging'
        export {restricted} from "./src/life/square/model"
@@ -10,7 +11,8 @@ const bundle = await build({
        export {cafeRooms,roomCode} from './src/life/cafe'
        export {drawRoom,emptyPlan} from './src/life/studio/draw'
        export {propose} from './src/life/studio/build'
-       export {upperFloor} from './src/life/studio/district'
+       export {readDesign,designFile} from './src/life/studio/share'
+       export {upperFloor,captureHouse} from './src/life/studio/district'
        export {setStageBodyAvailability} from './src/characters/creator'
        export {GameCore} from './src/game/GameCore'
        export {content} from './src/content/index'`,
@@ -245,12 +247,34 @@ for (const magic of [false, true]) {
   game.setMode('live');
   await load();
   run(59, 'pass');
+  assert(!go(59, 'revoke').ok);
   step(15);
   await load();
   step(70);
   assert.equal(b().n.generation, 2);
   assert.equal(b(liv).t.business, 'Berg');
   assert.equal(cafe().manager, liv);
+  const title = b(lot().id).t['heir.2'];
+  assert(title.includes('En plats vid bordet'));
+  game.setMode('build');
+  ok(game.manage({ kind: 'landscape', tool: 'dig', level: 0, ends: [2, 2, 9, 9] }));
+  game.setMode('live');
+  const file = c.exports.designFile(db, c.exports.captureHouse(lot(), db, 'Torghuset'));
+  ok(file);
+  assert(
+    !/pledge|heir|En plats vid bordet|ownerHouseholdId|manager|personId|account|journal|memories|portrait|photo|relationship/i.test(
+      file.text,
+    ),
+  );
+  const old = game.exportWorld();
+  await reset();
+  const plan = c.exports.readDesign(db, file.text);
+  ok(plan);
+  assert(plan.plan.objects.length > 10);
+  ok(await game.importWorld(old));
+  s = game.state();
+  assert.equal(b(lot().id).t['heir.2'], title);
+  assert(Object.keys(b(lot().id).t).some((k) => k.startsWith('change.')));
   assert.equal(b(liv).t.pledge, 'En plats vid bordet');
   assert(!go(59, 'pass').ok);
   check('succession after renovation, saved handover, fantasy ' + magic);
@@ -310,6 +334,14 @@ ok(game.switchHousehold(tenant));
 await load();
 assert.equal(s.journal.years[tenant].pets[0].health, 100);
 assert(b(tenant).t.record0);
+run(19, 'reschedule0', '1', patron);
+ok(game.switchHousehold(hh));
+const recheck = 'vetCheck.' + tenant + '.0';
+assert(!go(19, recheck).ok);
+s.clock.minutes = (1 + Math.floor(s.clock.minutes / 1440)) * 1440 + 600;
+finish(19, recheck);
+assert.equal(b().n.ratings, 1);
+assert(!go(19, recheck).ok);
 check('veterinary referral, cast, treatment and one payment across households');
 await reset();
 run(10, 'apply0', take(10, 'apply0'));
@@ -411,6 +443,16 @@ assert.equal(b().t.leader, liv);
 assert(b(liv).n.grief);
 await load();
 assert.equal(s.households[tenant].funds - prior, estate);
+run(50, 'magic', '', liv);
+run(52, 'soul', lo, liv);
+finish(52, 'journey', '', liv);
+run(52, 'reborn', 'Linn', liv);
+const reborn = home().memberIds.find((id) => s.people[id].lifeStage === 'baby');
+assert(reborn && reborn !== lo && b(reborn).t.past);
+assert.equal(show(53, reborn).actions.length, 0);
+assert(!b(reborn).t.business);
+await load();
+assert(b(reborn).t.past);
 check('will, leadership, bereavement, single inheritance');
 for (const def of Object.values(db.objects).filter((o) => o.id.startsWith('square-'))) {
   await reset();
@@ -535,3 +577,128 @@ assert.equal(b().n.mystery, 4);
 assert.equal(b().t.solution, '🏛');
 assert(!b(lo).n.wish);
 check('Solsund museum path and ending without wishing well');
+// Full release
+for (const [ch, name] of [
+  [8, 'Torgets museum'],
+  [39, 'Lindvallen'],
+  [40, 'Solvik'],
+  [31, 'Tegelbruket'],
+  [36, 'Stjärnberget'],
+]) {
+  await reset();
+  step(190);
+  run(ch, 'visit');
+  step(100);
+  assert.equal(lot().name, name);
+  for (const id of ['toilet-basic', 'fridge-standard'])
+    assert(Object.values(lot().objects).some((o) => o.defId === id));
+  await load();
+  if (ch === 40) {
+    for (let i = 0; i < 5; i++) run(40, 'move3');
+    for (let i = 0; i < 2; i++) run(40, 'move2');
+    for (const k of ['1', '2', '0']) run(41, 'seal', k);
+    assert.equal(b().n.seals, 3);
+    await load();
+    assert.equal(b().n.boatX, 5);
+    assert.equal(b().n.seals, 3);
+  }
+  if (ch === 31) {
+    run(ch, 'series');
+    assert(!go(ch, 'bowl', '1', liv).ok);
+    run(ch, 'withdraw', '', liv);
+    assert.equal(b().t.lane, lo);
+  }
+  run(ch, 'return');
+  step(90);
+  assert.equal(lot().id, home().homeLotId);
+  check(name + ' outbound, persistence and return');
+}
+assert.equal(c.exports.scoreGame(Array(12).fill(10)).total, 300);
+assert.equal(c.exports.scoreGame(Array(21).fill(5)).total, 150);
+assert.equal(c.exports.scoreGame(Array(20).fill(0)).over, true);
+check('Bowling bonus rolls');
+await reset();
+const chair = {
+  format: 'hearthside-addon',
+  version: 1,
+  type: 'chair',
+  name: 'Test',
+  author: 'A',
+  tag: 'home',
+  level: 0,
+  revision: 1,
+  base: 'chair-dining-oak',
+  colour: '#335566',
+  cost: 120,
+};
+run(45, 'install', JSON.stringify(chair));
+run(45, 'craft.pack1');
+const piece = home().inventory.at(-1).object;
+assert.equal(piece.dyes.body, chair.colour);
+run(45, 'install', JSON.stringify({ ...chair, revision: 2, scope: 'adult', dependency: 'Base' }));
+assert(!choice(45, 'craft.pack1'));
+run(45, 'install', JSON.stringify({ ...chair, name: 'Base' }));
+assert(choice(45, 'craft.pack1'));
+assert(!choice(45, 'craft.pack1', liv));
+await load();
+run(48, 'disable.pack2');
+assert(!choice(45, 'craft.pack1'));
+run(48, 'rollback.pack1');
+assert(choice(45, 'craft.pack1'));
+run(48, 'remove.pack1');
+assert(home().inventory.some((e) => e.object.id === piece.id));
+check('custom seating, age gates, dependencies, update, rollback and preservation');
+await reset();
+step(80);
+const beforeBath = s.people[lo].outfits.current.category;
+run(35, 'tub');
+step(12);
+assert.equal(s.people[lo].outfits.current.category, 'swim');
+game.cancel(lo, s.people[lo].queue[0].id);
+step(6);
+assert.equal(s.people[lo].outfits.current.category, beforeBath);
+check('outfit on cancelled swimming group');
+await reset();
+s.clock.minutes = 5 * 1440 + 20 * 60;
+s.people[lo].career = null;
+const nightJob = JSON.stringify({ ...chair, name: 'Nattpass', type: 'job', days: '5', hour: 20 });
+run(46, 'install', nightJob);
+ok(c.exports.ageUp(game.sim.ctx(), s.people[liv], 'time'));
+assert.equal(s.people[liv].lifeStage, 'teen');
+assert(!choice(46, 'pack1', liv));
+run(46, 'pack1');
+step(280);
+const balanceAtMidnight = home().funds;
+await load();
+step(210);
+assert.equal(b(lo).n['worked.pack1'], 6);
+assert.equal(home().funds - balanceAtMidnight, 8000);
+check('shift across midnight uses start day, preserves age limits and pays once');
+await reset();
+run(45, 'install', JSON.stringify(chair));
+run(45, 'craft.pack1');
+const chairId = home().inventory.at(-1).object.id;
+const successor = take(26, 'will');
+const acct = s.people[successor].householdId;
+run(26, 'will', successor);
+run(26, 'shareWill', '50');
+run(26, 'bequest', chairId);
+for (let i = 0; i < 2; i++) ok(c.exports.ageUp(game.sim.ctx(), s.people[liv], 'time'));
+const expected = s.households[acct].funds + Math.floor(home().funds / 200) * 100;
+assert(game.sim.accident(s.people[lo]));
+await load();
+assert.equal(s.households[acct].funds, expected);
+assert.equal(s.households[acct].inventory.filter((o) => o.object.id === chairId).length, 1);
+assert(!home().inventory.some((o) => o.object.id === chairId));
+check('custom furniture and 50 percent legacy survive transfer and reload');
+await reset();
+finish(4, 'party');
+assert(!choice(50, 'publish'));
+finish(4, 'listen');
+run(50, 'court');
+run(50, 'publish');
+assert(!choice(50, 'publish'));
+assert(choice(50, 'audience').why);
+finish(50, 'apology');
+assert(!choice(50, 'audience').why);
+check('private conversation, publication, scandal and reconciliation');

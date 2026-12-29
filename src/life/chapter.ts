@@ -183,10 +183,12 @@ export function task(
   j.jobs.push(job);
   return ok;
 }
+import {suit} from './square/outings'
 export function stop(c: LifeContext, job: Job) {
   const jobs = c.s.journal!.chapters.jobs;
   if (!jobs.includes(job)) return;
   jobs.splice(jobs.indexOf(job), 1);
+  suit(c,job,false)
   for (const who of job.who)
     for (const a of [...(c.s.people[who]?.queue || [])])
       if (job.pending.includes(a.id)) c.sim.cancel(who, a.id);
@@ -216,6 +218,7 @@ export function syncJobs(c: LifeContext) {
       who.every((p) => p.queue[0]?.phase === 'perform' && job.pending.includes(p.queue[0].id))
     ) {
       job.started = s.clock.minutes;
+      suit(c,job,true)
       for (const [i, p] of who.entries()) {
         const a = p.queue[0];
         a.data.ready = true;

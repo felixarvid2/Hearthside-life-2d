@@ -24,7 +24,7 @@ export function transport(s: WorldState, from: Lot, to: Lot) {
   const j = s.journal,
     h = s.activeHouseholdId;
   const port = j?.square?.books.town?.t.harbour;
-  if (port === from.id || port === to.id) return 4;
+  if (port === from.id || port === to.id || [from.id,to.id].includes(j?.square?.books.town?.t.site2||'')) return 4;
   if (j?.coast.lots.some((id) => id === from.id || id === to.id)) return 4;
   const city = j?.city;
   if (
