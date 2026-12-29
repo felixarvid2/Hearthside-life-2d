@@ -1,0 +1,192 @@
+import type { WorldState, Person, TilePos, PlacedObject } from '../core/types';
+import { active, fail, ok, type LifeContext, ref, natural } from './shared';
+import type { Week } from './week';
+import type { Workshop, Plan } from './workshop';
+import type { Camp } from './tallskar';
+export type Choice = {
+  kind: 'chapter';
+  page: 'week' | 'shop' | 'camp';
+  action: string;
+  personId: string;
+  id?: string;
+  other?: string;
+  ids?: string[];
+  n?: number;
+  days?: number[];
+  point?: TilePos;
+  plan?: Plan;
+  plans?: Plan[];
+  rot?: number;
+};
+export type Job = {
+  house: string;
+  lot: string;
+  who: string[];
+  pending: string[];
+  key: string;
+  id: string;
+  n: number;
+  at: number;
+  duration: number;
+  started?: number;
+};
+export type Chapters = {
+  jobs: Job[];
+  weeks: Record<string, Week>;
+  shops: Record<string, Workshop>;
+  island: string;
+  camps: Record<string, Camp>;
+};
+export function chapters(s: WorldState, x?: Chapters): Chapters {
+  const out: Chapters = { jobs: [], weeks: {}, shops: {}, island: '', camps: {} };
+  if (!x) return out;
+  if (ref(x.island) && s.lots[x.island]) out.island = x.island;
+  for (const a of Array.isArray(x.jobs) ? x.jobs : []) {
+    if (
+      a &&
+      ref(a.house) &&
+      s.households[a.house] &&
+      ref(a.lot) &&
+      s.lots[a.lot] &&
+      Array.isArray(a.who) &&
+      a.who.every((id) => ref(id) && s.people[id]) &&
+      Array.isArray(a.pending) &&
+      a.pending.length &&
+      a.pending.every((id) =>
+        a.who.some((w) => s.people[w].queue.some((q) => q.id === id && q.interactionId === 'chapterTask')),
+      ) &&
+      Number.isFinite(a.at) &&
+      natural(a.duration) &&
+      ref(a.key)
+    )
+      out.jobs.push(a);
+  }
+  return out;
+}
+export const local = (s: WorldState, p?: Person) =>
+  !!p && p.location.kind === 'lot' && p.location.lotId === s.activeLotId;
+export const free = (s: WorldState, p?: Person) =>
+  local(s, p) &&
+  !p!.queue.some((a) => a.source !== 'autonomy' && !a.cancelRequested) &&
+  p!.lifeStage !== 'baby';
+export const point = (x: number, z: number, level = 0): TilePos => ({
+  x: Math.floor(x),
+  z: Math.floor(z),
+  level,
+});
+export function nearby(c: LifeContext, p: Person, center: TilePos, used: TilePos[] = [], exact = false) {
+  const l = p.location,
+    nav = c.sim.nav;
+  if (l.kind !== 'lot') return;
+  for (let r = 0; r <= (exact ? 0 : 4); r++)
+    for (let i = -r; i <= r; i++)
+      for (let j = -r; j <= r; j++) {
+        if (Math.abs(i) + Math.abs(j) !== r) continue;
+        const q = point(center.x + i, center.z + j, center.level);
+        if (used.some((t) => t.x === q.x && t.z === q.z) || !nav.isWalkable(l.lotId, q.level, q.x, q.z))
+          continue;
+        if (nav.findPath(l.lotId, l.level, point(l.x, l.z, l.level), [q])) return q;
+      }
+}
+export function spot(c: LifeContext, p: Person, obj?: PlacedObject) {
+  const l = p.location;
+  if (l.kind !== 'lot') return;
+  if (obj)
+    return (
+      c.sim.nav
+        .standTilesNear(l.lotId, obj.id)
+        .map((t) => point(t.x, t.z, obj.level))
+        .find((t) => nearby(c, p, t, [], true)) || point(obj.x, obj.z, obj.level)
+    );
+  return point(l.x, l.z, l.level);
+}
+export function task(
+  c: LifeContext,
+  who: Person[],
+  key: string,
+  scene: number,
+  duration: number,
+  goal?: TilePos,
+  id = '',
+  n = 0,
+  icon = 'family',
+) {
+  const { s } = c,
+    j = s.journal!.chapters;
+  if (!who.length || new Set(who).size !== who.length || who.some((p) => !free(s, p)))
+    return fail('Someone is busy or away.');
+  const where = goal || spot(c, who[0])!;
+  const positions: TilePos[] = [];
+  for (const p of who) {
+    const next = nearby(c, p, where, positions);
+    if (!next) return fail('No clear path.');
+    positions.push(next);
+  }
+  const job: Job = {
+    house: active(s).id,
+    lot: s.activeLotId,
+    who: who.map((p) => p.id),
+    pending: [],
+    key,
+    id,
+    n,
+    at: s.clock.minutes,
+    duration,
+  };
+  for (const [i, p] of who.entries()) {
+    const r = c.sim.queue(p.id, {
+      interactionId: 'chapterTask',
+      target: { kind: 'tile', ...positions[i] },
+      source: p.isNpc ? 'schedule' : 'player',
+      data: { chapter: key, scene, minutes: duration, icon, roleIndex: i, propIndex: n },
+    });
+    if (!r.ok) {
+      job.pending.forEach((v, k) => c.sim.cancel(who[k].id, v));
+      return r;
+    }
+    job.pending.push(r.actionId);
+  }
+  j.jobs.push(job);
+  return ok;
+}
+export function stop(c: LifeContext, job: Job) {
+  const jobs = c.s.journal!.chapters.jobs;
+  if (!jobs.includes(job)) return;
+  jobs.splice(jobs.indexOf(job), 1);
+  for (const who of job.who)
+    for (const a of [...(c.s.people[who]?.queue || [])])
+      if (job.pending.includes(a.id)) c.sim.cancel(who, a.id);
+}
+export function stopKey(c: LifeContext, key: string) {
+  for (const job of [...c.s.journal!.chapters.jobs])
+    if (job.house === c.s.activeHouseholdId && job.key === key) stop(c, job);
+}
+export function syncJobs(c: LifeContext) {
+  const { s } = c;
+  for (const job of [...s.journal!.chapters.jobs]) {
+    const who = job.who.map((id) => s.people[id]);
+    if (
+      who.some((p) => !local(s, p)) ||
+      (!job.started && s.clock.minutes - job.at > 90) ||
+      job.pending.some((id) => !who.some((p) => p.queue.some((a) => a.id === id && !a.cancelRequested)))
+    ) {
+      stop(c, job);
+      continue;
+    }
+    if (
+      job.started === undefined &&
+      who.every((p) => p.queue[0]?.phase === 'perform' && job.pending.includes(p.queue[0].id))
+    ) {
+      job.started = s.clock.minutes;
+      for (const [i, p] of who.entries()) {
+        const a = p.queue[0];
+        a.data.ready = true;
+        a.elapsed = 0;
+        const l = p.location,
+          t = who[(i + 1) % who.length].location;
+        if (who.length > 1 && l.kind === 'lot' && t.kind === 'lot')
+          l.facing = Math.atan2(t.x - l.x, t.z - l.z);
+      }
+    }
+  }
+}

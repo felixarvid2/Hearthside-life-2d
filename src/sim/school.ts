@@ -159,6 +159,8 @@ export function updateSchool(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     if ((p.isNpc&&!attending(p)) || !isSchoolStage(p.lifeStage)) continue;
     if (!p.school) ensureSchool(ctx.content, p);
+    if(!attending(p)&&ctx.state.journal?.chapters?.camps[p.householdId]?.trip?.people.includes(p.id))continue;
+    if(p.location.kind==='offlot'&&p.location.place==='errand'&&!p.location.transit&&p.location.until!==null&&p.location.until<=ctx.now&&ctx.state.journal?.chapters?.weeks[p.householdId]?.pickup?.end===p.location.until)returnHome(ctx,p)
     const w = schoolDayOn(ctx.content, p, today);
     if (!w || isProcessed(ctx.state, w.occurrence)) continue;
     if (attending(p)) {
@@ -228,6 +230,12 @@ function endSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
     p.school.performance = clamp(p.school.performance + SCHOOL_ATTEND_PERFORMANCE, -100, 100);
   }
   addSkillXp(ctx, p, 'logic', 6);
+  const pickup=ctx.state.journal?.chapters?.weeks[p.householdId]?.pickup
+  if(pickup?.child===p.id&&pickup.at===w.end&&pickup.end>ctx.now){
+    p.location={kind:'offlot',place:'errand',lotId:pickup.to,since:ctx.now,until:pickup.end}
+    ctx.events.emit({type:'person.changed',personId:p.id,what:'location'})
+    return
+  }
   returnHome(ctx, p);
   ctx.events.emit({ type: 'school', personId: p.id, what: 'returned' });
   addFeed(ctx.state, ctx.events, 'info', `${p.firstName} came home from school with homework.`, p.id);

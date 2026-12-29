@@ -168,7 +168,12 @@ function introduce(ctx: SimCtx, visitor: Person): boolean {
   return insertAction(ctx, visitor, makeAction(ctx, visitor, { interactionId: socialId, target: { kind: 'person', personId: best.id } }, 'schedule'));
 }
 
+function camping(ctx:SimCtx,p:Person) {
+  const ch=ctx.state.journal?.chapters
+  return ch?.island===ctx.state.activeLotId&&ch.camps[ctx.state.activeHouseholdId]?.guests.some(g=>g.here&&g.people.includes(p.id))
+}
 function depart(ctx: SimCtx, p: Person): void {
+  if(camping(ctx,p))return
   if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return;
   if (!lotLoc(p)) return;
   for (const a of [...p.queue]) requestCancel(ctx, p, a.id);
@@ -204,6 +209,7 @@ export function ensureDepartures(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const loc = lotLoc(p);
     if (!loc || ctx.state.households[p.householdId]?.homeLotId === loc.lotId) continue;
+    if(camping(ctx,p))continue
     if(ctx.state.journal?.evening?.legacy.flats[ctx.state.activeHouseholdId]?.payer===p.id)continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
     if (!p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;

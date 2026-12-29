@@ -150,6 +150,7 @@ export const overview: Page = {
     );
     const history = s.journal!.seasons.filter((y) => y !== x && y.householdId === home.id).slice(0, 20);
     return box(
+      row(btn(t('Familjeveckan','Family week'),()=>b.go('week'),'family'),btn(t('Snickeriet','Workshop'),()=>b.go('wood'),'build'),btn('Tallskär',()=>b.go('camp'),'map')),
       row(btn(t('Stadskarta','Town map'),()=>b.go('city'),'map',true),btn(t('Familjeåret','Family year'),()=>b.go('year'),'heart'),btn(t('Företag','Business'),()=>b.go('shops'),'briefcase')),
       grid(upcoming, season),
       row(

@@ -11,6 +11,7 @@ function builtin(id: string, name: string, icon: string, behavior: string, kind:
 
 /** System interactions the simulation needs even when content does not define them. */
 export const BUILTIN_INTERACTIONS: Readonly<Record<string, InteractionDef>> = {
+  chapterTask: {...builtin('chapterTask','Shared activity','family','chapterTask','tile'),ages:['toddler','child','teen','youngAdult','adult','elder']},
   goHere: builtin('goHere', 'Go Here', 'walk', 'goHere', 'tile'),
   goToWork: builtin('goToWork', 'Go to Work', 'work', 'goToWork', 'self'),
   /** Milestone 8: walk to the lot entry and set off for school (children and teens). */

@@ -1523,3 +1523,9 @@ body:has(.hud.on-route) .toast{display:none}
 .ctx-menu .programme[aria-checked=true] span:before { content:'✓ '; }
 .programme-arrow { margin-left:auto; font-size:1.55rem; }
 .programmes-back { justify-content:center; }
+
+.hb-content:is([data-page="week"],[data-page="wood"],[data-page="camp"]) .village-fold[open] .hb-stack{max-height:none;overflow:visible}
+.hb-content:is([data-page="week"],[data-page="wood"],[data-page="camp"]) .village-fold summary{padding:6px 0}
+.hb-content[data-page="wood"] input[type="color"]{width:50px;height:36px;border:1px solid #754738;border-radius:4px;padding:2px;background:#ffe6ad}
+.hb-content[data-page="wood"] input[type="range"]{flex:1;accent-color:#28755e;min-width:80px;height:30px}
+.hb-content:is([data-page="wood"],[data-page="camp"]) .hb-row>.text-input{min-width:0;max-width:100%;flex:1 1 98px}

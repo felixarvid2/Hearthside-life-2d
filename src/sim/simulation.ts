@@ -49,7 +49,8 @@ import { startTrip, startTripHome, travelProblem } from './lotTravel';
 import type { TripResult } from './lotTravel';
 import { neighbourhoodInfo } from './neighbourhoodView';
 import type { NeighbourhoodInfo } from './neighbourhoodView';
-import { placeOf } from './places';
+import type { Person } from '../core/types';
+import { takeOffLot, homeLocation, placeOf } from './places';
 import type { PersonPlace } from './places';
 import { reconcileStrays, runLightWorld } from './townlife';
 import { ensureWeather, meltSnowCover, updateWeatherMoods } from './weather';
@@ -82,7 +83,7 @@ export interface SimulationOptions {
 export class Simulation {
   private readonly getState: () => WorldState;
   private readonly content: ContentDB;
-  private readonly nav: NavProvider;
+  readonly nav: NavProvider;
   private readonly events: EventBus;
   private readonly res = new Reservations();
   private readonly counters = { routeRequests: 0 };
@@ -118,6 +119,10 @@ export class Simulation {
   }
 
   /** One fixed tick (TICK_MINUTES game minutes). */
+  sendCamperHome(p: Person){
+    const c=this.ctx()
+    takeOffLot(c,p,homeLocation(c.state,p,c.now))
+  }
   syncGuests(){syncGuests(this.ctx())}
   tick(): void {
     const t0 = performance.now();

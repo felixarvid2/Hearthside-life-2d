@@ -1,3 +1,4 @@
+import {bench,benchPlan} from './summer'
 import {rotatedSize} from '../src/core/geometry'
 import {seatMotion} from './quarter'
 
@@ -23,6 +24,8 @@ export function sitting(view, person, pos) {
 
 const layers=new WeakMap()
 export function foreground(view,seat) {
+  const plan=benchPlan(view,seat.o)
+  if(plan){view.ctx.drawImage(bench(plan,seat.r).layer,seat.x-30,seat.y-44);return}
   if(!seat.runs?.length)return
   const {o,x,y,r,runs}=seat
   const sprite=view.furniture(o.defId,r,o.finishes,o.dyes)

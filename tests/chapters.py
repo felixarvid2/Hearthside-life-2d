@@ -1,0 +1,82 @@
+"""Play the three chapters on a small touch viewport."""
+from pathlib import Path
+from neighbourhood import open_game, load_live, click, errors, sync_playwright, which, expect, book
+
+out=Path('/tmp/v18')
+out.mkdir(exist_ok=True)
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=which('chromium'))
+    p=open_game(browser,True)
+    p.set_default_timeout(5000)
+    click(p,'Nytt spel')
+    p.get_by_text('Familjen Berg',exact=True).first.tap()
+    load_live(p)
+    p.evaluate("s.settings.autoPayBills=true;(s.bills||[]).filter(x=>x.householdId===house().id).forEach(x=>g.payBill(house().memberIds[0],x.id));s.clock.minutes=7680;s.settings.autonomy=false;s.settings.visitors=false;house().memberIds.forEach(id=>s.people[id].career=null)")
+    def shot(name):
+        p.wait_for_timeout(300)
+        p.screenshot(path=out/(name+'.png'))
+        assert not errors,errors
+    def step(n):
+        p.evaluate("n=>hearthside.debug.step(n*4)",n)
+        p.wait_for_timeout(160)
+    def do(name):
+        click(p,name)
+        expect(p.locator('.hb.modal')).to_have_count(0)
+    try:
+        book(p,'week')
+        shot('week')
+        do('Gemensam frukost')
+        step(95)
+        assert p.evaluate("s.journal.chapters.weeks[house().id].breakfast")
+        book(p,'wood')
+        shot('wood')
+        p.set_viewport_size({'width':780,'height':360})
+        p.wait_for_timeout(300)
+        edit=p.locator('.hb-content')
+        assert edit.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        p.set_viewport_size({'width':390,'height':844})
+        click(p,'Spara ritning')
+        click(p,'Köp material')
+        for action in ['Såga','Montera','Dekorera','Slutför']:
+            do(action)
+            step(40)
+            book(p,'wood')
+        shot('place')
+        do('Ställ ut från lager')
+        assert p.evaluate("s.journal.chapters.shops[house().id].placed.length===1")
+        book(p,'camp')
+        do('Boka överfart')
+        step(p.evaluate("Math.ceil(s.journal.chapters.camps[house().id].trip.start-s.clock.minutes)+23"))
+        shot('boat')
+        step(90)
+        book(p,'camp')
+        shot('camp')
+        do('Låna och res')
+        step(55)
+        p.evaluate("g.gameView.zoom=1.5;g.gameView.focusOn(5,20,false)")
+        shot('tent')
+        book(p,'camp')
+        p.get_by_text('Strand och kanot',exact=True).tap()
+        do('I lä $15')
+        step(25)
+        shot('canoe')
+        step(80)
+        book(p,'camp')
+        do('Hemresa')
+        step(135)
+        assert p.evaluate('s.activeLotId===house().homeLotId')
+        p.set_viewport_size({'width':1366,'height':768})
+        p.locator('.book-btn').click()
+        p.locator('.hb-link[data-page="wood"]').click()
+        p.locator('.hb-content input[type=range]').focus()
+        p.keyboard.press('ArrowRight')
+        assert p.locator('.hb-content input[type=range]').input_value()=='3'
+        p.keyboard.press('Escape')
+        expect(p.locator('.hb.modal')).to_have_count(0)
+        assert not errors,errors
+        print('Touch: family breakfast, custom bench, ferry, tent, canoe and return passed.')
+    except Exception:
+        print(errors[:3],p.locator('.hb-info').all_text_contents())
+        p.screenshot(path=out/'failure.png')
+        raise
+    browser.close()

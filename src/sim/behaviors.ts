@@ -796,6 +796,22 @@ let registry: Record<string, Behavior> | null = null;
 function buildRegistry(): Record<string, Behavior> {
   return {
     generic: genericBehavior,
+    chapterTask: {
+      ...goHereBehavior,
+      step(ctx,p,a){
+        const walk=goHereBehavior.step(ctx,p,a)
+        if(typeof walk==='string')return walk
+        return {...walk, posture:a.data.chapter==='campSleep'?'lying':'standing', performAnim:'interact', duration:{kind:'fixed', minutes:Math.min(480,Math.max(1,Number(a.data.minutes)||1))}}
+      },
+      tick(ctx,p,a){
+        if(a.data.ready&&a.data.chapter==='campSleep')p.needs.energy=Math.min(100,p.needs.energy+0.055)
+        if(!a.data.ready){
+          if(!ctx.state.journal?.chapters.jobs.some(j=>j.pending.includes(a.id)))return 'Activity cancelled.'
+          a.elapsed=0
+        }
+        return null
+      }
+    },
     commission: {
       ...genericBehavior,
       check: (ctx,p,a) => interactionCheck(ctx,p,a) ?? projectCheck(ctx,p),

@@ -1,3 +1,5 @@
+import {readChapters,chapterAction,chapterEvent} from './chapters'
+import type {Chapters,Choice} from './chapter'
 import { play, villageAction, villageTick, readVillage, type Village, type VillageAction } from './village';
 import { cityTick, cityAction, cityFrom, type City, type CityAction } from './city';
 import { tradeTick, tradeAction, tradesFrom, type Trade, type TradeAction } from './enterprise';
@@ -95,6 +97,7 @@ import {familyAction,familyFrom,familyTick,type Family,type FamilyAction} from '
 import {discover,readEvening,eveningAction,eveningTick,type Evening,type EventAction} from './evening'
 import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
 export interface Journal {
+  chapters:Chapters;
   village:Village;
   evening:Evening;
   coast:Coast;
@@ -132,6 +135,7 @@ export interface Journal {
 }
 import {detail,type FinishAction} from './atelier'
 export type LifeCommand =
+  | Choice
   | VillageAction
   | EventAction
   | FinishAction
@@ -177,6 +181,7 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    chapters:readChapters(s,raw.chapters),
     village:readVillage(s,raw.village),
     evening:readEvening(s,raw.evening),
     coast:coastFrom(s,raw.coast),
@@ -234,6 +239,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
+    case 'chapter':return chapterAction(c,a);
     case 'village':return villageAction(c,a);
     case 'evening':{
       const result=eveningAction(c,a)
@@ -395,6 +401,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   workEvent(c, e);
   outingEvent(c, e);
   homeEvent(c, e);
+  chapterEvent(c,e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
     eveningTick(c);
     villageTick(c);

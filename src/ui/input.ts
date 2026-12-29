@@ -1,3 +1,4 @@
+import {openBook} from './book/book'
 // World input on #game-canvas: pointer events (with capture) go through the pure InputMachine
 // (src/ui/input/machine.ts); its effects become GameAPI calls depending on the mode.
 //   live:  tap a household member to select them (tap again: their own menu), tap another person, an object or
@@ -142,6 +143,8 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
       case 'floor': {
         if (!sel) { needSelection(); return; }
         const lot = st.lots[st.activeLotId];
+        const chapters=st.journal?.chapters,k=chapters?.camps[st.activeHouseholdId]
+        if(k&&lot.id===chapters?.island&&[...k.sites,k.pier,k.kitchen,{x:25,z:21}].some(q=>q.x===pick.tile.x&&q.z===pick.tile.z)){openBook(sh,'camp');return}
         if (lot && poolAt(lot, pick.level, pick.tile.x, pick.tile.z)) {
           sh.openContextMenu(sel, pick, at);
           return;

@@ -258,7 +258,10 @@ export function syncPresence(ctx: SimCtx, force = false): void {
     if (atVenueEvent(ctx.state, p.id, ctx.now)) continue; // called to a venue event: the event moves them
     const busy = engagement(ctx, p);
     if (busy === 'hard' && (!force || (p.location.kind === 'offlot' && p.location.transit))) continue;
-    const place = plans.get(p.id) ?? HOME;
+    const workshop=ctx.state.journal?.chapters?.shops[ctx.state.activeHouseholdId]
+    const appointment=workshop?.order?.buyer===p.id||workshop?.placed.some(x=>x.customer===p.id)
+    const scheduled=plans.get(p.id)??HOME
+    const place = appointment&&homeLotIdOf(ctx.state,p)===ctx.state.activeLotId&&scheduled.kind==='venue'?HOME:scheduled;
     if (busy === 'soft' && !force && !(place.kind === 'home' && p.location.kind === 'offlot' && p.location.place === 'visiting')) continue;
     if (isAt(ctx.state, p, place)) {
       if (place.kind === 'work') beginLightShift(ctx, p);

@@ -456,7 +456,7 @@ export class GameCore {
     if (!this.world || this.mode() !== 'live') return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
-      if(['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){
+      if(action.kind==='chapter'&&action.page==='shop'||['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){
         this.undoStack.clear();this.notify('undo');
       }
       if(action.kind==='moveOut'||action.kind==='bequeath'){
@@ -816,6 +816,8 @@ export class GameCore {
   startMove(objectId: Id): Result {
     const c = this.editContext('buy');
     if (typeof c === 'string') return fail(c);
+    const design = Object.values(c.state.journal?.chapters?.shops ?? {}).flatMap(w => w.placed).find(x => x.ids.includes(objectId));
+    if (design && (!design.restored || design.stored)) return fail('Use the workshop to move this furniture.');
     const obj = c.lot.objects[objectId];
     if (!obj) return fail('That object is no longer here.');
     const blocked = supportBlockReason(c.state, this.content, c.lot, objectId);
@@ -892,6 +894,8 @@ export class GameCore {
   sell(objectId: Id): Result {
     const c = this.editContext('buy');
     if (typeof c === 'string') return fail(c);
+    const design = Object.values(c.state.journal?.chapters?.shops ?? {}).flatMap(w => w.placed).find(x => x.ids.includes(objectId));
+    if (design && (!design.restored || design.stored)) return fail('Use the workshop to move this furniture.');
     if (this.place?.objectId === objectId) this.cancelPlacement();
     return this.runCommand(c.state, sellObject(c.lot.id, c.hh.id, objectId));
   }
@@ -907,6 +911,8 @@ export class GameCore {
   store(objectId: Id): Result {
     const c = this.editContext('buy');
     if (typeof c === 'string') return fail(c);
+    const design = Object.values(c.state.journal?.chapters?.shops ?? {}).flatMap(w => w.placed).find(x => x.ids.includes(objectId));
+    if (design && (!design.restored || design.stored)) return fail('Use the workshop to move this furniture.');
     if (this.place?.objectId === objectId) this.cancelPlacement();
     return this.runCommand(c.state, storeObject(c.lot.id, c.hh.id, objectId));
   }

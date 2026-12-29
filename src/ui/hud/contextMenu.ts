@@ -213,6 +213,18 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       fold.open = false;
       body = [fold];
     }
+    const shortcut=(key:string,label:string,glyph:string,focus?:string)=>body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,key,focus)}},icon(glyph,20),label))
+    const world=api.state()!, chapters=world.journal?.chapters
+    if(pick.kind==='person'&&world.people[pick.personId]?.householdId===world.activeHouseholdId){
+      shortcut('camp','Tallskär','map')
+      shortcut('week',t('Familjeveckan','Family week'),'family',pick.personId)
+    }
+    if(pick.kind==='object'){
+      const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
+      if(/fridge/.test(def))shortcut('week',t('Gemensam frukost','Breakfast together'),'hunger')
+      if(/workbench|table-dining|desk-|bench-|chair-|sofa/.test(def)||chapters?.shops[world.activeHouseholdId]?.placed.some(x=>x.ids.includes(id)))shortcut('wood',t('Snickeriet','Workshop'),'build',id)
+      if(/bed-/.test(def))shortcut('week',t('Kvällsrutin','Bedtime'),'book','night')
+    }
     if (changeHair) {
       body.unshift(h('button', {
         type: 'button', class: 'ctx-item change-hair', role: 'menuitem',

@@ -273,7 +273,7 @@ export const library: Page = {
     const saved = b.s.journal!.designs.filter((a) => a.kind === 'room');
     const a = saved.find((r) => b.focus === r.id);
     const total = t('Sparade rum', 'Saved rooms') + ' · ' + saved.length;
-    const root = box();
+    const root = box(btn(t('Möbelserier','Furniture sets'),()=>b.go('wood'),'build'));
     if (b.api.canUndo() || b.api.canRedo()) root.append(historyButtons(b));
     if (a) {
       const destination = place(b, a);

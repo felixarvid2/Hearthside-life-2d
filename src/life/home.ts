@@ -32,6 +32,7 @@ export interface Chore {
 }
 type Diner = { personId: string; action?: string; status: 'waiting' | 'eating' | 'done' | 'missed' };
 export interface Dinner {
+  shared?: boolean;
   householdId: string;
   cook: string;
   recipeId: string;
@@ -184,6 +185,7 @@ function serve(c: LifeContext, d: Dinner) {
   for (const guest of d.diners) {
     if (guest.status !== 'waiting') continue;
     const p = c.s.people[guest.personId];
+    if (p && d.shared && c.s.items[d.item] && !atHome(c.s,p)) continue;
     if (!p || !atHome(c.s, p) || !c.s.items[d.item]) {
       guest.status = 'missed';
       continue;

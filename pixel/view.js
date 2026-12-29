@@ -1,3 +1,4 @@
+import {summer,details,bag,bench,benchPlan} from './summer'
 import {sitting,foreground} from './seating'
 import {broadcasts,drawScreen} from './screens'
 import {followRoad} from './journey'
@@ -895,7 +896,8 @@ export class GameView {
     const pair=evening?.pairs.find(r=>r.table===o.id&&r.start&&r.suspended===undefined)
     const rails=evening?.rails[o.id]
     const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&(!!pair||Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id))
-    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails),
+    const design=benchPlan(this,o)
+    const img = design?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');
@@ -905,6 +907,7 @@ export class GameView {
     if (ghost) g.globalAlpha = 0.73;
     if (o.id === this.highlight || ghost) g.filter = 'brightness(1.2)';
     g.drawImage(img.c, X, Y);
+    if(!ghost)details(this,o,x+chairX,y+chairY)
     const channel=!ghost && this.onAir?.get(o.id)
     if(channel)drawScreen(g,def,(o.rot+this.r)%4,x,y,channel.content,this.opts.reducedMotion?0:Math.floor(this.clock*6))
     g.restore();
@@ -958,6 +961,7 @@ export class GameView {
   }
   person(p, t, s, chair) {
     let [u, v] = this.project(t.x, t.z, t.rise || 0);
+    if(s.journal?.chapters?.weeks[p.householdId]?.bag[p.id]?.contents.length)bag(this,u+12,v-4)
     let y = v,
       act = p.queue[0],
       moving = t.posture === 'walking' || act?.phase === 'route',
@@ -966,7 +970,7 @@ export class GameView {
       act?.data?.prevOutfit !== undefined &&
       ['takeBath', 'takeShower', 'swimInPool', 'relaxInPool'].includes(act.interactionId) &&
       act.data.stage !== 'toDeck';
-    const water = wet && act.interactionId !== 'takeShower';
+    const water = (act?.phase==='perform'&&['campwade','campswim'].includes(act.data.chapter))||wet && act.interactionId !== 'takeShower';
     const seat = t.posture === 'seated',
       lying = t.posture === 'lying';
     let dir = t.facing + (this.r * Math.PI) / 2,
@@ -974,7 +978,7 @@ export class GameView {
     const id = act?.phase === 'perform' ? act.interactionId : p.anim.id;
     const m=motion(this,p,s,id,act,moving,lying,water)
     walk=m.walking
-    const sleep = /sleep|nap/i.test(id);
+    const sleep = /sleep|nap/i.test(id)||act?.data.chapter==='campSleep'&&act.phase==='perform';
     const sprint = moving && (/run|jog/i.test(id + p.walkStyle) || p.needs.bladder < 15);
     const emotion = computeMood(this.content, p).value;
     const mood = sleep||m.blink||m.yawn
@@ -1022,6 +1026,7 @@ export class GameView {
     if (lying) y -= 12;
     if(p.carriedBy) y-=19+m.beat
     if(m.climb)y-=Math.round(9*(act.data.stage==='enter'?1-act.elapsed/(act.duration||1):act.elapsed/(act.duration||1)))
+    if(water&&!wet)y+=act.data.chapter==='campwade'?4:12
     if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5) - (chair ? 10 : 0);
     const g = this.ctx;
     g.save();
@@ -1041,7 +1046,7 @@ export class GameView {
     g.scale((Math.sin(dir) < Math.cos(dir) ? -1 : 1) * size, size);
     if (water) {
       g.beginPath();
-      g.rect(-21, -47, 42, 48);
+      g.rect(-21, -47, 42, wet?48:act.data.chapter==='campwade'?42:32);
       g.clip();
     }
     if (lying) g.rotate(-1.06);
@@ -1267,7 +1272,7 @@ export class GameView {
     this.following=mode==='live'&&!this.menu&&!this.grid&&!this.isolated&&!!s.schedule&&followRoad(this,s,dt,speed)
     if(this.following)return
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
-    const island=!!s.journal?.coast?.lots.includes(lot.id)
+    const island=!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
     if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
     g.drawImage(this.bg, -1024, -700);
     if(island&&!this.level){
@@ -1291,6 +1296,7 @@ export class GameView {
       }
     const queue = [],
       add = (z, fn) => queue.push([z, fn]);
+    summer(this,s,lot,add)
     if(mode==='live')outside(this,s,lot,add,island)
     const openings = {};
     for (const o of Object.values(lot.openings)) openings[o.wallId] = o;

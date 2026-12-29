@@ -197,7 +197,7 @@ export function relay(view, s, p, m) {
   if (!point) return;
   const g = view.ctx,
     c = clip(pairs[m.pair.kind], 0, 0.3);
-  c.prop = m.pair.kind === 'parcel' ? 'gift' : m.pair.kind === 'bread' ? 'basket' : 'cup';
+  c.prop = m.pair.prop || (m.pair.kind === 'parcel' ? 'gift' : m.pair.kind === 'bread' ? 'basket' : 'cup');
   g.save();
   g.translate(r(point[0]), r(point[1]));
   c.l = c.h = c.x = c.y = 0;
@@ -205,7 +205,7 @@ export function relay(view, s, p, m) {
   g.restore();
 }
 export function seatMotion(view, o) {
-  if (view.opts.reducedMotion || !o.defId.includes('chair')) return [0, 0];
+  if (view.pieces?.has(o.id)||view.opts.reducedMotion || !o.defId.includes('chair')) return [0, 0];
   const p = Object.values(view.displayed.people).find(
     (p) => p.queue[0]?.target.objectId === o.id && p.queue[0].interactionId === 'sit',
   );

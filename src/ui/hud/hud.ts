@@ -342,8 +342,9 @@ export function createHud(sh: Shell): Hud {
     tripChip.hidden=!route
     el.classList.toggle('on-route',show)
     if(route){
-      const [sv,en]=routeModes[route.mode].split('|')
-      const title=route.from.name+' → '+route.to.name
+      const canoe=route.event.data?.canoe
+      const [sv,en]=(canoe?'Kanot|Canoe':routeModes[route.mode]).split('|')
+      const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):(route.event.kind==='custom'?localText('Skolan','School'):route.from.name)+' → '+route.to.name
       const choice=show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
       const caption=localText(sv,en)+' · '+route.arrival+' · '+choice
       setText(tripTitle,title)

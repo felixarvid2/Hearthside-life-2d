@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[15.1.4](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.4)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[18.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 18.0.0 · Från köksbordet till skärgården
+
+[Planens 29 delmål](PLAN-15-18.md) samlas i en webbutgåva. Öppna Familjeboken för att spela Familjeveckan, driva Snickeriet och besöka Tallskär. [Så fungerar de tre kapitlen](SPELGUIDE.md).
 
 ## 15.1.4 · Byt frisyr
 

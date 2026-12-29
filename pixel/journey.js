@@ -322,6 +322,10 @@ export function followRoad(view, s, dt, speed) {
     place(deck, base, () => {
       const w = Math.max(130, people.length * 31 + 38);
       for (let i = 0; i < 8; i++) ripple(-w / 2 - 7 - i * 4, 11 - i * 2 + sin(t + i) * 4, i);
+      if(event.data.canoe){
+        for(let i=0;i<11;i++)box(-w/2+i,i-5,w-i*2,1,i<3?'#733f30':'#d38842')
+        return
+      }
       on(-w / 2, -8, w, 20, '#db5b41');
       box(-w / 2, 4, w, 4, light);
       on(-w / 2 + 7, -37, w - 15, 30, light);
@@ -404,6 +408,12 @@ export function followRoad(view, s, dt, speed) {
           c.y = c.h = -32;
         }
         drawClip(g, fig, person, c, o, bike, false);
+        if(event.data.canoe&&boarding>.8){
+          on(1,-21,14,11,'#ff8b38');box(2,-17,12,2,'#ffedab')
+          const u=still?0:r(11*sin(t*4))
+          line(2-u,-23,18+u,16,ink,3);line(2-u,-23,18+u,16,brass,2)
+          box(17+u,13,5,7,'#ad5938')
+        }
       } else if (baby && person.lifeStage === 'baby') {
         g.drawImage(fig, -20, -64);
         on(-13, -18, 26, 12, teal);
@@ -412,7 +422,7 @@ export function followRoad(view, s, dt, speed) {
       } else g.drawImage(fig, -20, -50);
     });
   });
-  if (ferry)
+  if (ferry&&!event.data.canoe)
     place(deck, base, () => {
       const w = Math.max(130, people.length * 31 + 38);
       for (let i = -w / 2 + 4; i < w / 2; i += 13) box(i, -17, 2, 12, ink);

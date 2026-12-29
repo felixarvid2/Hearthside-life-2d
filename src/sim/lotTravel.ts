@@ -67,7 +67,9 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
   if (!lot) return 'There is no such place.';
   const hh = state.households[state.activeHouseholdId];
   const k=state.journal?.coast
-  if(k?.lots.includes(lotId)){
+  const ch=state.journal?.chapters, vacation=ch?.camps[state.activeHouseholdId]?.trip
+  if(ch?.island===lotId&&(!vacation||state.activeLotId!==k?.lots[0]))return 'Book the ferry first.'
+  if(k?.lots.includes(lotId)&&!(vacation&&personIds.every(id=>vacation.people.includes(id))&&k.lots[0]===lotId)){
     const r=k.trips[state.activeHouseholdId]
     if(!r||r.lot!==lotId||ctx.now<r.start||ctx.now>=r.back||personIds.some(x=>!r.people.includes(x)))return 'Book the ferry first.'
   }

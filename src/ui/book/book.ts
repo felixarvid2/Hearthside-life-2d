@@ -40,8 +40,9 @@ import {station,legacy} from './station'
 import {atelier} from './atelier'
 import {coast} from './coast'
 import {kinship} from './kinship'
+import {weekPage,shopPage,campPage} from './chapters'
 const pages: Page[] = [
-  overview,village,viewer,cityPage,council,
+  overview,weekPage,shopPage,campPage,village,viewer,cityPage,council,
   clubhouse,station,legacy,kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
   routines,
@@ -170,6 +171,9 @@ export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
     };
     m.el.classList.remove('hb-menu');
     const scroll = reset ? 0 : body.scrollTop;
+    const savedFolds = !reset && ['camp','week','wood'].includes(page.id)
+      ? [...body.querySelectorAll('details[open] > summary')].map(x => x.textContent?.split(' · ')[0])
+      : [];
     const finder = h('input', {
       class: 'text-input',
       type: 'search',
@@ -262,6 +266,9 @@ export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
       h('h2', { class: 'hb-title' }, icon(page.icon, 24), page.title()),
       page.draw(b),
     );
+    if(savedFolds.length)for(const fold of body.querySelectorAll('details')){
+      if(savedFolds.includes(fold.querySelector('summary')?.textContent?.split(' · ')[0]??''))fold.open=true
+    }
     body.scrollTop = scroll;
     if (sidebar.clientHeight > 0)
       sidebar.querySelector<HTMLElement>('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });

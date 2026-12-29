@@ -119,6 +119,7 @@ export const fare = (n: number, nights: number, bike: boolean, sitter: boolean, 
 export const rent = (k: Coast, id: string, index: number) =>
   index === 1 ? 145 : k.owners.includes(id) ? 0 : 85;
 export function onLeave(s: WorldState, p: Person, minute: number) {
+  if(s.journal?.chapters?.camps[p.householdId]?.trip?.people.includes(p.id))return true;
   const b = s.journal?.coast?.trips[p.householdId];
   return b && b.people.includes(p.id) && minute >= Math.floor(b.start / 1440) * 1440 && minute < b.back;
 }

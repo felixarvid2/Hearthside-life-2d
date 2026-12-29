@@ -48,7 +48,7 @@ export function actionRail(sh: Shell) {
           const id = a.interactionId,
             show = programmes(id).find(([key]) => key === a.data.programme),
             name = show ? t(show[1], show[2]) : tr(interactionName(api.content, id));
-          const glyph = a.data.duet ? (a.data.duet==='pool'?'billiards':a.data.duet==='train'?'train':a.data.duet==='read'?'book':'social') : symbols.find(([r]) => r.test(id))?.[1] || interactionIcon(api.content, id);
+          const glyph = id==='chapterTask' ? String(a.data.icon) : a.data.duet ? (a.data.duet==='pool'?'billiards':a.data.duet==='train'?'train':a.data.duet==='read'?'book':'social') : symbols.find(([r]) => r.test(id))?.[1] || interactionIcon(api.content, id);
           const b = h(
             'button',
             {

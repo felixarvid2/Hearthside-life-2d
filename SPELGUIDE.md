@@ -1,6 +1,37 @@
-# Hearthside Life 15.1.4
+# Hearthside Life 18.0.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.4). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## 18.0.0 · Från köksbordet till skärgården
+
+Tryck på den gröna boken i spelvyn. De tre kapitlen har också genvägar på sidan **Vårt år**. I boken väljer du person längst upp. När du har lagt en uppgift i kön stänger du boken och låter tiden gå. Du kan avbryta med uppgiftsikonen i vänsterkanten.
+
+### Familjeveckan
+
+1. Tryck på kylen och välj **Gemensam frukost**. Markera vilka som ska äta och vem som ansvarar. En ledig person dukar medan kocken lagar mat. Den som kommer sent kan ta en portion så länge den finns kvar under måltiden. En måltid hålls öppen i högst fyra speltimmar.
+2. Välj barn i **Familjeveckan** och öva på smörgåsar, packning eller bäddning två gånger under **Lär mig**. Barnet kan sedan utföra uppgiften själv. Under **Lek tillsammans** kan två barn byta tur eller bygga ihop.
+3. Öppna **Två hem**. Boka en hämtning, byt hämtare när någon annan behöver ta över och se tiden. En hämtning hos en annan vuxen ger omsorgsbehörighet och bokar en natt i en ledig säng. Packa innan barnet går. Besök gästrummet med en vuxen för att packa upp och markera vad som ska lämnas kvar.
+4. Välj bad, pyjamas, saga och nattlampa under **Kvällsrutin**. Byt ansvarig under läsningen vid behov. Efter första lyckade morgonen eller kvällen kan du välja veckodagar och tider under **Våra vanor**.
+5. När ni har bytt hämtare och barnet har sovit över kan ni avsluta från dag sju. Välj gemensam frukost med ett ledigt barn som har övat på smörgåsar. Välj långsam eller avstängd åldring om ni vill behålla samma åldrar hela veckan.
+
+### Snickeriet
+
+- Ha ett matbord, skrivbord eller en arbetsbänk. Välj bänk, kökshörna, bäddsoffa, klaffbord eller hylla. Prova längd, trä, tyg, ben, rygg, kantband och låda. Färgrutorna hämtas från tapeterna. Spara ritningar och dela dem som JSON under **Möbelserier**. En fil innehåller bara utformningen.
+- **Köp material** startar ett bygge. Välj **Såga**, **Montera**, **Dekorera** och **Slutför** i tur och ordning. Ett barn får hjälpa till med dekorationerna. Paus behåller de färdiga stegen.
+- Välj lagerföremål, vrid möbeln och tryck på en ruta på kartan. Rött visar en blockerad placering. Tryck på en färdig möbel för att prova den, öppna lådan, fälla ut den eller flytta hela bygget via **Till lager**. En hög låda kan kräva hjälp. Äldre sittmöbler och bord kan renoveras del för del.
+- Ställ ut en sittmöbel hemma med **Visning på/av**, öppna **Möbelbutik** och bjud in en kund. När kunden har kommit väljer du **Provsitt och beställ**. Besök kunden, välj en plats på kartan, mät och ge pris. Åk hem och bygg beställningen. Ta med den i lagret till kunden, leverera och låt kunden provsitta. Betalningen bokförs när provsittningen är klar.
+
+### Tallskär
+
+- Samla familjen hemma, välj resenärer och boka. Båten går 09:00, 14:00 och 18:00 via Lindö. Använd resans knapp för att växla mellan färd och tomt. **Hemresa** kan väljas utan att invänta en tidtabell.
+- Välj en ledig plats, låna eller köp tält, res det och rulla ut sovsäckarna. En hel natt tar 7 timmar och 40 minuter. Vid badviken byter ni till badkläder. Torka kläderna för att byta tillbaka eller låt spelet göra det vid hemresan. Välj **I lä** när det blåser.
+- Under **Bygg camping** placerar du ut tältplatser, stigar, brygga och servicehus. Ett servicehus kräver en ledig yta på 4 × 4 rutor och en fri ingång. Provgå vägen från bryggan. Egna möbler kan tas med i snickeriets lager.
+- Välj öppetdagar och pris för campingen. Boka gäster manuellt eller invänta den dagliga bokningen klockan 13:30. Ett gästhushåll betalar en gång när det slagit läger. Det kan återvända till samma plats efter ett spelår. Guidefirman kan drivas separat. Utse en guide, ordna utrustning och välj vandring eller paddling.
+- Ordna **Avslutningskväll** vid bryggan från semesterns sjunde dag. Du kan stänga en verksamhet och stanna kvar på ön.
+
+### Avgränsningar i webbutgåvan
+
+Skolan ligger utanför den spelbara kartan. Hämtningen använder en animerad färd med en befintlig byggnad som skolvy. Paddlingen visas i resevyn. Hjälp, lek och lägerliv använder bland annat spelets befintliga rörelser. Väskans saker och fiskespöet hanteras i respektive meny. Kökshörnan har en fast grundform och byggs som en sammanhållen möbel. Butiken finns i hemmet. Guide, uthyrning och matsäck sköts i campingmenyn med en guide ur hushållet.
 
 ## Nytt i 15.1.4
 
@@ -212,7 +243,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.4) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

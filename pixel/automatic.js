@@ -118,6 +118,23 @@ export function activityClip(view, s, m, seat, moving) {
     const j = beatFor(i, f, role, stage, low, cramped);
     return make(i, j, f * 4);
   }
+  if(act?.interactionId==='chapterTask'&&act.phase==='perform'){
+    if(!act.data.ready)return play([20], mod(now,4)/4)
+    const scene=Number(act.data.scene)
+    const f=limit((act.elapsed+fraction)/(act.duration||1))
+    const c=play([scene],f,Number(act.data.roleIndex)%4)
+    if(['handover','toy'].includes(act.data.chapter)){
+      const job=s.journal.chapters.jobs.find(j=>j.pending.includes(act.id))
+      if(job?.started&&job.who.length>=2&&act.data.roleIndex<2){
+        const pass=job.key==='toy'?f:1-Math.abs(2*f-1)
+        m.pair={players:job.who.slice(0,2),start:now-2-8*pass,lot:job.lot,kind:'parcel',prop:job.key==='toy'?'box':['book','shirt','bag'][job.n]}
+        c.relay=true
+        c.prop='none'
+      }
+    }
+    if(act.data.chapter==='story'&&act.data.roleIndex)c.prop='none'
+    return c
+  }
   const chosen = v.poses[p.id];
   if (chosen?.preview && now < chosen.at + chosen.duration && !moving)
     return make(chosen.scene, chosen.variant, (now - chosen.at) / 3);

@@ -84,6 +84,7 @@ export class Game implements GameAPI {
     this.creator = this.makeCreatorApi();
     this.thumbnails = {
       blueprint:(a, level, rotation, roof, night, isolated) => this.gameView.blueprint(a,level,rotation,roof,night,isolated),
+      sample:(id,r,dyes)=>this.gameView.furniture(id,r,{},dyes),
       furniture: (defId) => {
         const def = this.content.objects[defId];
         return def ? this.gameView.thumbnail(def.id) : '';

@@ -2,9 +2,15 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 15.1.4 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.4)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 18.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Nytt i 18.0.0
+
+Öppna den gröna Familjeboken. Under **Familjeveckan** kan ni dela frukosten, öva med barnen och ordna hämtning och övernattning. I **Snickeriet** bygger ni möbler från egna ritningar och tar emot kundbeställningar. Under **Tallskär** bokar ni båten via Lindö för en campingsemester eller en säsong som värdar.
+
+[Spelguide](SPELGUIDE.md) · [Plan och spelprov](PLAN-15-18.md)
 
 ## Nytt i 15.1.4
 
@@ -104,7 +110,7 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-**15.1.4 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
+**18.0.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 

@@ -23,7 +23,9 @@ export function transport(s: WorldState, from: Lot, to: Lot) {
   return city?.vehicles[h] || 0;
 }
 export function journey(s: WorldState) {
-  const event = s.schedule?.find((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes);
+  const ch=s.journal?.chapters, h=s.activeHouseholdId
+  const special=ch?.camps[h]?.paddle||ch?.weeks[h]?.pickup?.route
+  const event = s.schedule?.find((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes) || (special&&special.at>s.clock.minutes?special:undefined);
   if (!event?.data) return;
   const d = event.data,
     from = s.lots[String(d.fromLotId)] || s.lots[s.activeLotId],
@@ -34,10 +36,10 @@ export function journey(s: WorldState) {
     .map((id) => s.people[id])
     .filter(
       (p) =>
-        p &&
+        p && (event.kind==='custom' ||
         (p.location.kind === 'offlot'
           ? p.location.transit && p.location.lotId === to.id
-          : p.queue.some((a) => a.data?.trip === event.occurrence && !a.cancelRequested)),
+          : p.queue.some((a) => a.data?.trip === event.occurrence && !a.cancelRequested))),
     );
   if (!people.length) return;
   // Version 15 saves have the departure minute in the occurrence key.
