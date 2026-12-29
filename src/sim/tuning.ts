@@ -105,7 +105,6 @@ export const DROP_IN_LATEST = 18 * 60;
 /** Seat search radii in metres. */
 export const TV_SEAT_RADIUS = 5;
 export const READ_SEAT_RADIUS = 8;
-export const MEAL_SEAT_RADIUS = 12;
 
 // ---------------------------------------------------------------------------------------------
 // Housekeeping: dirt, wear and breakage, dishes, messes, repairs (sim/housekeeping.ts, sim/housework.ts)

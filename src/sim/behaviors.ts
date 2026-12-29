@@ -19,7 +19,7 @@ import {
 import { bakeBehavior } from './baking';
 import { attendCeremonyBehavior } from './ceremony';
 import { jogLoopBehavior } from './jog';
-import { cookBehavior, eatMealBehavior } from './cooking';
+import { cookBehavior, eatAfterCooking, eatMealBehavior, serveMeal } from './cooking';
 import { gardenBehavior } from './garden';
 import { needsPower, powerIsOff } from './economy';
 import { BROKEN_OK_BEHAVIORS, isBroken } from './housekeeping';
@@ -774,7 +774,15 @@ function buildRegistry(): Record<string, Behavior> {
     buildSnowman: buildSnowmanBehavior,
     sit: genericBehavior,
     rest: restoreBehavior,
-    snack: restoreBehavior,
+    snack: {
+      ...restoreBehavior,
+      end(ctx, p, a, result) {
+        if (result !== 'done' || a.interactionId !== 'grillFood') return;
+        a.data.recipeId = 'grilled-cheese';
+        serveMeal(ctx, p, a, null);
+        eatAfterCooking(ctx, p, a);
+      },
+    },
     toilet: restoreBehavior,
     shower: {
       ...restoreBehavior,

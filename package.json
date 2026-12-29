@@ -1,7 +1,7 @@
 {
   "name": "hearthside-pixel",
   "private": true,
-  "version": "15.1.1",
+  "version": "15.1.2",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

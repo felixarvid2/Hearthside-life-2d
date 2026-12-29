@@ -544,7 +544,7 @@ export interface RecipeDef {
   minutes: number;
   cost: Cents;
   servings: number;
-  /** Hunger restored by one portion at quality 1. */
+  /** A cooked meal fills hunger. Baked goods restore this amount at quality 1. */
   hunger: number;
   /** Skill that gates the recipe and sets its quality (absent = cooking). Milestone 11: baking recipes. */
   skill?: string;

@@ -7,7 +7,7 @@
 //   hunger -6.5, energy -3.9 (awake only), hygiene -4, bladder -11, fun -5, social -3.5.
 // Targets used below:
 // - A standard bed restores 13 energy per hour. Night sleep slows hunger and bladder decay.
-// - A meal portion restores 45-60 hunger (RecipeDef.hunger, applied by the eatMeal behaviour); a snack +25.
+// - A cooked portion fills hunger completely when finished. A fridge snack gives +25.
 // - The toilet refills bladder at +600/h (empty -> full in 10 min); a shower refills hygiene in ~25 min.
 // - Fun activities give +16..+28 fun/h before object `fun` multipliers; practice activities give 40-60 skill xp/h
 //   (see SKILLS thresholds: level 2 at 100 xp, level 10 at 3,200 xp).
@@ -68,7 +68,7 @@ const FOOD: InteractionDef[] = [
   }),
   def({
     id: 'cookMeal', name: 'Cook a Meal',
-    description: 'Gather ingredients at the fridge, cook at a stove and serve portions for the household on the nearest free counter or table. Groceries cost depends on the recipe.',
+    description: 'Cook for the household and automatically sit down to eat. One cooked portion fills hunger completely.',
     icon: 'hunger', kind: 'object', slotKinds: ['use'], behavior: 'cook', posture: 'standing',
     anims: { prepare: 'openFridge', perform: 'cook' },
     // The cook behaviour uses RecipeDef.minutes and RecipeDef.cost for the chosen recipe; 30 min is the default.
@@ -77,11 +77,10 @@ const FOOD: InteractionDef[] = [
     autonomy: { enabled: true, ads: { hunger: 55 }, tags: ['food', 'cooking', 'creative'] },
   }),
   def({
-    id: 'eatMeal', ages: ['toddler', 'child', 'teen', 'youngAdult', 'adult', 'elder'], name: 'Eat', description: 'Take a portion and eat it at a table when a chair is free, otherwise standing.',
+    id: 'eatMeal', ages: ['toddler', 'child', 'teen', 'youngAdult', 'adult', 'elder'], name: 'Eat', description: 'Take a portion and find a seat, preferably at a table. Eat standing if no seat is available.',
     icon: 'hunger', kind: 'item', behavior: 'eatMeal', posture: 'seated',
     anims: { prepare: 'pickUp', perform: 'eat' },
-    // Hunger comes from the portion (RecipeDef.hunger scaled by meal quality; fish use their species' hunger),
-    // applied by the eatMeal behaviour.
+    // eatMeal handles cooked dishes, baked goods and raw fish separately.
     duration: { kind: 'fixed', minutes: 25 }, moodletOnComplete: 'goodMeal', itemKinds: ['meal', 'fish'],
     autonomy: { enabled: true, ads: { hunger: 50 }, tags: ['food', 'meal'] }, allowVisitors: true,
   }),
@@ -303,11 +302,11 @@ const HOBBY: InteractionDef[] = [
     autonomy: { enabled: true, ads: { fun: 20 }, tags: ['toys', 'play', 'fun'] }, allowVisitors: true,
   }),
   def({
-    id: 'grillFood', name: 'Grill Some Food', description: 'Fire up the barbecue and grill a plateful outdoors (+40 hunger for $6). Practises Cooking.',
+    id: 'grillFood', name: 'Grill Some Food', description: 'Grill a cheese sandwich for $6 and automatically sit down to eat. Fills hunger completely.',
     icon: 'hunger', kind: 'object', slotKinds: ['use'], behavior: 'snack', posture: 'standing',
     anims: { perform: 'cook' },
-    duration: { kind: 'fixed', minutes: 25 }, needsPerHour: { fun: 6 }, needsOnComplete: { hunger: 40 }, cost: dollars(6),
-    skill: { id: 'cooking', xpPerHour: 40 }, moodletOnComplete: 'goodMeal', weather: { not: ['rain', 'snow'] },
+    duration: { kind: 'fixed', minutes: 25 }, needsPerHour: { fun: 6 }, cost: dollars(6),
+    skill: { id: 'cooking', xpPerHour: 40 }, weather: { not: ['rain', 'snow'] },
     autonomy: { enabled: true, ads: { hunger: 40 }, tags: ['food', 'cooking', 'grill', 'outdoor'] }, allowVisitors: true,
   }),
   def({

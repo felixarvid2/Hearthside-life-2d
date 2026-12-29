@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[15.1.1](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[15.1.2](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 15.1.2 · Maten är klar
+
+Efter matlagning eller grillning äter personen automatiskt före nästa aktivitet. En lagad portion fyller hungermätaren till 100.
 
 ## 15.1.1 · Mobilmenyer
 

@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ['15.1.2','Maten är klar','Dinner is ready','Efter matlagningen sätter du dig automatiskt och äter. En lagad portion gör dig helt mätt.','After cooking, you automatically sit down to eat. One cooked portion fills hunger completely.'],
   ['15.1.1','Mobilmenyer','Mobile controls','Menyer och behov anpassas till den synliga delen av skärmen när webbläsarens verktygsfält visas.','Menus and needs now fit the visible screen when browser toolbars appear.'],
   ['15.1.0','Hela vägen hem','All the way home','Följ familjen från tomt till tomt, se vardagsrörelserna automatiskt och bygg med grannarna.','Follow the family between lots, see automatic gestures and build with the neighbours.'],
   ['15.0.0','Kvarteret lever','A living neighbourhood','Fira födelsedagar, träffa grannarna och ordna kvartersdag. Se rörelserna i familjeboken under Kvartersliv.','Celebrate birthdays, meet neighbours and host a street fair. Find the new animations under Neighbourhood life in the family book.'],

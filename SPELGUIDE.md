@@ -1,6 +1,12 @@
-# Hearthside Life 15.1.1
+# Hearthside Life 15.1.2
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Nytt i 15.1.2
+
+Tryck på kylskåpet och välj **Laga mat**. Personen tar en portion direkt och söker först en ledig stol vid ett bord, sedan en annan sittplats på samma våning. Om ingen sittplats går att nå äter personen stående. Samma sak gäller när du väljer **Grilla mat**.
+
+Hungermätaren fylls medan personen äter och når 100 när portionen är uppäten. Om du avbryter behåller du den mättnad du hunnit få. Mellanmål och bakverk ger fortfarande olika mycket mättnad.
 
 ## Nytt i 15.1.0
 
@@ -192,7 +198,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

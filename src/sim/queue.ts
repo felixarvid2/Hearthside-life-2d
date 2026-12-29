@@ -59,10 +59,9 @@ export function insertAction(ctx: SimCtx, p: Person, a: ActionInstance): boolean
   if (p.queue.length >= QUEUE_MAX) return false;
   const h = p.queue[0];
   if (h && headRunning && h.source === 'autonomy' && h.phase !== 'apply' && h.phase !== 'cleanup') h.cancelRequested = true;
-  let idx = p.queue.length;
-  for (let i = headRunning ? 1 : 0; i < p.queue.length; i++) {
-    if (p.queue[i]!.source === 'autonomy') { idx = i; break; }
-  }
+  // A continuation belongs directly after its parent, ahead of later orders.
+  // Unstarted autonomous actions were already removed above.
+  const idx = a.source === 'chain' ? (headRunning ? 1 : 0) : p.queue.length;
   p.queue.splice(idx, 0, a);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'queue' });
   return true;

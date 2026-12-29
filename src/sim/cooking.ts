@@ -6,6 +6,7 @@
 import { cookingMishap, cookingQuality, cookingSpill, cookingTime, gardeningGroceries } from '../content/skillEffects';
 import { fishSpecies } from '../content/fishing';
 import type { RecipeDef } from '../content/types';
+import { TICK_MINUTES } from '../core/clock';
 import { footprintTiles, facingDir } from '../core/geometry';
 import { newId } from '../core/ids';
 import { addFeed, transact } from '../core/state';
@@ -26,7 +27,7 @@ import {
   clearUsePoint, defDuration, hasUsePoint, objectCandidates, performRates, pickUsePoint, skillRate,
   standCandidates, syncReservations, usePointGoal, usePointObject,
 } from './steps';
-import { DIRTY_STOVE_MISHAP, DIRTY_STOVE_QUALITY, DIRT_FILTHY, MEAL_SEAT_RADIUS, MEAL_SPOIL_MINUTES } from './tuning';
+import { DIRTY_STOVE_MISHAP, DIRTY_STOVE_QUALITY, DIRT_FILTHY, MEAL_SPOIL_MINUTES } from './tuning';
 
 const stageOf = (a: ActionInstance) => (typeof a.data.stage === 'number' ? a.data.stage : 0);
 
@@ -168,7 +169,7 @@ export function serveMeal(ctx: SimCtx, p: Person, a: ActionInstance, surface: Ob
     const t = tileOfLoc(loc);
     pos = { x: t.x + 0.5, z: t.z + 0.5, level: loc.level };
   }
-  const size = mealPortions(ctx,p,a);
+  const size = a.interactionId === 'grillFood' ? 1 : mealPortions(ctx, p, a);
   const item: WorldItem = {
     id: newId(ctx.state, 'itm'),
     kind: 'meal',
@@ -186,6 +187,15 @@ export function serveMeal(ctx: SimCtx, p: Person, a: ActionInstance, surface: Ob
   ctx.events.emit({ type: 'item.changed', itemId: item.id, lotId: item.lotId });
   if (surface) useObject(ctx, p, loc.lotId, surface);
   return item;
+}
+
+// endAction has removed the completed order and released its use points.
+// The follow-up can now reuse its queue slot even when all eight were occupied.
+export function eatAfterCooking(ctx: SimCtx, p: Person, a: ActionInstance): void {
+  const itemId = a.data.itemId;
+  if (typeof itemId !== 'string' || !ctx.state.items[itemId] || !ctx.content.interactions.eatMeal) return;
+  const eat = makeAction(ctx, p, { interactionId: 'eatMeal', target: { kind: 'item', itemId } }, 'chain');
+  insertAction(ctx, p, eat);
 }
 
 /** Cook a meal: fridge (2 min) -> stove (recipe minutes, cooking xp, groceries charged) -> serve. */
@@ -293,17 +303,13 @@ export const cookBehavior: Behavior = {
   end(ctx, p, a, result) {
     // Cooking finished (paid for) but serving was cancelled or failed: the food is not lost, it is put down
     // on the chosen counter when it still exists, else at the cook's feet.
-    if (result === 'done' || a.data.charged !== true || stageOf(a) !== 2 || typeof a.data.itemId === 'string' || !lotLoc(p)) return;
+    if (result === 'done') return eatAfterCooking(ctx, p, a);
+    if (a.data.charged !== true || stageOf(a) !== 2 || typeof a.data.itemId === 'string' || !lotLoc(p)) return;
     const surf = usePointObject(ctx, p, a, 'surf');
     serveMeal(ctx, p, a, surf && freeSurfaceTiles(ctx, lotLoc(p)!.lotId, surf).length > 0 ? surf : null);
   },
   apply(ctx, p, a) {
     if (typeof a.data.itemId !== 'string') serveMeal(ctx, p, a, usePointObject(ctx, p, a, 'surf'));
-    const itemId = a.data.itemId;
-    if (typeof itemId === 'string' && ctx.state.items[itemId]) {
-      const eat = makeAction(ctx, p, { interactionId: 'eatMeal', target: { kind: 'item', itemId } }, 'chain');
-      if (ctx.content.interactions.eatMeal) insertAction(ctx, p, eat);
-    }
   },
 };
 
@@ -323,7 +329,12 @@ function seatAtTable(ctx: SimCtx, lotId: Id, level: number, slot: { x: number; z
   return tableAtSeat(ctx, lotId, level, slot) !== null;
 }
 
-/** Eat a meal portion: pick it up, then sit at a free chair at a table (or stand) and eat. */
+/** Baking and uncooked fish keep their own portion values. */
+function cookedMeal(recipe?: RecipeDef): boolean {
+  return !!recipe && !recipe.skill;
+}
+
+/** Pick up one portion, then sit at a table or another reachable seat. */
 export const eatMealBehavior: Behavior = {
   check(ctx, p, a) {
     const r = interactionCheckNoCost(ctx, p, a);
@@ -386,7 +397,11 @@ export const eatMealBehavior: Behavior = {
       seat = usePointObject(ctx, p, a, 'seat');
     }
     const rates = performRates(ctx, p, def, null, seat, posture);
-    rates.hunger = (rates.hunger ?? 0) + (total / Math.max(1, minutes)) * 60;
+    // Spread the remaining deficit across the remaining bites. Works after a reload
+    // and leaves only partial progress when the player cancels before finishing.
+    rates.hunger = cookedMeal(recipe)
+      ? 60 * (100 - p.needs.hunger) / Math.max(TICK_MINUTES, minutes - a.elapsed)
+      : (rates.hunger ?? 0) + (total / Math.max(1, minutes)) * 60;
     return {
       goal, posture, performAnim: def.anims.perform === 'idle' ? 'eat' : def.anims.perform,
       ...(posture === 'seated' ? { prepareAnim: 'sitDown' as const, cleanupAnim: 'standUp' as const } : {}),
@@ -414,9 +429,21 @@ export const eatMealBehavior: Behavior = {
     clearUsePoint(a, 'use');
     a.data.stage = 1;
     a.route = [];
-    const seats = seatCandidates(ctx, p, (s) => dist(s.x, s.z, loc.x, loc.z) <= MEAL_SEAT_RADIUS && seatAtTable(ctx, loc.lotId, loc.level, s));
-    if (seats.length > 0) pickUsePoint(ctx, p, a, 'seat', seats, { plan: true, what: 'chair' });
+    const dining: UseCandidate[] = [], spare: UseCandidate[] = [];
+    for (const seat of seatCandidates(ctx, p, () => true)) {
+      if (seat.slot && seatAtTable(ctx, loc.lotId, loc.level, seat.slot)) dining.push(seat);
+      else spare.push(seat);
+    }
+    const opts = { plan: true, what: 'chair' };
+    // If no dining chair is free, try a sofa or a spare seat before standing.
+    if (pickUsePoint(ctx, p, a, 'seat', dining, opts)) pickUsePoint(ctx, p, a, 'seat', spare, opts);
     return true;
+  },
+  end(ctx, p, a, result) {
+    // Include the time spent standing up in the completed meal.
+    if (result === 'done' && typeof a.data.recipeId === 'string' && cookedMeal(ctx.content.recipes[a.data.recipeId])) {
+      changeNeed(ctx, p, 'hunger', 100 - p.needs.hunger);
+    }
   },
   /** Eating leaves a dirty plate on the table (or where the meal stood) and crumbs on the table. */
   apply(ctx, p, a) {

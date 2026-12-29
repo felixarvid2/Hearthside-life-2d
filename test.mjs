@@ -278,6 +278,88 @@ function fresh() {
   const [dad, kid] = hh.memberIds;
   return { game, s, hh, dad, kid, p: s.people[dad], child: s.people[kid], lot: s.lots[s.activeLotId] };
 }
+function kitchenAction({game, dad, lot}, interactionId, defId = 'fridge-standard') {
+  const target = Object.values(lot.objects).find(o => o.defId === defId);
+  assert(target, defId);
+  const option = game.options(dad, obj(target.id)).find(o => o.interactionId === interactionId);
+  assert(option, interactionId);
+  ok(game.queue(dad, option));
+}
+
+function untilMealState({game, p}, condition) {
+  for (let i = 0; i < 520; i++) {
+    if (condition(p.queue[0])) return;
+    game.advanceTicks(1);
+  }
+  assert.fail('Expected meal state, got ' + JSON.stringify([p.queue[0], p.location, game.state().feed.slice(-2)]));
+}
+
+for (const queued of [0, 1, 7]) {
+  const kitchen = fresh();
+  const {p, s, game, lot} = kitchen;
+  p.career = null;
+  p.needs.hunger = 1;
+  kitchenAction(kitchen, 'cookMeal');
+  for (let i = 0; i < queued; i++) kitchenAction(kitchen, 'grabSnack');
+  const later = p.queue.slice(1).map(a => a.id);
+  untilMealState(kitchen, a => a?.interactionId !== 'cookMeal');
+  assert.equal(p.queue[0]?.interactionId, 'eatMeal');
+  assert.equal(p.queue[0].source, 'chain');
+  assert.deepEqual(p.queue.slice(1).map(a => a.id), later);
+  const id = p.queue[0].id;
+  untilMealState(kitchen, a => a?.phase === 'perform' && a.data.stage === 1 && a.elapsed >= 10);
+  assert.equal(p.location.posture, 'seated');
+  assert(lot.objects[p.queue[0].data.seatObj].defId.includes('chair'));
+  assert(p.needs.hunger > 0 && p.needs.hunger < 100);
+  if (queued === 1) {
+    game.cancel(p.id, id);
+    untilMealState(kitchen, a => a?.id !== id);
+    assert(p.needs.hunger < 100);
+  } else {
+    untilMealState(kitchen, a => a?.id !== id);
+    assert.equal(p.needs.hunger, 100);
+  }
+  assert.deepEqual(p.queue.map(a => a.id), later);
+  assert.equal(Object.values(s.items).filter(m => m.kind === 'meal').reduce((n,m) => n + m.portions,0), 1);
+}
+{
+  const k = fresh();
+  const {game, p, hh} = k;
+  p.career = null;
+  p.needs.hunger = 0;
+  game.setMode('buy');
+  ok(game.startPlacement('grill-kettle'));
+  game.placementTile(11, 19);
+  ok(game.confirmPlacement());
+  game.setMode('live');
+  const funds = hh.funds;
+  kitchenAction(k, 'grillFood', 'grill-kettle');
+  untilMealState(k, a => a?.interactionId === 'eatMeal' && a.data.stage === 1 && a.elapsed >= 5);
+  assert.equal(p.location.posture, 'seated');
+  assert.equal(hh.funds, funds - 600);
+  ok(await game.importWorld(game.exportWorld()));
+  k.p = game.state().people[p.id];
+  untilMealState(k, a => !a);
+  assert.equal(k.p.needs.hunger, 100);
+  assert.equal(game.state().households[hh.id].funds, funds - 600);
+}
+for (const keepSofa of [true, false]) {
+  const k = fresh();
+  k.p.career = null;
+  k.p.needs.hunger = 0;
+  for (const o of Object.values(k.lot.objects)) {
+    if (db.objects[o.defId].interactions.includes('sit') && !(keepSofa && o.defId.includes('sofa')))
+      delete k.lot.objects[o.id];
+  }
+  kitchenAction(k, 'cookMeal');
+  untilMealState(k, a => a?.interactionId === 'eatMeal' && a.data.stage === 1 && a.elapsed >= 1);
+  assert.equal(k.p.location.posture, keepSofa ? 'seated' : 'standing');
+  untilMealState(k, a => !a);
+  assert.equal(k.p.needs.hunger, 100);
+}
+console.log('PASS grill, save during eating, sofa and no-seat fallback');
+console.log('PASS cook takes a seat before other orders, including a full queue, and only finishes hunger on completion');
+
 {
   const { s, game, p, dad } = fresh();
   const a = {
