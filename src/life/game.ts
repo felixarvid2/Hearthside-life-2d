@@ -1,3 +1,6 @@
+import { cityTick, cityAction, cityFrom, type City, type CityAction } from './city';
+import { tradeTick, tradeAction, tradesFrom, type Trade, type TradeAction } from './enterprise';
+import { yearEvent, yearAction, yearsFrom, type Year, type YearAction } from './year';
 import { type SettleCommand, settle } from './studio/neighbourhoodFile';
 import {
   type Gathering,
@@ -88,6 +91,9 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 export interface Journal {
+  city: City;
+  trades: Record<string, Trade>;
+  years: Record<string, Year>;
   pinnedDistrict?: string;
   letters: Letter[];
   gatherings: Gathering[];
@@ -117,6 +123,9 @@ export interface Journal {
   routines: Routine[];
 }
 export type LifeCommand =
+  | CityAction
+  | TradeAction
+  | YearAction
   | SettleCommand
   | QuarterCommand
   | CollectionCommand
@@ -153,6 +162,9 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    city: cityFrom(s, raw.city),
+    trades: tradesFrom(s, raw.trades),
+    years: yearsFrom(s, raw.years),
     pinnedDistrict: ref(raw.pinnedDistrict) ? raw.pinnedDistrict : undefined,
     letters: entries(raw.letters, validLetter, 160),
     gatherings: entries(raw.gatherings, validGathering, 120),
@@ -203,6 +215,12 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
+    case 'city':
+      return cityAction(c, a);
+    case 'trade':
+      return tradeAction(c, a);
+    case 'year':
+      return yearAction(c, a);
     case 'settle':
       return settle(c, a);
     case 'pinDistrict':
@@ -285,6 +303,11 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
   }
 }
 export function observe(c: LifeContext, e: GameEvent) {
+  if (e.type === 'tick') {
+    cityTick(c);
+    tradeTick(c);
+  }
+  yearEvent(c, e);
   quarterEvent(c, e);
 
   renovationEvent(c, e);

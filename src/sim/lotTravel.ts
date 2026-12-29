@@ -52,6 +52,12 @@ function originOf(state: WorldState, p: Person): Lot | undefined {
 }
 
 /** Why these people cannot set out for the lot now, or null. Pure. */
+function duration(state:WorldState,from:Lot|undefined,lot:Lot){
+ const city=state.journal?.city
+ const mode=city?.vehicles[state.activeHouseholdId]??0
+ if(from&&(city?.cellars[from.id]===lot.id||city?.cellars[lot.id]===from.id||city?.apartments[from.id]?.includes(lot.id)||city?.apartments[lot.id]?.includes(from.id)))return 2
+ return Math.max(5,Math.round((from?travelMinutes(from,lot):20)*[1,.76,.62,.44][mode]*(city?.projects.includes(0)?.8:1)))
+}
 export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean } = {}): string | null {
   const state = ctx.state;
   const lot = state.lots[lotId];
@@ -78,7 +84,7 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
   const hosting = opts.allowHosting ? undefined : eventsOf(state).find((e) => e.householdId === hh.id && (e.status === 'invited' || e.status === 'running') && !AMBIENT_EVENTS.has(e.type));
   if (hosting) return `Finish or cancel "${hosting.title}" first.`;
   const from = originOf(state, people[0]!);
-  const minutes = from ? travelMinutes(from, lot) : 20;
+  const minutes=duration(state,from,lot)
   const v = venueInfo(lot);
   if (v && !lotIsOpen(lot, minuteOfDay(ctx.now + minutes))) {
     return `${lot.name} will be closed when you get there (open ${hoursText(v)}).`;
@@ -98,7 +104,7 @@ export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allow
   if (!built.ok) return { ok: false, reason: built.reason };
   if (built.built) ctx.nav.invalidate(lotId);
   const from = originOf(state, people[0]!);
-  const minutes = from ? travelMinutes(from, lot) : 20;
+  const minutes=duration(state,from,lot)
   const arriveAt = ctx.now + minutes;
   const occurrence = `travel:${ids[0]}:${Math.round(ctx.now)}`;
   for (const p of people) {

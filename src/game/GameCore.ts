@@ -231,6 +231,17 @@ export class GameCore {
       prepareJournal(state,this.content);
       startQuarter(state,'Ekbacken');
     }
+    if(draft.scenario==='city'&&draft.town){
+      const city=draft.town
+      if(!city.name.trim()||!city.district.trim()||![0,1,2].includes(city.mode)||![0,1,2,3].includes(city.landscape))return fail('Choose a town name, district and landscape.')
+      prepareJournal(state,this.content)
+      state.settings.unlimitedFunds=city.mode===1
+      state.journal!.city.mode=city.mode
+      state.journal!.city.name=city.name.slice(0,30)
+      startQuarter(state,city.district.slice(0,28))
+      const district=state.journal!.districts[0]!
+      for(let k=0;k<9;k++)state.journal!.city.terrain[district.id+':'+k]=[0,k%3===0?2:1,k<3?3:0,k%2?4:0][city.landscape]
+    }
     this.enterWorld(state);
     return OK;
   }

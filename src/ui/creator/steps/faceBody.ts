@@ -154,8 +154,11 @@ export const faceBodyStep: StepDef = {
           label: 'Eye colour', swatches: content.eyeColors ?? [], value: () => a().face.eyeColor,
           onPick: (c) => ctx.report(s().setEyeColor(c)), onCommit: commit,
         }))));
-        const shapes=[-1,-.5,0,.5,1].map((n,i)=>({id:String(n),name:'◉ '+(i+1),n}))
-        parts.push(pictures(ctx,b,'Eyes',shapes,()=>String(a().face.params.eyeSize||0),x=>{ctx.report(s().setFaceParam('eyeSize',x.n));commit()},(app,x)=>{app.face.params.eyeSize=x.n},'eyes'))
+        const shapes=[[0,0,0],[.75,0,.4],[-.75,0,-.4],[.2,1,-.5],[-.3,-1,.3]].map(([size,tilt,gap],i)=>({id:String(i),name:['Classic','Round','Narrow','Upturned','Soft'][i],size,tilt,gap}))
+        parts.push(pictures(ctx,b,'Eyes',shapes,()=>{
+          const p=a().face.params
+          return shapes.find(x=>p.eyeSize===x.size&&p.eyeTilt===x.tilt&&p.eyeSpacing===x.gap)?.id??null
+        },x=>ctx.report(s().setEyeShape(x.size,x.tilt,x.gap)),(app,x)=>{Object.assign(app.face.params,{eyeSize:x.size,eyeTilt:x.tilt,eyeSpacing:x.gap})},'eyes'))
         const brows = Object.values(content.browStyles ?? {});
         parts.push(section('Brows',
           pictures(ctx,b,'Brows',brows,()=>a().face.browStyle,x=>ctx.report(s().setBrowStyle(x.id)),(app,x)=>{app.face.browStyle=x.id},'eyes'),
@@ -182,6 +185,18 @@ export const faceBodyStep: StepDef = {
     }
 
     const el = h('div', { class: 'cr-step cr-step-facebody' }, sub.el, ...parts);
+    if(ctx.ui.faceBodySection==='eyes'){
+      const adjust=smallButton('Fine tune','settings',()=>{
+        ctx.ui.faceBodySection='face'
+        ctx.ui.faceGroups=new Set(['eyes','brows'])
+        ctx.refresh()
+        requestAnimationFrame(()=>{
+          const control=document.querySelector<HTMLDetailsElement>('.cr-step-facebody .cr-fold')
+          if(control){control.open=true;control.scrollIntoView({block:'start'})}
+        })
+      })
+      el.insertBefore(adjust,el.children[2]||null)
+    }
     return { el, sync: () => b.sync() };
   },
 };

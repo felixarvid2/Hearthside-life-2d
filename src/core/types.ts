@@ -346,6 +346,7 @@ export interface TilePos { x: number; z: number; level: number }
 /** A wall on one grid edge. 'h' edge (x,z): segment (x,z)-(x+1,z); side 'a' faces tile (x,z-1), side 'b' faces (x,z).
  *  'v' edge (x,z): segment (x,z)-(x,z+1); side 'a' faces tile (x-1,z), side 'b' faces (x,z). */
 export interface Wall {
+  corner?: number;
   /** Equal to edgeKey(level, dir, x, z): the wall's identity is its edge. */
   id: string;
   level: number;
@@ -704,6 +705,7 @@ export interface GarmentChoice {
 }
 
 export interface Outfit {
+  socks?: Hex;
   id: Id;
   name: string;
   /** A 'full' garment excludes 'top' and 'bottom' (resolved by characters/outfits.ts). */

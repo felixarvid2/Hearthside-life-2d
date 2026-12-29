@@ -17,7 +17,7 @@ import type { Scheme } from './palettes';
 
 export function staircase(db: ContentDB, a: Blueprint, p: XY, level: number, rot: Rot, defId: string) {
   const def = db.objects[defId];
-  if (!def?.stair || level >= 2) return fail('Place the stairs one floor below their destination.');
+  if (!def?.stair || level >= 4) return fail('Place the stairs one floor below their destination.');
   const result = furnish(db, a, p, level, defId, rot);
   if (!result.ok) return result;
   const last = a.objects.at(-1)!;
@@ -96,7 +96,7 @@ export function cover(
   q: XY,
   level: number,
   styleId: string,
-  finishId: string,
+  finishId: string,adjust=0,
 ) {
   const { x, z, w, d } = rect(p, q),
     spec = defaultRoofSpec(styleId, db);
@@ -110,7 +110,7 @@ export function cover(
     level,
     ridge: longRidge(w, d),
     styleId,
-    pitch: spec.pitch!,
+    pitch: Math.max(exteriorOf(db).roofStyles[styleId]!.pitchMin,Math.min(exteriorOf(db).roofStyles[styleId]!.pitchMax,spec.pitch!+adjust)),
     finish: { designId: f.id, paletteId: f.palettes[0]!.id },
   };
   const inside = (t: TilePos) => t.x >= x && t.z >= z && t.x < x + w && t.z < z + d;

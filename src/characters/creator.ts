@@ -684,6 +684,10 @@ export class CreatorSession {
     if (v === null) return fail('Unknown body control.');
     return this.mutateMember(this.paramLabel(this.content.bodyParams, id), (p) => { p.appearance.body[id] = v; }, `body:${id}`);
   }
+  setEyeShape(size:number,tilt:number,spacing:number):CreatorResult{
+    if(![size,tilt,spacing].every(x=>Number.isFinite(x)&&Math.abs(x)<=1))return fail('Unknown eye shape.')
+    return this.mutateMember('Eye shape',p=>{Object.assign(p.appearance.face.params,{eyeSize:size,eyeTilt:tilt,eyeSpacing:spacing})})
+  }
   setFaceParam(id: string, value: number): CreatorResult {
     const v = clampParam(this.content.faceParams ?? [], id, value);
     if (v === null) return fail('Unknown face control.');
@@ -975,6 +979,10 @@ export class CreatorSession {
       o.layers = r.outfit.layers;
       ctx.note = r.note;
     });
+  }
+  setSocks(category:OutfitCategory,index:number,hex:string|null):CreatorResult{
+    if(category==='swim'||hex!==null&&!isHex(hex))return fail('Choose a sock colour.')
+    return this.editOutfit('Socks',category,index,o=>{if(hex)o.socks=hex;else delete o.socks},'socks:'+category+':'+index)
   }
   setGarmentColor(category: OutfitCategory, index: number, layer: GarmentLayer, hex: string): CreatorResult {
     if (!isHex(normalizeHex(hex, ''))) return fail('That is not a valid colour.');

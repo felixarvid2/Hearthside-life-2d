@@ -1,3 +1,6 @@
+import { computeMood } from '../src/sim/mood';
+import { segment } from '../src/world/chamfer';
+import { petSprite, activity } from './companions.js';
 import { dressingRoom } from './studio.js';
 import models from './models.json';
 import { avatar, canvas, clamp, images, loadImages, Portraits, tone, rgb } from './figures';
@@ -140,15 +143,16 @@ export class GameView {
       }
       g.drawImage(custom, 0, 0);
       if (dyes) {
-        const im = g.getImageData(0,0,w,h), data = im.data;
-        for(let i=0;i<data.length;i+=4) {
-          if (!data[i+3]) continue;
-          const value = (data[i]+data[i+1]+data[i+2])/3;
-          if(value<48 || value>241) continue;
-          const ink = data[i+2]>data[i] ? dyes.detail : dyes.body;
-          data.set(tone(ink,0.22+value/215),i);
+        const im = g.getImageData(0, 0, w, h),
+          data = im.data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (!data[i + 3]) continue;
+          const value = (data[i] + data[i + 1] + data[i + 2]) / 3;
+          if (value < 48 || value > 241) continue;
+          const ink = data[i + 2] > data[i] ? dyes.detail : dyes.body;
+          data.set(tone(ink, 0.22 + value / 215), i);
         }
-        g.putImageData(im,0,0);
+        g.putImageData(im, 0, 0);
       }
       const out = { c, w, h, dx: -50, dy: -54, mask: g.getImageData(0, 0, w, h).data };
       this.sprites.set(key, out);
@@ -166,7 +170,7 @@ export class GameView {
       const sw = region?.swatches.find((s) => s.id === finish[region.id]);
       if (sw) color = rgb(sw.color);
       if (dyes && (region || !def.finishes.length)) {
-        const accent = region ? def.finishes.indexOf(region)%2 : pal.length>9;
+        const accent = region ? def.finishes.indexOf(region) % 2 : pal.length > 9;
         color = rgb(accent ? dyes.detail : dyes.body);
       }
       const mean = (color[0] + color[1] + color[2]) / 3;
@@ -202,42 +206,83 @@ export class GameView {
   }
   // Draw a miniature on its own canvas, sharing only the loaded atlas and sprite cache.
   // No changes to the camera, picking buffers or people in the live scene.
-  blueprint(a, level = 0, rotation = 0, roof = false,night=false,isolated=false) {
+  blueprint(a, level = 0, rotation = 0, roof = false, night = false, isolated = false) {
     const c = canvas(540, 330);
     if (!this.loaded) return c;
     const lot = {
-      width: a.width, depth: a.depth,
-      floors: {}, walls: {}, objects: {}, openings: {}, roofs: a.roofs, pools: a.pools,
-      fences: a.fences, terrain: a.terrain,
+      width: a.width,
+      depth: a.depth,
+      floors: {},
+      walls: {},
+      objects: {},
+      openings: {},
+      roofs: a.roofs,
+      pools: a.pools,
+      fences: a.fences,
+      terrain: a.terrain,
     };
     const edge = (w) => [w.level, w.dir, w.x, w.z].join(':');
-    for (const t of a.cells) if (t.finish) lot.floors[[t.level,t.x,t.z].join(':')] = t.finish;
+    for (const t of a.cells) if (t.finish) lot.floors[[t.level, t.x, t.z].join(':')] = t.finish;
     for (const w of a.walls) lot.walls[edge(w)] = { ...w, id: edge(w) };
-    for (const [i,o] of a.openings.entries()) lot.openings[i] = { ...o, wallId: edge(o) };
-    for (const [i,o] of a.objects.entries()) {
+    for (const [i, o] of a.openings.entries()) lot.openings[i] = { ...o, wallId: edge(o) };
+    for (const [i, o] of a.objects.entries()) {
       const def = this.content.objects[o.defId];
-      const supported = def?.layer === 'surface' && a.objects.findIndex(p => {
-        const other = this.content.objects[p.defId];
-        if (other?.layer !== 'floor' || o.level !== p.level) return false;
-        const {w,d} = rotatedSize(other.footprint,p.rot);
-        return o.x>=p.x && o.z>=p.z && o.x<p.x+w && o.z<p.z+d;
-      });
-      lot.objects[i] = { ...o, id: String(i), condition: {}, supportId: supported!==false && supported>=0 ? String(supported) : undefined };
+      const supported =
+        def?.layer === 'surface' &&
+        a.objects.findIndex((p) => {
+          const other = this.content.objects[p.defId];
+          if (other?.layer !== 'floor' || o.level !== p.level) return false;
+          const { w, d } = rotatedSize(other.footprint, p.rot);
+          return o.x >= p.x && o.z >= p.z && o.x < p.x + w && o.z < p.z + d;
+        });
+      lot.objects[i] = {
+        ...o,
+        id: String(i),
+        condition: {},
+        supportId: supported !== false && supported >= 0 ? String(supported) : undefined,
+      };
     }
     const size = lot.width + lot.depth;
-    const peak = roof ? Math.max(0,...(a.roofs||[]).filter(r=>r.level===level).map(r=>Math.min(r.x1-r.x0,r.z1-r.z0)*15*Math.tan(r.pitch*Math.PI/180))) : 0;
+    const peak = roof
+      ? Math.max(
+          0,
+          ...(a.roofs || [])
+            .filter((r) => r.level === level)
+            .map((r) => Math.min(r.x1 - r.x0, r.z1 - r.z0) * 15 * Math.tan((r.pitch * Math.PI) / 180)),
+        )
+      : 0;
     const stack = level * 62;
-    const scale = Math.min(1.75, c.width/(24*size+28), c.height/(12*size+110+peak+stack));
+    const scale = Math.min(1.75, c.width / (24 * size + 28), c.height / (12 * size + 110 + peak + stack));
     const g = c.getContext('2d');
-    g.imageSmoothingEnabled=false;
-    const sample = Object.assign(Object.create(GameView.prototype),{
-      loaded:true, dirty:true, content:this.content, opts:this.opts, atlas:this.atlas, sprites:this.sprites,
-      clock:0, r:rotation, level, walls:roof?'up':'cutaway', roofs:roof, x:lot.width/2, z:lot.depth/2, lot,
-      displayed:{people:{},items:{},clock:{minutes:night?1320:720}}, visible:new Map(), bubbles:new Map(),
-      isolated, scale, g, cx:c.width/2,cy:Math.round(c.height/2+(38+(peak-stack)/2)*scale), resize(){}, menu:!night,
+    g.imageSmoothingEnabled = false;
+    const sample = Object.assign(Object.create(GameView.prototype), {
+      loaded: true,
+      dirty: true,
+      content: this.content,
+      opts: this.opts,
+      atlas: this.atlas,
+      sprites: this.sprites,
+      clock: 0,
+      r: rotation,
+      level,
+      walls: roof ? 'up' : 'cutaway',
+      roofs: roof,
+      x: lot.width / 2,
+      z: lot.depth / 2,
+      lot,
+      displayed: { people: {}, items: {}, clock: { minutes: night ? 1320 : 720 } },
+      visible: new Map(),
+      bubbles: new Map(),
+      isolated,
+      scale,
+      g,
+      cx: c.width / 2,
+      cy: Math.round(c.height / 2 + (38 + (peak - stack) / 2) * scale),
+      resize() {},
+      menu: !night,
     });
-    sample.render('live',0);
-    sample.bg.width=1;
+    sample.render('live', 0);
+    sample.bg.width = 1;
     return c;
   }
   setWorld(w, force) {
@@ -281,7 +326,7 @@ export class GameView {
     this.dirty = true;
   }
   setActiveLevel(l) {
-    this.level = clamp(l, 0, 2);
+    this.level = clamp(l, 0, 4);
     this.dirty = true;
   }
   getActiveLevel() {
@@ -412,7 +457,7 @@ export class GameView {
     this.cx = Math.round((w + left - right) / 2);
     this.cy = Math.round((h + top - bottom) / 2);
     this.aw = Math.max(200, w - left - right);
-    this.ah = Math.max(150, h - top - bottom);
+    this.ah = Math.max(this.creatorScene.person ? 80 : 150, h - top - bottom);
     this.scale = Math.max(0.65, Math.min(this.aw / 716, this.ah / 490)) * this.zoom;
     this.g.imageSmoothingEnabled = false;
   }
@@ -531,19 +576,41 @@ export class GameView {
         g.drawImage(images['bush' + (h % 5)], Math.round(u + dx - 30), Math.round(v + dy - 40));
       }
     }
+    if (Object.values(this.displayed?.journal?.city?.cellars || {}).includes(lot.id)) {
+      this.box(-1024, -700, 2048, 1400, '#493039');
+      this.tile(0, 0, lot.width, lot.depth, '#654444', '#a06546');
+      for (let i = 0; i < lot.depth; i++)
+        for (let j = 0; j < lot.width; j++) if ((i + j) % 2 === 0) this.tile(i, j, 1, 1, '#694947');
+    }
     if (this.level > 0) {
       // Ground the selected storey in the rest of the house. Each lower floor is
       // drawn just once per camera/lot change, with its own picking buffers.
       const lower = Object.assign(Object.create(this), {
-        level:this.level-1, walls:'up', displayed:{people:{},items:{},clock:{minutes:720}},
-        menu:true, visible:new Map(), bubbles:new Map(), g, cx:1024,cy:762,scale:1,resize(){},
-        ghost:null, paint:null,build:null,outline:null,highlight:null,dirty:true,grid:false,
+        level: this.level - 1,
+        walls: 'up',
+        displayed: { people: {}, items: {}, clock: { minutes: 720 } },
+        menu: true,
+        visible: new Map(),
+        bubbles: new Map(),
+        g,
+        cx: 1024,
+        cy: 762,
+        scale: 1,
+        resize() {},
+        ghost: null,
+        paint: null,
+        build: null,
+        outline: null,
+        highlight: null,
+        dirty: true,
+        grid: false,
       });
-      lower.render('live',0);
-      lower.bg.width=1;
-      g.setTransform(1,0,0,1,1024,700);
-      if(!this.isolated && (this.walls!=='up'||!this.roofs))this.box(-1024,-700,2048,1400,'#262f4559');
-      g.imageSmoothingEnabled=false;
+      lower.render('live', 0);
+      lower.bg.width = 1;
+      g.setTransform(1, 0, 0, 1, 1024, 700);
+      if (!this.isolated && (this.walls !== 'up' || !this.roofs))
+        this.box(-1024, -700, 2048, 1400, '#262f4559');
+      g.imageSmoothingEnabled = false;
     }
     for (let x = 0; x < lot.width; x++)
       for (let z = 0; z < lot.depth; z++) {
@@ -562,7 +629,7 @@ export class GameView {
         }
         if (f) {
           const d = this.content.floorDesigns[f.designId],
-            pal = f.tint ? [f.tint, shade(f.tint,0.82)] : colors(d, f.paletteId),
+            pal = f.tint ? [f.tint, shade(f.tint, 0.82)] : colors(d, f.paletteId),
             s = f.pattern || f.designId;
           if (/wood|plank|pine|oak|timber|board|parquet/.test(s)) {
             const base = !f.tint && s === 'oak-planks' && f.paletteId === 'natural-oak' ? '#f7ba7e' : pal[0];
@@ -586,18 +653,25 @@ export class GameView {
         const { x0: x, z0: z } = p,
           w = p.x1 - x + 1,
           d = p.z1 - z + 1;
-        this.tile(x, z, w, d, p.styleId==='terracotta-tile'?'#f1bc8a':'#fff2ce', '#704241');
+        this.tile(x, z, w, d, p.styleId === 'terracotta-tile' ? '#f1bc8a' : '#fff2ce', '#704241');
         for (let j = 1; j < w; j++)
           this.poly([this.project(x + j, z), this.project(x + j, z + d)], '#b28766', '#b28766');
         for (let j = 1; j < d; j++)
           this.poly([this.project(x, z + j), this.project(x + w, z + j)], '#b28766', '#b28766');
-        this.tile(x + 0.17, z + 0.17, w - 0.34, d - 0.34, p.styleId==='terracotta-tile'?'#c16f54':'#1d879f', '#285468');
+        this.tile(
+          x + 0.17,
+          z + 0.17,
+          w - 0.34,
+          d - 0.34,
+          p.styleId === 'terracotta-tile' ? '#c16f54' : '#1d879f',
+          '#285468',
+        );
         this.tile(
           x + 0.28,
           z + 0.28,
           w - 0.56,
           d - 0.56,
-          p.styleId === 'lagoon-tile' ? '#30bca5' : p.styleId==='terracotta-tile'?'#62c6ca':'#3ccfd5',
+          p.styleId === 'lagoon-tile' ? '#30bca5' : p.styleId === 'terracotta-tile' ? '#62c6ca' : '#3ccfd5',
         );
         for (let n = 0; n < w * d * 12; n++) {
           const [a, b] = this.project(
@@ -650,17 +724,43 @@ export class GameView {
     }
     const sign = v > b ? 1 : -1;
     let col = f ? f.tint || colors(this.content.wallDesigns[f.designId], f.paletteId)[0] : '#f7cc96';
+    if (w.corner !== undefined && !opening) {
+      const [[x0, z0], [x1, z1]] = segment(w),
+        [sx, sy] = this.project(x0, z0),
+        [ex, ey] = this.project(x1, z1);
+      this.poly(
+        [
+          [sx, sy],
+          [sx, sy - height],
+          [ex, ey - height],
+          [ex, ey],
+        ],
+        col,
+        '#784638',
+      );
+      this.poly(
+        [
+          [sx, sy - height],
+          [ex, ey - height],
+          [ex, ey - height + 3],
+          [sx, sy - height + 3],
+        ],
+        '#ecac6c',
+        '#865332',
+      );
+      return;
+    }
     const base = (l, h, n, c) => {
       for (let i = l; i < h; i++) this.box(a + i, b + Math.floor(i / 2) * sign - n[1], 1, n[1] - n[0] + 1, c);
     };
     if (fence) {
-      if (w.defId==='glass-frameless') {
-        base(0,24,[1,20],'#a2e8e181');
-        base(0,24,[1,2],'#355251');
-        base(0,24,[20,22],'#486565');
-        base(0,24,[22,22],'#f0fff2');
-        this.box(a,b-21,2,21,'#456367');
-        this.box(a+1,b-21,1,20,'#b7d3c7');
+      if (w.defId === 'glass-frameless') {
+        base(0, 24, [1, 20], '#a2e8e181');
+        base(0, 24, [1, 2], '#355251');
+        base(0, 24, [20, 22], '#486565');
+        base(0, 24, [22, 22], '#f0fff2');
+        this.box(a, b - 21, 2, 21, '#456367');
+        this.box(a + 1, b - 21, 1, 20, '#b7d3c7');
         return;
       }
       base(0, 24, [6, 9], '#a05a42');
@@ -673,15 +773,17 @@ export class GameView {
     base(0, 24, [0, 3], '#8b4a39');
     if (high) {
       if (f?.pattern === 'brick') {
-        for(let n=7; n<height-4; n+=7) {
-          base(0,24,[n,n],'#fff4d180');
-          for(let j=n%2?0:6;j<24;j+=12)base(j,j+1,[n+1,Math.min(height-3,n+6)],'#fff4d16e');
+        for (let n = 7; n < height - 4; n += 7) {
+          base(0, 24, [n, n], '#fff4d180');
+          for (let j = n % 2 ? 0 : 6; j < 24; j += 12)
+            base(j, j + 1, [n + 1, Math.min(height - 3, n + 6)], '#fff4d16e');
         }
       } else if (f?.pattern === 'stripe') {
-        for(let j=1;j<24;j+=6)base(j,j+3,[6,height-4],'#fffae250');
+        for (let j = 1; j < 24; j += 6) base(j, j + 3, [6, height - 4], '#fffae250');
       } else if (f?.pattern !== 'plain') {
         for (let j = 2; j < 24; j += 6) base(j, j + 1, [5, height - 2], '#873b341f');
-        if(f?.pattern === 'panel') for(let j=12;j<height-5;j+=9)base(0,24,[j,j+1],'#7a391e4d');
+        if (f?.pattern === 'panel')
+          for (let j = 12; j < height - 5; j += 9) base(0, 24, [j, j + 1], '#7a391e4d');
       }
       base(0, 24, [4, 6], '#ce8452');
       base(0, 24, [height - 5, height - 3], '#914d3b');
@@ -806,7 +908,7 @@ export class GameView {
     });
     this.visible.set(o.id, [x, Y]);
   }
-  person(p, t) {
+  person(p, t, s) {
     const [u, v] = this.project(t.x, t.z, t.rise || 0);
     let y = v,
       act = p.queue[0],
@@ -821,7 +923,44 @@ export class GameView {
       lying = t.posture === 'lying';
     let dir = t.facing + (this.r * Math.PI) / 2,
       back = !water && Math.sin(dir) + Math.cos(dir) < -0.1;
-    const fig = avatar(p.appearance, wet ? outfitFor(p, 'swim') : currentOutfit(p), walk, back, wet);
+    const id = act?.phase === 'perform' ? act.interactionId : p.anim.id;
+    const sleep = /sleep|nap/i.test(id);
+    const sprint = moving && (/run|jog/i.test(id + p.walkStyle) || p.needs.bladder < 15);
+    const emotion = computeMood(this.content, p).value;
+    const mood = sleep
+      ? 'sleep'
+      : emotion < -18 || Math.min(...Object.values(p.needs)) < 16
+        ? 'sad'
+        : /laugh|hug|play|joke/i.test(id) || emotion > 60
+          ? 'joy'
+          : '';
+    let outfit = wet
+      ? outfitFor(p, 'swim')
+      : sleep
+        ? outfitFor(p, 'sleep')
+        : sprint
+          ? outfitFor(p, 'athletic')
+          : currentOutfit(p);
+    if (act?.interactionId === 'goToWork') outfit = outfitFor(p, 'work');
+    if (!wet && !sleep && s.journal?.years?.[p.householdId]?.partyUntil > s.clock.minutes)
+      outfit = outfitFor(p, 'formal');
+    if (
+      !wet &&
+      !sleep &&
+      ['rain', 'snow'].includes(s.weather?.current) &&
+      !this.lot.floors['0:' + Math.floor(t.x) + ':' + Math.floor(t.z)]
+    ) {
+      const coat = p.outfits.outfits.everyday.find((o) => o.layers.outer)?.layers.outer;
+      outfit = {
+        ...outfit,
+        layers: {
+          ...outfit.layers,
+          outer: coat || { garmentId: 'puffer-jacket', color: outfit.layers.top?.color || '#ce705a' },
+        },
+      };
+    }
+    const fig = avatar(p.appearance, outfit, walk, back, wet, false, mood, p.lifeStage);
+
     const size = actors[p.lifeStage] || 1;
     if (this.opts.shadows && !seat && !lying)
       this.oval(u, y, 11 * size, 4 * size, water ? '#267c9d88' : '#56273769');
@@ -829,7 +968,7 @@ export class GameView {
     if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5);
     const g = this.ctx;
     g.save();
-    g.translate(u, y - walk);
+    g.translate(u, y - walk * (sprint ? 2 : 1));
     g.scale((Math.sin(dir) < Math.cos(dir) ? -1 : 1) * size, size);
     if (water) {
       g.beginPath();
@@ -837,10 +976,13 @@ export class GameView {
       g.clip();
     }
     if (lying) g.rotate(-1.06);
+    else if (sprint) g.rotate(0.13);
+    else if (mood === 'sad') g.rotate(-0.05);
     if (seat) {
       g.drawImage(fig, 0, 0, 40, 42, -20, -52, 40, 42);
       g.drawImage(fig, 12, 42, 16, 10, -6, -10, 16, 7);
     } else g.drawImage(fig, -20, lying ? -33 : water ? -40 : -50);
+    if (!back && !water) activity(g, id, this.opts.reducedMotion ? 0 : this.clock, p);
     g.restore();
     if (water) {
       this.oval(u, y + 2, 15, 3, '#048fac88');
@@ -893,11 +1035,11 @@ export class GameView {
       w = this.canvas.width,
       h = this.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    dressingRoom(g,this.cx,this.cy,this.aw,this.ah);
+    dressingRoom(g, this.cx, this.cy, this.aw, this.ah);
     g.save();
     const ang = scene.angle + ({ back: Math.PI, side: Math.PI / 2 }[view] || 0);
     const face = view === 'face',
-      s = scene.zoomFactor * Math.min(this.aw / 52, this.ah / 60) * (face ? 1.54 : 1);
+      s = scene.zoomFactor * Math.min(this.aw / 52, this.ah / 60) * (face ? 1.48 : 1);
     const f = avatar(
       p.appearance,
       outfitFor(p, opts.category),
@@ -905,6 +1047,8 @@ export class GameView {
       Math.cos(ang) < -0.55,
       opts.category === 'swim',
       Math.abs(Math.cos(ang)) <= 0.55,
+      opts.anim === 'laugh' ? 'joy' : '',
+      p.lifeStage,
     );
     g.translate(this.cx, this.cy);
     g.scale(s, s);
@@ -924,14 +1068,28 @@ export class GameView {
       g.translate(0, -21 - Math.abs(bounce) * 2);
     }
     if (pose === 'laugh') g.translate(0, Math.round(1.3 * bounce));
-    const offset=face?-18:-29
-    g.drawImage(f,-20,offset)
-    const rect=this.canvas.getBoundingClientRect()
-    const stage=document.querySelector('.cr:not([hidden]) .cr-drag')
-    if(stage){
-      const m=g.getTransform().inverse()
-      const key=[rect.x,rect.y,w/rect.width,h/rect.height,m.a,m.b,m.c,m.d,m.e,m.f,offset].join(',')
-      if(stage.dataset.pose!==key)stage.dataset.pose=key
+    const lift = { baby: 7, toddler: 5, child: 3, teen: 1, elder: 1 }[p.lifeStage] || 0;
+    const offset = face ? -18 - lift : -29;
+    g.drawImage(f, -20, offset);
+    const rect = this.canvas.getBoundingClientRect();
+    const stage = document.querySelector('.cr:not([hidden]) .cr-drag');
+    if (stage) {
+      const m = g.getTransform().inverse();
+      const key = [
+        rect.x,
+        rect.y,
+        w / rect.width,
+        h / rect.height,
+        m.a,
+        m.b,
+        m.c,
+        m.d,
+        m.e,
+        m.f,
+        offset + lift,
+        lift,
+      ].join(',');
+      if (stage.dataset.pose !== key) stage.dataset.pose = key;
     }
     if (pose === 'wave' && !face) {
       g.translate(8, 7);
@@ -956,19 +1114,26 @@ export class GameView {
     const top = (x, z) => this.project(x, z, 2.1);
     const c = [top(r.x0, r.z0), top(r.x1, r.z0), top(r.x1, r.z1), top(r.x0, r.z1)];
     const ridge = r.ridge === 'h';
-    if (r.styleId==='flat') {
-      this.poly(c,col[0],'#552f36');
-      for(let i=1;i<d;i++) this.line(...top(r.x0,r.z0+i),...top(r.x1,r.z0+i),col[1]);
+    if (r.styleId === 'flat') {
+      this.poly(c, col[0], '#552f36');
+      for (let i = 1; i < d; i++) this.line(...top(r.x0, r.z0 + i), ...top(r.x1, r.z0 + i), col[1]);
       return;
     }
-    if (r.styleId==='shed') {
-      const high = [this.project(r.x0,r.z0,2.1+p),this.project(r.x1,r.z0,2.1+p)];
-      const parts = [[c[0],c[3],high[0]],[c[1],c[2],high[1]],[c[0],c[1],high[1],high[0]],[c[3],c[2],high[1],high[0]]];
+    if (r.styleId === 'shed') {
+      const high = [this.project(r.x0, r.z0, 2.1 + p), this.project(r.x1, r.z0, 2.1 + p)];
+      const parts = [
+        [c[0], c[3], high[0]],
+        [c[1], c[2], high[1]],
+        [c[0], c[1], high[1], high[0]],
+        [c[3], c[2], high[1], high[0]],
+      ];
       const slope = parts[3];
-      parts.sort((a,b)=>a[0][1]+a[1][1]-b[0][1]-b[1][1]).forEach(face=>this.poly(face,face===slope?col[0]:'#e7b384','#552f36'));
+      parts
+        .sort((a, b) => a[0][1] + a[1][1] - b[0][1] - b[1][1])
+        .forEach((face) => this.poly(face, face === slope ? col[0] : '#e7b384', '#552f36'));
       return;
     }
-    const end = r.styleId==='hip'?Math.min(w,d)*.38:0;
+    const end = r.styleId === 'hip' ? Math.min(w, d) * 0.38 : 0;
     const m = this.project(r.x0 + (ridge ? end : w / 2), r.z0 + (ridge ? d / 2 : end), 2.1 + p);
     const n = this.project(r.x1 - (ridge ? end : w / 2), r.z1 - (ridge ? d / 2 : end), 2.1 + p);
     const faces = ridge
@@ -987,7 +1152,11 @@ export class GameView {
     faces
       .sort((a, b) => a[0][1] + a[1][1] - b[0][1] - b[1][1])
       .forEach((a, i) =>
-        this.poly(a, a.length === 3 ? (end ? col[1] : '#e7b384') : shade(col[0], i % 2 ? 0.87 : 1.04), '#552f36'),
+        this.poly(
+          a,
+          a.length === 3 ? (end ? col[1] : '#e7b384') : shade(col[0], i % 2 ? 0.87 : 1.04),
+          '#552f36',
+        ),
       );
   }
   render(mode, dt) {
@@ -1006,7 +1175,7 @@ export class GameView {
     this.hits = [];
     this.visible.clear();
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
-    if(!this.isolated)this.box(-4000, -4000, 8000, 8000, '#91be52');
+    if (!this.isolated) this.box(-4000, -4000, 8000, 8000, '#91be52');
     g.drawImage(this.bg, -1024, -700);
     if (!this.level)
       for (const p of Object.values(lot.pools || {})) {
@@ -1056,6 +1225,35 @@ export class GameView {
       });
     }
     this.menuPerson = null;
+    const home = s.households?.[s.activeHouseholdId];
+    const story = s.journal?.years?.[home?.id];
+    if (story && this.level === 0 && lot.id === home.homeLotId) {
+      story.pets.forEach((pet, i) => {
+        const owner = s.people[pet.owner]?.location;
+        const pos = owner?.kind === 'lot' && owner.lotId === lot.id && !owner.level ? owner : lot.entry;
+        const [x, y] = this.project(pos.x, pos.z);
+        const t = this.opts.reducedMotion ? 0 : this.clock * (pet.trait === 'playful' ? 1.5 : 1);
+        const energized = pet.last > s.clock.minutes;
+        const dx = (i % 2 ? -1 : 1) * (25 + Math.sin(t + i) * (energized ? 15 : 4)),
+          dy = 14 + Math.floor(i / 2) * 15 - (energized ? Math.abs(Math.sin(t * 5)) * 5 : 0);
+        add(y + dy, () => petSprite(g, pet, x + dx, y + dy, t, Math.floor(s.clock.minutes / 1440) - pet.day));
+      });
+      if (story.partyUntil > s.clock.minutes) {
+        const [x, y] = this.project(lot.entry.x, lot.entry.z);
+        add(y + 1, () => {
+          for (let i = -4; i <= 4; i++) {
+            this.box(x + i * 7, y - 42 + 9 - Math.abs(i) * 2, 7, 1, '#603834');
+            this.box(
+              x + i * 7 + 1,
+              y - 41 + 9 - Math.abs(i) * 2,
+              5,
+              6,
+              ['#ed6358', '#ffe591', '#67daba'][(i + 6) % 3],
+            );
+          }
+        });
+      }
+    }
     for (const p of Object.values(s.people)) {
       const t = this.personPosition(p.id);
       if (!t || t.level !== this.level) continue;
@@ -1069,7 +1267,7 @@ export class GameView {
       }
       this.poses.set(p.id, pos);
       const shift = pos.posture === 'seated' || pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
-      add(this.project(pos.x, pos.z)[1] + shift, () => this.person(p, pos));
+      add(this.project(pos.x, pos.z)[1] + shift, () => this.person(p, pos, s));
     }
     queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
     if ((this.roofs && this.walls === 'up') || this.roofEdit)
@@ -1112,6 +1310,31 @@ export class GameView {
             grad.addColorStop(1, '#ffb74700');
             this.box(a - 70, b - 70, 140, 140, grad);
           }
+      }
+      const trip = s.schedule?.find((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes);
+      if (trip) {
+        const mode = s.journal?.city?.vehicles[s.activeHouseholdId] || 0;
+        if (mode) {
+          const half = Math.floor(this.aw / this.scale / 3);
+          const x = this.opts.reducedMotion ? 0 : Math.round(((this.clock * 43) % (half * 2)) - half),
+            y = Math.floor((this.ah / this.scale) * 0.27);
+          this.box(-half, y + 1, 2 * half, 3, '#714634');
+          for (let k = -half; k < half - 2; k += 9) this.box(k, y + 2, 4, 1, '#ffecaa');
+          for (const j of [-7, 6]) {
+            this.oval(x + j, y, 3, 3, '#392638');
+            this.oval(x + j, y, 1, 1, '#f7dabb');
+          }
+          if (mode === 2) {
+            this.box(x - 7, y - 5, 14, 2, '#326457');
+            this.box(x + 5, y - 10, 2, 10, '#4e433a');
+            this.box(x - 7, y - 8, 2, 8, '#4e433a');
+          } else {
+            this.box(x - 12, y - 10, 25, 9, '#432537');
+            this.box(x - 11, y - 9, 23, 7, mode === 1 ? '#ffc856' : '#d24b49');
+            for (let j = 0; j < 4; j++) this.box(x - 10 + 5 * j, y - 8, 4, 4, '#afe0e0');
+            this.box(x + 9, y - 5, 3, 2, '#fffada');
+          }
+        }
       }
       const weather = s.weather?.current;
       if (this.opts.weatherEffects && ['snow', 'rain'].includes(weather)) {

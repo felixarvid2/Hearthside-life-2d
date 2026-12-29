@@ -2,6 +2,7 @@ import type { ContentDB } from '../../../content/types';
 import type { FinishRef, Lot } from '../../../core/types';
 import { parseTileKey } from '../../../core/ids';
 import { rotatedSize } from '../../../core/geometry';
+import {segment} from '../../../world/chamfer'
 import { type Blueprint, type XY, edge, levels, holes, key } from '../../../life/studio/model';
 import { type Book, btn, h, row, small, t, tag } from '../kit';
 import './studio.css';
@@ -189,7 +190,7 @@ export function board(
       const dx = Number(w.dir === 'h'),
         dz = 1 - dx;
       const op = open.get(edge(w));
-      path(w.x, w.z, w.x + dx, w.z + dz, '#693e33', 0.19);
+      const [a,b]=segment(w);path(a[0],a[1],b[0],b[1],'#693e33',0.19);
       if (op)
         path(
           w.x + dx * 0.09,

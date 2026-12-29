@@ -40,6 +40,7 @@ export function traitDecayMult(ctx: Pick<SimCtx, 'content'>, p: Person, need: Ne
  * Off-lot at work/errands: reduced rate. Off-lot at home: needs drift toward a comfortable value.
  */
 export function decayNeeds(ctx: SimCtx, p: Person): void {
+  if(ctx.state.journal?.city?.freeze&&p.householdId===ctx.state.activeHouseholdId)return;
   const loc = p.location;
   // At home, or enjoying themselves at a venue or a friend's house the player is not on: needs drift to comfortable.
   if (loc.kind === 'offlot' && (loc.place === 'home' || (loc.place === 'visiting' && !loc.transit))) {

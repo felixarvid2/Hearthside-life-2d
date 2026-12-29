@@ -565,7 +565,7 @@ export class Game implements GameAPI {
       },
       level: () => v().getActiveLevel(),
       setLevel: (level) => this.setLevel(level),
-      levels: () => ({ count: v().levelCount(), max: 3 }),
+      levels: () => ({ count: v().levelCount(), max: 5 }),
       worldToScreen: (x, y, z) => v().worldToScreen(x, y, z),
       reveal: (pick) => v().reveal(pick),
       anchorOf: (pick) => v().anchorOf(pick),

@@ -1,12 +1,12 @@
 import { fold,pictures } from '../pictures'
-// Hair step: style cards (name + length/texture tags) with a length filter, colour, highlights, facial hair.
+// Use the same sprite as the live view, without hats hiding the cut.
 
 import type { HairDef } from '../../../content/types';
 import { toggleSwitch } from '../../kit/controls';
 import { h } from '../../kit/dom';
 import type { StepDef } from '../context';
 import { modularFacialHairSection, modularHairSection, lookOf } from './modularParts';
-import { Binder, card, choiceChips, colorField, hint, section, shade, smallButton } from '../widgets';
+import { Binder, choiceChips, colorField, hint, section, shade, smallButton } from '../widgets';
 
 const LENGTHS: ReadonlyArray<{ id: HairDef['length']; label: string }> = [
   { id: 'shaved', label: 'Shaved' }, { id: 'short', label: 'Short' }, { id: 'medium', label: 'Medium' }, { id: 'long', label: 'Long' },
@@ -40,7 +40,7 @@ export const hairStep: StepDef = {
     const styles = Object.values(content.hair ?? {}).filter((x) => x.status === 'ready');
     const lengths = LENGTHS.filter((l) => styles.some((x) => x.length === l.id));
     const filter = lengths.length > 1 ? b.add(choiceChips<'all' | HairDef['length']>({
-      label: 'Show lengths', options: [{ id: 'all', label: 'All' }, ...lengths],
+      label: 'Show lengths',hideLabel:true, options: [{ id: 'all', label: 'All' }, ...lengths],
       value: () => ctx.ui.hairLength,
       onPick: (id) => { if (id !== ctx.ui.hairLength) { ctx.ui.hairLength = id; ctx.refresh(); } },
     })) : null;

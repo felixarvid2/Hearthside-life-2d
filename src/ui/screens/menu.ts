@@ -1,3 +1,4 @@
+import {field,select,t,box,textInput} from '../book/kit'
 import { installDialog } from './install';
 import { openBook } from '../book/book';
 import { edition, releases } from '../releases';
@@ -83,6 +84,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     setBusy(`Moving the ${draft.name} household in…`);
     let r: Awaited<ReturnType<typeof api.startNewGame>>;
     try { r = await api.startNewGame(mode, draft); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Something went wrong.' }; }
+    if (r.ok && draft.scenario === 'city') openBook(sh,'city');
     if (r.ok && draft.scenario === 'neighbourhood') openBook(sh, 'quarter');
     if (destroyed) return;
     setBusy(null);
@@ -137,11 +139,26 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     if (latestKnown !== undefined) fill(latestKnown); else void latestPromise.then(fill);
   };
 
+  const foundTown=(premade:HouseholdDraft[])=>{
+    const m=modal({title:t('Grunda en stad','Found a town')})
+    const name=textInput('Solgläntan',30),district=textInput('Björkvik',28)
+    const family=select(premade.map((p,i)=>[String(i),p.name] as const),String(premade.findIndex(p=>p.name==='Ek')))
+    const modes=select([['2',t('Stadshistoria','Town story')],['0',t('Familjeliv','Family life')],['1',t('Kreativt','Creative')]])
+    const land=select([['0',t('Äng','Meadow')],['1',t('Sjökant','Lakeside')],['2',t('Strand','Beach')],['3',t('Skog','Forest')]])
+    m.body.append(box(field(t('Stad','Town'),name),field(t('Kvarter','District'),district),field(t('Landskap','Landscape'),land),field(t('Familj','Household'),family),field(t('Spelläge','Mode'),modes)))
+    m.footer.append(button({label:t('Spela','Play'),icon:'play',variant:'primary',onClick:()=>{
+      if(!name.value.trim()||!district.value.trim()){(!name.value.trim()?name:district).focus();return}
+      m.close()
+      void start('create',{...premade[+family.value]!,scenario:'city',town:{name:name.value.trim(),district:district.value.trim(),landscape:+land.value,mode:+modes.value}})
+    }}))
+  }
+
   const renderNew = () => {
     const premade = api.premadeHouseholds();
     setChildren(view,
       h('div', { class: 'menu-head' }, back('main'), h('h2', { text: 'Start a new game' })),
       h('div', { class: 'menu-choices' },
+        rowButton({icon:'map',title:t('Grunda en stad','Found a town'),tag:'6.0',subtitle:t('Välj landskap, familj och spelläge.','Choose a landscape, family and play mode.'),onClick:()=>foundTown(premade)}),
         rowButton({ icon:'map',title:'Family neighbourhood',tag:'3.0',subtitle:'Build homes for three generations of the Ek family. Start with nine plots and host your first neighbourhood party.',onClick:()=>{
           const d=premade.find(d=>d.name==='Ek');if(d)void start('create',{...d,scenario:'neighbourhood'});
         }}),

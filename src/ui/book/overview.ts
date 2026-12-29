@@ -149,6 +149,7 @@ export const overview: Page = {
     );
     const history = s.journal!.seasons.filter((y) => y !== x && y.householdId === home.id).slice(0, 20);
     return box(
+      row(btn(t('Stadskarta','Town map'),()=>b.go('city'),'map',true),btn(t('Familjeåret','Family year'),()=>b.go('year'),'heart'),btn(t('Företag','Business'),()=>b.go('shops'),'briefcase')),
       grid(upcoming, season),
       row(
         btn(t('Familjens kvarter', 'Family neighbourhood'), () => b.go('quarter'), 'map', true),

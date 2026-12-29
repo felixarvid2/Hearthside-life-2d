@@ -97,6 +97,7 @@ export function rotatePlan(db: ContentDB, a: Blueprint): Blueprint {
       : {}),
     walls: a.walls.map((w) => ({
       ...turn(w),
+      ...(w.corner===undefined?{}:{corner:(w.corner+1)%4}),
       sideA: w.dir === 'h' ? w.sideB : w.sideA,
       sideB: w.dir === 'h' ? w.sideA : w.sideB,
     })),
@@ -155,7 +156,7 @@ export function joinPlan(a: Blueprint, source: Blueprint, at: XY, level: number,
   const map = <T extends TilePos>(t: T) => ({ ...moved(t, at), level: t.level + level });
   const cells = source.cells.map(map);
   const used = new Set(a.cells.map(key));
-  if (cells.some((t) => t.level > 2 || t.x < 0 || t.z < 0 || t.x >= a.width || t.z >= a.depth))
+  if (cells.some((t) => t.level > 4 || t.x < 0 || t.z < 0 || t.x >= a.width || t.z >= a.depth))
     return fail('Choose a spot inside the grid.');
   if (cells.some((t) => used.has(key(t)))) return fail('Rooms may touch but cannot overlap.');
   const lines = new Map(a.walls.map((l) => [edge(l), l]));
@@ -201,6 +202,7 @@ export function drawRoom(a: Blueprint, p: XY, q: XY, level: number, palette?: Sc
 }
 export function changeOpening(a: Blueprint, p: XY, level: number, side: TileSide, defId?: string) {
   const wall = edgeOnSide(level, p, side);
+  if (a.walls.some(w=>edge(w)===wall.key&&w.corner!==undefined))return fail('Straighten the corner first.')
   if (!a.walls.some((w) => edge(w) === wall.key)) return fail('Choose an edge with a wall.');
   a.openings = a.openings.filter((o) => edge(o) !== wall.key);
   if (defId) a.openings.push(aperture(wall, wall.dir, defId));
@@ -251,4 +253,17 @@ export function erasePiece(db: ContentDB, a: Blueprint, p: XY, level: number) {
   if (!item) return fail('Choose an object to remove.');
   a.objects = a.objects.filter((o) => o !== item);
   return ok;
+}
+
+export function chamfer(a:Blueprint,p:XY,level:number){
+ const sides=(['n','e','s','w'] as const).map(s=>a.walls.find(w=>edge(w)===edgeOnSide(level,p,s).key))
+ for(let i=0;i<4;i++){
+  const u=sides[(i+3)%4],v=sides[i]
+  if(!u||!v||a.openings.some(o=>edge(o)===edge(u)||edge(o)===edge(v)))continue
+  if(u.corner===i&&v.corner===i){delete u.corner;delete v.corner;return ok}
+  if(u.corner!==undefined||v.corner!==undefined)continue
+  u.corner=v.corner=i
+  return ok
+ }
+ return fail('Pick an empty corner with two walls.')
 }

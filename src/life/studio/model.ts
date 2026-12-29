@@ -24,6 +24,7 @@ export type Railing = Omit<Fence, 'id' | 'purchasePrice' | 'boughtAt'>;
 export type Basin = Omit<Pool, 'id' | 'purchasePrice' | 'boughtAt'>;
 export type Cover = Omit<Roof, 'id' | 'purchasePrice' | 'boughtAt'>;
 export interface Line extends TilePos {
+  corner?:number;
   dir: EdgeDir;
   height: number;
   sideA: FinishRef;
@@ -73,7 +74,7 @@ export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): 
   const lines = new Set(room.sides.map((s) => s.wallId));
   const walls = [...lines].map((id) => {
     const w = lot.walls[id]!;
-    return { ...relative(w), dir: w.dir, height: w.height, sideA: w.sideA, sideB: w.sideB };
+    return { ...relative(w), dir: w.dir,corner:w.corner, height: w.height, sideA: w.sideA, sideB: w.sideB };
   });
   const openings = Object.values(lot.openings)
     .filter((o) => lines.has(o.wallId))
@@ -183,7 +184,7 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       lines.size !== a.walls.length ||
       !a.walls.every(
         (w) =>
-          validLevel(w.level) &&
+          validLevel(w.level) && (w.corner===undefined||[0,1,2,3].includes(w.corner)) &&
           natural(w.z) &&
           natural(w.x) &&
           (w.dir === 'h'

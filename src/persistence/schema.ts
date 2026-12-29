@@ -488,7 +488,7 @@ export function fillFloorsDefaults(raw: Record<string, unknown>): void {
       if (isRecord(lot.walls)) for (const w of Object.values(lot.walls)) if (isRecord(w)) bump(w.level);
       if (isRecord(lot.objects)) for (const o of Object.values(lot.objects)) if (isRecord(o)) bump(o.level);
       const used = Math.min(3, Math.max(1, Math.floor(top) + 1));
-      if (!num(lot.levels) || !Number.isInteger(lot.levels) || lot.levels < used || lot.levels > 3) lot.levels = used;
+      if (!num(lot.levels) || !Number.isInteger(lot.levels) || lot.levels < used || lot.levels > 5) lot.levels = used;
     }
   }
   if (isRecord(raw.people)) {

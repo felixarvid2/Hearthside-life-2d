@@ -91,7 +91,13 @@ for (const job of jobs) {
     if (e.personId === worker.id) events.push(e.what);
   });
   ok(game.joinCareer(worker.id, job.id));
-  game.advanceTicks(4 * (first.end - first.start + 51));
+  game.advanceTicks(4 * 60);
+  const task = {kind:'trade',personId:worker.id,action:'task',choice:1};
+  ok(game.manage(task));
+  assert.equal(game.manage(task).ok,false,'Tasks require time');
+  game.advanceTicks(4 * 20);
+  ok(game.manage(task));
+  game.advanceTicks(4 * (first.end - first.start - 29));
   assert(events.includes('leftForWork'), job.name + ' failed to commute');
   assert(events.includes('returned'), job.name + ' did not return');
   const wages = world.households[worker.householdId].ledger.filter((e) => e.kind === 'wage');

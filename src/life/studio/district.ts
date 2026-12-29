@@ -83,7 +83,8 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) cell({ x, z, level });
     return { level, x0, z0, x1, z1, styleId, ladders };
   });
-  const walls = Object.values(lot.walls).map(({ x, z, level, dir, height, sideA, sideB }) => ({
+  const walls = Object.values(lot.walls).map(({ x, z, level, dir, height, sideA, sideB,corner }) => ({
+    corner,
     x,
     z,
     level,

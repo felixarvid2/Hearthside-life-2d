@@ -1,3 +1,6 @@
+import { familyYear,pets } from './year'
+import { shifts,shops,bank } from './enterprise'
+import { cityPage, council } from './city'
 import { quarter } from './quarter';
 import { transfer } from './studio/transfer';
 import { share } from './studio/share';
@@ -32,7 +35,8 @@ import { routines } from './routines';
 import './book.css';
 
 const pages: Page[] = [
-  overview,
+  overview,cityPage,council,
+  familyYear,pets,shifts,shops,bank,
   calendar,
   routines,
   homeLife,

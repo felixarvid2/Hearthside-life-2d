@@ -219,12 +219,13 @@ def open_street(p, path):
     p.context.close()
 
 
-with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=which("chromium"))
-    family = Path(tmp) / "family.json"
-    street = Path(tmp) / "street.json"
-    campaign(open_game(browser, phone=True), family, street)
-    open_family(open_game(browser), family)
-    open_street(open_game(browser), street)
-    browser.close()
-    assert not errors, errors
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=which("chromium"))
+        family = Path(tmp) / "family.json"
+        street = Path(tmp) / "street.json"
+        campaign(open_game(browser, phone=True), family, street)
+        open_family(open_game(browser), family)
+        open_street(open_game(browser), street)
+        browser.close()
+        assert not errors, errors

@@ -1,6 +1,30 @@
+# Hearthside Life 6.0.0
+
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Provrummet
+
+Välj **Nytt spel → Skapa ett hushåll**. Tryck på håret och öppna **Hårfärg**. Tryck på ögonen för ögon och bryn, på kinden för ansiktsform. Tryck på **Framifrån** för att se hela kroppen. Tryck mitt på bröstet för kroppen, på tröjan vid sidan för överdelen, på benen för byxor eller klänning och på fötterna för skor och strumpor. Tryck i figurens ytterkant för accessoarer. Dra för att vända. Ikonerna fungerar också med tangentbord. **Finjustera** finns vid ansikte, ögon och kropp. Under **Fler val** hittar du bland annat pronomen och röst.
+
+## Familjeboken
+
+Öppna den gröna boken och tryck på **Sidor** på små skärmar. Stäng boken för att låta tiden gå.
+
+- **Husdjur** låter en vuxen adoptera en katt eller hund. Lek, träna eller ta en promenad. Djuret behöver vila en timme mellan aktiviteterna.
+- **Familjeåret** samlar bilder och händelser. Planera ett barn med en ung vuxen eller vuxen hemma. Barnet kommer efter tre speldagar om familjen har plats. Föräldern får tre dagars ledighet. Välj ett par för en dejt och gifta personer för en bröllopsfest.
+- **Följ med** blir aktivt under skol- och arbetstid. Välj vem du vill följa. Varje uppgift har 20 minuters väntetid. Under tiden kan du spela med andra familjemedlemmar. Skolgång och arbete fortsätter automatiskt.
+- **Familjeföretag** kostar 200 att öppna. Börja med tre varor, sätt ett pris, ta en beställning och leverera. Byt meny när lagret är tomt. Personal säljer ur lagret och kostar 22 per person och dag. Öppna personalrutan för att överlåta företaget till någon i hushållet från tonåren och uppåt.
+- **Bank och hyra** låter dig spara och låna. En hyresandel ger dagliga intäkter. Den ändrar inte vem som får bo på tomten.
+
+## Bygg en stad
+
+Välj **Nytt spel → Grunda en stad** för en stad med en befintlig stadskärna och ett nytt kvarter. I en befintlig värld går du via **Stadskarta → Stadshuset**. I **Kreativt** är byggande gratis och du kan pausa behov. **Stadshistoria** ger skatteintäkter. Bygg en offentlig mötesplats och en ledig bostad för att locka nya familjer vid dygnsskiftet. Spara hela världen om du vill dela stadens invånare och företag.
+
+På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan och varje offentlig verksamhet har en aktivitet på plats. För en egen byggnad väljer du en sparad husritning på en ledig tomt. I **Ritningar** kan du bygga upp till fem plan, ansluta våningarna med trappor och göra sneda hörn där två hela väggar möts. Ett hyreshus har ett gemensamt trapphus och tre bostäder som du öppnar från kartan. Bygg källare från kartan när du är hemma i ett ägt hus. Källaren är en separat byggbar plats. Återvänd med samma knapp.
+
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=3.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

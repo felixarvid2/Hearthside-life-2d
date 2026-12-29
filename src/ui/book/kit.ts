@@ -111,7 +111,7 @@ export function check(label: string, checked = false) {
 export function portrait(p: Person) {
   return h('img', {
     class: 'hb-face',
-    attrs: { src: avatar(p.appearance, currentOutfit(p)).toDataURL(), alt: '' },
+    attrs: { src: avatar(p.appearance,currentOutfit(p),0,false,false,false,'',p.lifeStage).toDataURL(), alt: '' },
   });
 }
 export function personOptions(people: Person[]) {

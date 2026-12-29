@@ -1,4 +1,4 @@
-// Milestone 9: floors. Levels 0-2, support rules for upper floors, walls and furniture, balconies, staircases and the
+// Milestone 9: floors. Levels 0-4, support rules for upper floors, walls and furniture, balconies, staircases and the
 // floor holes they cut. Pure data and functions; nothing here mutates a lot except syncLevels.
 //
 // Geometry: level L is drawn at y = L * LEVEL_HEIGHT (3.0 m). Walls are 2.8 m, so the 0.2 m between the top of a wall and the
@@ -27,7 +27,7 @@ import { computeRooms } from './rooms';
 import { edgeTiles } from './walls';
 
 export const LEVEL_HEIGHT = 3.0;
-export const MAX_LEVELS = 3;
+export const MAX_LEVELS = 5;
 /** How far (tiles, Chebyshev) a balcony may reach from the nearest supported tile with a room below. */
 export const BALCONY_REACH = 2;
 /** Walls under an upper floor must have this height (the standard preset). */

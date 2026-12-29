@@ -2,15 +2,25 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 3.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=3.0.0)** · [Spelguide](SPELGUIDE.md) · [Alla 30 versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 6.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.0.0)** · [Spelguide](SPELGUIDE.md) · [Versionsplan](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
-## Nytt i 3.0.0
+## Nytt i 6.0.0
+
+- **Nytt spel → Skapa ett hushåll** öppnar provrummet. Tryck på figuren eller välj en ikon. Prova alla 28 frisyrerna i samma färg.
+- **Nytt spel → Grunda en stad** låter dig välja familj, landskap och spelläge. Tryck på ett plustecken på kartan för att bygga.
+- **Gröna boken → Sidor** öppnar Familjeåret, Husdjur, Följ med, Familjeföretag, Bank och hyra, Stadskarta och Stadshuset. Du kan fortsätta på äldre sparfiler.
+
+![Provrummet med frisyrval](screenshots/studio.png)
+
+Arbete, studier, företagskunder och flera familjeaktiviteter spelas genom familjeboken. Källaren och lägenheterna laddas som egna platser. Sneda hörn använder rutnätets två väggkanter för gångvägar. Landskapsverktyget målar stadskartan. [Spelguiden](SPELGUIDE.md) förklarar hur allt fungerar.
+
+## Familjens kvarter från 3.0.0
 
 Välj **Nytt spel → Familjens kvarter**. Det är måndag morgon i Ekbacken. Maj, Alva och Nils behöver två hem och en plats där de kan ses. Du bestämmer hur de nio tomterna ska användas.
 
-- **Byggateljén** har möblerade rum, egna färgpaletter, ritningar på upp till tre plan, trappor, balkonger, tak och pooler. Se vad allt kostar, prova gångvägar och bygg i etapper.
+- **Byggateljén** har möblerade rum, egna färgpaletter, ritningar på upp till fem plan, trappor, balkonger, tak och pooler. Se vad allt kostar, prova gångvägar och bygg i etapper.
 - **Familjens kvarter** har sex mål. Flytta in släkten i olika hem, hitta en tid för en kvartersfest och skriv i gästboken. När du är klar kan du fästa ett vykort med kvarteret och festens deltagare i albumet.
 - Under **Dela** väljer du mellan en spelbar värld med familjehistoria och en kopia av husen och mötesplatserna utan boende. **Byt enhet** flyttar också dina sparade ritningar och färgpaletter.
 
@@ -22,11 +32,11 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 På webben öppnar du **Offline** i huvudmenyn. Vänta tills spelet bekräftar att kopian är sparad. Där finns även anvisningar för att installera från webbläsaren och länkar till separata paket.
 
-| Plattform | Hämta version 3.0.0 | Så körs spelet |
+| Plattform | Hämta version 6.0.0 | Så körs spelet |
 | --- | --- | --- |
-| Android | [APK](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0.apk) | Kräver Android 8 eller senare med uppdaterad Android System WebView. Installation från Chrome fungerar också. |
-| Windows 64-bit | [Installationsfil](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0-windows-x64.exe) | Installeras för ditt konto och använder din webbläsare. Filen är osignerad och Windows kan varna för okänd utgivare. |
-| Debian och Ubuntu | [Debianpaket](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-3.0.0-linux.deb) | Öppna via programmenyn i datorns webbläsare. |
+| Android | [APK](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.0.0.apk) | Kräver Android 8 eller senare med uppdaterad Android System WebView. Installation från Chrome fungerar också. |
+| Windows 64-bit | [Installationsfil](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.0.0-windows-x64.exe) | Installeras för ditt konto och använder din webbläsare. Filen är osignerad och Windows kan varna för okänd utgivare. |
+| Debian och Ubuntu | [Debianpaket](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.0.0-linux.deb) | Öppna via programmenyn i datorns webbläsare. |
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare, enhet eller app, eller avinstallerar.** [Kontrollsummor för paketen och exempelfilerna](docs/downloads/SHA256SUMS) · [Bygg Android-paketet](platform/android/README.md) · [Bygg datorpaketen](platform/desktop/README.md)
 
@@ -99,6 +109,11 @@ npm test
 npm run test:season
 npm run test:generations
 npm run test:neighbourhood
+npm run test:year
+npm run test:trade
+npm run test:city
+python tests/studio.py
+python tests/town.py
 npm run build
 ```
 
@@ -115,7 +130,7 @@ python tests/neighbourhood.py
 python tests/offline.py
 python tests/save_recovery.py
 python tests/devices.py
-python tests/android_files.py docs/downloads/Hearthside-Life-3.0.0.apk
+python tests/android_files.py docs/downloads/Hearthside-Life-6.0.0.apk
 ```
 
 Kvarterstestet bygger från en tom karta i svensk mobilvy och importerar båda filtyperna i separata engelska profiler. Androidtestet kör spelfilen ur APK:n i Chromium med en simulerad filväljare. Det kontrollerar också avbrott och misslyckade skrivningar. För att prova den riktiga systemdialogen behöver du en Android-enhet.

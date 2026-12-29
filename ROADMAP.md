@@ -1,8 +1,43 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[3.0.0](https://felixarvid2.github.io/Hearthside-life-2d/)**. Alla 30 versionsmål har fått spelbara funktioner. Välj **Nyheter** i huvudmenyn för att läsa om varje uppdatering.
+Den spelbara utgåvan är **[6.0.0](https://felixarvid2.github.io/Hearthside-life-2d/)**. Efter 3.0.0 samlades följande delmål i en gemensam uppdatering. Versionsnumren visar arbetets indelning.
 
 Varje rad beskriver något du kan prova. Funktionerna bygger vidare på originalspelets simulering. [Spelguiden](SPELGUIDE.md) visar hur du börjar från en tom karta, flyttar in släkten och sparar kvarteret.
+
+## Från provrum till stad
+
+| Delmål | Tema | Spela |
+| --- | --- | --- |
+| 3.1.0 | Provrummet | Tryck på figuren, prova 28 olika frisyrer och finjustera med reglage. |
+| 3.2.0 | Gester | Se händer, gång och kroppsspråk vid måltider, läsning och samtal. |
+| 3.3.0 | Garderoben | Välj strumpor och prova detaljer på skor, smycken och jackor. |
+| 3.4.0 | Humör | Behov, humör och aktiviteter påverkar ansiktsuttrycken. |
+| 3.5.0 | En ny vän | Ge en hund eller katt namn, päls och temperament. |
+| 3.6.0 | Djurens vardag | Träna, lek, promenera och besök veterinären. |
+| 3.7.0 | Två tillsammans | Välj kärleksspråk, ordna dejter och fira bröllop. |
+| 3.8.0 | Väntar barn | Planera barn, ta föräldraledigt och gå på barnvagnstur. |
+| 3.9.0 | Årstidsfester | Bjud familjen på midsommar, skördefest eller jul. |
+| 4.0.0 | Familjeåret | Bläddra mellan åren med familjens bilder och händelser. |
+| 4.1.0 | Skoldagen | Välj lektion, rast, lunch och grupparbete under skoldagen. |
+| 4.2.0 | Examen | Välj studieinriktning och läs sex kurser med studiebidrag. |
+| 4.3.0 | Följ med | Delta i arbetsuppgifter inom matlagning, vård och utbildning. |
+| 4.4.0 | Alla yrken | Delta i alla 17 yrken eller låt passen gå automatiskt. |
+| 4.5.0 | Från trädgården | Spara skörden, baka, måla eller tillverka möbler till butiken. |
+| 4.6.0 | Egen butik | Bygg upp lagret, sätt priser och sälj till kunder. |
+| 4.7.0 | Kafé och restaurang | Välj rätt, ta beställningar, tillaga och servera. |
+| 4.8.0 | Personal | Välj öppettider, anställ, annonsera och följ resultatet. |
+| 4.9.0 | Bank och hyra | Spara med ränta, amortera och köp hyresandelar. |
+| 5.0.0 | Familjeföretag | Överlåt företaget med lager, personal och resultat i behåll. |
+| 5.1.0 | Stadskartan | Tryck på en tomt för att bygga eller resa. |
+| 5.2.0 | På väg | Välj buss, cykel eller bil och se restiden ändras. |
+| 5.3.0 | Hus på höjden | Rita fem plan med sneda hörn, vind och veranda. Lägg till källare från kartan. |
+| 5.4.0 | Hyreshus | Bygg ett trapphus med tre separata hyresbostäder. |
+| 5.5.0 | Landskap | Forma lediga tomter med skog, sjöar, stigar och stränder på kartan. |
+| 5.6.0 | Mötesplatser | Ge en egen husritning en offentlig verksamhet. |
+| 5.7.0 | Stadens invånare | I Stadshistoria flyttar familjer in och grannar driver verksamheter. |
+| 5.8.0 | Stadshuset | Se invånarnas önskemål och rösta om projekt för skattepengarna. |
+| 5.9.0 | Skapa en värld | Namnge staden, välj landskap och startfamilj. Dela via sparfilen. |
+| 6.0.0 | Stadshistoria | Välj Nytt spel → Grunda en stad. Bygg kvarter, öppna verksamheter och följ familjen över generationer. |
 
 ## Från inflyttning till vardagsliv
 

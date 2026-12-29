@@ -22,7 +22,8 @@ export interface PersonDraft {
 }
 
 export interface HouseholdDraft {
-  scenario?:'generations'|'neighbourhood';
+  scenario?:'generations'|'neighbourhood'|'city';
+  town?:{name:string;district:string;mode:number;landscape:number};
   name: string;
   members: PersonDraft[];
   /** Family/household ties between members by index; `tie` is what b is to a. */

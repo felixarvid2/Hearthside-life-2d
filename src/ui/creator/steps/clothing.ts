@@ -323,6 +323,10 @@ function layerSection(ctx: CreatorContext, b: Binder, cat: OutfitCategory, idx: 
       })));
     }
   }
+  if(layer==='shoes'&&cat!=='swim')extra.push(b.add(colorField({
+      label:'Socks',swatches:FABRIC_COLORS,value:()=>outfit()?.socks??'#ffffff',
+      onPick:c=>ctx.report(s().setSocks(cat,idx,c)),onCommit:commit,
+    })),smallButton('No socks','close',()=>ctx.report(s().setSocks(cat,idx,null))))
   const sec = h('section', { class: ['cr-sec', 'cr-layer'], dataset: { layer } }, title, ...notes, picker, ...extra);
   return sec;
 }

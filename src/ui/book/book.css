@@ -619,3 +619,7 @@ html.high-contrast .hb :is([aria-pressed='true'], [aria-current='true']) {
   cursor: pointer;
   padding: 5px 0;
 }
+.hb-print{width:96px;max-width:45%;border:5px solid #fff9eb;box-shadow:1px 3px #8f5838;image-rendering:pixelated}
+.town-frame{position:relative;overflow:hidden;border:3px solid #884b34;border-radius:10px;background:#a6c85c}
+.town-canvas{display:block;width:100%;image-rendering:pixelated;cursor:pointer}
+.town-point{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:10%;height:10%;box-shadow:0 0 0 2px #704130;border:3px solid #ffeb70;border-radius:50%}

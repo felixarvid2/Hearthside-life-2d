@@ -8,7 +8,7 @@ import type { TileSide } from '../../../world/walls';
 import type { Result } from '../../../game/api';
 import { type Blueprint, type Design, type XY, copy, costs, levels } from '../../../life/studio/model';
 import {
-  changeOpening,
+  chamfer,changeOpening,
   drawRoom,
   emptyPlan,
   erasePiece,
@@ -58,6 +58,7 @@ type Mode =
   | 'stairs'
   | 'balcony'
   | 'roof'
+  | 'chamfer' | 'porch' | 'attic'
   | 'room'
   | 'opening'
   | 'object'
@@ -101,6 +102,9 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
   const tools = select(
     [
       ['room', t('Rita rum', 'Draw room')],
+      ['chamfer',t('Snedvägg i hörn','Diagonal corner')],
+      ['porch',t('Veranda','Porch')],
+      ['attic',t('Vind','Attic')],
       ['opening', t('Dörr och fönster', 'Doors and windows')],
       ['object', t('Möblera', 'Furniture')],
       ['erase', t('Ta bort möbel', 'Remove furniture')],
@@ -167,6 +171,8 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     ['0', t('Plan 1', 'Floor 1')],
     ['1', t('Plan 2', 'Floor 2')],
     ['2', t('Plan 3', 'Floor 3')],
+    ['3', t('Plan 4', 'Floor 4')],
+    ['4', t('Plan 5', 'Floor 5')],
   ]);
   storey.onchange = () => {
     level = Number(storey.value);
@@ -194,6 +200,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     ['flat', t('Platt tak', 'Flat')],
     ['shed', t('Pulpettak', 'Shed')],
   ]);
+  const slope=select([['0',t('Standard','Default')],['-12',t('Flackt','Shallow')],['12',t('Brant','Steep')]])
   const roofMaterial = select(
     Object.values(exteriorOf(db).roofFinishes).map((q) => [q.id, tr(q.name)] as const),
     'cedar-shake',
@@ -385,6 +392,14 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     const next = copy(a);
     let r: Result;
     switch (mode) {
+      case 'chamfer':
+        r=chamfer(next,p,level);break
+      case 'porch':
+      case 'attic':
+        if(!start){start=p;draw();return}
+        r=mode==='porch'?patio(next,start,p,'wood',scheme()):level>0?drawRoom(next,start,p,level,scheme()):{ok:false,reason:'Choose an upper floor.'}
+        if(r.ok)r=cover(db,next,start,p,level,mode==='porch'?'shed':'gable',roofMaterial.value,Number(slope.value))
+        break
       case 'garden':
         r = gardenPiece(db, next, p, garden.value, Number(orient.value) as Rot);
         break;
@@ -424,7 +439,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
           draw();
           return;
         }
-        r = cover(db, next, start, p, level, roofType.value, roofMaterial.value);
+        r = cover(db, next, start, p, level, roofType.value, roofMaterial.value, Number(slope.value));
         break;
       case 'room':
         if (!start) {
@@ -465,9 +480,12 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     mode = tools.value as Mode;
     start = undefined;
     options.replaceChildren();
-    storey.disabled = ['garden', 'patio', 'pool', 'ladder'].includes(mode);
+    storey.disabled = ['garden','porch', 'patio', 'pool', 'ladder'].includes(mode);
     if (storey.disabled) level = 0;
     switch (mode) {
+      case 'attic':case 'porch':
+        options.append(field(t('Takmaterial','Roofing'),roofMaterial),field(t('Lutning','Slope'),slope))
+        break
       case 'garden':
         options.append(field(t('Trädgård', 'Garden'), garden), field(t('Riktning', 'Direction'), orient));
         break;
@@ -487,7 +505,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
         break;
       case 'roof':
         options.append(
-          row(field(t('Form', 'Shape'), roofType), field(t('Takmaterial', 'Roofing'), roofMaterial)),
+          row(field(t('Form', 'Shape'), roofType), field(t('Takmaterial', 'Roofing'), roofMaterial),field(t('Lutning','Slope'),slope)),
           btn(
             t('Ta bort tak på detta plan', 'Clear roofs on this floor'),
             () => push({ ...a, roofs: a.roofs?.filter((q) => q.level !== level) }),
@@ -582,6 +600,8 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
                         : mode === 'erase'
                           ? t('Tryck på möbeln som ska tas bort.', 'Tap the item to remove.')
                           : t('Välj översta vänstra rutan.', 'Choose the top left tile.');
+    if(mode==='chamfer')hint.textContent=t('Tryck på en hörnruta med två hela väggar. Tryck igen för rakt hörn.','Tap a corner tile with two solid walls. Tap again to straighten.')
+    if(mode==='porch'||mode==='attic')hint.textContent=t('Tryck på två hörn. Välj ett övre plan för vind.','Pick opposite corners. Attics go on upper floors.')
     const m = board(a.width, a.depth, action, t('Ritbord', 'Drawing grid'));
     m.clear();
     if (level > 0) {

@@ -32,8 +32,17 @@ const ramps = [
   '2c2d49 354365 43648a 538ab4 65aed1 7ad8e5 a3edf2 d5fbfb f4ffff',
 ].map((r) => r.split(' ').map((v) => parseInt(v, 16)));
 let figures = new Map();
-export function avatar(a, o, frame = 0, back = false, wet = false, profile = false, mood = '') {
-  const key = portraitKey(a, o, [frame, back, wet, profile,mood]);
+export function avatar(
+  a,
+  o,
+  frame = 0,
+  back = false,
+  wet = false,
+  profile = false,
+  mood = '',
+  stage = 'adult',
+) {
+  const key = portraitKey(a, o, [frame, back, wet, profile, mood, stage]);
   if (figures.has(key)) return figures.get(key);
   const { top, full, bottom, shoes, outer } = o.layers;
   const upper = outer || full || top,
@@ -143,12 +152,50 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
     paint(14, 40, 13, 4, bottom.color);
     paint(14, 40, 13, 1, '#fff4d1');
   }
-  if(shoes&&!swim){
-    for(const x of [14,21]){
-      paint(x,48,5,1, 'rgb('+tone(shoes.color,.72)+')')
-      paint(x+1,47,3,1,'rgb('+tone(shoes.color,1.24)+')')
+  if (!swim) {
+    const seam = 'rgb(' + tone(colors[2], 0.7) + ')',
+      trim = 'rgb(' + tone(colors[2], 1.22) + ')';
+    if (/pajama|blouse/.test(id)) for (let y = 34; y < 40; y += 2) paint(21, y, 1, 1, '#ffecbe');
+    if (/hoodie/.test(id)) {
+      paint(17, 37, 8, 2, seam);
+      paint(19, 33, 1, 3, '#ffdf9a');
+      paint(23, 33, 1, 3, '#ffdf9a');
     }
-    if(!frame)paint(20,46,1,4,'#402638')
+    if (/cardigan|waistcoat|trench|zip/.test(id)) {
+      paint(20, 33, 2, 7, seam);
+      paint(21, 33, 1, 7, trim);
+    }
+    if (/puffer|knit/.test(id)) for (let y = 34; y <= 40; y += 2) paint(14, y, 12, 1, trim);
+    if (/overall/.test(id)) {
+      paint(17, 35, 7, 4, colors[3]);
+      for (const x of [17, 23]) paint(x, 34, 1, 2, '#ffd85e');
+    }
+    if (/wrap|bathrobe|trench/.test(id)) {
+      paint(14, 39, 12, 1, seam);
+      paint(17, 39, 2, 3, trim);
+    }
+    if (/pleated/.test(id))
+      for (let x = 14; x < 28; x += 3) paint(x, 41, 1, 4, 'rgb(' + tone(colors[3], 0.65) + ')');
+    if (/cargo/.test(id)) for (let x of [14, 23]) paint(x, 42, 3, 2, 'rgb(' + tone(colors[3], 1.25) + ')');
+    if (/maxi|nightgown/.test(id)) {
+      paint(13, 44, 15, 4, colors[3]);
+      paint(13, 47, 15, 1, trim);
+    }
+  }
+  if (!swim && /^#[a-f0-9]{6}$/i.test(o.socks || '')) for (const x of [15, 22]) paint(x, 44, 4, 3, o.socks);
+  if (shoes && !swim) {
+    for (const x of [14, 21]) {
+      if (/boots/.test(id)) {
+        paint(x, /rain/.test(id) ? 43 : 45, 5, /rain/.test(id) ? 5 : 3, shoes.color);
+        paint(x + 1, 45, 1, 2, '#ffdcac');
+      }
+      if (/running|sneakers/.test(id)) paint(x, 49, 6, 1, '#fff6dc');
+      if (/sandals|pumps|flats/.test(id)) paint(x + 1, 46, 3, 2, a.skin);
+      if (/loafers/.test(id)) paint(x + 1, 47, 3, 1, '#ffd689');
+      paint(x, 48, 5, 1, 'rgb(' + tone(shoes.color, 0.72) + ')');
+      if (!/loafers|sandals|pumps/.test(id)) paint(x + 1, 47, 3, 1, 'rgb(' + tone(shoes.color, 1.24) + ')');
+    }
+    if (!frame) paint(20, 46, 1, 4, '#402638');
   }
   const shape = a.body;
   const cut = a.frame === 'b' ? -1 : 1;
@@ -157,8 +204,8 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
     ctx = body.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   for (const [top, bottom, delta] of [
-    [31, 36, (shape.shoulders || 0) + cut * 0.6],
-    [36, 41, (shape.waist || 0) + cut * 0.45],
+    [31, 36, (shape.shoulders || 0) + (shape.chest || 0) * 0.46 + (shape.neck || 0) * 0.36 + cut * 0.6],
+    [36, 41, (shape.waist || 0) + (shape.belly || 0) * 0.7 + (shape.arms || 0) * 0.55 + cut * 0.45],
     [41, 45, (shape.hips || 0) - cut * 0.6],
     [45, 53, shape.legs],
   ]) {
@@ -166,19 +213,60 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
     ctx.drawImage(c, 0, top, 40, bottom - top, 20 - half, top, half * 2, bottom - top);
   }
   g.clearRect(0, 31, 40, 25);
-  g.drawImage(body, 0, 0);
-  const hat=o.accessories.find(ac=>/hat|fedora|cap|beret|beanie/.test(ac.accessoryId))
-  head(g,a,back,profile,hat,mood)
-  for(const ac of o.accessories){
-    const k=ac.accessoryId
+  const lift = { baby: 7, toddler: 5, child: 3, teen: 1, elder: 1 }[stage] || 0;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(body, 0, 31, 40, 22, 0, 31, 40, 22 - lift);
+  const hat = o.accessories.find((ac) => /hat|fedora|cap|beret|beanie/.test(ac.accessoryId));
+  head(g, a, back, profile, hat, mood, stage);
+  for (const ac of o.accessories) {
+    const k = ac.accessoryId;
     if (!back && /glass|shade|spectacle/.test(k)) {
-      g.strokeStyle = ac.color;
-      for (let x of profile ? [24] : [14, 24]) g.strokeRect(x + 0.5, 21.5, 6, 5);
-      paint(20, 23, 4, 1, ac.color);
+      const y = 21 - Math.round(a.face.params.eyeHeight || 0);
+      for (let x of profile ? [24] : [14, 24]) {
+        const round = k.includes('round'),
+          cut = round ? 1 : 0;
+        if (k.includes('sun')) paint(x + 1, y + 1, 5, 4, '#35293c');
+        for (const v of [y, y + 5]) paint(x + cut, v, 7 - cut * 2, 1, ac.color);
+        for (const u of [x, x + 6]) paint(u, y + cut, 1, 6 - cut * 2, ac.color);
+        if (k.includes('sun')) paint(x + 1, y + 1, 2, 1, '#e1ba98');
+      }
+      if (!profile) paint(20, y + 2, 4, 1, ac.color);
     }
-    if (/ear/.test(k)) paint(11, 26, 2, 3, ac.color);
-    if (/neck|scarf|chain/.test(k)) paint(15, 32, 12, 2, ac.color);
-    if (/bag/.test(k)) paint(11, 37, 5, 5, ac.color);
+    const ear = profile ? 16 : 10;
+    if (/ear/.test(k)) {
+      paint(ear, 26, 2, 2, ac.color);
+      if (k.includes('hoop')) {
+        paint(ear - 1, 27, 1, 2, ac.color);
+        paint(ear + 2, 27, 1, 2, ac.color);
+        paint(ear, 29, 2, 1, ac.color);
+      }
+    }
+    if (k === 'scarf') {
+      paint(14, 31, 13, 3, ac.color);
+      paint(15, 34, 3, 4, ac.color);
+    }
+    if (k === 'headband') {
+      paint(10, 14, 21, 2, ac.color);
+      paint(11, 13, 6, 4, ac.color);
+      paint(13, 14, 2, 2, '#ffdb85');
+    }
+    if (k.includes('necklace') && !back) {
+      for (let n = -4; n <= 4; n++)
+        if (k.includes('pendant') || n % 2 === 0)
+          paint(21 + n, 35 - Math.round(Math.abs(n) * 0.6), 1, 1, ac.color);
+      if (k.includes('pendant')) paint(20, 35, 3, 2, ac.color);
+    }
+    if (/watch|bracelet/.test(k)) {
+      const x = profile ? 13 : 11;
+      paint(x, 39, 4, 2, ac.color);
+      if (k === 'watch') paint(x + 1, 39, 2, 2, '#ffeece');
+    }
+  }
+  if (lift) {
+    const tmp = canvas(40, 56);
+    tmp.getContext('2d').drawImage(c, 0, lift);
+    g.clearRect(0, 0, 40, 56);
+    g.drawImage(tmp, 0, 0);
   }
   if (figures.size > 480) figures.clear();
   figures.set(key, c);
@@ -195,7 +283,11 @@ export class Portraits {
       g = c.getContext('2d');
     g.fillStyle = '#ffdc90';
     g.fillRect(0, 0, 34, 34);
-    g.drawImage(avatar(a, o), -3, -4);
+    g.drawImage(
+      avatar(a, o, 0, false, false, false, '', l),
+      -3,
+      -4 - ({ baby: 7, toddler: 5, child: 3, teen: 1, elder: 1 }[l] || 0),
+    );
     const url = c.toDataURL();
     this.cache.set(portraitKey(a, o, l), url);
     return url;

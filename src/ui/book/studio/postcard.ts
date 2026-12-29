@@ -63,7 +63,7 @@ function printCard(b: Book, d: District, party: Gathering, street: HTMLCanvasEle
     rect(left - 3, y - size + 7, width + 6, size - 4, cream);
     rect(left, y - size + 4, width, size + 1, cream);
     rect(left + 1, y - size + 7, width - 2, size - 7, mint);
-    g.drawImage(avatar(p.appearance, currentOutfit(p)), left, y - size, width, size);
+    g.drawImage(avatar(p.appearance,currentOutfit(p),0,false,false,false,'',p.lifeStage), left, y - size, width, size);
     g.font = '19px Pixel, sans-serif';
     g.fillStyle = brown;
     g.fillText(p.firstName, x, 523, step - 7);

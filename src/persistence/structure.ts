@@ -191,7 +191,7 @@ function checkLot(id: string, v: unknown, households: Obj, errors: string[], war
   expect(errors, lot.kind === 'residential' || lot.kind === 'venue', `${path}.kind`, "must be 'residential' or 'venue'");
   expect(errors, isInt(lot.width) && (lot.width as number) > 0, `${path}.width`, 'must be a positive whole number');
   expect(errors, isInt(lot.depth) && (lot.depth as number) > 0, `${path}.depth`, 'must be a positive whole number');
-  expect(errors, isInt(lot.levels) && (lot.levels as number) >= 1 && (lot.levels as number) <= 3, `${path}.levels`, 'must be a whole number from 1 to 3');
+  expect(errors, isInt(lot.levels) && (lot.levels as number) >= 1 && (lot.levels as number) <= 5, `${path}.levels`, 'must be a whole number from 1 to 5');
   expect(errors, lot.ground === 'grass' || lot.ground === 'dirt' || lot.ground === 'paving', `${path}.ground`, "must be 'grass', 'dirt' or 'paving'");
   if (expect(errors, isRecord(lot.entry), `${path}.entry`, 'must be a tile position')) {
     for (const k of ['x', 'z', 'level']) expect(errors, isNum((lot.entry as Obj)[k]), `${path}.entry.${k}`, 'must be a number');
@@ -222,7 +222,7 @@ function checkLot(id: string, v: unknown, households: Obj, errors: string[], war
     for (const [key, f] of Object.entries(lot.floors as Obj)) {
       checkFinish(f, `${path}.floors.${key}`, errors);
       const level = Number(key.split(':')[0]);
-      if (!(Number.isInteger(level) && level >= 0 && level <= 2)) addProblem(warnings, `${path}.floors.${key} is on a floor that does not exist`);
+      if (!(Number.isInteger(level) && level >= 0 && level <= 4)) addProblem(warnings, `${path}.floors.${key} is on a floor that does not exist`);
     }
   }
   if (hasOpenings) {

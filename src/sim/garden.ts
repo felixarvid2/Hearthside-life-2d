@@ -53,6 +53,12 @@ function harvestInto(ctx: SimCtx, p: Person, obj: PlacedObject): void {
   const count = obj.garden?.harvests ?? 0;
   const r = harvest(obj, today(ctx), p.skills.gardening?.level ?? 1);
   if (!r) return;
+  const stock=ctx.state.journal?.trades?.[p.householdId]
+  if(stock?.keep){
+    stock.produce+=r.pieces
+    addFeed(ctx.state,ctx.events,'info',p.firstName+' · +'+r.pieces+' '+r.crop.name,p.id)
+    return
+  }
   if (r.earned > 0) transact(ctx.state, ctx.events, p.householdId, r.earned, 'sale', `${r.crop.name} from the garden`, { occurrence: `harvest:${obj.id}:${count}` });
   addFeed(ctx.state, ctx.events, 'money', `${p.firstName} picked ${r.pieces} ${r.crop.name.toLowerCase()} and sold them for $${(r.earned / 100).toFixed(2)}.`, p.id);
 }

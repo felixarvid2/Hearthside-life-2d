@@ -80,7 +80,7 @@ export function propose(
   const result = editAccess(s, s.activeLotId, s.activeHouseholdId);
   if ('reason' in result) return fail(result.reason);
   const { lot: old, hh } = result;
-  if (hh.homeLotId !== old.id) return fail('Go home before building.');
+  if (hh.homeLotId !== old.id && s.journal?.city?.cellars[hh.homeLotId||'']!==old.id) return fail('Go home before building.');
   if (!validBlueprint(db, plan)) return fail('This design cannot be built.');
   if (!fits(old, continuation ? new Set() : occupied(s, db, old), plan, at))
     return fail('Pick an empty part of the lot.');
@@ -115,7 +115,7 @@ export function propose(
             z: w.z,
             dir: w.dir,
             level,
-            height: w.height,
+            height: w.height, corner:w.corner,
             sideA: copy(w.sideA),
             sideB: copy(w.sideB),
             boughtAt: s.clock.minutes,

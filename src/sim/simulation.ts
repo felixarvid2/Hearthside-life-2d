@@ -515,6 +515,7 @@ export class Simulation {
 
   adoptionPreview(adopterId: Id, spec: AdoptionSpec): AdoptionPreview { return adoptionPreview(this.ctx(), adopterId, spec); }
 
+  welcomeBaby(id:Id,firstName:string,sex:'boy'|'girl') {return adopt(this.ctx(),id,{stage:'baby',firstName,sex},true)}
   adopt(adopterId: Id, spec: AdoptionSpec): AdoptResult { return adopt(this.ctx(), adopterId, spec); }
 
   splitPreview(personIds: Id[], target: SplitTarget): SplitPreview { return splitPreview(this.ctx(), personIds, target); }

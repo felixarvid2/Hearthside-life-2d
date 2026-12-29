@@ -63,7 +63,7 @@ function capture(people: Person[], portrait: boolean) {
       g.ellipse(x, y - 6, dx * 0.42, 9, 0, 0, 2 * Math.PI);
       g.fill();
       g.drawImage(
-        avatar(p.appearance, currentOutfit(p)),
+        avatar(p.appearance,currentOutfit(p),0,false,false,false,'',p.lifeStage),
         Math.round(x - (size * 20) / 56),
         y - size,
         Math.round((size * 40) / 56),

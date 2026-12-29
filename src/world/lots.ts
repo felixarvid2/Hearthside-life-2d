@@ -65,7 +65,7 @@ export function inLot(lot: Pick<Lot, 'width' | 'depth'>, x: number, z: number): 
 }
 
 /**
- * True when the level can be built on (0 = ground floor). Milestone 9: every lot offers levels 0-2; `lot.levels` only counts the
+ * True when the level can be built on (0 = ground floor). Milestone 9: every lot offers levels 0-4; `lot.levels` only counts the
  * floors in use (world/levels.ts syncLevels).
  */
 export function hasLevel(_lot: Pick<Lot, 'levels'>, level: number): boolean {

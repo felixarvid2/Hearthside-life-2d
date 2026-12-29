@@ -1,12 +1,15 @@
 {
   "name": "hearthside-pixel",
   "private": true,
-  "version": "3.1.0",
+  "version": "6.0.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test.mjs",
     "test:generations": "node tests/generations.mjs",
+    "test:year": "node tests/year.mjs",
+    "test:trade": "node tests/trade.mjs",
+    "test:city": "node tests/city.mjs",
     "test:season": "node tests/season.mjs",
     "test:neighbourhood": "node tests/neighbourhood.mjs",
     "typecheck": "tsc --noEmit"

@@ -128,7 +128,7 @@ export const identityStep: StepDef = {
       fold('More options',
       section('Pronouns', pronounSeg.el, custom, custom ? hint('Custom pronouns are used everywhere the game talks about them.') : null, example),
       section('Voice', voice, pitch),
-      section('Walk', walk, hint('The style is saved now; matching walk animations arrive in a later update.')),
+      section('Walk', walk),
       section('Romance', interest.el, hint('Romantic interest uses the selected gender. Pronouns are independent.'), open.el),
       section('About', bio)),
     );

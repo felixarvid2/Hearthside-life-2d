@@ -2,7 +2,7 @@
 // adopts a baby, toddler, child or teen: the player chooses the life stage, sex and name, pays a fee through transact
 // (occurrence `adopt:<householdId>:<n>`, once only) and the new family member is created with parentIds and family ties. Their
 // looks come from the parents' palette (skin, hair and eye colours), the rest is a seeded random person of that stage.
-// Households hold at most MAX_HOUSEHOLD_SIZE people. Pregnancy is not part of this milestone.
+// Households hold at most MAX_HOUSEHOLD_SIZE people. Birth uses the same family-linking logic without an adoption fee.
 
 import { browFor, NAME_MAX_LENGTH, PRONOUN_PRESETS, randomPersonDraft } from '../characters/names';
 import { mixHex, shadeHex } from '../characters/outfits';
@@ -55,13 +55,13 @@ export function adoptionStartProblem(ctx: Pick<SimCtx, 'state'>, p: Person): str
 export function adoptionFee(stage: AdoptStage): Cents { return ADOPTION_FEES[stage]; }
 
 /** Checks an adoption without changing anything. */
-export function adoptionPreview(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec): AdoptionPreview {
+export function adoptionPreview(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec, birth=false): AdoptionPreview {
   const adopter = ctx.state.people[adopterId];
   const none = (reason: string): AdoptionPreview => ({ ok: false, reason, fee: 0, parents: [], members: 0, maxMembers: MAX_HOUSEHOLD_SIZE });
   if (!adopter) return none('Unknown person.');
   const hh = ctx.state.households[adopter.householdId];
   const members = hh?.memberIds.length ?? 0;
-  const base = { fee: ADOPT_STAGES.includes(spec.stage) ? adoptionFee(spec.stage) : 0, members: members + 1, maxMembers: MAX_HOUSEHOLD_SIZE };
+  const base = { fee: !birth&&ADOPT_STAGES.includes(spec.stage) ? adoptionFee(spec.stage) : 0, members: members + 1, maxMembers: MAX_HOUSEHOLD_SIZE };
   const parents = parentsFor(ctx, adopter).map((p) => p.firstName);
   const bad = (reason: string): AdoptionPreview => ({ ...base, ok: false, reason, parents });
   const start = adoptionStartProblem(ctx, adopter);
@@ -107,8 +107,8 @@ function palettedDraft(ctx: SimCtx, parents: Person[], spec: AdoptionSpec, lastN
 export type AdoptResult = { ok: true; personId: Id } | { ok: false; reason: string };
 
 /** Adopts: pays the fee once, creates the person, the parent links and ties, memories and the notice. */
-export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec): AdoptResult {
-  const preview = adoptionPreview(ctx, adopterId, spec);
+export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false): AdoptResult {
+  const preview = adoptionPreview(ctx, adopterId, spec,birth);
   if (!preview.ok) return { ok: false, reason: preview.reason ?? 'That adoption is not possible.' };
   const state = ctx.state;
   const adopter = state.people[adopterId]!;
@@ -120,9 +120,11 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec): AdoptResu
   const lastName = spec.lastName?.trim() || adopter.lastName;
   const draft = palettedDraft(ctx, parents, spec, lastName);
 
+  if(!birth){
   const paid = transact(state, ctx.events, hh.id, -preview.fee, 'family', `Adoption fee: ${spec.firstName.trim()}`, { occurrence: occ });
   if (!paid.ok) return { ok: false, reason: paid.reason };
   markProcessed(state, occ);
+  }
 
   let location: PersonLocation = homeLocation(state, adopter, ctx.now);
   const here = lotLoc(adopter);
@@ -143,14 +145,14 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec): AdoptResu
     setFamilyTie(state, child.id, other, sharesParent ? 'sibling' : 'none');
   }
   for (const par of parents) {
-    addMemory(state, par, { kind: 'adopted', importance: 3, withId: child.id, text: `Adopted ${child.firstName}.` });
-    addMemory(state, child, { kind: 'adopted', importance: 3, withId: par.id, text: `${par.firstName} adopted me.` });
+    addMemory(state, par, { kind: birth?'other':'adopted', importance: 3, withId: child.id, text: birth?'Welcome to the family, '+child.firstName+'!':`Adopted ${child.firstName}.` });
+    addMemory(state, child, { kind: birth?'other':'adopted', importance: 3, withId: par.id, text: birth?'My first day!':`${par.firstName} adopted me.` });
   }
   for (const m of hh.memberIds) { const mp = state.people[m]; if (mp) addMoodlet(ctx.content, mp, 'newFamily', ctx.now, 'adoption'); }
   if (child.lifeStage === 'baby' && lotLoc(child)) settleBaby(ctx, child);
-  addFeed(state, ctx.events, 'family', `${child.firstName} ${child.lastName} joined the family! ${parents.map((p) => p.firstName).join(' and ')} adopted a ${spec.stage}.`, child.id);
+  addFeed(state, ctx.events, 'family',birth?child.firstName+' was born!': `${child.firstName} ${child.lastName} joined the family! ${parents.map((p) => p.firstName).join(' and ')} adopted a ${spec.stage}.`, child.id);
   ctx.events.emit({ type: 'person.added', personId: child.id });
-  ctx.events.emit({ type: 'family', what: 'adopted', personIds: [child.id], householdId: hh.id });
+  if(!birth)ctx.events.emit({ type: 'family', what: 'adopted', personIds: [child.id], householdId: hh.id });
   return { ok: true, personId: child.id };
 }
 

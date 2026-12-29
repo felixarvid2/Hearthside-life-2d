@@ -39,7 +39,7 @@ const STEP_ICONS: Record<CreatorStep, string> = {
 
 /** Sizes of the preview controls (keep in sync with creator.css). */
 const SIDE_COL = 60;
-const VIEW_ROW = 60;
+const VIEW_ROW = 64;
 
 export interface ScreenOptions {
   kind: 'creator' | 'wardrobe';
@@ -172,9 +172,10 @@ export class CreatorScreen implements ModeUI {
       const tap=drag&&!drag.moved&&drag.id===e.pointerId
       endDrag()
       if(!tap||!stage.dataset.pose)return
-      const [left,top,sx,sy,a,b,c,d,tx,ty,off]=stage.dataset.pose.split(',').map(Number)
+      const [left,top,sx,sy,a,b,c,d,tx,ty,off,lift]=stage.dataset.pose.split(',').map(Number)
       const u=(e.clientX-left)*sx,v=(e.clientY-top)*sy
-      const x=Math.abs(a*u+c*v+tx), y=b*u+d*v+ty-off
+      const x=Math.abs(a*u+c*v+tx), raw=b*u+d*v+ty-off
+      const y=raw<31?raw:31+(raw-31)*22/(22-lift)
       if(x>18||y<0||y>53)return
       if(y>=32&&y<40&&x<3&&opts.kind==='creator'){
         this.ui.faceBodySection='body'
@@ -187,7 +188,8 @@ export class CreatorScreen implements ModeUI {
         this.panel.body.scrollTop=0
         return
       }
-      const layer=x>11||y<32?'accessories':y<40?'top':y<46?'bottom':'shoes'
+      const wardrobe=this.session.current.outfits.outfits[this.preview.category][this.ui.outfitIndex[this.preview.category]]
+      const layer=x>11||y<32?'accessories':y<40?'top':y<46?wardrobe?.layers.full?'full':'bottom':'shoes'
       this.ui.clothingCategory=this.preview.category
       this.goTo('clothing')
       this.preview.setView('front')
@@ -462,7 +464,12 @@ export class CreatorScreen implements ModeUI {
     else {
       const tools = tool('Tools', 'settings', () => openTools(this.ctx), 'Locks, reset, presets, copy and paste, templates');
       tools.classList.add('cr-tools-btn');
-      this.toolbar.replaceChildren(scroller, tools);
+      const help=tool('Help','info',()=>{
+        const m=modal({title:STEP_NAMES[this.session.step]})
+        m.body.append(h('p',{text:'Tap hair, eyes, cheeks or clothes to edit. Tap the middle of the chest for body shape and the outer edge for accessories. Drag to turn.'}),h('p',{text:'The die randomizes this section. The star randomizes the whole person. Use locks to keep your choices.'}))
+        m.footer.append(button({label:'Done',variant:'primary',onClick:()=>m.close()}))
+      })
+      this.toolbar.replaceChildren(scroller,help,tools);
     }
     const fade = () => toggleClass(scroller, 'is-clipped', scroller.scrollWidth - scroller.scrollLeft - scroller.clientWidth > 4);
     scroller.addEventListener('scroll', fade, { passive: true });
