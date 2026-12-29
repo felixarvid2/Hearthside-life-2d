@@ -1,3 +1,4 @@
+import { fold,pictures } from '../pictures'
 // Hair step: style cards (name + length/texture tags) with a length filter, colour, highlights, facial hair.
 
 import type { HairDef } from '../../../content/types';
@@ -10,12 +11,8 @@ import { Binder, card, choiceChips, colorField, hint, section, shade, smallButto
 const LENGTHS: ReadonlyArray<{ id: HairDef['length']; label: string }> = [
   { id: 'shaved', label: 'Shaved' }, { id: 'short', label: 'Short' }, { id: 'medium', label: 'Medium' }, { id: 'long', label: 'Long' },
 ];
-const TEXTURE_NAMES: Record<HairDef['texture'], string> = {
-  straight: 'Straight', wavy: 'Wavy', curly: 'Curly', coily: 'Coily', braided: 'Braided', tied: 'Tied', shaved: 'Shaved',
-};
-const LENGTH_NAMES: Record<HairDef['length'], string> = { shaved: 'Shaved', short: 'Short', medium: 'Medium', long: 'Long' };
-
 export const hairStep: StepDef = {
+  enter(ctx){ctx.preview.enterFace()},leave(ctx){ctx.preview.leaveFace()},
   key: (ctx) => `${ctx.session.currentIndex}|${ctx.ui.hairLength}|${ctx.session.current.appearance.hair.highlight !== null}|${ctx.modular() ? `m:${lookOf(ctx.session).bodyId}:${ctx.session.current.lifeStage}` : ''}`,
   build(ctx) {
     const s = () => ctx.session;
@@ -48,24 +45,7 @@ export const hairStep: StepDef = {
       onPick: (id) => { if (id !== ctx.ui.hairLength) { ctx.ui.hairLength = id; ctx.refresh(); } },
     })) : null;
     const shown = styles.filter((x) => ctx.ui.hairLength === 'all' || x.length === ctx.ui.hairLength);
-    const grid = h('div', { class: 'cr-card-grid cr-hair-grid', role: 'radiogroup', ariaLabel: 'Hairstyles' });
-    const cards = shown.map((def) => {
-      const c = card({
-        title: def.name,
-        meta: def.length === def.texture ? LENGTH_NAMES[def.length] : `${LENGTH_NAMES[def.length]} · ${TEXTURE_NAMES[def.texture]}`,
-        onClick: () => ctx.report(s().setHairStyle(def.id)),
-      });
-      c.el.title = def.description;
-      grid.appendChild(c.el);
-      return { def, c };
-    });
-    b.fn(() => { for (const { def, c } of cards) c.set({ selected: hair().styleId === def.id }); });
-    const current = h('p', { class: 'cr-static' });
-    b.fn(() => {
-      const d = content.hair?.[hair().styleId];
-      current.textContent = d ? `Wearing: ${d.name}. ${d.description}` : 'No hairstyle chosen.';
-    });
-
+    const grid=pictures(ctx,b,'Hairstyles',shown,()=>hair().styleId,def=>ctx.report(s().setHairStyle(def.id)),(a,def)=>{a.hair.styleId=def.id})
     const color = b.add(colorField({
       label: 'Hair colour', swatches: content.hairColors ?? [], value: () => hair().color,
       onPick: (c) => ctx.report(s().setHairColor(c)), onCommit: commit,
@@ -73,7 +53,7 @@ export const hairStep: StepDef = {
 
     const hasHighlight = hair().highlight !== null;
     const highlight = toggleSwitch({
-      label: 'Highlights', hint: 'Lighter or contrasting streaks through the hair.', value: hasHighlight,
+      label: 'Highlights', value: hasHighlight,
       onChange: (on) => { ctx.report(s().setHairHighlight(on ? shade(hair().color, 0.35) : null)); commit(); ctx.refresh(); },
     });
     b.fn(() => highlight.set(hair().highlight !== null));
@@ -83,19 +63,14 @@ export const hairStep: StepDef = {
     })) : null;
 
     const facial = Object.values(content.facialHair ?? {}).filter((x) => x.status === 'ready');
-    const facialChips = facial.length > 0 ? b.add(choiceChips<string>({
-      label: 'Facial hair', hideLabel: true,
-      options: [{ id: '__none', label: 'None' }, ...facial.map((f) => ({ id: f.id, label: f.name, title: f.description }))],
-      value: () => hair().facialHairId ?? '__none',
-      onPick: (id) => ctx.report(s().setFacialHair(id === '__none' ? null : id)),
-    })) : hint('No facial hair styles are available yet.');
-
+    const facialChips=pictures(ctx,b,'Facial hair',[{id:'',name:'None'},...facial],()=>hair().facialHairId||'',def=>ctx.report(s().setFacialHair(def.id||null)),(a,def)=>{a.hair.facialHairId=def.id||null})
     const el = h('div', { class: 'cr-step cr-step-hair' },
-      section('Hairstyle', filter, styles.length > 0 ? grid : hint('No hairstyles are available yet.'), current),
-      section('Colour', color, highlight.el, highlightColor),
+      section('Hairstyle',fold('Hair colour',color),filter,grid),highlight.el, highlightColor,
       section('Facial hair', facialChips, hint('All styles are available to everyone.')),
       h('div', { class: 'cr-actions' }, smallButton('Reset hair', 'undo', () => ctx.report(s().resetCategory('hair')))),
     );
+    const swatch=el.querySelector('summary')!
+    b.fn(()=>{swatch.style.borderRight='32px solid '+hair().color})
     return { el, sync: () => b.sync() };
   },
 };

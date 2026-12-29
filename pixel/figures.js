@@ -1,3 +1,4 @@
+import { head } from './heads.js';
 // PixelForge indexed hair, garments and skin are remapped to actual Hearthside swatches.
 export const images = {};
 export function canvas(w, h) {
@@ -31,17 +32,9 @@ const ramps = [
   '2c2d49 354365 43648a 538ab4 65aed1 7ad8e5 a3edf2 d5fbfb f4ffff',
 ].map((r) => r.split(' ').map((v) => parseInt(v, 16)));
 let figures = new Map();
-export function avatar(a, o, frame = 0, back = false, wet = false, profile = false) {
-  const key = portraitKey(a, o, [frame, back, wet, profile]);
+export function avatar(a, o, frame = 0, back = false, wet = false, profile = false, mood = '') {
+  const key = portraitKey(a, o, [frame, back, wet, profile,mood]);
   if (figures.has(key)) return figures.get(key);
-  let h = a.hair.styleId,
-    style = /bun|ponytail|knot|updo/.test(h)
-      ? 0
-      : /curl|afro|coily|wavy|puff|locs/.test(h)
-        ? 3
-        : /long|bob|braid|medium|shoulder/.test(h)
-          ? 2
-          : 1;
   const { top, full, bottom, shoes, outer } = o.layers;
   const upper = outer || full || top,
     lower = full || bottom;
@@ -61,7 +54,6 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
   const c = canvas(40, 56),
     g = c.getContext('2d');
   g.drawImage(images['look' + look + frame], 0, 0);
-  g.drawImage(images['hair' + style + Number(back)], 0, 0);
   const im = g.getImageData(0, 0, 40, 56),
     b = im.data;
   const color = swim ? (full || bottom || top)?.color : upper?.color;
@@ -105,41 +97,6 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
   }
   g.putImageData(im, 0, 0);
   if (!back) {
-    const face = a.face,
-      params = face.params;
-    const eyeY = 23 - Math.round(params.eyeHeight || 0),
-      spacing = Math.round(params.eyeSpacing || 0);
-    for (const x of [18, 26]) paint(x - 1, 21, 3, 6, a.skin);
-    if (profile) {
-      paint(11, 21, 9, 7, a.hair.color);
-      paint(18, 23, 4, 4, a.skin);
-      paint(30, 25, 2, 2, a.skin);
-      paint(22, 28, 2, 1, a.skin);
-    }
-    for (const x of profile ? [27] : [18 - spacing, 26 + spacing]) {
-      const h = 4 + Math.round(params.eyeSize || 0);
-      paint(x, eyeY, 2, h, '#33243c');
-      paint(x, eyeY + h - 2, 2, 1, face.eyeColor);
-      paint(x, eyeY, 1, 1, '#fffada');
-      paint(x - 1, eyeY - 2 - Math.round(params.browHeight || 0), 3, 1, face.browColor);
-    }
-    if (face.blush > 0.38) for (const x of profile ? [23] : [15, 27]) paint(x, 27, 3, 1, '#f08372');
-    paint(
-      profile ? 28 : 22,
-      28,
-      2 + Math.round(params.mouthWidth || 0),
-      1,
-      face.lipTint > 0.38 ? face.lipColor : '#944a45',
-    );
-    if (a.hair.highlight) {
-      paint(12, 14, 4, 1, a.hair.highlight);
-      paint(17, 13, 4, 1, a.hair.highlight);
-    }
-    if (a.face.freckles > 0.3) for (const x of [16, 19, 25, 28]) paint(x, 27, 1, 1, '#a8523b');
-    if (a.hair.facialHairId && !/none/.test(a.hair.facialHairId)) {
-      paint(18, 28, 8, 2, a.hair.color);
-      paint(20, 30, 4, 1, a.hair.color);
-    }
     if (outer) {
       paint(19, 33, 3, 7, top?.color || '#fff3dc');
       paint(21, 34, 1, 4, '#e9b468');
@@ -186,23 +143,12 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
     paint(14, 40, 13, 4, bottom.color);
     paint(14, 40, 13, 1, '#fff4d1');
   }
-  if (/ponytail|braid/.test(h)) paint(8, 19, 4, 16, a.hair.color);
-  for (const ac of o.accessories) {
-    let k = ac.accessoryId;
-    if (/sun-?hat|hat|fedora|cap|beret|beanie/.test(k)) {
-      paint(9, 11, 22, 6, ac.color);
-      paint(12, 9, 16, 2, ac.color);
-      paint(6, 16, 29, 2, '#633637');
-      paint(6, 15, 29, 2, ac.color);
+  if(shoes&&!swim){
+    for(const x of [14,21]){
+      paint(x,48,5,1, 'rgb('+tone(shoes.color,.72)+')')
+      paint(x+1,47,3,1,'rgb('+tone(shoes.color,1.24)+')')
     }
-    if (!back && /glass|shade|spectacle/.test(k)) {
-      g.strokeStyle = ac.color;
-      for (let x of profile ? [24] : [15, 24]) g.strokeRect(x + 0.5, 22.5, 6, 5);
-      paint(22, 24, 2, 1, ac.color);
-    }
-    if (/ear/.test(k)) paint(11, 26, 2, 3, ac.color);
-    if (/neck|scarf|chain/.test(k)) paint(15, 32, 12, 2, ac.color);
-    if (/bag/.test(k)) paint(11, 37, 5, 5, ac.color);
+    if(!frame)paint(20,46,1,4,'#402638')
   }
   const shape = a.body;
   const cut = a.frame === 'b' ? -1 : 1;
@@ -221,6 +167,19 @@ export function avatar(a, o, frame = 0, back = false, wet = false, profile = fal
   }
   g.clearRect(0, 31, 40, 25);
   g.drawImage(body, 0, 0);
+  const hat=o.accessories.find(ac=>/hat|fedora|cap|beret|beanie/.test(ac.accessoryId))
+  head(g,a,back,profile,hat,mood)
+  for(const ac of o.accessories){
+    const k=ac.accessoryId
+    if (!back && /glass|shade|spectacle/.test(k)) {
+      g.strokeStyle = ac.color;
+      for (let x of profile ? [24] : [14, 24]) g.strokeRect(x + 0.5, 21.5, 6, 5);
+      paint(20, 23, 4, 1, ac.color);
+    }
+    if (/ear/.test(k)) paint(11, 26, 2, 3, ac.color);
+    if (/neck|scarf|chain/.test(k)) paint(15, 32, 12, 2, ac.color);
+    if (/bag/.test(k)) paint(11, 37, 5, 5, ac.color);
+  }
   if (figures.size > 480) figures.clear();
   figures.set(key, c);
   return c;

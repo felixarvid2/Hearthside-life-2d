@@ -242,6 +242,11 @@ export const clothingStep: StepDef = {
       accSection = section('Accessories', row, ...colors, hint('One item of each kind (glasses, hat, necklace, watch...) at a time.'));
     }
 
+    if(accSection)accSection.dataset.layer='accessories'
+    for(const choice of [...layerSections,accSection])choice?.querySelectorAll<HTMLButtonElement>('.cr-chip:has(.cr-glyph)').forEach(btn=>{
+      btn.setAttribute('aria-label',btn.textContent||btn.title)
+      btn.title=btn.textContent||btn.title
+    })
     const el = h('div', { class: 'cr-step cr-step-clothing' },
       catTabs.el,
       smallButton('Favourite looks', 'star', () => showLooks(ctx)),

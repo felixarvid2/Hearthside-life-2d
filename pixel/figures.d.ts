@@ -6,5 +6,6 @@ export function avatar(
   back?: boolean,
   wet?: boolean,
   profile?: boolean,
+  mood?: string,
 ): HTMLCanvasElement;
 export const images: Record<string, HTMLImageElement>;

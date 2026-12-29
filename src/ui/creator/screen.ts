@@ -156,17 +156,44 @@ export class CreatorScreen implements ModeUI {
     this.buildPreviewControls();
 
     // drag on the preview rotates (shortcut), wheel zooms
-    let drag: { id: number; x: number } | null = null;
-    stage.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX }; stage.setPointerCapture(e.pointerId); });
+    let drag: { id: number; x: number; start:number; y:number; moved:boolean } | null = null;
+    stage.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX,start:e.clientX,y:e.clientY,moved:false }; stage.setPointerCapture(e.pointerId); });
     stage.addEventListener('pointermove', (e) => {
       if (!drag || drag.id !== e.pointerId) return;
+      if(!drag.moved && Math.hypot(e.clientX-drag.start,e.clientY-drag.y)<6)return;
+      drag.moved=true;
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) < 1) return;
       drag.x = e.clientX;
       this.preview.rotate(dx * 0.012);
     });
     const endDrag = () => { drag = null; };
-    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointerup', e=>{
+      const tap=drag&&!drag.moved&&drag.id===e.pointerId
+      endDrag()
+      if(!tap||!stage.dataset.pose)return
+      const [left,top,sx,sy,a,b,c,d,tx,ty,off]=stage.dataset.pose.split(',').map(Number)
+      const u=(e.clientX-left)*sx,v=(e.clientY-top)*sy
+      const x=Math.abs(a*u+c*v+tx), y=b*u+d*v+ty-off
+      if(x>18||y<0||y>53)return
+      if(y>=32&&y<40&&x<3&&opts.kind==='creator'){
+        this.ui.faceBodySection='body'
+        this.goTo('faceBody');this.preview.setView('front');this.panel.body.scrollTop=0;return
+      }
+      if(y<32&&opts.kind==='creator'&&x<12){
+        if(y<20){this.ui.hairLength='all';this.goTo('hair')}
+        else{this.ui.faceBodySection=y<26?'eyes':'face';this.goTo('faceBody')}
+        this.preview.enterFace()
+        this.panel.body.scrollTop=0
+        return
+      }
+      const layer=x>11||y<32?'accessories':y<40?'top':y<46?'bottom':'shoes'
+      this.ui.clothingCategory=this.preview.category
+      this.goTo('clothing')
+      this.preview.setView('front')
+      const target=this.panel.body.querySelector<HTMLElement>('[data-layer="'+layer+'"]')
+      if(target){target.scrollIntoView({block:'start'});target.animate([{background:'#ffce76'},{background:'transparent'}],450)}
+    });
     stage.addEventListener('pointercancel', endDrag);
     stage.addEventListener('lostpointercapture', endDrag);
     stage.addEventListener('wheel', (e) => { e.preventDefault(); this.preview.zoom(e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP); }, { passive: false });
@@ -377,6 +404,7 @@ export class CreatorScreen implements ModeUI {
     for (const step of CREATOR_STEPS) {
       const btn = this.stepTabs.el.querySelector<HTMLButtonElement>(`[data-id="${step}"]`);
       if (!btn) continue;
+      btn.title=STEP_NAMES[step];
       const n = step === 'review' ? v.issues.length : step === 'household' ? v.household.length : cur.filter((i) => i.step === step).length;
       let badge = btn.querySelector<HTMLElement>('.badge');
       if (n > 0 && !badge) { badge = h('span', { class: 'badge' }); btn.appendChild(badge); }
@@ -393,7 +421,7 @@ export class CreatorScreen implements ModeUI {
     const items: HTMLElement[] = [];
     const syncs: Array<() => void> = [];
     const tool = (label: string, iconName: string, fn: () => void, title?: string) => {
-      const b = button({ label, icon: iconName, small: true, variant: 'ghost', onClick: fn, ...(title ? { title } : {}) });
+      const b = button({ label, icon: iconName, iconOnly:true, small: true, variant: 'ghost', onClick: fn, ...(title ? { title } : {}) });
       b.classList.add('cr-tool');
       return b;
     };
@@ -427,7 +455,7 @@ export class CreatorScreen implements ModeUI {
       } else if (step === 'household') {
         items.push(tool('Add a person', 'plus', () => addMemberSheet(this.ctx)));
       }
-      items.push(tool('Randomize all', 'dice', () => { if (this.report(s().randomizeAll())) this.sound('click'); }, 'Randomize every unlocked category of this person'));
+      items.push(tool('Randomize all', 'sparkle', () => { if (this.report(s().randomizeAll())) this.sound('click'); }, 'Randomize every unlocked category of this person'));
     }
     const scroller = h('div', { class: 'cr-toolbar-scroll' }, ...items);
     if (this.opts.kind === 'wardrobe') this.toolbar.replaceChildren(scroller);

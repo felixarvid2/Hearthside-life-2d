@@ -906,3 +906,52 @@ body:is([data-shell-route='wardrobe'],[data-shell-route='creator']) .toasts { to
   .hb-print.large { max-height: 62vh; }
   .hb .hb-field .text-input { font-size: 16px; }
 }
+
+/* Dressing room */
+body .cr .cr-panel .cr-steps {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+body .cr .cr-panel .cr-steps .tab {font-size:0;min-width:0;padding:0;gap:0;grid-column:auto;min-height:40px;justify-content:center}
+body .cr .cr-steps .icon-wrap {display:inline-flex}
+.cr .cr-steps .icon-wrap svg {width:22px;height:22px}
+.cr .cr-toolbar .cr-lock-text,.cr .cr-step-identity .cr-hint,.cr-step-facebody .cr-hint,.cr-step-hair .cr-hint,.cr-step-hair .field-label,.cr-step-clothing .cr-chip:has(.cr-glyph) > span:last-child{display:none}
+.cr .cr-toolbar .cr-lock {min-width:36px;padding:4px;justify-content:center}
+.cr .cr-toolbar-scroll{gap:4px}
+.cr .cr-panel .cr-toolbar {padding-block:3px}
+.cr .cr-subtabs .tab {font-size:.76rem}
+.cr .cr-sec {gap:6px}
+.cr .cr-step {gap:12px}
+.cr .cr-gallery {display:grid;gap:7px}
+.cr .cr-pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18%,73px),1fr));gap:6px}
+.cr .cr-tile {position:relative;display:grid;place-items:center;padding:0;background:#ffe1ad;border:2px solid #c88955;box-shadow:inset 0 0 0 2px #fff2ca,0 2px #945235;border-radius:8px;cursor:pointer}
+.cr .cr-tile canvas {width:100%;max-width:86px;image-rendering:pixelated}
+.cr .cr-tile[aria-checked=true]{border-color:#286256;background:#9bd8b2;box-shadow:inset 0 0 0 2px #fffaaf,0 2px #286256}
+.cr .cr-tile[aria-checked=true]:after {content:'✓';position:absolute;bottom:1px;right:1px;background:#286256;color:white;border-radius:6px;padding:0 3px;font-size:13px}
+.cr .cr-tile:hover,.cr .cr-tile:focus-visible {outline:2px solid #a34a31}
+.cr .cr-fold summary {cursor:pointer;background:#ffdd9c;color:#5f3029;border:2px solid #af6841;border-radius:7px;padding:11px}
+.cr .cr-fold .cr-sec{margin-top:12px}
+.cr .cr-step-clothing .cr-glyph svg {width:34px;height:34px}
+.cr .cr-step-clothing .cr-chip:has(.cr-glyph) {padding:3px}
+.cr .cr-step-hair .cr-chip {padding:4px;font-size:.8rem}
+
+body .cr .cr-toolbar .btn.cr-tool .icon-wrap {display:inline-flex}
+.cr .cr-toolbar-scroll:has(+ .cr-tools-btn)>:is(.chip,.btn) {flex:0 0 42px}
+.cr .cr-panel .cr-toolbar-scroll {flex-wrap:nowrap}
+.cr .cr-tool,.cr .cr-lock {border-radius:8px}
+.cr .cr-toolbar .cr-tool.btn {padding:4px}
+.cr .cr-toolbar-scroll .cr-tool:first-child {background:#ffe5a7}
+.cr .cr-steps .tab .badge {font-size:11px;position:absolute;right:0;top:0}
+.cr .cr-steps .tab {position:relative}
+.cr .cr-pv-topline .cr-pv-body{display:none}
+.cr .cr-pv-compact .cr-pv-options-text,.cr-pv-compact .cr-pv-options-text {display:none}
+.cr-pv-compact .cr-pv-topline .cr-pv-options {padding:5px;min-height:32px}
+.cr-pv-compact .cr-pv-col {top:46%}
+.cr-pv-compact .cr-pv-views .seg {min-height:36px;font-size:12px;padding:0 4px}
+body.is-portrait .cr .cr-top {padding-block:3px}
+body.is-portrait .cr .cr-panel[data-height='half'] {height:55%}
+.cr .cr-step-hair .cr-fold summary {padding:7px}
+.cr .cr-step-hair .cr-sec:first-child .cr-swatches{gap:4px}
+.cr .cr-step-hair .cr-sec:first-child>.cr-sec-title {display:none}
+.cr .cr-gallery .cr-caption {font:16px var(--font);color:var(--ink)}
+.cr .cr-gallery .cr-pictures:has(> :nth-child(10)){padding:3px 4px 5px}
+.cr .cr-subtabs {display:flex;flex-wrap:nowrap}
+.cr .cr-subtabs>.tab {flex:1;padding:2px;min-width:0;font-size:0;gap:0;justify-content:center}
+.cr .cr-subtabs>.tab .icon-wrap{display:inline-flex}

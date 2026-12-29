@@ -1,3 +1,4 @@
+import { fold,pictures } from '../pictures'
 // Face & Body step: frame, body presets and sliders, skin, face presets and grouped face sliders, eyes and brows,
 // freckles, blush and lips. Face sections switch the preview to the face close-up automatically.
 
@@ -90,6 +91,7 @@ export const faceBodyStep: StepDef = {
 
     const parts: HTMLElement[] = [];
     const classicNote = (what: string) => hint(`${what} apply to the classic character style. The Quaternius style uses the body above.`);
+    sub.el.querySelectorAll<HTMLButtonElement>('.tab').forEach(tab=>{tab.title=tab.textContent||'';tab.setAttribute('aria-label',tab.title)})
     switch (ctx.ui.faceBodySection) {
       case 'body': {
         if (modular) {
@@ -100,15 +102,10 @@ export const faceBodyStep: StepDef = {
         parts.push(genderPicker(ctx, b), hint('All hairstyles and clothes are available to everyone.'));
         const presets = Object.values(content.bodyPresets ?? {}).filter((p) => p.frame === a().frame);
         if (presets.length > 0) {
-          parts.push(section('Body presets', b.add(choiceChips({
-            label: 'Body presets', hideLabel: true,
-            options: presets.map((p) => ({ id: p.id, label: p.name })),
-            value: () => a().bodyPresetId,
-            onPick: (id) => ctx.report(s().applyBodyPreset(id)),
-          }))));
+          parts.push(section('Body presets',pictures(ctx,b,'Body presets',presets,()=>a().bodyPresetId,def=>ctx.report(s().applyBodyPreset(def.id)),(app,def)=>{app.body=def.params},'body')));
         }
         const groups = groupParams(content.bodyParams ?? []);
-        for (const g of groups) parts.push(section(BODY_GROUP_NAMES[g.group] ?? g.group, ...g.params.map((d) => paramSlider(d, 'body'))));
+        parts.push(fold('Fine tune',...groups.map(g=>section(BODY_GROUP_NAMES[g.group] ?? g.group, ...g.params.map(d=>paramSlider(d,'body'))))));
         if (groups.length === 0) parts.push(hint('Body controls are not available yet.'));
         parts.push(h('div', { class: 'cr-actions' },
           smallButton('Reset body', 'undo', () => ctx.report(s().resetCategory('body'))),
@@ -130,12 +127,7 @@ export const faceBodyStep: StepDef = {
         }
         const presets = Object.values(content.facePresets ?? {});
         if (presets.length > 0) {
-          parts.push(section('Face presets', b.add(choiceChips({
-            label: 'Face presets', hideLabel: true,
-            options: presets.map((p) => ({ id: p.id, label: p.name })),
-            value: () => a().face.presetId,
-            onPick: (id) => ctx.report(s().applyFacePreset(id)),
-          })), hint('A preset sets every face control; adjust any of them afterwards.')));
+          parts.push(section('Face presets',pictures(ctx,b,'Face presets',presets,()=>a().face.presetId,def=>ctx.report(s().applyFacePreset(def.id)),(app,def)=>{app.face.params={...Object.fromEntries(Object.keys(app.face.params).map(k=>[k,0])),...def.params}},'head')));
         }
         const groups = groupParams(content.faceParams ?? []);
         const wrap = h('div', { class: 'cr-groups' });
@@ -146,7 +138,7 @@ export const faceBodyStep: StepDef = {
           det.append(h('summary', { class: 'cr-group-title', text: FACE_GROUP_NAMES[g.group] ?? g.group }), ...g.params.map((d) => paramSlider(d, 'face')));
           wrap.appendChild(det);
         }
-        parts.push(groups.length > 0 ? section('Face controls', wrap) : hint('Face controls are not available yet.'));
+        parts.push(groups.length > 0 ? fold('Fine tune', wrap) : hint('Face controls are not available yet.'));
         parts.push(h('div', { class: 'cr-actions' }, smallButton('Reset face', 'undo', () => ctx.report(s().resetCategory('face')))));
         break;
       }
@@ -162,9 +154,11 @@ export const faceBodyStep: StepDef = {
           label: 'Eye colour', swatches: content.eyeColors ?? [], value: () => a().face.eyeColor,
           onPick: (c) => ctx.report(s().setEyeColor(c)), onCommit: commit,
         }))));
+        const shapes=[-1,-.5,0,.5,1].map((n,i)=>({id:String(n),name:'◉ '+(i+1),n}))
+        parts.push(pictures(ctx,b,'Eyes',shapes,()=>String(a().face.params.eyeSize||0),x=>{ctx.report(s().setFaceParam('eyeSize',x.n));commit()},(app,x)=>{app.face.params.eyeSize=x.n},'eyes'))
         const brows = Object.values(content.browStyles ?? {});
         parts.push(section('Brows',
-          brows.length > 0 ? b.add(choiceChips({ label: 'Brow style', options: brows.map((x) => ({ id: x.id, label: x.name })), value: () => a().face.browStyle, onPick: (id) => ctx.report(s().setBrowStyle(id)) })) : null,
+          pictures(ctx,b,'Brows',brows,()=>a().face.browStyle,x=>ctx.report(s().setBrowStyle(x.id)),(app,x)=>{app.face.browStyle=x.id},'eyes'),
           b.add(colorField({
             label: 'Brow colour', swatches: content.hairColors ?? [], value: () => a().face.browColor,
             onPick: (c) => ctx.report(s().setBrowColor(c)), onCommit: commit,

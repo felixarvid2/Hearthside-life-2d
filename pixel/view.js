@@ -1,3 +1,4 @@
+import { dressingRoom } from './studio.js';
 import models from './models.json';
 import { avatar, canvas, clamp, images, loadImages, Portraits, tone, rgb } from './figures';
 export { portraitKey } from './figures';
@@ -892,18 +893,11 @@ export class GameView {
       w = this.canvas.width,
       h = this.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#ffdfad';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < w; i += 40)
-      for (let j = 0; j < h; j += 40) {
-        g.fillStyle = '#ffe9be';
-        g.fillRect(i, j, 20, 20);
-        g.fillRect(i + 20, j + 20, 20, 20);
-      }
+    dressingRoom(g,this.cx,this.cy,this.aw,this.ah);
     g.save();
     const ang = scene.angle + ({ back: Math.PI, side: Math.PI / 2 }[view] || 0);
     const face = view === 'face',
-      s = scene.zoomFactor * Math.min(this.aw / 52, this.ah / 65) * (face ? 1.86 : 1);
+      s = scene.zoomFactor * Math.min(this.aw / 52, this.ah / 60) * (face ? 1.54 : 1);
     const f = avatar(
       p.appearance,
       outfitFor(p, opts.category),
@@ -930,7 +924,15 @@ export class GameView {
       g.translate(0, -21 - Math.abs(bounce) * 2);
     }
     if (pose === 'laugh') g.translate(0, Math.round(1.3 * bounce));
-    g.drawImage(f, -20, face ? -18 : -29);
+    const offset=face?-18:-29
+    g.drawImage(f,-20,offset)
+    const rect=this.canvas.getBoundingClientRect()
+    const stage=document.querySelector('.cr:not([hidden]) .cr-drag')
+    if(stage){
+      const m=g.getTransform().inverse()
+      const key=[rect.x,rect.y,w/rect.width,h/rect.height,m.a,m.b,m.c,m.d,m.e,m.f,offset].join(',')
+      if(stage.dataset.pose!==key)stage.dataset.pose=key
+    }
     if (pose === 'wave' && !face) {
       g.translate(8, 7);
       g.rotate(0.65 * bounce);

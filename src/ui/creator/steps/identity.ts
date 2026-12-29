@@ -1,3 +1,4 @@
+import { fold } from '../pictures'
 // Identity step: names, pronouns (presets or custom), voice and pitch, walking style, romantic interest, bio.
 
 import { availableLifeStages, BIO_MAX_LENGTH, NAME_MAX_LENGTH, pronounPresetOf, WALK_STYLES, type PronounPreset } from '../../../characters/creator';
@@ -123,13 +124,15 @@ export const identityStep: StepDef = {
     const el = h('div', { class: 'cr-step cr-step-identity' },
       section('Name', names),
       genderPicker(ctx, b),
-      section('Pronouns', pronounSeg.el, custom, custom ? hint('Custom pronouns are used everywhere the game talks about them.') : null, example),
       section('Life stage', stageSeg.el, hint(stages.length < 7 ? 'More life stages appear as their bodies are finished. Little ones need a parent or guardian in the household, and somebody young adult or older must run it.' : 'Little ones need a parent or guardian in the household, and somebody young adult or older must run it.')),
+      fold('More options',
+      section('Pronouns', pronounSeg.el, custom, custom ? hint('Custom pronouns are used everywhere the game talks about them.') : null, example),
       section('Voice', voice, pitch),
       section('Walk', walk, hint('The style is saved now; matching walk animations arrive in a later update.')),
       section('Romance', interest.el, hint('Romantic interest uses the selected gender. Pronouns are independent.'), open.el),
-      section('About', bio),
+      section('About', bio)),
     );
+    if(custom)(el.querySelector('details') as HTMLDetailsElement).open=true;
     return { el, sync: () => b.sync() };
   },
 };

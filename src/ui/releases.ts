@@ -3,6 +3,9 @@ import { version } from '../../package.json';
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
   [
+    '3.1.0','Provrummet','Dressing room','Tryck på hår, ögon, kinder, kläder eller skor för bildval. Dra för att vända. Finjustera ansikte och kropp med reglage.','Tap hair, eyes, cheeks, clothes or shoes to choose a look. Drag to turn. Fine tune face and body with sliders.'
+  ],
+  [
     '3.0.0',
     'Familjens kvarter',
     'Family neighbourhood',
