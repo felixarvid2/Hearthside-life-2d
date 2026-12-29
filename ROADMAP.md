@@ -2,9 +2,13 @@
 
 Den spelbara utgåvan är **[13.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
 
+## Förslag för 14.1.0–15.0.0 · Kvarteret lever
+
+[Plan för tio uppdateringar av spelvärlden](PLAN-14-15.md) med 20 animationer och varianter per steg. Grannar får vanor, butiker får rusning och vädret ändrar var folk träffas. På kvartersdagen i 15.0.0 möts familjer, klubbar och företag runt samma långbord.
+
 ## Förslag för 13.1.0–14.0.0 · Ett år till
 
-[Plan för tio nya animationsuppdateringar](PLAN-13-14.md). Först får händer och möbler mötas i spelvyn. Sedan får alla sju åldrar egna rörelser, från bebisens första grepp till en hälsning vid dörren. På födelsedagskalaset i 14.0.0 samlas familjen kring tårtan och en hemgjord present.
+[Plan för tio nya animationsuppdateringar](PLAN-13-14.md) med 20 animationer och varianter per steg. Först får händer och möbler mötas i spelvyn. Sedan får alla sju åldrar egna rörelser, från bebisens första grepp till en hälsning vid dörren. På födelsedagskalaset i 14.0.0 samlas familjen kring tårtan och en hemgjord present.
 
 ## 13.0.0 · Liv i varje rörelse
 
