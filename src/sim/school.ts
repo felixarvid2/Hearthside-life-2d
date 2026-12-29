@@ -23,7 +23,8 @@ import type { GameMinutes, Person, SchoolState, WorldState } from '../core/types
 import { abortQueue, requestCancel } from './actions';
 import type { SimCtx } from './context';
 import { clamp, householdOf, lotLoc, setAnim } from './context';
-import { returnHome } from './careers';
+import {advanceSchoolTrips,schoolOut,schoolBack} from './schoolTravel'
+import {returnHome} from './careers';
 import { addMoodlet, computeMood } from './mood';
 import { insertAction, makeAction } from './queue';
 import { addMemory } from './relationships';
@@ -155,12 +156,14 @@ export function completeHomework(ctx: SimCtx, p: Person, help = false): boolean 
 
 /** Per-tick school processing for the household the player runs (simulation flow step 3). */
 export function updateSchool(ctx: SimCtx): void {
+  advanceSchoolTrips(ctx)
   const today = dayIndex(ctx.now);
   for (const p of Object.values(ctx.state.people)) {
     if ((p.isNpc&&!attending(p)) || !isSchoolStage(p.lifeStage)) continue;
     if (!p.school) ensureSchool(ctx.content, p);
     if(!attending(p)&&ctx.state.journal?.chapters?.camps[p.householdId]?.trip?.people.includes(p.id))continue;
-    if(p.location.kind==='offlot'&&p.location.place==='errand'&&!p.location.transit&&p.location.until!==null&&p.location.until<=ctx.now&&ctx.state.journal?.chapters?.weeks[p.householdId]?.pickup?.end===p.location.until)returnHome(ctx,p)
+    if(p.location.kind==='offlot'&&p.location.place==='errand'&&!ctx.state.journal?.chapters?.rides.some(e=>e.personId===p.id)&&!p.location.transit&&p.location.until!==null&&p.location.until<=ctx.now&&ctx.state.journal?.chapters?.weeks[p.householdId]?.pickup?.end===p.location.until)returnHome(ctx,p)
+    if(ctx.state.journal?.chapters?.rides.some(r=>r.personId===p.id&&r.data?.leg==='out'))continue;
     const w = schoolDayOn(ctx.content, p, today);
     if (!w || isProcessed(ctx.state, w.occurrence)) continue;
     if (attending(p)) {
@@ -213,7 +216,8 @@ export function startSchoolDay(ctx: SimCtx, p: Person, keepActionId: string): vo
   if (late > 20) p.school.performance = clamp(p.school.performance - Math.min(2, late / 30), -100, 100);
   abortQueue(ctx, p, null, keepActionId);
   const origin = p.location.kind === 'lot' ? p.location.lotId : p.location.lotId ?? householdOf(ctx, p)?.homeLotId ?? undefined;
-  p.location = { kind: 'offlot', place: 'school', ...(origin ? { lotId: origin } : {}), since: ctx.now, until: w.end };
+  if(ctx.state.journal?.chapters && origin)schoolOut(ctx,p,w,origin)
+  else p.location = { kind: 'offlot', place: 'school', ...(origin ? { lotId: origin } : {}), since: ctx.now, until: w.end };
   p.thought = null;
   setAnim(p, 'idle', ctx.now);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
@@ -230,11 +234,10 @@ function endSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
     p.school.performance = clamp(p.school.performance + SCHOOL_ATTEND_PERFORMANCE, -100, 100);
   }
   addSkillXp(ctx, p, 'logic', 6);
-  const pickup=ctx.state.journal?.chapters?.weeks[p.householdId]?.pickup
-  if(pickup?.child===p.id&&pickup.at===w.end&&pickup.end>ctx.now){
-    p.location={kind:'offlot',place:'errand',lotId:pickup.to,since:ctx.now,until:pickup.end}
-    ctx.events.emit({type:'person.changed',personId:p.id,what:'location'})
-    return
+  if(ctx.state.journal?.chapters && householdOf(ctx,p)?.homeLotId &&
+    (!p.isNpc || ctx.state.journal.family.stays.some(x => x.child===p.id && x.here))) {
+    schoolBack(ctx,p);
+    return;
   }
   returnHome(ctx, p);
   ctx.events.emit({ type: 'school', personId: p.id, what: 'returned' });
@@ -367,7 +370,7 @@ export function schoolInfo(state: WorldState, content: ContentDB, p: Person): Sc
     statusText = status === 'weekend' ? 'No school at the weekend.' : status === 'holiday' ? 'School holiday this week.' : 'No school today.';
   } else if (attending(p)) {
     status = 'atSchool';
-    statusText = `At school until ${hh(def.end)}.`;
+    statusText = `At school until ${hh(p.location.kind==="offlot" && p.location.until ? p.location.until%1440 : def.end)}.`;
   } else if (isProcessed(state, `schoolatt:${p.id}:${today}`)) {
     status = 'done';
     statusText = 'School is over for today.';

@@ -1,6 +1,7 @@
 import type { SimCtx } from './context';
 import { entrySpots, takeOffLot, placeOnLot } from './places';
 import { applyRelDelta } from './relationships';
+import { schoolOut } from './schoolTravel';
 import { schoolDayOn } from './school';
 
 /** Change only the child's current location. Household membership, funds and school stay put. */
@@ -52,6 +53,7 @@ export function syncGuests(ctx: SimCtx) {
     }
     if (!p) continue;
     const pos = p.location;
+    if(s.journal?.chapters?.rides.some(r=>r.personId===p.id))continue;
     if (pos.kind === 'offlot' && (pos.transit || pos.place === 'school' || pos.place === 'work')) continue;
     const target = done ? s.lots[s.households[p.householdId]?.homeLotId || ''] : l;
     if (!target) continue;
@@ -72,6 +74,7 @@ export function syncGuests(ctx: SimCtx) {
       const w = schoolDayOn(ctx.content, p, Math.floor(now / 1440));
       if (w && now >= w.start - 20 && now < w.end) {
         takeOffLot(ctx, p, { kind: 'offlot', place: 'school', since: now, lotId: target.id, until: w.end });
+        if(s.journal?.chapters)schoolOut(ctx,p,w,target.id);
         continue;
       }
     }

@@ -262,6 +262,18 @@ export function followRoad(view, s, dt, speed) {
     const y = x * grade;
     strip(x + offset - 12, x + offset + 12, -70, 38, '#efca8f');
     g.drawImage(img, r(x - 106), r(y - 164), 212, 132);
+    if((img===cache.a?from:to).venueType==='school'){
+      box(x-12,y-56,3,28,ink)
+      box(x-18,y-58,27,17,ink)
+      box(x-17,y-57,25,15,'#ffb43c')
+      for(const d of [-11,0]){
+        oval(x+d,y-54,2,2,ink)
+        line(x+d,y-52,x+d+2,y-48,ink,2)
+        line(x+d+2,y-48,x+d-2,y-45,ink,2)
+        line(x+d+2,y-48,x+d+4,y-45,ink,2)
+      }
+      continue
+    }
     box(x - 8, y - 48, 2, 19, ink);
     box(x - 12, y - 50, 16, 10, ink);
     box(x - 11, y - 49, 14, 8, teal);
@@ -407,12 +419,16 @@ export function followRoad(view, s, dt, speed) {
           c.x = c.l = 10;
           c.y = c.h = -32;
         }
+        const stroke=still?0:t*4+j*.22, u=r(10*sin(stroke)), rise=r(5*Math.cos(stroke))
+        if(event.data.canoe&&boarding>.8){
+          Object.assign(c,{prop:'none',l:2-u,h:-23-rise,x:10,y:-6-rise,tilt:.07*sin(stroke),foot:0,turn:0,down:0})
+        }
         drawClip(g, fig, person, c, o, bike, false);
         if(event.data.canoe&&boarding>.8){
           on(1,-21,14,11,'#ff8b38');box(2,-17,12,2,'#ffedab')
-          const u=still?0:r(11*sin(t*4))
-          line(2-u,-23,18+u,16,ink,3);line(2-u,-23,18+u,16,brass,2)
-          box(17+u,13,5,7,'#ad5938')
+          line(2-u,-23-rise,18+u,11-rise,ink,3);line(2-u,-23-rise,18+u,11-rise,brass,2)
+          box(16+u,9-rise,5,7,'#ad5938')
+          if(rise<0)box(12+u,15,13,2,light)
         }
       } else if (baby && person.lifeStage === 'baby') {
         g.drawImage(fig, -20, -64);
@@ -420,6 +436,11 @@ export function followRoad(view, s, dt, speed) {
         wheel(-9, 0);
         wheel(10, 0);
       } else g.drawImage(fig, -20, -50);
+      if(event.data.leg&&person.school&&!seated){
+        const lift=still?0:r(1.5*sin(t*8+j))
+        on(-14,-16+lift,10,12,teal);box(-13,-12+lift,8,2,brass)
+        box(-10,-13+lift,2,4,light)
+      }
     });
   });
   if (ferry&&!event.data.canoe)

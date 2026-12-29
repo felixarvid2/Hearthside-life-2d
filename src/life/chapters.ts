@@ -51,6 +51,6 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if (job.pending.length) return;
   stop(c, job);
   if (job.key.startsWith('camp')) campFinish(c, job);
-  else if (['craft', 'drawer'].includes(job.key)) shopFinish(c, job);
+  else if (['craft', 'drawer', 'folding'].includes(job.key)) shopFinish(c, job);
   else weekDone(c, job);
 }

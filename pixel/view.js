@@ -1053,7 +1053,7 @@ export class GameView {
     else if (sprint) g.rotate(0.13);
     else if (p.lifeStage==='elder'&&!seat&&!water)g.rotate(.085);
     else if (mood === 'sad') g.rotate(-0.05);
-    const scene=!water&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
+    const scene=(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
     if(scene?.relay)guideHands(this,s,p,m,scene,u+Math.round(dx),y+Math.round(dy),size*(Math.sin(dir)<Math.cos(dir)?-1:1))
     if(scene&&act?.interactionId==='sit'&&scene.scene<=4){
       const o=this.lot.objects[act.target.objectId]

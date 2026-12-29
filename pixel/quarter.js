@@ -43,6 +43,7 @@ export function agePose(age, arrive) {
 }
 export { activityClip } from './automatic';
 import { seatOffset, streetClip, natureClip } from './automatic';
+import {activityArt} from './choreography'
 export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
   const { down, foot, tilt, turn, head, x, y, l, h } = c;
   const top = outfit.layers.outer || outfit.layers.top || outfit.layers.full;
@@ -108,7 +109,7 @@ export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
     arm(1, x, y);
   }
   g.save();
-  propArt(g, c, c.paint);
+  if(c.art)activityArt(g,c);else propArt(g, c, c.paint);
   g.restore();
   if (['gasp', 'jump', 'five', 'wish'].includes(c.verb)) {
     rect(g, 14, -37, 2, 5, gold);
@@ -205,9 +206,10 @@ export function relay(view, s, p, m) {
   g.restore();
 }
 export function seatMotion(view, o) {
-  if (view.pieces?.has(o.id)||view.opts.reducedMotion || !o.defId.includes('chair')) return [0, 0];
+  const piece=view.pieces?.get(o.id)
+  if (piece&&piece.plan.layout?.[piece.ids.indexOf(o.id)]?.part!=='chair'||view.opts.reducedMotion || !o.defId.includes('chair')) return [0, 0];
   const p = Object.values(view.displayed.people).find(
-    (p) => p.queue[0]?.target.objectId === o.id && p.queue[0].interactionId === 'sit',
+    (p) => p.queue[0]?.data?.seatObj===o.id||p.queue[0]?.target.objectId === o.id && p.queue[0].interactionId === 'sit',
   );
   if (!p || p.queue[0].phase !== 'perform') return [0, 0];
   const a = p.queue[0],

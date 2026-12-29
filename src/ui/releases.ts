@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ['18.1.0','Skolvägen och snickeriet','School routes and the workshop','Välj skolväg i Familjeveckan och följ resan till Björkbacken. Rita en egen kökshörna i Snickeriet. Se familjen bygga möbler, packa och resa tält.','Pick a school route in Family week and follow the trip to Björkbacken. Design a dining nook in the Workshop. Watch the family build furniture, pack and pitch a tent.'],
   ['18.0.0','En sommar på Tallskär','A summer on Tallskär','Öppna Familjeboken. Dela på frukosten, rita egna möbler eller ta båten via Lindö och slå läger på Tallskär.','Open the family book. Share breakfast, design furniture or take the ferry via Lindö and camp on Tallskär.'],
   ['15.1.4','Byt frisyr','Change hairstyle','Tryck på din figur eller en spegel och välj Byt frisyr. Du kan också öppna Frisyr i garderoben.','Tap your character or a mirror and choose Change hairstyle. You can also open Hairstyle in the wardrobe.'],
   ['15.1.3','På skärmen','On screen','Välj bland sex tv-program och fyra spel. Skärmen visar vad du gör. Ryggstöd och armstöd skymmer nu rätt delar av kroppen.','Pick from six shows and four games. Screens show your activity. Chair backs and armrests now sit in front of the right parts of your character.'],

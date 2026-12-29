@@ -182,6 +182,7 @@ export const weekPage: Page = {
         panel(
           field(t('Barn', 'Child'), child),
           progress,
+          schoolPanel(b, child),
           fold(
             t('Lär mig', 'Teach me'),
             false,
@@ -342,6 +343,8 @@ function chart(b: Book, initial: TilePos, paint: (g: CanvasRenderingContext2D, q
   return { view: box(canvas, row(field('X', x), field('Z', z)), status), get, draw };
 }
 
+import { nookEditor } from './nook';
+import { isSeat } from '../../life/modules';
 export const shopPage: Page = {
   id: 'wood',
   title: () => t('Snickeriet', 'Workshop'),
@@ -354,7 +357,7 @@ export const shopPage: Page = {
       { send, button } = commands(b, 'shop');
     const focus = w.placed.find((x) => x.ids.includes(b.focus || '')),
       a = w.order;
-    const initial = w.work?.plan || a?.plan || focus?.plan || w.library.at(-1) || basic;
+    const initial = focus?.plan || w.work?.plan || a?.plan || w.library.at(-1) || basic;
     const types = names(
       'Bänk|Kökshörna|Bäddsoffa|Klaffbord|Hylla',
       'Bench|Dining nook|Sofa bed|Drop leaf|Shelf',
@@ -375,13 +378,21 @@ export const shopPage: Page = {
       }),
       color = h('input', { type: 'color', value: initial.color }),
       trim = h('input', { type: 'color', value: initial.trim });
+    const partsEditor = nookEditor(initial.layout, () => {
+      target.value = 'plan';
+      preview();
+    });
     const plan = (): Plan => ({
       name: name.value,
       kind: +kind.value,
       legs: +legs.value,
       wood: +wood.value,
-      seats: +seats.value,
-      drawer: +drawer.value,
+      seats: +kind.value === 1 ? partsEditor.layout().filter(isSeat).length : +seats.value,
+      ...(+kind.value === 1 ? { layout: partsEditor.layout() } : {}),
+      drawer:
+        +kind.value === 1 && !partsEditor.layout().some((m) => m.part === 'bench' || m.part === 'corner')
+          ? 0
+          : +drawer.value,
       cushion: cushion.el.checked,
       back: back.el.checked,
       motif: motif.el.checked,
@@ -422,7 +433,14 @@ export const shopPage: Page = {
       ],
       (a && a.lot === lot.id) || !w.stock.length ? 'plan' : '0',
     );
-    const map = chart(b, a?.measured || point(2, 2), (g, q) => {
+    const current = focus?.plan.kind === 1 && !focus.customer && !focus.restored ? focus : undefined;
+    const base = current?.ids.map((id) => lot.objects[id]).filter(Boolean);
+    const origin = base?.length
+      ? point(Math.min(...base.map((o) => o.x)), Math.min(...base.map((o) => o.z)), base[0].level)
+      : undefined;
+    if (base?.length) rotate.value = String((base[0].rot - (current?.plan.layout?.[0]?.r || 0) + 4) % 4);
+    if (current) target.value = 'plan';
+    const map = chart(b, origin || a?.measured || point(2, 2), (g, q) => {
       const selected = target.value === 'plan' ? plan() : w.stock[+target.value].plan;
       const result = fitting(
         s,
@@ -432,6 +450,7 @@ export const shopPage: Page = {
         q,
         rotation(),
         target.value === 'plan' && extend.el.checked,
+        target.value === 'plan' ? current?.ids : undefined,
       );
       g.fillStyle = result.ok ? '#147661' : '#d94c37';
       for (const obj of components(
@@ -451,28 +470,46 @@ export const shopPage: Page = {
       const g = sample.getContext('2d')!,
         v = plan(),
         r = rotation();
+      drawer.disabled = v.kind === 1 && !v.layout?.some((m) => m.part === 'bench' || m.part === 'corner');
+      partsEditor.view.style.display = v.kind === 1 ? 'flex' : 'none';
+      seats.style.display = v.kind === 0 ? '' : 'none';
+      extend.view.style.display = [2, 3].includes(v.kind) ? '' : 'none';
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.imageSmoothingEnabled = false;
       g.fillStyle = '#ffedbe';
       g.fillRect(0, 0, 194, 128);
       const parts = components(b.api.content, v, r, extend.el.checked)
-        .map((o) => {
+        .map((o, i) => {
           const size = rotatedSize(b.api.content.objects[o.defId].footprint, o.rot);
           const x = o.x + size.w / 2,
             z = o.z + size.d / 2;
-          return { ...o, u: (x - z) * 24, v: (x + z) * 12 };
+          return { ...o, part: v.layout?.[i].part, u: (x - z) * 24, v: (x + z) * 12 };
         })
         .sort((a, b) => a.v - b.v);
-      const mid = (Math.min(...parts.map((q) => q.u)) + Math.max(...parts.map((q) => q.u))) / 2;
+      price.textContent = v.seats + ' · $' + fee(v);
+      if (!parts.length) {
+        map.draw();
+        return;
+      }
+      const left = Math.min(...parts.map((q) => q.u)),
+        right = Math.max(...parts.map((q) => q.u)),
+        mid = (left + right) / 2;
+      const scale = Math.min(1, 190 / (right - left + 86), 122 / (parts.at(-1)!.v - parts[0].v + 76));
+      g.translate(97, 64);
+      g.scale(scale, scale);
+      g.translate(-97, -64);
       for (const o of parts) {
         const img =
-          v.kind < 2 && /chair|bench/.test(o.defId)
-            ? bench(v, o.rot)
+          v.kind < 2 && o.part !== 'chair' && /chair|bench/.test(o.defId)
+            ? bench({ ...v, corner: o.part === 'corner' }, o.rot)
             : b.api.thumbnails.sample?.(o.defId, o.rot, {
                 body: v.cushion ? v.color : woods[v.wood],
                 detail: v.cushion ? woods[v.wood] : v.color,
               });
         const x = 97 + o.u - mid,
-          y = 98 + o.v - parts.at(-1)!.v;
+          y = 79 + o.v - (parts.at(-1)!.v + parts[0].v) / 2;
         if (img) g.drawImage(img.c, x + img.dx, y + img.dy);
+        if (o.part && o.part !== 'bench' && o.part !== 'corner') continue;
         g.fillStyle = v.trim;
         g.fillRect(x - 8, y - 9, 16, 2);
         if (v.drawer) {
@@ -487,7 +524,7 @@ export const shopPage: Page = {
           g.fillRect(x - 3, y - 18, 7, 3);
         }
       }
-      price.textContent = v.seats + ' · $' + fee(v);
+      g.setTransform(1, 0, 0, 1, 0, 0);
       map.draw();
     }
     const editor = panel(
@@ -501,6 +538,7 @@ export const shopPage: Page = {
       ),
       field(t('Namn', 'Name'), name),
       row(kind, seats),
+      partsEditor.view,
       row(wood, legs, drawer),
       row(cushion.view, back.view, motif.view),
       row(
@@ -528,7 +566,10 @@ export const shopPage: Page = {
         button(t('Köp material', 'Buy materials'), 'start', paint, false, 'build'),
       ),
     );
-    editor.oninput = preview;
+    editor.oninput = () => {
+      target.value = 'plan';
+      preview();
+    };
     target.onchange = rotate.onchange = preview;
     preview();
     const root = box(
@@ -570,7 +611,7 @@ export const shopPage: Page = {
                 !x.extended &&
                 button(t('Provsitt', 'Try seats'), 'try', pick, true),
               ...([2, 3].includes(x.plan.kind)
-                ? [button(x.extended ? t('Fäll ihop', 'Fold') : t('Fäll ut', 'Extend'), 'fold', pick)]
+                ? [button(x.extended ? t('Fäll ihop', 'Fold') : t('Fäll ut', 'Extend'), 'fold', pick, true)]
                 : []),
               ...(x.plan.drawer && !x.customer
                 ? [
@@ -681,6 +722,14 @@ export const shopPage: Page = {
         heading(t('Placering', 'Placement'), 'map'),
         row(target, rotate),
         map.view,
+        current &&
+          btn(
+            t('Bygg om på markerad plats', 'Refit at selection'),
+            () =>
+              send('rebuild', { id: current.ids[0], rot: rotation(), plan: plan(), point: map.get() }, true),
+            'build',
+            true,
+          ),
         btn(
           t('Ställ ut från lager', 'Place from stock'),
           () => {
@@ -701,6 +750,8 @@ export const shopPage: Page = {
               btn(v.name + ' ' + (i + 1), () => {
                 name.value = v.name;
                 kind.value = String(v.kind);
+                partsEditor.load(v.layout);
+                target.value = 'plan';
                 legs.value = String(v.legs);
                 wood.value = String(v.wood);
                 seats.value = String(v.seats);
@@ -729,7 +780,8 @@ export const shopPage: Page = {
       ),
       editor,
     );
-    if (!a && !w.stock.length && !focus) root.insertBefore(editor, root.children[w.work ? 2 : 1]);
+    if (current) root.insertBefore(editor, root.children[1]);
+    else if (!a && !w.stock.length && !focus) root.insertBefore(editor, root.children[w.work ? 2 : 1]);
     return root;
   },
 };
@@ -961,3 +1013,28 @@ export const campPage: Page = {
     return root;
   },
 };
+function schoolPanel(b: Book, child: HTMLSelectElement) {
+  const { button } = commands(b, 'week');
+  const ch = b.s.journal!.chapters;
+  const mode = options(
+    names('Till fots|Skolbuss|Cykel', 'Walk|School bus|Bike'),
+    ch.schoolModes[child.value] || 0,
+  );
+  child.addEventListener('change', () => (mode.value = String(ch.schoolModes[child.value] || 0)));
+  return fold(
+    t('Skolvägen', 'School route'),
+    false,
+    field(t('Färdsätt', 'Travel by'), mode),
+    row(
+      button(t('Spara skolväg', 'Save route'), 'schoolMode', () => ({ id: child.value, n: +mode.value })),
+      button(t('Besök skolan', 'Visit school'), 'visitSchool', undefined, true, 'map'),
+      btn(
+        t('Åk hem', 'Go home'),
+        () => {
+          if (b.result(b.api.goHome!(), undefined, false)) b.close();
+        },
+        'home',
+      ),
+    ),
+  );
+}

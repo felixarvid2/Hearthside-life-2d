@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[18.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[18.1.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.1.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 18.1.0 · Skolvägen och snickeriet
+
+Skolan har en egen tomt, följbara resor och hämtning. Snickeriet har ett rutnät för egna matplatser. Nya rörelser följer handlingarna hemma, vid arbetsbänken och på Tallskär. [Så här gör du](SPELGUIDE.md).
 
 ## 18.0.0 · Från köksbordet till skärgården
 

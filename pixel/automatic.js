@@ -91,6 +91,7 @@ export function beatFor(scene, fraction, role = 0, stage = 5, low = false, cramp
   if (scene >= 20 && scene <= 24) return (step + [2, 0, 1, 3, 2, 0, 1][stage]) % 4;
   return (step + role) % 4;
 }
+import {choreograph} from './choreography'
 export function activityClip(view, s, m, seat, moving) {
   const fraction = view.betweenTicks || 0,
     now = m.now + fraction;
@@ -123,17 +124,16 @@ export function activityClip(view, s, m, seat, moving) {
     const scene=Number(act.data.scene)
     const f=limit((act.elapsed+fraction)/(act.duration||1))
     const c=play([scene],f,Number(act.data.roleIndex)%4)
-    if(['handover','toy'].includes(act.data.chapter)){
+    if(act.data.chapter==='handover'||(act.data.chapter==='toy'&&act.data.propIndex!==4)){
       const job=s.journal.chapters.jobs.find(j=>j.pending.includes(act.id))
       if(job?.started&&job.who.length>=2&&act.data.roleIndex<2){
-        const pass=job.key==='toy'?f:1-Math.abs(2*f-1)
+        const pass=still?.5:job.key==='toy'?(job.n===2?limit((f-.4)/.6):job.n===1?1-Math.abs(2*f-1):f):1-Math.abs(2*f-1)
         m.pair={players:job.who.slice(0,2),start:now-2-8*pass,lot:job.lot,kind:'parcel',prop:job.key==='toy'?'box':['book','shirt','bag'][job.n]}
         c.relay=true
         c.prop='none'
       }
     }
-    if(act.data.chapter==='story'&&act.data.roleIndex)c.prop='none'
-    return c
+    return choreograph(c,act,f,p.lifeStage,still,s.journal.chapters.shops[p.householdId]?.work)
   }
   const chosen = v.poses[p.id];
   if (chosen?.preview && now < chosen.at + chosen.duration && !moving)

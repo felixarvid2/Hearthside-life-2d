@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export * from './src/life/workshop';export {journey} from './src/sim/journey';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
+      "export * from './src/life/modules';export * from './src/life/workshop';export {journey,toggleJourney,following} from './src/sim/journey';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -147,6 +147,23 @@ console.log(
 );
 await reset();
 const plan = c.exports.basic;
+function design(index) {
+  const layout = c.exports.nook(index);
+  return { ...plan, kind: 1, layout, seats: layout.filter(c.exports.isSeat).length };
+}
+for (let i = 0; i < 3; i++) {
+  const a = design(i);
+  assert(c.exports.validPlan(a));
+  assert.deepEqual(c.exports.readSeries(c.exports.seriesFile([a])), [a]);
+  for (let r = 0; r < 4; r++) ok(c.exports.fitting(s, db, s.lots[s.activeLotId], a, tile(2, 2), r));
+}
+assert(
+  !c.exports.validPlan({
+    ...design(1),
+    layout: design(1).layout.concat({ part: 'table', x: 0, z: 5, r: 0 }),
+  }),
+);
+assert(!c.exports.validPlan({ ...design(1), layout: design(1).layout.concat(design(1).layout[0]) }));
 for (let kind = 0; kind < 5; kind++)
   for (let r = 0; r < 4; r++)
     for (const state of [false, true]) {
@@ -217,18 +234,28 @@ ok(game.goHome());
 step(85);
 refresh();
 for (const kind of [1, 2, 3, 4]) {
-  await make({ ...plan, kind });
+  await make(kind === 1 ? design(1) : { ...plan, kind });
   ok(shop('place', { point: tile(2, 3) }));
   const piece = B().placed.at(-1);
   if ([2, 3].includes(kind)) {
     ok(shop('fold', { id: piece.ids[0] }));
+    for (let i = 0; i < 60 && !s.people[lo].queue[0]?.data.ready; i++) step(1);
+    assert(s.people[lo].queue[0].data.ready);
+    game.cancel(lo, s.people[lo].queue[0].id);
+    step(9);
+    assert(!piece.extended);
+    ok(shop('fold', { id: piece.ids[0] }));
+    step(60);
     assert.equal(
       s.lots[s.activeLotId].objects[piece.ids[0]].defId,
       kind === 2 ? 'bed-double-oak' : 'table-dining-drop-leaf',
     );
     ok(shop('fold', { id: piece.ids[0] }));
+    step(60);
   }
   if (kind === 1) {
+    ok(shop('rebuild', { id: piece.ids[0], plan: design(0), point: tile(2, 3), rot: 1 }));
+    assert.equal(piece.ids.length, 6);
     ok(shop('try', { id: piece.ids[0] }));
     assert.notEqual(s.people[lo].queue[0].target.objectId, s.people[liv].queue[0].target.objectId);
     step(130);
@@ -269,8 +296,32 @@ for (const q of Object.values(s.people)) {
   if (q.householdId !== hh && week('pickup', { id: liv, other: q.id }).ok) break;
 }
 assert.equal(s.journal.family.stays.length, 1);
-s.clock.minutes = W().pickup.at - 1;
+s.clock.minutes = Math.floor(W().pickup.at / 1440) * 1440 + 420;
+ok(week('schoolMode', { id: liv, n: 1 }));
+for (let i = 0; i < 130 && !world().rides.length; i++) step(1);
+assert.equal(c.exports.journey(s).event.data.leg, 'out');
+assert.equal(c.exports.journey(s).mode, 1);
+const bus = c.exports.journey(s).event;
+const bike = { ...bus, occurrence: 'parallel', data: { ...bus.data, mode: 2, personIds: lo } };
+world().rides.push(bike);
+c.exports.toggleJourney(bus, s);
+assert.equal(c.exports.journey(s).event, bike);
+c.exports.toggleJourney(bike, s);
+assert(!c.exports.following(bike));
+c.exports.toggleJourney(bike, s);
+assert.equal(c.exports.journey(s).event, bus);
+world().rides.pop();
+await load();
+step(30);
+assert.equal(s.people[liv].location.lotId, world().school);
+assert.equal(s.lots[world().school].venueType, 'school');
+step(W().pickup.at - 11 - s.clock.minutes);
+assert.equal(c.exports.journey(s).event.data.leg, 'meet');
+await load();
+step(10);
 step(5);
+assert.equal(c.exports.journey(s).event.data.leg, 'back');
+assert.equal(c.exports.journey(s).people.length, 2);
 assert.equal(c.exports.journey(s).event.kind, 'custom');
 await load();
 step(25);

@@ -34,12 +34,46 @@ export type Chapters = {
   jobs: Job[];
   weeks: Record<string, Week>;
   shops: Record<string, Workshop>;
+  school: string;
+  rides: import('../core/types').ScheduledEvent[];
+  schoolModes: Record<string, number>;
   island: string;
   camps: Record<string, Camp>;
 };
 export function chapters(s: WorldState, x?: Chapters): Chapters {
-  const out: Chapters = { jobs: [], weeks: {}, shops: {}, island: '', camps: {} };
+  const out: Chapters = {
+    school: '',
+    rides: [],
+    schoolModes: {},
+    jobs: [],
+    weeks: {},
+    shops: {},
+    island: '',
+    camps: {},
+  };
   if (!x) return out;
+  if (ref(x.school) && s.lots[x.school]?.venueType === 'school') out.school = x.school;
+  for (const [id, n] of Object.entries(x.schoolModes || {}))
+    if (ref(id) && s.people[id] && [0, 1, 2].includes(n)) out.schoolModes[id] = n;
+  for (const e of Array.isArray(x.rides) ? x.rides : []) {
+    if (
+      e?.kind === 'custom' &&
+      ref(e.personId) &&
+      s.people[e.personId] &&
+      Number.isFinite(e.at) &&
+      e.data &&
+      ['meet', 'out', 'back'].includes(String(e.data.leg)) &&
+      ref(e.data.lotId) &&
+      s.lots[e.data.lotId] &&
+      ref(e.data.fromLotId) &&
+      s.lots[e.data.fromLotId] &&
+      typeof e.data.personIds === 'string' &&
+      e.data.personIds.split(',').every((id: string) => ref(id) && s.people[id]) &&
+      Number.isFinite(e.data.until) &&
+      Number.isFinite(e.data.start)
+    )
+      out.rides.push(e);
+  }
   if (ref(x.island) && s.lots[x.island]) out.island = x.island;
   for (const a of Array.isArray(x.jobs) ? x.jobs : []) {
     if (
@@ -184,7 +218,10 @@ export function syncJobs(c: LifeContext) {
         a.elapsed = 0;
         const l = p.location,
           t = who[(i + 1) % who.length].location;
-        if (who.length > 1 && l.kind === 'lot' && t.kind === 'lot')
+        const obj = s.lots[job.lot].objects[job.id];
+        if (who.length === 1 && l.kind === 'lot' && obj)
+          l.facing = Math.atan2(obj.x + 0.5 - l.x, obj.z + 0.5 - l.z);
+        else if (who.length > 1 && l.kind === 'lot' && t.kind === 'lot')
           l.facing = Math.atan2(t.x - l.x, t.z - l.z);
       }
     }

@@ -1,6 +1,14 @@
-# Hearthside Life 18.0.0
+# Hearthside Life 18.1.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.1.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## 18.1.0 · Skolvägen och snickeriet
+
+- I **Familjeboken → Familjeveckan** väljer du barn och öppnar **Skolvägen**. Välj till fots, skolbuss eller cykel och tryck på **Spara skolväg**. Valet gäller det barnet. Tryck på reseknappen för att följa färden eller återgå till tomten. Om flera är på väg samtidigt kan du trycka på **Nästa resa**. Välj en ledig vuxen och **Besök skolan** för att se klassen. **Åk hem** tar besökaren tillbaka.
+- Boka hämtning under **Två hem**. Den vuxna reser till skolan före skoldagens slut. Efter en fritidsaktivitet sker hämtningen senare. Den gemensamma hemresan går till hämtarens bostad. Om hämtningen blir inställd reser barnet hem själv.
+- I **Snickeriet** väljer du **Kökshörna** och utgår från L, I eller U. På rutnätet med 6 × 6 rutor kan du kombinera upp till 20 bänkar, hörndelar, stolar och bord. Välj en del och tryck på en ruta. Tryck på samma del igen för att vrida den. Välj **Ta bort** för att radera en del eller **Ångra** för att backa.
+- Koppla ihop minst ett bord och en sittplats. Kontrollera vägen till sittplatserna på kartan. Du kan spara ritningen, bygga den och provsitta. Tryck på din utplacerade kökshörna och välj **Bygg om på markerad plats** för att ändra formen. Du betalar bara om materialet för den nya ritningen kostar mer.
+- Följ händer och föremål när familjen dukar, övar, packar, leker och gör sig klar för natten. I snickeriet syns de olika verktygen. På Tallskär växer tält och sandslott fram under arbetet. Avbryt med ikonen i kön innan ett moment är klart för att avbryta rörelsen.
 
 ## 18.0.0 · Från köksbordet till skärgården
 
@@ -31,7 +39,7 @@ Tryck på den gröna boken i spelvyn. De tre kapitlen har också genvägar på s
 
 ### Avgränsningar i webbutgåvan
 
-Skolan ligger utanför den spelbara kartan. Hämtningen använder en animerad färd med en befintlig byggnad som skolvy. Paddlingen visas i resevyn. Hjälp, lek och lägerliv använder bland annat spelets befintliga rörelser. Väskans saker och fiskespöet hanteras i respektive meny. Kökshörnan har en fast grundform och byggs som en sammanhållen möbel. Butiken finns i hemmet. Guide, uthyrning och matsäck sköts i campingmenyn med en guide ur hushållet.
+Lektionerna sköts automatiskt. I klassrummet syns upp till nio elever samtidigt. Paddlingen visas i resevyn. Väskans saker och fiskespöet hanteras i respektive meny. En färdig kökshörna flyttas som en grupp. Butiken finns i hemmet. Guide, uthyrning och matsäck sköts i campingmenyn med en guide ur hushållet.
 
 ## Nytt i 15.1.4
 
@@ -243,7 +251,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.1.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

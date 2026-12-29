@@ -1,7 +1,7 @@
 import type { WorldState, Person, PlacedObject, TilePos, Rot, Lot } from '../core/types';
 import type { ContentDB } from '../content/types';
 import { active, members, member, fail, ok, ref, natural, type LifeContext } from './shared';
-import { type Choice, type Job, task, spot, free, local, stopKey, point } from './chapter';
+import { type Choice, type Job, task, nearby, spot, free, local, stopKey, point } from './chapter';
 import { adult } from './kinship';
 import { transact } from '../core/state';
 import { newId } from '../core/ids';
@@ -14,7 +14,9 @@ import { LotNav } from '../world/nav';
 import { ensureLotBuilt } from '../world/lotBuilders';
 import { neighbours, scheduleVisit } from '../sim/visitors';
 import { log } from './year';
+import { type Module, linked, copyLayout, isSeat, partCost } from './modules';
 export type Plan = {
+  layout?: Module[];
   name: string;
   kind: number;
   seats: number;
@@ -34,6 +36,7 @@ type Piece = {
   maker: string;
   lot: string;
   display: boolean;
+  openedAt?: string;
   open: boolean;
   extended: boolean;
   stored: string;
@@ -101,7 +104,12 @@ export function validPlan(p: Plan) {
     [p.color, p.trim].every((c) => /^#[0-9a-f]{6}$/i.test(c)) &&
     natural(p.kind) &&
     p.kind < 5 &&
-    [1, 2, 3].includes(p.seats) &&
+    (p.layout === undefined
+      ? [1, 2, 3].includes(p.seats)
+      : p.kind === 1 &&
+        linked(p.layout) &&
+        (!p.drawer || p.layout.some((m) => m.part === 'bench' || m.part === 'corner')) &&
+        p.seats === p.layout.filter(isSeat).length) &&
     [0, 1, 2].includes(p.legs) &&
     [0, 1, 2].includes(p.wood) &&
     [0, 1, 2, 3].includes(p.drawer) &&
@@ -111,7 +119,20 @@ export function validPlan(p: Plan) {
 // Whitelist only design parameters. Belongings, occupants, contracts and identifiers never leave the world.
 export function cleanPlan(p: Plan): Plan {
   const { name, kind, seats, legs, back, wood, color, trim, cushion, drawer, motif } = p;
-  return { name, kind, seats, legs, back, wood, color, trim, cushion, drawer, motif };
+  return {
+    name,
+    kind,
+    seats,
+    legs,
+    back,
+    wood,
+    color,
+    trim,
+    cushion,
+    drawer,
+    motif,
+    ...(p.layout ? { layout: copyLayout(p.layout) } : {}),
+  };
 }
 export const seriesFile = (plans: Plan[]) =>
   JSON.stringify({ format: 'Hearthside furniture 1', plans: plans.map(cleanPlan) });
@@ -164,11 +185,25 @@ export function components(db: ContentDB, p: Plan, r: Rot, extended = false) {
       : p.cushion
         ? 'bench-low-cushion'
         : 'bench-entry-storage';
-    for (let i = 0; i < p.seats; i++) add(seat, i + 1, 0);
-    if (p.kind === 1) {
-      add(seat, 0, 1, 1);
-      add('table-dining-oak', 1, 1);
-      add('chair-dining-oak', 2, 2, 2);
+    if (p.layout) {
+      for (const m of p.layout) {
+        const id =
+          m.part === 'table'
+            ? 'table-dining-oak'
+            : m.part === 'round'
+              ? 'table-dining-round'
+              : m.part === 'chair'
+                ? 'chair-dining-oak'
+                : seat;
+        add(id, m.x, m.z, m.r);
+      }
+    } else {
+      for (let i = 0; i < p.seats; i++) add(seat, i + 1, 0);
+      if (p.kind === 1) {
+        add(seat, 0, 1, 1);
+        add('table-dining-oak', 1, 1);
+        add('chair-dining-oak', 2, 2, 2);
+      }
     }
   }
   const x = Math.min(...parts.map((o) => o.x)),
@@ -185,6 +220,8 @@ export function fitting(
   extended = false,
   remove: string[] = [],
 ) {
+  if (p.layout && !linked(p.layout))
+    return { ok: false as const, reason: 'Connect the seats and tables.', at };
   const lot = { ...l, objects: { ...l.objects } },
     copy = { ...s, lots: { ...s.lots, [l.id]: lot } },
     parts: PlacedObject[] = [];
@@ -201,6 +238,19 @@ export function fitting(
     lot.objects[o.id] = o;
     parts.push(o);
   }
+  if (p.layout) {
+    const grid = buildNavGrid(lot, db, at.level);
+    const cells = parts.flatMap((o) => {
+      const size = rotatedSize(db.objects[o.defId].footprint, o.rot);
+      return Array.from({ length: size.w * size.d }, (_, i) =>
+        point(o.x + (i % size.w), o.z + Math.floor(i / size.w), o.level),
+      );
+    });
+    for (const a of cells)
+      for (const b of cells)
+        if (Math.abs(a.x - b.x) + Math.abs(a.z - b.z) === 1 && !edgeOpen(grid, a, b))
+          return { ok: false as const, reason: 'A wall divides this set.', at: b };
+  }
   const nav = new LotNav(() => copy, db);
   const seats = parts
     .filter((o) => db.objects[o.defId].slots.some((x) => x.kind === 'sit' || x.kind === 'sleep'))
@@ -212,6 +262,8 @@ export function fitting(
   return { ok: true as const, parts, seats, next: copy.nextId };
 }
 function busy(c: LifeContext, l: Lot, p: Piece) {
+  if (c.s.journal!.chapters.jobs.some((j) => ['folding', 'drawer'].includes(j.key) && p.ids.includes(j.id)))
+    return true;
   return p.ids.some((id) => {
     const on = itemsOnObject(c.s, l, id);
     return (
@@ -237,8 +289,22 @@ export function drawerSpace(l: Lot, db: ContentDB, o: PlacedObject) {
   const b = point(a.x + dir.x, a.z + dir.z, a.level);
   return isFree(g, b.x, b.z) && edgeOpen(g, a, b) ? b : undefined;
 }
+// A modular nook has one shared drawer. Use the selected bench if possible.
+export function drawerAnchor(l: Lot, db: ContentDB, x: Piece, selected = x.ids[0]) {
+  if (x.open && x.openedAt && x.ids.includes(x.openedAt)) return l.objects[x.openedAt];
+  const a = [selected, ...x.ids].filter((id) => {
+    const m = x.plan.layout?.[x.ids.indexOf(id)];
+    return !!l.objects[id] && (!m || m.part === 'bench' || m.part === 'corner');
+  });
+  return l.objects[a.find((id) => drawerSpace(l, db, l.objects[id])) || a[0]];
+}
 export const fee = (p: Plan) =>
-  30 + p.seats * 12 + 30 * p.kind + 8 * p.wood + Number(p.cushion) * 15 + Number(!!p.drawer) * 12;
+  30 +
+  (p.layout ? partCost(p.layout) : p.seats * 12) +
+  30 * p.kind +
+  8 * p.wood +
+  Number(p.cushion) * 15 +
+  Number(!!p.drawer) * 12;
 function sit(c: LifeContext, p: Person, x: Piece) {
   const l = c.s.lots[x.lot];
   for (const id of x.ids) {
@@ -266,7 +332,7 @@ function sit(c: LifeContext, p: Person, x: Piece) {
   }
   return fail('No free seat.');
 }
-export function runShop(c: LifeContext, a: Choice) {
+export function runShop(c: LifeContext, a: Choice, completing = false) {
   const { s, db } = c,
     p = member(s, a.personId),
     l = s.lots[s.activeLotId],
@@ -306,6 +372,7 @@ export function runShop(c: LifeContext, a: Choice) {
       return ok;
     }
     case 'start': {
+      if (a.plan?.layout && !plan) return fail('Connect the seats and tables.');
       if (!owns || !plan || !adult(p) || w.work || !bench || !free(s, p))
         return fail('Choose a free adult, a workbench or a table.');
       if (!paid(-fee(plan))) return fail('Not enough funds.');
@@ -353,6 +420,36 @@ export function runShop(c: LifeContext, a: Choice) {
     case 'pause':
       stopKey(c, 'craft');
       return ok;
+    case 'rebuild': {
+      if (
+        !piece ||
+        !piece.ids.includes(id) ||
+        !piece.ids.every((k) => l.objects[k]) ||
+        piece.customer ||
+        piece.open ||
+        piece.restored ||
+        !plan?.layout ||
+        piece.plan.kind !== 1 ||
+        !owns ||
+        !adult(p) ||
+        !local(s, p) ||
+        !at ||
+        busy(c, l, piece) ||
+        (piece.stored && !plan.drawer)
+      )
+        return blocked;
+      const test = fitting(s, db, l, plan, at, r, false, piece.ids);
+      if (!test.ok) return fail(test.reason);
+      const extra = Math.max(0, fee(plan) - fee(piece.plan));
+      if (extra && !paid(-extra)) return fail('Not enough funds.');
+      for (const key of piece.ids) delete l.objects[key];
+      for (const item of test.parts) l.objects[item.id] = item;
+      piece.ids = test.parts.map((o) => o.id);
+      piece.plan = plan;
+      s.nextId = test.next;
+      change();
+      return ok;
+    }
     case 'place':
     case 'deliver':
     case 'fold': {
@@ -377,7 +474,8 @@ export function runShop(c: LifeContext, a: Choice) {
           !client ||
           x.plan.seats !== order.plan.seats ||
           x.plan.color !== order.plan.color ||
-          x.plan.kind !== order.plan.kind)
+          x.plan.kind !== order.plan.kind ||
+          JSON.stringify(x.plan.layout) !== JSON.stringify(order.plan.layout))
       )
         return fail('Check the order, measurements and quote.');
       if (fold && (!o || ![2, 3].includes(x.plan.kind) || busy(c, l, x) || x.open)) return blocked;
@@ -385,6 +483,17 @@ export function runShop(c: LifeContext, a: Choice) {
         turn = fold ? o.rot : delivery ? order!.rot : r;
       const test = fitting(s, db, l, x.plan, loc, turn, fold && !x.extended, fold ? x.ids : []);
       if (!test.ok) return fail(test.reason + ' (' + test.at.x + ', ' + test.at.z + ')');
+      if (fold && !completing) {
+        const occupied = [o, ...test.parts].flatMap((part) => {
+          const { w, d } = rotatedSize(db.objects[part.defId].footprint, part.rot);
+          return Array.from({ length: w * d }, (_, i) =>
+            point(part.x + (i % w), part.z + Math.floor(i / w), part.level),
+          );
+        });
+        const q = nearby(c, p, loc, occupied);
+        if (!q) return blocked;
+        return task(c, [p], 'folding', 9, 7, q, id, Number(!x.extended), 'build');
+      }
       if (fold) {
         for (const key of x.ids) delete l.objects[key];
         x.extended = !x.extended;
@@ -432,11 +541,13 @@ export function runShop(c: LifeContext, a: Choice) {
         piece.stored = piece.stored ? '' : 'rod';
         return ok;
       }
-      const q = drawerSpace(l, db, o);
+      const anchor = drawerAnchor(l, db, piece, id);
+      if (!anchor) return blocked;
+      const q = drawerSpace(l, db, anchor);
       if ((!q && !piece.open) || busy(c, l, piece)) return blocked;
       if (!adult(p) && p.lifeStage !== 'teen' && piece.plan.drawer > 1)
         return fail('Too high. Ask for help or lower the drawer.');
-      return task(c, [p], 'drawer', 9, 4, q, id, Number(!piece.open), 'box');
+      return task(c, [p], 'drawer', 9, 4, q || spot(c, p, anchor), anchor.id, Number(!piece.open), 'box');
     }
     case 'repair': {
       if (!owns || !plan || !o || n > 4 || !adult(p) || busy(c, l, piece || ({ ids: [id] } as Piece)))
@@ -529,8 +640,8 @@ export function runShop(c: LifeContext, a: Choice) {
         plan: {
           ...x.plan,
           name: buyer.firstName,
-          kind: 0,
-          seats: 1 + (w.sold % 2),
+          kind: x.plan.layout ? 1 : 0,
+          seats: x.plan.layout ? x.plan.seats : 1 + (w.sold % 2),
           color: ['#da755a', '#499ab6'][w.sold % 2],
         },
         quote: 0,
@@ -584,11 +695,19 @@ export function shopFinish(c: LifeContext, j: Job) {
       w.step = 0;
     }
   }
+  if (j.key === 'folding' && j.lot === c.s.activeLotId && j.house === c.s.activeHouseholdId) {
+    const piece = w.placed.find((p) => p.ids.includes(j.id));
+    if (piece && Number(!piece.extended) === j.n)
+      runShop(c, { kind: 'chapter', page: 'shop', action: 'fold', personId: j.who[0], id: j.id }, true);
+  }
   if (j.key === 'drawer') {
     const x = w.placed.find((p) => p.ids.includes(j.id)),
       l = c.s.lots[j.lot],
       o = l.objects[j.id];
-    if (x && o && (!j.n || drawerSpace(l, c.db, o))) x.open = !!j.n;
+    if (x && o && (!j.n || drawerSpace(l, c.db, o))) {
+      x.open = !!j.n;
+      x.openedAt = x.open ? o.id : undefined;
+    }
   }
 }
 export function sale(c: LifeContext, id: string, done: boolean) {

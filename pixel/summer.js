@@ -1,3 +1,15 @@
+import { schoolyard } from './school';
+import { ease } from './choreography';
+// Time comes from the queued action, including after reload and while paused.
+function progress(v, s, j) {
+  if (!j || j.started === undefined) return 0;
+  if (v.opts.reducedMotion) return 0.5;
+  const a = s.people[j.who[0]]?.queue[0];
+  return ease(
+    ((j.pending.includes(a?.id) ? a.elapsed : s.clock.minutes - j.started) + (v.betweenTicks || 0)) /
+      j.duration,
+  );
+}
 // Coordinates use the same local pixel grid and depth order as the base furniture sprites.
 export function details(v, o, x, y) {
   const s = v.displayed,
@@ -19,6 +31,7 @@ export function details(v, o, x, y) {
   if (w && Object.values(w.bag).some((a) => a.bed === o.id && a.left.length)) bag(v, x + 13, y + 1);
   const piece = v.pieces?.get(o.id);
   if (!piece) return;
+  if (piece.plan.layout && !benchPlan(v, o)) return;
   const p = piece.plan,
     front = (o.rot + v.r) % 4,
     dx = [-1, 1, 1, -1][front],
@@ -34,21 +47,53 @@ export function details(v, o, x, y) {
     b(x + 8, y - 29, 9, 6, '#ffe891');
     b(x + 9, y - 27, 5, 1, '#963d2f');
   }
+  const job = ch.jobs.find(
+    (j) => j.id === o.id && j.started !== undefined && ['folding', 'drawer', 'handover'].includes(j.key),
+  );
+  if (job?.key === 'folding') {
+    const f = progress(v, s, job),
+      angle = ((job.n ? f : 1 - f) * Math.PI) / 2;
+    const width = p.kind === 2 ? 22 : 14;
+    for (let i = 0; i < width; i++) {
+      const reach = i * Math.sin(angle);
+      for (let j = -13; j < 14; j++)
+        b(
+          x + dx * reach + j,
+          y - 11 + (dy * (reach - j * dx)) / 2 - i * Math.cos(angle),
+          2,
+          3,
+          j === -13 || j === 13 || i === width - 1
+            ? '#713e30'
+            : p.kind === 2
+              ? i < 6
+                ? p.trim
+                : p.color
+              : wood,
+        );
+    }
+  }
   if (dy < 0) return;
   const u = x + dx * 10,
     z = y - 8;
   for (let i = -9; i < 10; i++) b(u + i, z - Math.round(i * dx * 0.5), 1, 2, p.trim);
   if (p.drawer) {
-    const offset = piece.open ? 9 : 0;
+    const f =
+      job?.key === 'drawer'
+        ? progress(v, s, job)
+        : job?.key === 'handover'
+          ? ease(progress(v, s, job) * 4)
+          : 0;
+    const open = piece.open && (!piece.openedAt || piece.openedAt === o.id);
+    const offset = Math.round(9 * (open ? 1 - f : f));
     for (let i = -8; i <= 8; i++) {
       const a = u + i + dx * offset,
         j = z - Math.round(i * dx * 0.5) + offset / 2 + 5 - p.drawer * 3;
-      if (piece.open) b(a, j - 5, 1, 6, '#5f3434');
+      if (offset) b(a, j - 5, 1, 6, '#5f3434');
       b(a, j, 1, 6, '#713e30');
       b(a, j + 1, 1, 4, wood);
       if (Math.abs(i) < 3) b(a, j + 2, 1, 2, '#ffda79');
     }
-    if (piece.stored && piece.open) for (let i = 0; i < 17; i++) b(u + dx * 9 + i, z - i, 2, 2, '#442d34');
+    if (piece.stored && open) for (let i = 0; i < 17; i++) b(u + dx * 9 + i, z - i, 2, 2, '#442d34');
   }
   if (p.motif) {
     b(u - 1, z - 8, 3, 7, p.trim);
@@ -67,6 +112,7 @@ export function bag(v, x, y) {
 export function summer(v, s, lot, add) {
   const ch = s.journal?.chapters;
   v.pieces = new Map();
+  if (!v.level && lot.venueType === 'school') schoolyard(v, s, lot, add);
   if (!ch) return;
   for (const w of Object.values(ch.shops))
     for (const p of w.placed) if (p.lot === lot.id) for (const id of p.ids) v.pieces.set(id, p);
@@ -110,15 +156,23 @@ export function summer(v, s, lot, add) {
     b(x + 12, y - 23, 1, 6, '#fff2cb');
     b(x + 20, y - 28, 3, 11, '#fff2cb');
   });
-  if (t?.castle)
+  const stage = (key, site) =>
+    progress(
+      v,
+      s,
+      ch.jobs.find((j) => j.lot === lot.id && j.key === key && (site === undefined || j.n === site)),
+    );
+  const castle = t?.castle ? 1 : stage('campcastle');
+  if (castle)
     place({ x: 23, z: 22 }, (x, y) => {
       for (const a of [-10, 0, 10]) {
+        if (castle * 3 < (a + 10) / 10) continue;
         b(x + a, y - 14, 9, 16, ink);
         b(x + a + 1, y - 14, 7, 15, '#efbb70');
         b(x + a, y - 16, 3, 3, ink);
         b(x + a + 6, y - 16, 3, 3, ink);
       }
-      b(x + 3, y - 5, 4, 7, ink);
+      if (castle > 0.4) b(x + 3, y - 5, 4, 7, ink);
     });
   k.sites.forEach((q, i) => {
     const guest = k.guests.find((g) => g.site === i),
@@ -127,20 +181,21 @@ export function summer(v, s, lot, add) {
     v.tile(q.x - 0.6, q.z - 0.6, 2.2, 2.2, '#b2c565', '#f9e4ac');
     place(q, (x, y) => {
       v.oval(x, y + 3, 28, 8, '#54363545');
-      if (!tent) {
+      const pitch = tent ? (mine ? 1 - stage('campPack') : 1) : stage(mine ? 'campTent' : 'campGuest', i);
+      if (!pitch) {
         b(x - 2, y - 20, 4, 23, ink);
         b(x - 1, y - 19, 13, 7, '#fbd688');
         b(x + 1, y - 17, 7, 2, '#ba6140');
         return;
       }
-      for (let j = 0; j < 36; j++) {
+      for (let j = 36 - Math.ceil(36 * pitch); j < 36; j++) {
         const w = 1 + Math.round(0.59 * j);
         b(x - w - 9, y + j - 35, 2 * w + 23, 2, ink);
         b(x - w - 8, y + j - 34, 2 * w + 21, 1, mine ? '#df6c41' : '#408579');
         b(x - w - 7, y + j - 34, 2 * w, 1, mine ? '#f9b350' : '#84c392');
         if (j > 8) b(x - Math.floor(j * 0.35) - 7, y + j - 34, Math.floor(j * 0.7), 1, '#623b3f');
       }
-      if ((mine && t.bags) || guest)
+      if ((mine && (t.bags || stage('campBags') > 0.45)) || (guest && pitch > 0.8))
         for (let a of [-1, 1]) {
           b(x + a * 6 - 12, y - 5, 10, 12, ink);
           b(x + a * 6 - 11, y - 4, 8, 10, '#529fa0');
@@ -150,9 +205,11 @@ export function summer(v, s, lot, add) {
         v.oval(x - 6, y - 10, 30, 26, '#ffdb6545');
         b(x - 8, y - 17, 4, 7, '#fff0a1');
       }
-      if (mine && t.tarp) {
-        b(x - 35, y - 39, 2, 38, ink);
-        b(x + 35, y - 39, 2, 38, ink);
+      const tarp = mine ? (t.tarp ? pitch : stage('campTarp')) : 0;
+      if (tarp) {
+        y += Math.round((1 - tarp) * 35);
+        b(x - 35, y - 39, 2, Math.round(38 * tarp), ink);
+        b(x + 35, y - 39, 2, Math.round(38 * tarp), ink);
         b(x - 37, y - 40, 74, 6, '#275e66');
         b(x - 33, y - 39, 66, 2, '#83cfbf');
       }
@@ -228,7 +285,11 @@ export function bench(p, r) {
     );
   };
   const back = () => {
-    if (!p.back) return;
+    if (!p.back && !p.corner) return;
+    if (p.corner) {
+      paint(-0.49, -0.38, 12, 0.09, 0.75, 16, p.color);
+      paint(-0.49, -0.38, 28, 0.09, 0.75, 2, p.trim);
+    }
     for (const x of [-0.42, 0.34]) paint(x, -0.37, 12, 0.09, 0.08, 17, wood);
     paint(-0.5, -0.4, 18, 1, 0.1, 10, p.cushion ? p.color : wood);
     paint(-0.5, -0.4, 28, 1, 0.1, 2, p.trim);
@@ -263,5 +324,9 @@ export function bench(p, r) {
 }
 export function benchPlan(view, o) {
   const piece = view.pieces?.get(o.id);
-  return piece?.plan.kind < 2 && !piece.restored && /chair|bench/.test(o.defId) ? piece.plan : null;
+  const part = piece?.plan.layout?.[piece.ids.indexOf(o.id)]?.part;
+  if (part === 'corner') return { ...piece.plan, corner: true };
+  return part !== 'chair' && piece?.plan.kind < 2 && !piece.restored && /chair|bench/.test(o.defId)
+    ? piece.plan
+    : null;
 }

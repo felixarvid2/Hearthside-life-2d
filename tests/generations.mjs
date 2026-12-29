@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {pruneProcessed} from './src/core/state';export {familyGoals} from './src/life/generations';export {belongings} from './src/life/moving';",
+      "export {setStageBodyAvailability} from './src/characters/creator';export {modelHome} from './src/life/studio/district';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';export {pruneProcessed} from './src/core/state';export {familyGoals} from './src/life/generations';export {belongings} from './src/life/moving';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -42,6 +42,18 @@ for (const stage of ['teen', 'youngAdult']) {
   s = game.state();
   console.log(stage, familyGoals(s, kid));
 }
+// The default rentals may all have tenants by the sixth day. Prepare a vacant one in-game.
+ok(game.manage({ kind: 'district', name: 'Ekbacken' }));
+const district = s.journal.districts[0];
+ok(
+  game.manage({
+    kind: 'develop',
+    index: 2,
+    name: 'Lillstugan',
+    districtId: district.id,
+    source: { plan: c.exports.modelHome(s, db, 'Lilla', false), tenure: 'rent' },
+  }),
+);
 const dest = Object.values(s.lots).find(
   (o) => o.rent && game.splitPreview([kid], { kind: 'lot', lotId: o.id }).ok,
 );

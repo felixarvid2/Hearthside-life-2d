@@ -14,8 +14,9 @@ import {
 import { type Choice, type Job, task, spot, free, local, stopKey } from './chapter';
 import { adult, pupil, available, familyAction } from './kinship';
 import { recipes, startDinner } from './home';
-import { drawerSpace } from './workshop';
+import { drawerSpace, drawerAnchor } from './workshop';
 import { log } from './year';
+import {campus,dismissal} from '../sim/schoolTravel'
 import { schoolDayOn } from '../sim/school';
 import { applyRelDelta } from '../sim/relationships';
 type Rule = {
@@ -50,7 +51,7 @@ export type Week = {
     end: number;
     from: string;
     to: string;
-    started?: number;
+    meeting?:boolean;called?:boolean;started?: number;
     done?: boolean;
     route?: import('../core/types').ScheduledEvent;
   };
@@ -134,6 +135,11 @@ export function runWeek(c: LifeContext, a: Choice) {
   const find = (pattern: RegExp) => Object.values(lot.objects).find((o) => pattern.test(o.defId));
   const goal = (q: Person, pattern: RegExp) => spot(c, q, find(pattern));
   switch (a.action) {
+    case 'schoolMode':
+      if(!child||!pupil(child)||n>2)return conflict()
+      s.journal!.chapters.schoolModes[child.id]=n
+      return ok
+    case 'visitSchool': return c.sim.travel([p.id],campus(s,db).id)
     case 'breakfast': {
       const diners = members(s).filter((q) => q.lifeStage !== 'baby' && (!a.ids || a.ids.includes(q.id)));
       if (!diners.length) return fail('Choose diners.');
@@ -162,7 +168,7 @@ export function runWeek(c: LifeContext, a: Choice) {
         (x) => x.lot === lot.id && x.plan.drawer > 1 && !x.open && x.ids.some((id) => lot.objects[id]),
       );
       if (!n && high) {
-        const o = lot.objects[high.ids[0]];
+        const o = drawerAnchor(lot,db,high);
         if (o) return task(c, [child, helper], 'handover', 9, 12, spot(c, child, o), o.id, 0, 'family');
       }
       return task(
@@ -221,22 +227,19 @@ export function runWeek(c: LifeContext, a: Choice) {
     case 'pickup': {
       if (!child || !pupil(child) || !other || !adult(other) || !s.households[other.householdId]?.homeLotId)
         return conflict();
-      if (w.pickup && !w.pickup.done && w.pickup.started !== undefined)
+      if (w.pickup && !w.pickup.done && (w.pickup.started !== undefined||w.pickup.meeting))
         return fail('Pickup is already under way.');
       let at = 0;
       for (let d = day; d <= day + 10; d++) {
         const window = schoolDayOn(db, child, d);
-        if (window && window.end > now) {
-          at = window.end;
+        if (window && dismissal(s,db,child,window) > now+20) {
+          at = dismissal(s,db,child,window);
           break;
         }
       }
       if (!at) return fail('No school day found.');
-      if (!available(db, other, at)) return fail('Work overlaps pickup. Choose another adult or time.');
-      const from =
-        Object.values(s.lots).find((l) => l.venueType === 'library') ||
-        Object.values(s.lots).find((l) => l.kind === 'venue') ||
-        lot;
+      if (!available(db, other, at)||!available(db,other,at-20)||!available(db,other,at+20)) return fail('Work overlaps pickup. Choose another adult or time.');
+      const from=campus(s,db)
       const to = s.households[other.householdId].homeLotId!;
       const old = w.pickup;
       const fam = s.journal!.family,
@@ -419,7 +422,10 @@ export function weekDone(c: LifeContext, j: Job) {
     case 'handover': {
       const x = s.journal!.chapters.shops[j.house]?.placed.find((o) => o.ids.includes(j.id));
       const obj = lot.objects[j.id];
-      if (x && obj && drawerSpace(lot, c.db, obj)) x.open = true;
+      if (x && obj && drawerSpace(lot, c.db, obj)) {
+        x.open = true;
+        x.openedAt = obj.id;
+      }
       w.helped.push(j.id + ':' + j.n);
       w.helped = w.helped.slice(-20);
       p.needs.social = Math.min(100, p.needs.social + 10);
@@ -511,7 +517,7 @@ export function weekTick(c: LifeContext) {
   }
   if (now % 1440 === 420) w.light = '';
   const pickup = w.pickup;
-  if (pickup && !pickup.done && now >= pickup.at) {
+  if (pickup?.route && !pickup.done && now >= pickup.at) {
     if (now >= pickup.end) {
       pickup.done = true;
       log(
@@ -520,20 +526,6 @@ export function weekTick(c: LifeContext) {
         'Hämtad av ' + s.people[pickup.helper].firstName,
         'Collected by ' + s.people[pickup.helper].firstName,
       );
-    } else if (pickup.started === undefined) {
-      pickup.started = now;
-      pickup.route = {
-        kind: 'custom',
-        at: pickup.end,
-        occurrence: 'pickup:' + pickup.at,
-        data: {
-          start: pickup.at,
-          mode: 0,
-          personIds: pickup.child + ',' + pickup.helper,
-          fromLotId: pickup.from,
-          lotId: pickup.to,
-        },
-      };
     }
   }
   for (const r of w.rules) {

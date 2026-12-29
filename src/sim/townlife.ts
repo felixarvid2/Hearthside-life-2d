@@ -127,6 +127,7 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
 }
 
 /** Everyone outside the player's household. */
+import {onSchoolRun} from './schoolTravel'
 import {onLeave} from '../life/coast'
 export function npcPeople(state: WorldState): Person[] {
   return Object.values(state.people).filter((p) => !isControlled(state, p));
@@ -254,6 +255,7 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
 export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
+    if(onSchoolRun(ctx.state,p.id))continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
     if (atVenueEvent(ctx.state, p.id, ctx.now)) continue; // called to a venue event: the event moves them
     const busy = engagement(ctx, p);

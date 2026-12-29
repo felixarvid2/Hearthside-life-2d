@@ -203,3 +203,76 @@ assert.deepEqual(
   [],
 );
 console.log('PASS', seen.size, 'variants reached through live animation selectors');
+
+// Chapter hands and props must be reproducible from the queue, without a separate animation timer.
+let actions = 0;
+for (const key of [
+  'layTable',
+  'demonstrate',
+  'lesson',
+  'pack',
+  'unpack',
+  'collect',
+  'toy',
+  'wash',
+  'pyjamas',
+  'story',
+  'lamp',
+  'craft',
+  'folding',
+  'drawer',
+  'campGuest',
+  'campTent',
+  'campTarp',
+  'campPack',
+  'campcastle',
+  'campwade',
+  'campswim',
+  'campMeal',
+  'campCanoe',
+  'campTour',
+  'campWalk',
+  'campPath',
+  'campRest',
+  'campbeach',
+  'campParty',
+  'campWelcome',
+  'campDry',
+  'campBags',
+  'campArrive',
+]) {
+  for (const n of key === 'craft'
+    ? [0, 1, 2, 3]
+    : key === 'lesson'
+      ? [0, 1, 2]
+      : key === 'toy'
+        ? [4]
+        : [0, 1]) {
+    for (const [roleIndex, actor] of [q, p].entries()) {
+      const act = {
+        interactionId: 'chapterTask',
+        phase: 'perform',
+        duration: 20,
+        data: { ready: true, scene: 16, chapter: key, roleIndex, propIndex: n },
+      };
+      const frame = (elapsed, still = false) =>
+        activityClip(view, s, { act: { ...act, elapsed }, p: actor, still, now: 20 }, false, false);
+      const points = [];
+      for (let f = 0; f <= 20; f++) {
+        const c = frame(f);
+        assert(c.art, key);
+        const position = [c.x, c.y, c.l, c.h, c.tilt, c.foot, c.down, c.head];
+        assert(position.every(Number.isFinite), key);
+        points.push(position);
+      }
+      assert(
+        points[0].every((v, i) => Math.abs(v - points.at(-1)[i]) < 1e-6),
+        key,
+      );
+      assert.notDeepEqual(points[0], points[8], key);
+      assert.deepEqual(frame(4, true).motion, frame(14, true).motion, key);
+      actions++;
+    }
+  }
+}
+console.log('PASS', actions, 'age and activity combinations from approach to rest');

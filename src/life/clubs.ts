@@ -168,7 +168,8 @@ export function clubCommand(c: LifeContext, a: ClubCommand) {
     peekRel(s, p.id, friend.id).friendship <= 0
   )
     return fail('Meet a classmate at the club first.');
-  if (!atHome(s, p)) return fail('Come home first.');
+  const comingHome=s.journal?.chapters?.rides.some(e=>e.personId===p.id&&e.data?.leg==='back'&&e.data.lotId===active(s).homeLotId&&e.at<=s.clock.minutes+30)
+  if (!atHome(s, p)&&!comingHome) return fail('Come home first.');
   if (isVisitPending(s, friend.id) || friend.location.kind === 'lot')
     return fail('Your friend is visiting or already invited.');
   if (friend.location.place === 'school' || friend.location.place === 'work' || friend.location.transit)

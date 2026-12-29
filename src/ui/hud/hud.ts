@@ -133,7 +133,7 @@ export function createHud(sh: Shell): Hud {
   tripChip.append(track)
   tripChip.addEventListener('click', () => {
     const st=api.state(),route=st&&journey(st)
-    if(route){toggleJourney(route.event);lastTrip='';updateTrip();sh.sound('toggle')}
+    if(route){toggleJourney(route.event,st!);lastTrip='';updateTrip();sh.sound('toggle')}
   });
   let lastTrip = '';
 
@@ -336,16 +336,16 @@ export function createHud(sh: Shell): Hud {
     const st = api.state();
     const route = st && mode === 'live' && journey(st)
     const show = !!route && following(route.event)
-    const k=route ? [route.event.occurrence,show,Math.floor(route.progress*100),route.people.length,document.documentElement.lang].join('|'):''
+    const k=route ? [route.event.occurrence,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
     if(k===lastTrip)return
     lastTrip=k
     tripChip.hidden=!route
     el.classList.toggle('on-route',show)
     if(route){
       const canoe=route.event.data?.canoe
-      const [sv,en]=(canoe?'Kanot|Canoe':routeModes[route.mode]).split('|')
-      const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):(route.event.kind==='custom'?localText('Skolan','School'):route.from.name)+' → '+route.to.name
-      const choice=show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
+      const [sv,en]=(canoe?'Kanot|Canoe':route.event.data?.leg&&route.mode===1?'Skolbuss|School bus':routeModes[route.mode]).split('|')
+      const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):(route.from.name)+' → '+route.to.name
+      const choice=show&&route.events.at(-1)!==route.event ? localText('Nästa resa','Next trip') : show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
       const caption=localText(sv,en)+' · '+route.arrival+' · '+choice
       setText(tripTitle,title)
       setText(tripSub,caption)

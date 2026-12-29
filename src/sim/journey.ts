@@ -4,7 +4,19 @@ import { formatClock } from '../core/clock';
 // Camera preference belongs to this particular occurrence, never the saved world.
 const minimised = new WeakSet<ScheduledEvent>();
 export const following = (trip: ScheduledEvent) => !minimised.has(trip);
-export function toggleJourney(trip: ScheduledEvent) {
+const selected = new WeakMap<WorldState, ScheduledEvent>();
+export function toggleJourney(trip: ScheduledEvent, s?: WorldState) {
+  if (s) {
+    const route = journey(s);
+    if (route && route.events.length > 1) {
+      const next = following(trip) ? route.events[route.events.indexOf(trip) + 1] : route.events[0];
+      if (next) {
+        selected.set(s, next);
+        minimised.delete(next);
+        return;
+      }
+    }
+  }
   if (following(trip)) minimised.add(trip);
   else minimised.delete(trip);
 }
@@ -23,23 +35,37 @@ export function transport(s: WorldState, from: Lot, to: Lot) {
   return city?.vehicles[h] || 0;
 }
 export function journey(s: WorldState) {
-  const ch=s.journal?.chapters, h=s.activeHouseholdId
-  const special=ch?.camps[h]?.paddle||ch?.weeks[h]?.pickup?.route
-  const event = s.schedule?.find((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes) || (special&&special.at>s.clock.minutes?special:undefined);
+  const ch = s.journal?.chapters,
+    h = s.activeHouseholdId;
+  const events = (s.schedule || []).filter((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes);
+  const rides = ch?.rides.filter((r) => r.householdId === h && r.at > s.clock.minutes) || [];
+  const together = (a: ScheduledEvent, b: ScheduledEvent) =>
+    a.data?.leg === b.data?.leg &&
+    a.at === b.at &&
+    a.data?.mode === b.data?.mode &&
+    a.data?.fromLotId === b.data?.fromLotId &&
+    a.data?.lotId === b.data?.lotId;
+  for (const trip of [ch?.camps[h]?.paddle, ...rides, ch?.weeks[h]?.pickup?.route]) {
+    if (trip && trip.at > s.clock.minutes && (!trip.data?.leg || !events.some((e) => together(trip, e))))
+      events.push(trip);
+  }
+  const event = events.find((e) => e === selected.get(s)) || events[0];
   if (!event?.data) return;
   const d = event.data,
     from = s.lots[String(d.fromLotId)] || s.lots[s.activeLotId],
     to = s.lots[String(d.lotId)];
   if (!from || !to) return;
-  const people = String(d.personIds)
-    .split(',')
+  const passengers = d.leg ? rides.filter((r) => together(r, event)) : [event];
+  const people = passengers
+    .flatMap((r) => String(r.data?.personIds).split(','))
     .map((id) => s.people[id])
     .filter(
       (p) =>
-        p && (event.kind==='custom' ||
-        (p.location.kind === 'offlot'
-          ? p.location.transit && p.location.lotId === to.id
-          : p.queue.some((a) => a.data?.trip === event.occurrence && !a.cancelRequested))),
+        p &&
+        (event.kind === 'custom' ||
+          (p.location.kind === 'offlot'
+            ? p.location.transit && p.location.lotId === to.id
+            : p.queue.some((a) => a.data?.trip === event.occurrence && !a.cancelRequested))),
     );
   if (!people.length) return;
   // Version 15 saves have the departure minute in the occurrence key.
@@ -55,6 +81,7 @@ export function journey(s: WorldState) {
     b = to.map || { x: 100, y: 100 };
   return {
     event,
+    events,
     from,
     to,
     people,
