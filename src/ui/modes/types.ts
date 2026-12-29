@@ -19,6 +19,7 @@ export interface CreatorScreenOptions {
 }
 
 export interface WardrobeOptions {
+  initialStep?: 'clothing' | 'hair';
   personId: Id;
   onClose(): void;
 }

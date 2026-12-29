@@ -75,6 +75,8 @@ export class GameView {
       this.creatorScene.opts = opts;
     },
     hide: () => {
+      // Returning to the same person or mirror starts a new tap, even in front of a wall.
+      this.pickKey = undefined;
       this.creatorScene.person = null;
       this.creatorScene.zoomFactor = 1;
     },

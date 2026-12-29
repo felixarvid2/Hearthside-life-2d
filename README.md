@@ -2,9 +2,15 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 15.1.3 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.3)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 15.1.4 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.4)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Nytt i 15.1.4
+
+Tryck på den valda figuren eller en spegel och välj **Byt frisyr**. I garderoben kan du också trycka på håret eller fliken **Frisyr**. Prova en av 28 frisyrer, välj **Hårfärg** och dra på figuren för att se den från olika håll. Hatten tas av under förhandsvisningen.
+
+Tryck på **Spara** för att behålla ändringarna eller **Avbryt** för att lämna dem. Småbarn och äldre kan byta frisyr. Spädbarn behåller sin lock.
 
 ## Nytt i 15.1.3
 
@@ -98,7 +104,7 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-**15.1.3 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
+**15.1.4 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 
@@ -144,8 +150,8 @@ Välj **Spela direkt i webbläsaren** ovan eller ladda ner Hearthside-Life.html 
 
 - **Quick Play** startar med Maren i ett möblerat hus med pool. Välj **New Game → Create a Household** för att skapa ett eget hushåll.
 - Klicka på golvet för att gå. Klicka på en person eller möbel för att se aktiviteter. Dra i världen för att flytta kameran, använd mushjulet för att zooma och välj **Turn left** eller **Turn right** för att vrida kameran.
-- Välj **Wardrobe** eller tröjan på mobil. Välj kategori, plagg, färger och tillbehör. Välj **Wear now → Save outfits** för att byta direkt. Du kan spara upp till fem alternativ per kategori.
-- **Swimwear** visar badkläderna. Det första alternativet används automatiskt. Om du har skapat flera kan du välja ett annat och trycka **Use for baths and swimming → Save outfits**. En person som redan har badkläder på behåller dem.
+- Välj **Wardrobe** eller tröjan på mobil. Välj kategori, plagg, färger och tillbehör. Välj **Wear now → Save** för att byta direkt. Du kan spara upp till fem alternativ per kategori.
+- **Swimwear** visar badkläderna. Det första alternativet används automatiskt. Om du har skapat flera kan du välja ett annat och trycka **Use for baths and swimming → Save**. En person som redan har badkläder på behåller dem.
 - Klicka på vattnet och välj **Swim in the Pool** eller **Relax in the Pool**. Starta tiden med spela-knappen om spelet är pausat. Personen tar också på sig badkläder i dusch och badkar. Efteråt byter personen tillbaka. Duschen finns i starthuset. Ett badkar kan köpas via **Buy**.
 - **Build** öppnar byggverktygen. **Map** visar andra platser i grannskapet.
 

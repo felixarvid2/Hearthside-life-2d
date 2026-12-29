@@ -114,7 +114,11 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     if(pick.kind==='person'&&st?.journal?.village.road.some(r=>r.id===pick.personId)&&st.people[pick.personId]?.location.kind==='offlot'){
       close();openBook(sh,'village',pick.personId);return
     }
-    if (!options.length) {
+    const object = pick.kind === 'object' && st ? st.lots[st.activeLotId]?.objects[pick.objectId] : undefined;
+    const atMirror = object && api.content.objects[object.defId]?.tags.includes('mirror');
+    const changeHair = actor && actor.lifeStage !== 'baby' && actor.householdId === st?.activeHouseholdId &&
+      (atMirror || (pick.kind === 'person' && pick.personId === personId));
+    if (!options.length && !changeHair) {
       close();
       toast(`Nothing ${actor?.firstName ?? 'they'} can do with that right now.`, 'info', 2500);
       return;
@@ -130,7 +134,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const groups = GROUPS.map((g) => ({ g, items: options.filter((o) => o.group === g.id) })).filter((x) => x.items.length);
     const compact = layout().compact;
     // Compact menu where nothing can be done: one line with the commonest reason instead of a wall of locked entries.
-    const allOff = compact && options.every((o) => !o.enabled);
+    const allOff = compact && options.length > 0 && options.every((o) => !o.enabled);
     const browse = (o: MenuOption) => {
       const token = readToken(o.token, o.interactionId);
       if (!token) return;
@@ -208,6 +212,12 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         ...sections);
       fold.open = false;
       body = [fold];
+    }
+    if (changeHair) {
+      body.unshift(h('button', {
+        type: 'button', class: 'ctx-item change-hair', role: 'menuitem',
+        onClick: () => { close(); api.events.emit({ type: 'ui.request', what: 'editHair', personId }); },
+      }, icon('hair', 20), t('Byt frisyr', 'Change hairstyle')));
     }
     if(pick.kind==='person'){
       body.push(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'village',pick.personId)}},icon('social',20),t('Kvartersliv','Neighbourhood life')))

@@ -139,7 +139,7 @@ export class CreatorScreen implements ModeUI {
       this.top.append(close, who, h('div', { class: 'cr-history' }, this.undoBtn, this.redoBtn));
     }
 
-    // panel parts: step tabs in the header (creator), toolbar, body, status, footer
+    // The wardrobe shares the preview and undo history across clothes and hair.
     if (opts.kind === 'creator') {
       this.stepTabs = tabs({
         label: 'Creator steps',
@@ -148,6 +148,17 @@ export class CreatorScreen implements ModeUI {
         onChange: (id) => { this.session.setStep(id as CreatorStep); },
       });
       this.stepTabs.el.classList.add('cr-steps');
+    } else if (this.session.current.lifeStage !== 'baby') {
+      this.stepTabs = tabs({
+        label: 'Wardrobe',
+        items: [{ id: 'clothing', label: 'Clothes', icon: 'shirt' }, { id: 'hair', label: 'Hairstyle', icon: 'hair' }],
+        value: this.session.step,
+        onChange: id => this.session.setStep(id === 'hair' ? 'hair' : 'clothing'),
+      });
+      this.stepTabs.el.classList.add('cr-wardrobe-tabs');
+      this.panel.header.querySelector<HTMLElement>('.panel-title')?.setAttribute('hidden', '');
+    }
+    if (this.stepTabs) {
       this.panel.header.insertBefore(this.stepTabs.el, this.panel.header.querySelector('.panel-actions'));
     }
     this.panel.el.insertBefore(this.toolbar, this.panel.body);
@@ -180,6 +191,13 @@ export class CreatorScreen implements ModeUI {
       if(y>=32&&y<40&&x<3&&opts.kind==='creator'){
         this.ui.faceBodySection='body'
         this.goTo('faceBody');this.preview.setView('front');this.panel.body.scrollTop=0;return
+      }
+      if (opts.kind === 'wardrobe' && this.stepTabs && y < 20) {
+        this.ui.hairLength = 'all';
+        this.goTo('hair');
+        this.preview.enterFace();
+        this.panel.body.scrollTop = 0;
+        return;
       }
       if(y<32&&opts.kind==='creator'&&x<12){
         if(y<20){this.ui.hairLength='all';this.goTo('hair')}
@@ -352,7 +370,7 @@ export class CreatorScreen implements ModeUI {
       return;
     }
     if (this.session.canUndo()) {
-      const ok = await confirmDialog({ title: 'Discard outfit changes?', text: 'Your changes to these outfits will be lost.', confirm: 'Discard', danger: true });
+      const ok = await confirmDialog({ title: 'Discard changes?', text: 'Unsaved changes to hair and clothes will be lost.', confirm: 'Discard', danger: true });
       if (!ok) return;
     }
     this.opts.onExit();
@@ -401,6 +419,7 @@ export class CreatorScreen implements ModeUI {
     const s = this.session;
     if (this.stepTabs.current() !== s.step) this.stepTabs.select(s.step);
     requestAnimationFrame(() => { if (!this.destroyed) this.keepStepTabVisible(); });
+    if (this.opts.kind === 'wardrobe') return;
     const v = s.validate();
     const cur = v.members[s.currentIndex] ?? [];
     for (const step of CREATOR_STEPS) {
@@ -419,6 +438,12 @@ export class CreatorScreen implements ModeUI {
     const step = this.session.step;
     if (step === this.toolbarStep) { this.toolbarSync(); return; }
     this.toolbarStep = step;
+    this.toolbar.hidden = this.opts.kind === 'wardrobe' && step === 'hair';
+    if (this.toolbar.hidden) {
+      this.toolbarSync = () => {};
+      this.toolbar.replaceChildren();
+      return;
+    }
     const s = () => this.session;
     const items: HTMLElement[] = [];
     const syncs: Array<() => void> = [];
@@ -485,7 +510,7 @@ export class CreatorScreen implements ModeUI {
       if (this.footer.childElementCount > 0) return;
       const info = h('span', { class: 'cr-footer-info' });
       const cancel = button({ label: 'Cancel', variant: 'ghost', onClick: () => { void this.exit(); } });
-      const save = button({ label: 'Save outfits', icon: 'check', variant: 'primary', onClick: () => this.save() });
+      const save = button({ label: 'Save', icon: 'check', variant: 'primary', onClick: () => this.save() });
       this.footer.append(cancel, info, save);
       this.footerSync = () => {
         const issues = s().validate().members[0]?.filter((i) => i.step === 'clothing') ?? [];

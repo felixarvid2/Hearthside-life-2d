@@ -31,6 +31,7 @@ export class PreviewController {
   view: PreviewView = 'front';
   /** True while the face close-up was chosen automatically (face controls); a manual view choice clears it. */
   autoFace = false;
+  hideHats = false;
   /** Outfit index of `category` to show (clothing step); null = the outfit the person would wear. */
   outfitIndex: number | null = null;
   private fitting: (() => ModularLook) | null = null;
@@ -71,6 +72,13 @@ export class PreviewController {
       const current = outfitFor(look, this.category);
       const outfits = { ...look.outfits, [this.category]: { top: current.top ?? 'tshirt_crew' } };
       person = { ...person, appearance: { ...p.appearance, modular: { ...look, outfits } } };
+    }
+    if (this.hideHats && list) {
+      // Only remove headwear in the preview. Keep the saved outfit intact.
+      const bare = list.map(outfit => ({
+        ...outfit, accessories: outfit.accessories.filter(a => this.api.content.accessories[a.accessoryId]?.kind !== 'hat'),
+      }));
+      person = { ...person, outfits: { ...person.outfits, outfits: { ...person.outfits.outfits, [this.category]: bare } } };
     }
     const opts = { category: this.category, anim: this.anim };
     const key = JSON.stringify(person) + this.category + this.anim;

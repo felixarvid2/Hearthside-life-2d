@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[15.1.3](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.3)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[15.1.4](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.4)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 15.1.4 · Byt frisyr
+
+Öppna frisyrerna direkt via din figur eller en spegel. I garderoben finns flikar för kläder och frisyr med gemensam förhandsvisning.
 
 ## 15.1.3 · På skärmen
 

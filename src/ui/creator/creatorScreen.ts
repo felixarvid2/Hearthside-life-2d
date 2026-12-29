@@ -2,7 +2,7 @@
 //
 // - mountCreator: the 7-step creator (Identity, Face & Body, Hair, Clothing, Personality, Household, Review)
 //   for a new household. Move In calls opts.onDone(finalDraft); Cancel asks first, then opts.onCancel().
-// - mountWardrobe: the clothing step for one existing person (from the editOutfits interaction). Save calls
+// - mountWardrobe: clothes and hair for one existing person. Save calls
 //   api.updateWardrobe(personId, wardrobe) and shows its error, if any; Cancel/close calls opts.onClose().
 //
 // Both drive the game's live preview through api.creator.show/setView/rotate/zoom and report the free preview
@@ -33,7 +33,7 @@ export function mountWardrobe(root: HTMLElement, api: GameAPI, opts: WardrobeOpt
   const person = api.state()?.people[opts.personId];
   if (!person) return missingPerson(root, opts);
   const session = new CreatorSession(api.content, { draft: { name: '', members: [personToDraft(person)], ties: [] } });
-  session.setStep('clothing');
+  session.setStep(opts.initialStep === 'hair' && person.lifeStage !== 'baby' ? 'hair' : 'clothing');
   const current = person.outfits.current;
   const screen = new CreatorScreen(root, api, {
     kind: 'wardrobe',
@@ -46,8 +46,8 @@ export function mountWardrobe(root: HTMLElement, api: GameAPI, opts: WardrobeOpt
       let r: ReturnType<GameAPI['updateWardrobe']>;
       try { r = api.updateWardrobe(opts.personId, s.current.outfits, s.isModular() ? s.current.appearance.modular : undefined, s.current.appearance.hair); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Something went wrong.' }; }
       if (!r.ok) return `Could not save: ${r.reason}`;
-      toast(`${person.firstName}'s outfits were saved.`, 'success');
       opts.onClose();
+      toast('Changes saved.', 'success');
       return null;
     },
     onExit: () => opts.onClose(),

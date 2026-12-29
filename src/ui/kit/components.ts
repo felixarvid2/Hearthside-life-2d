@@ -381,6 +381,7 @@ export function toast(text: string, kind: 'info' | 'success' | 'warning' | 'erro
   }
   const iconName = kind === 'warning' || kind === 'error' ? 'warning' : kind === 'success' ? 'check' : 'info';
   const t = h('div', { class: ['toast', `toast-${kind}`] }, icon(iconName, 18), h('span', { text }));
+  if (document.body.dataset.shellRoute === 'game') t.classList.add('toast-game');
   toastHost.appendChild(t);
   while (toastHost.children.length > 4) toastHost.firstElementChild?.remove();
   setTimeout(() => { t.classList.add('is-leaving'); setTimeout(() => t.remove(), 300); }, ms);

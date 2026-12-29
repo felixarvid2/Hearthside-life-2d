@@ -1057,6 +1057,29 @@ body:is([data-shell-route='wardrobe'], [data-shell-route='creator']) .toasts {
   pointer-events: none;
 }
 
+/* Older notices from the lot must not cover the hair choices or Save. */
+body[data-shell-route='wardrobe'] .toast-game:not(.toast-error) {
+  display: none;
+}
+body[data-shell-route='wardrobe'] .toasts {
+  bottom: calc(86px + var(--safe-b));
+}
+@media (max-width: 380px) {
+  .cr-kind-wardrobe .cr-step-hair .cr-chips {
+    gap: 3px;
+  }
+  .cr-kind-wardrobe .cr-step-hair .cr-chip {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    font-size: .73rem;
+    padding-inline: 1px;
+  }
+  .cr-kind-wardrobe .cr-step-hair .cr-chip .cr-check {
+    display: none;
+  }
+}
+
 /* Stock Android 10 WebView predates CSS min/max/clamp and flex gaps. */
 @supports not (width: min(1px, 2px)) {
   :root {
@@ -1136,6 +1159,24 @@ body:is([data-shell-route='wardrobe'], [data-shell-route='creator']) .toasts {
 }
 
 /* Dressing room */
+.cr .cr-wardrobe-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px 2px;
+  gap: 5px;
+}
+.cr .cr-wardrobe-tabs .tab {
+  min-height: 42px;
+  justify-content: center;
+  padding: 0 6px;
+}
+.cr .cr-wardrobe-tabs .tab.is-selected {
+  background: #286256;
+  color: #fff3cc;
+  border-color: #18433e;
+}
+
 body .cr .cr-panel .cr-steps {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

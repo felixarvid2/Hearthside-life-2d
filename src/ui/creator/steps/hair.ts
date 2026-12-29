@@ -12,7 +12,12 @@ const LENGTHS: ReadonlyArray<{ id: HairDef['length']; label: string }> = [
   { id: 'shaved', label: 'Shaved' }, { id: 'short', label: 'Short' }, { id: 'medium', label: 'Medium' }, { id: 'long', label: 'Long' },
 ];
 export const hairStep: StepDef = {
-  enter(ctx){ctx.preview.enterFace()},leave(ctx){ctx.preview.leaveFace()},
+  enter(ctx) {
+    ctx.preview.hideHats = true;
+    if (ctx.kind === 'wardrobe') ctx.preview.setCategory(ctx.ui.clothingCategory, ctx.ui.outfitIndex[ctx.ui.clothingCategory]);
+    ctx.preview.enterFace();
+  },
+  leave(ctx) { ctx.preview.hideHats = false; ctx.preview.leaveFace(); },
   key: (ctx) => `${ctx.session.currentIndex}|${ctx.ui.hairLength}|${ctx.session.current.appearance.hair.highlight !== null}|${ctx.modular() ? `m:${lookOf(ctx.session).bodyId}:${ctx.session.current.lifeStage}` : ''}`,
   build(ctx) {
     const s = () => ctx.session;
@@ -63,11 +68,11 @@ export const hairStep: StepDef = {
     })) : null;
 
     const facial = Object.values(content.facialHair ?? {}).filter((x) => x.status === 'ready');
-    const facialChips=pictures(ctx,b,'Facial hair',[{id:'',name:'None'},...facial],()=>hair().facialHairId||'',def=>ctx.report(s().setFacialHair(def.id||null)),(a,def)=>{a.hair.facialHairId=def.id||null})
+    const facialChips = ctx.kind === 'creator' ? pictures(ctx,b,'Facial hair',[{id:'',name:'None'},...facial],()=>hair().facialHairId||'',def=>ctx.report(s().setFacialHair(def.id||null)),(a,def)=>{a.hair.facialHairId=def.id||null}) : null;
     const el = h('div', { class: 'cr-step cr-step-hair' },
       section('Hairstyle',fold('Hair colour',color),filter,grid),highlight.el, highlightColor,
-      section('Facial hair', facialChips, hint('All styles are available to everyone.')),
-      h('div', { class: 'cr-actions' }, smallButton('Reset hair', 'undo', () => ctx.report(s().resetCategory('hair')))),
+      facialChips && section('Facial hair', facialChips, hint('All styles are available to everyone.')),
+      ctx.kind === 'creator' && h('div', { class: 'cr-actions' }, smallButton('Reset hair', 'undo', () => ctx.report(s().resetCategory('hair')))),
     );
     const swatch=el.querySelector('summary')!
     b.fn(()=>{swatch.style.borderRight='32px solid '+hair().color})

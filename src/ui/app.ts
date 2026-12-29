@@ -380,7 +380,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
 
   let wardrobeLoading = false;
   let wardrobeMounting = false;
-  const openWardrobe = async (personId: Id) => {
+  const openWardrobe = async (personId: Id, initialStep: 'clothing' | 'hair' = 'clothing') => {
     if (wardrobe || wardrobeLoading || !api.state()?.people[personId]) return;
     wardrobeLoading = true;
     ctx.close();
@@ -399,7 +399,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
     wardrobeMounting = true;
     try {
       const ui = mod.mountWardrobe(root, api, {
-        personId,
+        personId, initialStep,
         onClose: () => {
           const w = wardrobe;
           wardrobe = null;
@@ -522,7 +522,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
         evTracker.refresh();
         break;
       case 'ui.request':
-        if (e.what === 'editOutfits') void openWardrobe(e.personId);
+        if (e.what === 'editOutfits' || e.what === 'editHair') void openWardrobe(e.personId, e.what === 'editHair' ? 'hair' : 'clothing');
         else if (e.what === 'planEvent') openEventPlanner(sh, e.personId);
         else if (e.what === 'adopt') openAdoptDialog(sh, e.personId);
         else if (e.what === 'map') { if (api.mode() === 'live') { closePanels(); openNeighbourhood(sh); } else toast('Return to Live mode to use the map.', 'info'); }
