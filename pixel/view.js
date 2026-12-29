@@ -1,3 +1,4 @@
+import {outside,seatMotion,activityClip,drawClip,umbrella,relay} from './quarter'
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
 import {motion,pose,petPlay,tableFrame,clubStand} from './motion'
@@ -892,8 +893,8 @@ export class GameView {
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');
-    const X = x + img.dx,
-      Y = y + img.dy;
+    const [chairX,chairY]=ghost?[0,0]:seatMotion(this,o)
+    const X=x+img.dx+chairX,Y=y+img.dy+chairY;
     g.save();
     if (ghost) g.globalAlpha = 0.73;
     if (o.id === this.highlight || ghost) g.filter = 'brightness(1.2)';
@@ -1013,6 +1014,10 @@ export class GameView {
     g.save();
     const partner=m.pair&&s.people[m.pair.players.find(id=>id!==p.id)]?.location
     let dx=0,dy=0
+    if(partner&&['parcel','passCup','bread','study','help','wrap','dishes','reconcile'].includes(m.pair.kind)){
+      const [a,b]=this.project(partner.x,partner.z,partner.rise||0)
+      dx=(a-u)*.08;dy=(b-v)*.08
+    }
     if(partner&&['dance','hug','read'].includes(m.pair.kind)){
       const [a,b]=this.project(partner.x,partner.z,partner.rise||0)
       const close=m.reach?.32:.14
@@ -1030,8 +1035,12 @@ export class GameView {
     else if (sprint) g.rotate(0.13);
     else if (p.lifeStage==='elder'&&!seat&&!water)g.rotate(.085);
     else if (mood === 'sad') g.rotate(-0.05);
-    pose(g,fig,m,outfit,seat,lying,water,back)
+    const scene=!water&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
+    if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
+    else pose(g,fig,m,outfit,seat,lying,water,back)
     g.restore();
+    if(scene?.relay)relay(this,s,p,m,u,y,size)
+    if(moving&&!water)umbrella(this,p,s,u,y)
     if (water) {
       this.oval(u, y + 2, 15, 3, '#048fac88');
       for (let j = -2; j < 3; j++)
@@ -1250,6 +1259,7 @@ export class GameView {
       }
     const queue = [],
       add = (z, fn) => queue.push([z, fn]);
+    if(mode==='live')outside(this,s,lot,add,island)
     const openings = {};
     for (const o of Object.values(lot.openings)) openings[o.wallId] = o;
     for (const w of [...Object.values(lot.walls), ...Object.values(lot.fences || {})]) {

@@ -72,6 +72,7 @@ export const overview: Page = {
     upcoming.append(
       row(
         btn(t('Veckokalender', 'Calendar'), () => b.go('calendar'), 'clock', true),
+        btn(t('Kvartersliv','Neighbourhood life'),()=>b.go('village'),'social'),
         btn(t('Veckomål', 'Weekly goals'), () => b.go('challenge'), 'star'),
       ),
     );

@@ -34,13 +34,14 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
+import {village,viewer} from './village'
 import {clubhouse} from './clubhouse'
 import {station,legacy} from './station'
 import {atelier} from './atelier'
 import {coast} from './coast'
 import {kinship} from './kinship'
 const pages: Page[] = [
-  overview,cityPage,council,
+  overview,village,viewer,cityPage,council,
   clubhouse,station,legacy,kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
   routines,

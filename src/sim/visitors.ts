@@ -99,7 +99,8 @@ export function processSchedule(ctx: SimCtx): void {
 function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   if(typeof e.data?.curfew==='number' && ctx.now>=e.data.curfew)return;
   const invited = typeof e.data?.invitedBy === 'string';
-  if (!invited && !ctx.state.settings.visitors) return;
+  const v=ctx.state.journal?.village
+  if (!invited && (!ctx.state.settings.visitors||v?.visits===0||(v?.quiet[ctx.state.activeHouseholdId]??0)>ctx.now)) return;
   if (p.location.kind !== 'offlot' || p.location.transit) return;
   // Visits go to the host's home lot (Milestone 7). While the household is somewhere else the visit waits (a little
   // while) instead of arriving at a venue or never; a visitor who is out comes straight from there.
@@ -109,7 +110,7 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   if (!lot) return;
   if (lot.id !== hostLotId) { deferVisit(ctx, e); return; }
   // Someone at work cannot come to an event (they are simply missed); an ordinary visit waits until they are free.
-  if (p.location.place === 'work') { if (typeof e.data?.eventId !== 'string') deferVisit(ctx, e); return; }
+  if (p.location.place === 'work'||p.location.place==='school') { if (typeof e.data?.eventId !== 'string') deferVisit(ctx, e); return; }
   if (ctx.state.households[p.householdId]?.homeLotId === lot.id) return;
   const x = lot.entry.x + 0.5, z = lot.entry.z + 0.5;
   p.location = { kind: 'lot', lotId: lot.id, level: lot.entry.level, x, z, posture: 'standing', facing: facingTo(x, z, lot.width / 2, lot.depth / 2) };

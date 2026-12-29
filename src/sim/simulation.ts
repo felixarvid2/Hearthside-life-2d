@@ -59,7 +59,7 @@ import type { AdoptionPreview, AdoptionSpec, AdoptResult } from './adoption';
 import { updateCare } from './care';
 import { familyInfo } from './familyView';
 import type { FamilyInfo } from './familyView';
-import { reportCards, updateSchool } from './school';
+import { completeHomework, reportCards, updateSchool } from './school';
 import { splitHousehold, splitPreview } from './split';
 import type { SplitPreview, SplitResult, SplitTarget } from './split';
 import { cakeOnLot } from './care';
@@ -537,6 +537,14 @@ export class Simulation {
 
   splitHousehold(personIds: Id[], target: SplitTarget): SplitResult { return splitHousehold(this.ctx(), personIds, target); }
 
+  helpWithSchoolwork(id:Id){
+    const ctx=this.ctx(), p=ctx.state.people[id]
+    return !!p&&completeHomework(ctx,p,true)
+  }
+  celebrateCake(id:Id){
+    const ctx=this.ctx(), p=ctx.state.people[id]
+    if(p)return ageUp(ctx,p,'cake')
+  }
   /** Test and developer hook: the birthday happens now (no cake needed), once per person and stage. */
   birthdayNow(personId: Id): { ok: boolean; reason?: string } {
     const ctx = this.ctx();

@@ -252,7 +252,7 @@ export const station: Page = {
   },
 };
 
-function camera(b: Book) {
+export function camera(b: Book) {
   const game = b.api as Game,
     v = game.gameView;
   const k = b.s.journal!.evening.legacy,
@@ -326,6 +326,7 @@ function ageGallery(b: Book) {
   return panel(
     heading(p.firstName + ' · ' + t('Genom livet', 'Through the years'), 'family'),
     people,
+    btn(t('Prova rörelser','Try movements'),()=>b.go('viewer',p.id,'age'),'social'),
     row(
       ...[t('Framifrån', 'Front'), t('Sida', 'Side'), t('Bakifrån', 'Back')].map((s, i) =>
         btn(s, () => draw(i)),

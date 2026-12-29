@@ -1,3 +1,4 @@
+import { t as localText } from '../book/text'
 import { openBook } from '../book/book';
 import { actionRail } from './actionRail';
 import { createVitals } from './vitals';
@@ -179,11 +180,14 @@ export function createHud(sh: Shell): Hud {
   const bottomBar = h('nav', { class: 'hud-bottom hud-box', ariaLabel: 'Modes and camera' });
   const cluster = h('div', { class: 'camera-cluster' });
   const rail=actionRail(sh);
+  const noticeText=h('span',{})
+  const streetNotice=h('button',{class:'village-alert',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'village')},icon('star',18),noticeText)
+  streetNotice.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const scoreText=h('span',{})
   const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el, rail.el,match);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el, rail.el,match,streetNotice);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -263,6 +267,14 @@ export function createHud(sh: Shell): Hud {
       setText(scoreText,pair.score.join(' – ')+' · '+(st.people[pair.players[pair.turn]]?.firstName||'')+(!pair.auto&&pair.start&&pair.next<=st.clock.minutes?' ◎':''))
     }
     const m = st.clock.minutes;
+    const local=st.journal?.village
+    const party=local?.parties[st.activeHouseholdId],offer=local?.offers[st.activeHouseholdId]
+    const notice=party&&party.end>m&&party.lot===st.activeLotId?
+      (st.people[party.who]?.firstName||'')+' · '+localText('Förberedelser|Dekorera|Göm er|Håll utkik|Överraskning|Tårtan kommer|Tänd ljusen|Blås ut|Presenter|Familjefoto','Plan|Decorate|Hide|Watch|Surprise|Cake|Light candles|Blow|Presents|Photo').split('|')[Math.max(0,Math.floor((m-party.at)/10))]:
+      offer&&offer.until>m?localText('Fråga från ','Request from ')+(st.people[offer.guest]?.firstName||''):
+      local?.fair.day===Math.floor(m/1440)&&local.fair.lot===st.activeLotId&&m%1440>=480&&m%1440<1320?localText('Kvartersdag','Street fair')+' · '+local.fair.people.length:''
+    streetNotice.hidden=api.mode()!=='live'||!!pair||!notice
+    if(notice)setText(noticeText,notice)
     const portrait = !!portraitLayout;
     const ck = `${Math.floor(m)}|${portrait}`;
     const season = seasonFor(m, st.settings);

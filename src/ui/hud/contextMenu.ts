@@ -108,6 +108,9 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const options = api.options(personId, pick);
     const st = api.state();
     const actor = st?.people[personId];
+    if(pick.kind==='person'&&st?.journal?.village.road.some(r=>r.id===pick.personId)&&st.people[pick.personId]?.location.kind==='offlot'){
+      close();openBook(sh,'village',pick.personId);return
+    }
     if (!options.length) {
       close();
       toast(`Nothing ${actor?.firstName ?? 'they'} can do with that right now.`, 'info', 2500);
@@ -167,6 +170,9 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         ...sections);
       fold.open = false;
       body = [fold];
+    }
+    if(pick.kind==='person'){
+      body.push(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'village',pick.personId)}},icon('social',20),t('Kvartersliv','Neighbourhood life')))
     }
     if(pick.kind==='object'){
       const state=api.state(),id=pick.objectId,def=state?.lots[state.activeLotId].objects[id]?.defId

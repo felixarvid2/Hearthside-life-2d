@@ -92,6 +92,19 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
     const w = shiftOn(content, p, day);
     if (w && w.start > now && w.start < now + SLOT_MINUTES + 60) return HOME;
   }
+  const local=state.journal?.village
+  if(local){
+    const dayOut=local.fair, group=local.regulars
+    const available=(id:string)=>!!state.lots[id]?.venueType&&lotIsOpen(state.lots[id],mod)
+    if(dayOut.day===day&&mod>=480&&mod<1260&&available(dayOut.lot)&&hashString(p.id+slot)%4!==0)
+      return {kind:'venue',lotId:dayOut.lot}
+    if(group.day===day&&group.people.includes(p.id)&&mod>=600&&mod<810&&available(group.lot))
+      return {kind:'venue',lotId:group.lot}
+    if(sw&&now>=sw.end&&mod<local.curfew&&available(local.school))return {kind:'venue',lotId:local.school}
+    const fav=local.favorites[p.id]
+    if(fav?.count>=2&&available(fav.lot)&&slot===hashString(p.id)%9)
+      return {kind:'venue',lotId:fav.lot}
+  }
   const weekend = weekday(now) >= 5;
   // A community event during this slot draws a crowd to its venue (pure: the calendar is a function of the clock).
   const drawn = communityEventsBetween(state, content, atDayMinute(day, slotStart), atDayMinute(day, slotStart) + SLOT_MINUTES).map((e) => e.lotId);
@@ -100,7 +113,10 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
   if (hashString(`${p.id}:${day}:${slot}:go`) % 100 >= goChance) return HOME;
   const open = venueLots(state).filter((l) => lotIsOpen(l, slotStart) && lotIsOpen(l, Math.min(slotStart + SLOT_MINUTES - 1, mod)));
   if (open.length === 0) return HOME;
-  const weights = open.map((l) => { const w = venueWeight(content, p, l.venueType ?? ''); return drawn.includes(l.id) ? Math.max(w * 5, 8) : w; });
+  const weights = open.map((l) => { const w = venueWeight(content, p, l.venueType ?? ''); const sheltered=l.venueType!=='park'||Object.keys(l.roofs||{}).length>0
+    const bad=state.weather?.current==='rain'||state.weather?.current==='snow'
+    const garden=local?.garden[l.id]
+    return (drawn.includes(l.id)?Math.max(w*5,8):w)*(garden?.step===5?2:1)*(bad&&!sheltered?.18:1); });
   const total = weights.reduce((s, w) => s + w, 0);
   let r = (hashString(`${p.id}:${day}:${slot}:where`) % 10000) / 10000 * total;
   for (let i = 0; i < open.length; i++) {
@@ -135,7 +151,7 @@ export function plansAt(state: WorldState, content: ContentDB, now: number): Map
   const slot = Math.floor((minuteOfDay(now) - DAY_START) / SLOT_MINUTES);
   const day = dayIndex(now);
   for (const [lotId, list] of byVenue) {
-    const cap = (venueInfo(state.lots[lotId]!)?.capacity ?? 4) + (runningCommunityEvents(state, content, now).some((e) => e.lotId === lotId) ? 4 : 0);
+    const cap = (state.journal?.village.fair.day===day&&state.journal.village.fair.lot===lotId?12:0)+(venueInfo(state.lots[lotId]!)?.capacity ?? 4) + (runningCommunityEvents(state, content, now).some((e) => e.lotId === lotId) ? 4 : 0);
     if (list.length <= cap) continue;
     list.sort((a, b) => hashString(`${a.id}:${day}:${slot}:cap`) - hashString(`${b.id}:${day}:${slot}:cap`) || (a.id < b.id ? -1 : 1));
     for (const p of list.slice(cap)) plans.set(p.id, HOME);

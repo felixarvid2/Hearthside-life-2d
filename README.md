@@ -2,9 +2,17 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 13.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 15.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.0.0)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Nytt i 15.0.0
+
+Öppna **Gröna boken → Sidor → Kvartersliv**. Fira en födelsedag, ge bort en egen modell eller hjälp grannarna bygga en lekplats. På lördagar klockan 08:00–22:00 är det marknad. Anmäl en butik för att sälja ur lagret.
+
+Under **Rörelser** kan du prova 400 varianter fördelade på 20 teman och se hur samma rörelse ser ut i sju åldrar. [Se rörelsevyn](screenshots/movements.png) · [Läs om spelmomenten och begränsningarna](SPELGUIDE.md#nytt-i-1500)
+
+![Kvartersdag i parken en lördag](screenshots/street-fair.png)
 
 ## Nytt i 13.0.0
 
@@ -66,7 +74,7 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-**13.0.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
+**15.0.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 
@@ -146,8 +154,10 @@ npm run test:year
 npm run test:trade
 npm run test:city
 npm run test:expansion
+npm run test:village
 npm run test:evening
 npm run build
+python tests/village.py
 python tests/ages.py
 python tests/clubhouse.py
 python tests/time24.py

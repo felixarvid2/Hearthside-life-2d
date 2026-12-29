@@ -93,7 +93,9 @@ import { routineCommand, routineTick, routineValid, type Routine, type RoutineCo
 import {familyAction,familyFrom,familyTick,type Family,type FamilyAction} from './kinship'
 import {discover,readEvening,eveningAction,eveningTick,type Evening,type EventAction} from './evening'
 import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
+import {play,villageAction,villageTick,readVillage,type Village,type VillageAction} from './village'
 export interface Journal {
+  village:Village;
   evening:Evening;
   coast:Coast;
   family:Family;
@@ -130,6 +132,7 @@ export interface Journal {
 }
 import {detail,type FinishAction} from './atelier'
 export type LifeCommand =
+  | VillageAction
   | EventAction
   | FinishAction
   | CoastAction
@@ -174,6 +177,7 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    village:readVillage(s,raw.village),
     evening:readEvening(s,raw.evening),
     coast:coastFrom(s,raw.coast),
     family:familyFrom(s,raw.family),
@@ -230,16 +234,37 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
-    case 'evening':return eveningAction(c,a);
+    case 'village':return villageAction(c,a);
+    case 'evening':{
+      const result=eveningAction(c,a)
+      if(result.ok&&a.action==='craft')play(c.s,a.personId,34+(c.s.journal!.evening.legacy.projects[a.personId]?.step||1),0,45)
+      return result
+    }
     case 'detail':return detail(c,a);
-    case 'coast':return coastAction(c,a);
+    case 'coast': {
+      const result = coastAction(c, a);
+      if (result.ok && a.action === 'reserve') play(c.s, a.personId, 82, 0);
+      if (result.ok && a.action === 'pier') play(c.s, a.personId, 83, 1);
+      return result;
+    }
     case 'kinship':return familyAction(c,a);
     case 'city':
       return cityAction(c, a);
     case 'workday':
       return c.sim.workday(a);
-    case 'trade':
-      return tradeAction(c, a);
+    case 'trade': {
+      const result = tradeAction(c, a);
+      if (result.ok) {
+        const gestures: Partial<Record<TradeAction['action'], [number, number]>> = {
+          open: [75, 0], hours: [75, 1], make: [76, 0], prepare: [76, 3], price: [78, 3],
+          order: [78, 1], serve: [78, 2], service: [78, 0], close: [79, 3], hand: [9, 0],
+          tend: [79, 0], supervise: [79, 1], station: [75, 2],
+        };
+        const pose = gestures[a.action];
+        if (pose) play(c.s, a.personId, ...pose);
+      }
+      return result;
+    }
     case 'year':
       return yearAction(c, a);
     case 'settle':
@@ -329,9 +354,12 @@ export function observe(c: LifeContext, e: GameEvent) {
     tradeTick(c);
   }
   if(e.type==='action.finished'&&e.result==='done'){
+    const scene=({changeOutfit:27,doHomework:19,washDishes:34,unwrapGift:48,playWithToys:10,goToWork:51} as Record<string,number>)[e.interactionId]
+    if(scene!==undefined)play(c.s,e.personId,scene)
     const hobby=({playBilliards:'pool',runTrain:'rail',bakeryStep:'bread'} as Record<string,string>)[e.interactionId]
     if(hobby)discover(c.s,e.personId,hobby)
   }
+  if(e.type==='school'&&e.what==='returned')play(c.s,e.personId,15)
   yearEvent(c, e);
   quarterEvent(c, e);
 
@@ -354,6 +382,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   homeEvent(c, e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
     eveningTick(c);
+    villageTick(c);
     coastTick(c);
     familyTick(c);
     routineTick(c);

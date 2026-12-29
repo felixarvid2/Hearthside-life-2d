@@ -1,3 +1,5 @@
+import { isDishStation } from '../content/capabilities';
+import { pairMoment, together } from './village';
 import type { WorldState, Person, TilePos } from '../core/types';
 import { active, member, fail, natural, ok, ref, type LifeContext } from './shared';
 import { rotatedSize, facingTo } from '../core/geometry';
@@ -74,7 +76,7 @@ export function readEvening(s: WorldState, x?: Evening): Evening {
           p.ids.length === 2 &&
           p.ids.every(ref) &&
           s.lots[p.lot] &&
-          ['dance', 'train', 'pool', 'hug', 'read'].includes(p.kind) &&
+          ['dance', 'train', 'pool', 'hug', 'read', ...together].includes(p.kind) &&
           Array.isArray(p.score) &&
           p.score.length === 2 &&
           p.score.every(natural) &&
@@ -156,12 +158,16 @@ export function club(s: WorldState, h = s.activeHouseholdId): Club {
 }
 export const here = (p: Person, lot: string) => p?.location.kind === 'lot' && p.location.lotId === lot;
 const busy = (p: Person) => p.queue.some((a) => a.source !== 'autonomy' && !a.cancelRequested);
-function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
+export function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
   const { s, db } = c,
     l = s.lots[s.activeLotId],
     e = s.journal!.evening,
     kind = a.action,
-    o = l.objects[a.id || ''],
+    station =
+      kind === 'dishes'
+        ? Object.values(l.objects).find((z) => isDishStation(db.objects[z.defId]) && !z.condition.broken)?.id
+        : a.id,
+    o = l.objects[station || ''],
     game = ['pool', 'train'].includes(kind);
   if (
     !q ||
@@ -197,11 +203,13 @@ function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
   }
   if (p.location.kind !== 'lot') return fail('Come home first.');
   let goals: TilePos[] = [];
-  const x = game ? o.x : Math.floor(p.location.x),
-    z = game ? o.z : Math.floor(p.location.z),
-    level = game ? o.level : p.location.level;
-  const { w, d } = game ? rotatedSize(db.objects[o.defId].footprint, o.rot) : { w: 1, d: 1 };
-  const spots = game
+  const near = game || kind === 'dishes';
+  if (near && !o) return fail('No working sink or dishwasher.');
+  const x = near ? o.x : Math.floor(p.location.x),
+    z = near ? o.z : Math.floor(p.location.z),
+    level = near ? o.level : p.location.level;
+  const { w, d } = near ? rotatedSize(db.objects[o.defId].footprint, o.rot) : { w: 1, d: 1 };
+  const spots = near
     ? [
         [x, z + d],
         [x + w - 1, z - 1],
@@ -217,6 +225,7 @@ function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
         [x - 1, z],
         [x, z - 1],
       ];
+  if (kind === 'dishes') spots.push([x - 1, z + d], [x + w, z + d], [x - 1, z - 1], [x + w, z - 1]);
   for (const [u, v] of spots) {
     if (u < 0 || v < 0 || u >= l.width || v >= l.depth || goals.some((t) => t.x === u && t.z === v)) continue;
     if (routeTo(l, db, { level, x: u, z: v })) goals.push({ level, x: u, z: v });
@@ -226,7 +235,7 @@ function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
   const pair: Pair = {
     kind,
     lot: l.id,
-    table: game ? o.id : '',
+    table: near ? o.id : '',
     players: [p.id, q.id],
     ids: [],
     score: [0, 0],
@@ -499,8 +508,9 @@ export function eveningTick(c: LifeContext) {
     if (!r.start) {
       r.start = now;
       r.next = now + (r.auto ? 3 : 0);
-      if (r.kind !== 'pool') r.end = now + (r.kind === 'hug' ? 7 : 30);
+      if (r.kind !== 'pool') r.end = now + (r.kind === 'hug' ? 7 : together.includes(r.kind) ? 14 : 30);
     }
+    pairMoment(c, r);
     who.forEach((p, i) => {
       const loc = p.location,
         other = who[1 - i].location;
