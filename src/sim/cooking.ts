@@ -1,3 +1,4 @@
+import {ingredients} from '../life/produce'
 // Cooking chain and meals: fridge -> stove -> serve a meal item (portions for the household) on the
 // nearest free surface, then the cook eats. Groceries are charged once when cooking actually starts
 // (occurrence `cook:<actionId>`); cancelling before that charges nothing. Leftover portions are eaten by
@@ -199,6 +200,7 @@ export function eatAfterCooking(ctx: SimCtx, p: Person, a: ActionInstance): void
 }
 
 /** Cook a meal: fridge (2 min) -> stove (recipe minutes, cooking xp, groceries charged) -> serve. */
+function fresh(ctx:SimCtx,p:Person){return !!ctx.state.journal?.arc?.homes[p.householdId]?.score.fresh}
 export const cookBehavior: Behavior = {
   check(ctx, p, a) {
     const r = interactionCheckNoCost(ctx, p, a);
@@ -207,7 +209,9 @@ export const cookBehavior: Behavior = {
       const recipe = chooseRecipe(ctx, p, a);
       if (typeof recipe === 'string') return recipe;
       const funds = ctx.state.households[p.householdId]?.funds ?? 0;
-      const need = recipeCost(p, recipe, mealPortions(ctx, p, a));
+      const use=fresh(ctx,p)&&recipe.ingredient!=='fish'
+      if(use&&!(ctx.state.journal!.trades[p.householdId]?.produce>=1))return 'No produce in the pantry.'
+      const need = use?0:recipeCost(p, recipe, mealPortions(ctx, p, a));
       if (funds < need) return `Not enough money for groceries ($${(need / 100).toFixed(2)}).`;
     }
     if (stageOf(a) <= 1 && stovesOn(ctx, p).length === 0) return stovesOn(ctx, p, true).length > 0 ? 'The stove is broken.' : 'Needs a stove.';
@@ -240,7 +244,7 @@ export const cookBehavior: Behavior = {
       if (typeof goal === 'string') return goal;
       const stove = usePointObject(ctx, p, a, 'stove');
       const recipe = typeof a.data.recipeId === 'string' ? ctx.content.recipes[a.data.recipeId] : undefined;
-      const minutes = (recipe?.minutes ?? (def.duration.kind === 'fixed' ? def.duration.minutes : 30)) * cookingTime(p.skills[COOKING_SKILL]?.level ?? 1);
+      const minutes = (recipe?.minutes ?? (def.duration.kind === 'fixed' ? def.duration.minutes : 30)) * cookingTime(p.skills[COOKING_SKILL]?.level ?? 1)*(a.data.prepared?0.75:1);
       return {
         goal, posture: 'standing', performAnim: def.anims.perform === 'idle' ? 'cook' : def.anims.perform,
         duration: { kind: 'fixed', minutes: Math.max(1, Math.round(minutes)) }, rates: performRates(ctx, p, def, stove, null, 'standing'),
@@ -255,7 +259,9 @@ export const cookBehavior: Behavior = {
     if (stageOf(a) !== 1 || a.data.charged === true) return null;
     const recipe = typeof a.data.recipeId === 'string' ? ctx.content.recipes[a.data.recipeId] : undefined;
     if (!recipe) return 'Unknown recipe.';
-    const cost = recipeCost(p, recipe, mealPortions(ctx, p, a));
+    const use=fresh(ctx,p)&&recipe.ingredient!=='fish'
+    if(use&&!(ctx.state.journal!.trades[p.householdId]?.produce>=1))return 'No produce in the pantry.'
+    const cost = use?0:recipeCost(p, recipe, mealPortions(ctx, p, a));
     const here = lotLoc(p);
     if (recipe.ingredient === 'fish' && (!here || storedFish(ctx, here.lotId, p.householdId).length === 0)) return 'The fish is gone.';
     const r = transact(ctx.state, ctx.events, p.householdId, -cost, 'groceries', `Groceries: ${recipe.name}`, { occurrence: `cook:${a.id}` });
@@ -267,6 +273,7 @@ export const cookBehavior: Behavior = {
       a.data.fishPortions = Math.max(1, fish.portions);
       a.data.fishSpecies = fish.recipeId;
     }
+    if(use)a.data.farmQuality=ingredients(ctx.state,p.householdId,1)?.quality||0
     a.data.charged = true;
     return null;
   },
@@ -282,7 +289,7 @@ export const cookBehavior: Behavior = {
     }
     if (stage === 1) {
       const stove = usePointObject(ctx, p, a, 'stove');
-      a.data.quality = stoveOutcome(ctx, p, a, stove, mealQuality(p, stove));
+      a.data.quality = stoveOutcome(ctx, p, a, stove, Math.min(1,mealQuality(p, stove)+Number(a.data.farmQuality||0)*0.05));
       const from = stove ? objectCenter(stove) : { x: loc.x, z: loc.z };
       clearUsePoint(a, 'stove');
       const cands: UseCandidate[] = [];

@@ -1,3 +1,5 @@
+import {avatar} from '../../../../pixel/figures.js'
+import {t} from '../../book/text'
 import { fold,pictures } from '../pictures'
 // Face & Body step: frame, body presets and sliders, skin, face presets and grouped face sliders, eyes and brows,
 // freckles, blush and lips. Face sections switch the preview to the face close-up automatically.
@@ -125,6 +127,30 @@ export const faceBodyStep: StepDef = {
           parts.push(...(morphs.length > 0 ? morphs : [hint('This style has no face shape controls.')]), classicNote('The classic face sliders and presets'));
           break;
         }
+        const sketch=h('canvas',{attrs:{width:40,height:36},ariaLabel:t('Dra i ansiktet','Drag facial features')})
+        sketch.style.cssText='width:156px;max-width:100%;margin:auto;display:block;touch-action:none;cursor:move;image-rendering:pixelated;background:#f8e6bd;border:2px solid #925434;border-radius:10px'
+        const render=()=>{
+          const p=s().current, outfit=p.outfits.outfits.everyday[0],g=sketch.getContext('2d')!
+          g.clearRect(0,0,40,36)
+          if(outfit)g.drawImage(avatar(p.appearance,outfit,0,false,false,false,'',p.lifeStage),0,-2)
+        }
+        b.fn(render)
+        let drag:{x:number;y:number;kx:string;ky:string;u:number;v:number}|undefined
+        sketch.onpointerdown=e=>{
+          const r=sketch.getBoundingClientRect(),y=(e.clientY-r.top)/r.height
+          const [kx,ky]=y<.45?['faceWidth','faceLength']:y<.60?['eyeSpacing','eyeSize']:y<.70?['noseWidth','noseLength']:['jawWidth','chin']
+          drag={x:e.clientX,y:e.clientY,kx,ky,u:a().face.params[kx]||0,v:a().face.params[ky]||0}
+          sketch.setPointerCapture(e.pointerId)
+        }
+        sketch.onpointermove=e=>{
+          if(!drag)return
+          const value=(n:number)=>Math.max(-1,Math.min(1,Math.round(n*20)/20))
+          const {x,y,u,v,kx,ky}=drag
+          s().setFaceParam(kx,value(u+(e.clientX-x)/55));s().setFaceParam(ky,value(v+(e.clientY-y)/55))
+          render()
+        }
+        sketch.onlostpointercapture=()=>{drag=undefined;commit()}
+        parts.push(sketch,hint(t('Dra i pannan, ögonen, näsan eller hakan.','Drag the forehead, eyes, nose or chin.')))
         const presets = Object.values(content.facePresets ?? {});
         if (presets.length > 0) {
           parts.push(section('Face presets',pictures(ctx,b,'Face presets',presets,()=>a().face.presetId,def=>ctx.report(s().applyFacePreset(def.id)),(app,def)=>{app.face.params={...Object.fromEntries(Object.keys(app.face.params).map(k=>[k,0])),...def.params}},'head')));

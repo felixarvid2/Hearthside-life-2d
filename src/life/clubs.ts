@@ -50,10 +50,10 @@ export function schoolClub(s: WorldState, db: ContentDB, p: Person, w: SchoolWin
   return x;
 }
 /** Use a real neighbour first. Small neighbourhoods may have no other pupils of that age. */
-function findPeer(ctx: SimCtx, p: Person, prev?: string) {
+export function findPeer(ctx: SimCtx, p: Person, prev?: string, accept:(o:Person)=>boolean=()=>true) {
   const s = ctx.state;
   const suitable = (other: Person) =>
-    other.isNpc && other.householdId !== p.householdId && other.lifeStage === p.lifeStage;
+    accept(other) && other.isNpc && other.householdId !== p.householdId && other.lifeStage === p.lifeStage;
   const existing = prev && s.people[prev];
   if (existing && suitable(existing)) return existing;
   const peer = Object.values(s.people).find(suitable);
@@ -80,6 +80,7 @@ function findPeer(ctx: SimCtx, p: Person, prev?: string) {
     guardian.householdId,
     homeLocation(s, guardian, ctx.now),
   );
+  friend.stageDays=p.stageDays||0;
   linkParent(s, friend.id, guardian.id);
   ctx.events.emit({ type: 'person.added', personId: friend.id });
   return friend;

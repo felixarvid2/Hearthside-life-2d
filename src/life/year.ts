@@ -1,3 +1,4 @@
+import {isAdult} from '../core/relations'
 import type { WorldState, Person } from '../core/types';
 import type { GameEvent } from '../core/events';
 import { MAX_HOUSEHOLD_SIZE } from '../sim/tuning';
@@ -152,6 +153,12 @@ export function yearEvent(c: LifeContext, e: GameEvent) {
       y.entries = y.entries.filter((e) => e.who !== r.personId || e.day !== day);
       log(s, parent, b.name + ' föddes', b.name + ' was born');
       y.leave[parent.id] = s.clock.minutes + 3 * 1440;
+      const family=s.journal.arc?.homes[parent.householdId]?.choice
+      if(family?.more){
+        const [name,...rest]=family.more.split(',')
+        family.more=rest.join(',')
+        if(name)y.expected={...b,name,sex:b.sex==='girl'?'boy':'girl',due:s.clock.minutes+1}
+      }
     }
     return;
   }
@@ -254,7 +261,7 @@ export function yearAction(c: LifeContext, a: YearAction) {
     case 'wedding': {
       const partner = commitmentOf(s, p.id),
         q = partner && s.people[partner.otherId];
-      if (!q || now < y.lastDate || ![0, 1, 2].includes(i))
+      if (!q || !isAdult(p) || !isAdult(q) || now < y.lastDate || ![0, 1, 2].includes(i))
         return fail('Choose a partner and wait until the next date.');
       const wedding = a.action === 'wedding';
       if (wedding && partner?.status !== 'spouse') return fail('Get married before hosting a reception.');

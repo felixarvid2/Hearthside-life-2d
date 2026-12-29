@@ -116,7 +116,7 @@ export function startDinner(c: LifeContext, personId: string, recipeId: string, 
     .map((id) => s.people[id]!)
     .filter((x) => x?.isNpc && x.lifeStage !== 'baby' && atHome(s, x))
     .slice(0, 5);
-  if (hh.funds < recipeCost(p, recipe, mealPortions({ state: s }, p) + guests.length))
+  if ((!j.arc?.homes[hh.id]?.score.fresh || recipe.ingredient==="fish") && hh.funds < recipeCost(p, recipe, mealPortions({ state: s }, p) + guests.length))
     return fail('Not enough money for groceries.');
   const o = findOption(c, p, 'cookMeal');
   if (!o) return fail('Check the fridge, stove and access to the kitchen.');

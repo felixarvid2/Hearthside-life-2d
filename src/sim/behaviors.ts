@@ -294,11 +294,20 @@ const sleepBehavior: Behavior = {
   ...restoreBehavior,
   step(ctx, p, a) {
     const s = primaryStep(ctx, p, a);
+    if(typeof s!=='string'&&a.data.bedtimeBook&&a.elapsed<Number(a.data.readMinutes??1)){
+      return {...s,performAnim:'read',duration:{kind:'external'},rates:{fun:16},skill:{id:'logic',xpPerHour:40}}
+    }
     // Night sleep lasts until the morning wake time instead of stopping at full energy.
     if (typeof s === 'string' || typeof a.data.wakeAt !== 'number') return s;
     return { ...s, duration: { kind: 'external' } };
   },
   tick(ctx, p, a) {
+    if(a.data.bedtimeBook){
+      if(a.elapsed<Number(a.data.readMinutes)&&p.needs.energy>14&&p.needs.bladder>8&&p.needs.hunger>8)return null
+      a.data.bedtimeBook=false
+      a.elapsed=0
+
+    }
     if (typeof a.data.wakeAt !== 'number') return null;
     if (ctx.now >= a.data.wakeAt || a.elapsed >= 480) return 'done';
     // Wake early for a bursting bladder or real hunger.
@@ -307,6 +316,7 @@ const sleepBehavior: Behavior = {
   begin(ctx, p, a) {
     const r = chargeCost(ctx, p, a);
     if (r) return r;
+    if(a.data.bedtimeBook)a.data.readMinutes=Math.min(30,Math.max(1,Math.floor(p.needs.energy/2)))
     if (a.data.wakeAt === undefined) {
       const wake = nightWake(ctx, p);
       if (wake !== null) a.data.wakeAt = wake;

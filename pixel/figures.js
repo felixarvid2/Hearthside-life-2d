@@ -219,6 +219,8 @@ export function avatar(
   const lift = age.lift;
   g.imageSmoothingEnabled = false;
   g.drawImage(body, 0, 31, 40, 22, 0, 31, 40, 22 - lift);
+  if(!swim&&a.leftSock)paint(15,44,4,3,a.leftSock)
+  if(a.wristband)paint(11,39,4,2,'#58bea3')
   tailoring(g,a,o,stage,frame,back,wet)
   const hat = o.accessories.find((ac) => /hat|fedora|cap|beret|beanie/.test(ac.accessoryId));
   if(stage==='baby') infant(g,a,o,back,profile,mood,frame)

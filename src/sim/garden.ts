@@ -6,6 +6,7 @@
 // the interaction's `skill`. A harvest sells the produce at the market stall for 75 % of its value and pays the household once per
 // harvest with transact() under the occurrence `harvest:<object>:<count>`; a feed entry says what was picked.
 
+import {storeCrop} from '../life/produce'
 import { dayIndex } from '../core/clock';
 import { addFeed, transact } from '../core/state';
 import type { Person, PlacedObject } from '../core/types';
@@ -53,9 +54,19 @@ function harvestInto(ctx: SimCtx, p: Person, obj: PlacedObject): void {
   const count = obj.garden?.harvests ?? 0;
   const r = harvest(obj, today(ctx), p.skills.gardening?.level ?? 1);
   if (!r) return;
+  const home=ctx.state.journal?.arc?.homes[p.householdId],key='garden.'+obj.id
+  const treatment=home?.score[key]
+  if(home&&treatment){
+    delete home.score[key]
+    const cared=(obj.garden?.water||0)>0||ctx.state.weather?.current==='rain'
+    const extra=treatment===3?(cared?5:1):treatment===2?3:1
+    r.pieces+=extra
+    r.earned+=Math.round(extra*r.crop.unitPrice*0.75)
+  }
   const stock=ctx.state.journal?.trades?.[p.householdId]
   if(stock?.keep){
-    stock.produce+=r.pieces
+    const quality=1+Number(!!treatment)+Number((obj.garden?.water||0)>0||ctx.state.weather?.current==='rain')
+    storeCrop(ctx.state,p.householdId,r.crop.id,r.pieces,quality)
     addFeed(ctx.state,ctx.events,'info',p.firstName+' · +'+r.pieces+' '+r.crop.name,p.id)
     return
   }

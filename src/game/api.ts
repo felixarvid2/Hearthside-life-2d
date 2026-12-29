@@ -393,10 +393,11 @@ export interface GameAPI {
   };
 
   // ---- saves ----
+  historyFor?(slotId:string):Promise<{n:number;save:SaveSlotInfo}[]>;
   listSaves(): Promise<SaveSlotInfo[]>;
   latestSave(): Promise<SaveSlotInfo | null>;
   saveTo(slotId: string, name: string): Promise<Result>;
-  loadFrom(slotId: string): Promise<Result & { report?: string[] }>;
+  loadFrom(slotId: string,revision?:number): Promise<Result & { report?: string[] }>;
   deleteSave(slotId: string): Promise<Result>;
   /** JSON of the current world for download; null when no game is running. */
   exportWorld(): string | null;

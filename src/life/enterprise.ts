@@ -1,3 +1,4 @@
+import {ingredients} from '../life/produce'
 import { newTasks, workplaces } from '../content/jobs';
 import { skillLevelFor } from '../sim/skills';
 import type { WorldState, Person } from '../core/types';
@@ -338,7 +339,7 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
     case 'make': {
       const use = t.produce > 0 && x.product < 2;
       if (x.stock > 96 || !expense(use ? 6 : 18 + x.product * 5)) return fail('Check stock or funds.');
-      if (use) t.produce--;
+      if (use) ingredients(s,home.id,1);
       const skillId = ['gardening', x.type === 2 ? 'cooking' : 'baking', 'painting', 'handiness'][x.product];
       const maker = (p.skills[skillId] ??= { level: 1, xp: 0 });
       maker.xp += 10;

@@ -31,6 +31,9 @@ import { payBill, setAutoPay, updateBills } from './economy';
 import { cancelEvent, canPlanEvent, dailyReconciliation, ensureEventEnds, planEvent } from './events';
 import type { PlanRequest, PlanResult } from './events';
 import { runHousekeeping } from './housekeeping';
+import {addDirtyDishes} from './housekeeping'
+import {addSkillXp} from './skills'
+import {findPeer} from '../life/clubs'
 import type { SimCtx } from './context';
 import { behaviorOf, dist, lotLoc } from './context';
 import { computeMood, expireMoodlets } from './mood';
@@ -58,7 +61,7 @@ import { updateSnowmen } from './snowman';
 import { ageUp, dailyAging } from './aging';
 import { adopt, adoptionPreview } from './adoption';
 import type { AdoptionPreview, AdoptionSpec, AdoptResult } from './adoption';
-import { updateCare } from './care';
+import { floorTime,settleBaby,updateCare } from './care';
 import { familyInfo } from './familyView';
 import type { FamilyInfo } from './familyView';
 import { completeHomework, reportCards, updateSchool } from './school';
@@ -119,6 +122,18 @@ export class Simulation {
   }
 
   /** One fixed tick (TICK_MINUTES game minutes). */
+  crawl(p:Person){
+   const ctx=this.ctx()
+   if(floorTime(ctx,p))return true
+   if(p.lifeStage==='baby'&&!p.carriedBy)settleBaby(ctx,p)
+   return false
+  }
+  cafeDishes(lot:string,x:number,z:number,n:number){
+    const c=this.ctx()
+    return addDirtyDishes(c,lot,0,null,x+.5,z+.5,n,'cafe',c.state.activeHouseholdId)
+  }
+  practice(p:Person,id:string,xp:number){addSkillXp(this.ctx(),p,id,xp)}
+  classmate(p:Person,accept:(o:Person)=>boolean){return findPeer(this.ctx(),p,undefined,accept)}
   sendCamperHome(p: Person){
     const c=this.ctx()
     takeOffLot(c,p,homeLocation(c.state,p,c.now))

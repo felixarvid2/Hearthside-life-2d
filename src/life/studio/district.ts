@@ -133,6 +133,12 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
     roofs,
     fences,
   };
+  // A blueprint has no underground storey. Never copy B1 as an upstairs floor.
+  if (lot.basement) {
+    for (const parts of [a.cells, objects, pools, walls, openings, roofs, fences]) {
+      for (let i = parts.length - 1; i >= 0; --i) if (parts[i].level === 4) parts.splice(i, 1);
+    }
+  }
   const points = [
     ...a.cells.flatMap((p) => [p, { x: p.x + 1, z: p.z + 1 }]),
     ...[...fences, ...walls].flatMap((p) => [

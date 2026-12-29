@@ -21,6 +21,7 @@ export function isStairStep(loc: Pick<LotLocation, 'level' | 'rise'>, wp: Waypoi
 
 /** Moves the height a fraction `f` (0..1) of the way from the current height to the waypoint's. */
 export function progressHeight(loc: LotLocation, wp: Waypoint, f: number): void {
+  if((wp.level===4&&loc.level===0)||(wp.level===0&&loc.level===4))return
   const cur = levelY(loc.level) + (loc.rise ?? 0);
   const target = levelY(wp.level ?? loc.level) + (wp.rise ?? 0);
   const rise = cur + (target - cur) * f - levelY(loc.level);

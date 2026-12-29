@@ -99,6 +99,8 @@ export function socialRequirementReason(ctx: SimCtx, actor: Person, target: Pers
   }
   if (r.maxFamiliarity !== undefined && rel.familiarity > r.maxFamiliarity) return 'Already introduced.';
   if (r.romantic || def.category === 'romantic') {
+    const rules=ctx.state.journal?.arc?.people
+    if([actor,target].some(u=>def.id==='flirt'&&rules?.[u.id]?.score.bound0||def.id==='kiss'&&rules?.[u.id]?.score.bound1))return 'Respect their boundaries.';
     if (!isAdult(actor) || !isAdult(target)) return 'Only between adults.';
     const tie = familyTie(ctx.state, actor.id, target.id);
     if (tie === 'parent' || tie === 'child' || tie === 'sibling') return 'Not with family.';
@@ -219,7 +221,7 @@ function witnessCheating(ctx: SimCtx, actor: Person, target: Person, def: Social
   for (const { cheater, third } of cases) {
     const partnerId = commitmentOf(ctx.state, cheater.id)!.otherId;
     const partner = ctx.state.people[partnerId];
-    if (!partner || partner.id === third.id) continue;
+    if (!partner || partner.id === third.id || ctx.state.journal?.arc?.people[partner.id]?.score.bound2) continue;
     const seen = witnessesOf(ctx, actor, target).some((w) => w.id === partner.id);
     if (!seen) continue;
     applyRelDelta(ctx.state, partner.id, cheater.id, { trust: -JEALOUSY_TRUST, friendship: -JEALOUSY_FRIENDSHIP, romance: -4 }, ctx.now);

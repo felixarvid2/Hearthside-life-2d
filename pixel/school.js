@@ -45,14 +45,21 @@ export function schoolyard(v, s, lot, add) {
     );
   pupils.slice(0, seats.length).forEach((p, i) => {
     const o = seats[i],
-      [u, z] = v.project(o.x + 0.5, o.z + 0.5);
+      schedule=s.journal?.arc?.people[p.id]?.score,
+      period=schedule?.lesson>s.clock.minutes?schedule.period:-1,
+      yard=period===4,lunch=period===3,
+      manual=schedule?.walkDay===Math.floor(s.clock.minutes/1440),
+      [u,z] = manual?v.project(schedule.schoolX+.5,schedule.schoolZ+.5):yard?v.project(15.3+i%2,18.3+Math.floor(i/2)):v.project(o.x + 0.5, o.z + 0.5);
     add(z + 1, () => {
       const out = currentOutfit(p),
         back = v.r === 0 || v.r === 3;
-      const a = avatar(p.appearance, out, 0, back, false, false, '', p.lifeStage);
+      const a = avatar(p.appearance, out, manual&&schedule.walkTo!==undefined?1+Math.floor(v.clock*5)%2:0, back, false, false, '', p.lifeStage);
       const f = v.opts.reducedMotion ? 0.45 : ((s.clock.minutes + (v.betweenTicks || 0)) / 8 + i * 0.23) % 1;
-      const c = clip(20, 0, f, !!v.opts.reducedMotion);
-      Object.assign(c, {
+      const c = clip(yard?88:lunch?3:period===2?35:period===0?17:20, 0, f, !!v.opts.reducedMotion);
+      if(manual&&schedule.walkTo!==undefined){
+        v.ctx.drawImage(a,u-20,z-50);return
+      }
+      if(period<0)Object.assign(c, {
         prop: 'none',
         x: 10,
         y: -15 - 14 * Math.max(0, Math.sin(f * Math.PI * 2)) ** 8,
@@ -63,9 +70,9 @@ export function schoolyard(v, s, lot, add) {
         down: 0,
       });
       v.ctx.save();
-      v.ctx.translate(Math.round(u), Math.round(z) - 7);
+      v.ctx.translate(Math.round(u), Math.round(z) - (yard?0:7));
       v.ctx.scale(v.r % 2 ? -1 : 1, 1);
-      drawClip(v.ctx, a, p, c, out, true, back);
+      drawClip(v.ctx, a, p, c, out, !yard&&!manual, back);
       v.ctx.restore();
     });
   });

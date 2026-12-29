@@ -1,0 +1,48 @@
+"""Exercise the published or the local web build on a narrow phone."""
+from neighbourhood import open_game,load_live,click,errors,sync_playwright,which,expect,book
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=which('chromium'))
+    p=open_game(browser,True)
+    p.set_default_timeout(9000)
+    try:
+        p.set_viewport_size({'width':360,'height':694})
+        p.wait_for_selector('.menu-card')
+        p.screenshot(path='/tmp/h24-menu.png')
+        click(p,'Testversion · Kvar att göra')
+        expect(p.get_by_role('link', name='Alla 58 steg och vad som återstår')).to_be_visible()
+        p.keyboard.press('Escape')
+        click(p,'English')
+        expect(p.get_by_role('button', name='Test build · Known limitations')).to_be_visible()
+        click(p,'Svenska')
+        click(p,'Nytt spel')
+        p.get_by_text('Familjen Berg',exact=True).first.tap()
+        load_live(p)
+        p.set_viewport_size({'width':360,'height':694})
+        p.evaluate("""()=>{window.liv=house().memberIds[1];advance(620);g.select(liv)}""")
+        book(p,'class')
+        click(p,'Styr eleven i skolan')
+        click(p,'1 · Matte')
+        p.evaluate("g.setSpeed(0);hearthside.debug.step(100)")
+        assert p.evaluate("s.journal.arc.people[liv].score.grade0>0")
+        p.wait_for_timeout(200)
+        p.screenshot(path='/tmp/release-school.png')
+        click(p,'Tillbaka')
+        p.evaluate("""()=>{g.setSpeed(0);advance(1050);g.select(house().memberIds[0]);g.setMode('build')}""")
+        p.get_by_text('Ritningar',exact=True).filter(visible=True).first.tap()
+        click(p,'Form & detaljer')
+        canvas=p.locator('.modal canvas').filter(visible=True).first
+        canvas.scroll_into_view_if_needed()
+        for x,z in [(6,6),(15,15)]:
+            pos=canvas.evaluate('(c,a)=>({x:(a[0]+1)*20*c.clientWidth/c.width+2,y:(a[1]+1)*20*c.clientHeight/c.height+2})',[x,z])
+            canvas.tap(position=pos)
+        click(p,'Gräv källare')
+        p.wait_for_function('g.view.level()===4')
+        p.wait_for_timeout(350)
+        p.screenshot(path='/tmp/release-cellar.png')
+        assert not errors,errors
+        assert not p.evaluate('g.crashGuard.totalErrors'),p.evaluate('g.crashGuard.recent')
+        print('PASS mobile school, active lesson, day end, touch excavation and B1')
+    finally:
+        p.screenshot(path='/tmp/release-last.png')
+        print(errors, p.evaluate("window.g?.crashGuard?.recent"))
+        browser.close()

@@ -137,12 +137,21 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
     const rows = filled.map((s) => {
       const title = s.kind === 'autosave' ? `Autosave` : s.kind === 'backup' ? 'Backup (previous autosave)' : s.name;
       const load = button({ label: 'Load', icon: 'load', small: true, variant: 'primary', onClick: () => { void doLoad(s, title); } });
+      const older=s.kind!=='backup'&&api.historyFor?button({label:t('Tidigare','History'),icon:'clock',small:true,onClick:async()=>{
+        const history=await api.historyFor!(s.slotId)
+        if(!history.length){toast(t('Inga tidigare kopior','No earlier saves'),'info');return}
+        const d=modal({title:t('Tidigare kopior','Earlier saves')})
+        for(const {n,save} of history){
+          const label=save.savedAt.slice(0,16).replace('T',' ')+' UTC · '+formatGameTime(save.gameMinutes)+' · '+save.householdName
+          d.body.append(button({label,icon:'load',onClick:()=>{d.close();void doLoad(s,label,n)}}))
+        }
+      }}):null
       load.setAttribute('aria-label', `Load ${title}`);
       const del = s.kind === 'manual' ? button({ icon: 'trash', iconOnly: true, variant: 'ghost', label: `Delete ${title}`, onClick: () => { void doDelete(s, title); } }) : null;
       return h('li', { class: ['slot', 'is-filled', s.kind !== 'manual' && 'is-auto'] },
         h('span', { class: 'slot-num', text: slotNumber(s.slotId), attrs: { 'aria-hidden': 'true' } }),
         h('div', { class: 'slot-main' }, h('span', { class: 'slot-name', text: title }), s.members?.length ? h('span', { class: 'slot-family', text: s.members.join(' · ') }) : null, h('span', { class: 'slot-meta', text: slotMeta(s) })),
-        h('div', { class: 'slot-actions' }, del, load));
+        h('div', { class: 'slot-actions' }, del, older, load));
     });
     setChildren(m.body,
       rows.length ? h('ol', { class: 'slot-list' }, ...rows) : h('div', { class: 'pp-empty' }, icon('load', 22), h('p', { text: 'No saved games yet.' })),
@@ -153,14 +162,14 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
     );
   };
 
-  const doLoad = async (s: SaveSlotInfo, title: string) => {
+  const doLoad = async (s: SaveSlotInfo, title: string, revision?:number) => {
     if (api.state() && !opts.fromMenu) {
       const ok = await confirmDialog({ title: 'Load this save?', text: `Load "${title}"? Progress in the current game since your last save will be lost.`, confirm: 'Load' });
       if (!ok) return;
     }
     const done = busyOverlay('Loading…');
     let r: Awaited<ReturnType<typeof api.loadFrom>>;
-    try { r = await api.loadFrom(s.slotId); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Unknown error.' }; }
+    try { r = await api.loadFrom(s.slotId,revision); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Unknown error.' }; }
     done();
     if (!r.ok) {
       sh.sound('error');

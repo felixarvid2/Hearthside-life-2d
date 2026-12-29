@@ -230,7 +230,9 @@ export function startShift(ctx: SimCtx, p: Person, keepActionId: string): void {
   const needPenalty = (p.needs.energy < 30 ? -2 : 0) + (p.needs.fun < 25 ? -1 : 0);
   // Research sharpens Science work (Milestone 11, task C): +0.4 performance per Research level above 1.
   const researchBonus = w.career.id === 'science' ? researchScience(p.skills.research?.level ?? 1) : 0;
-  cs.performance = clamp(cs.performance + (mood / 100) * 6 + traitBonus + effortBonus + skillBonus + needPenalty + researchBonus, -100, 100);
+  const diploma=ctx.state.journal?.trades[p.householdId]?.courses[p.id]
+  const matched=diploma&&diploma.credits>=6&&[/medicine|science|software/,/education|business|journalism/,/visualArts|design|music/][diploma.track]?.test(cs.careerId)
+  cs.performance = clamp(cs.performance + (matched?2:0) + (mood / 100) * 6 + traitBonus + effortBonus + skillBonus + needPenalty + researchBonus, -100, 100);
   // Sometimes a small decision comes up during the shift; the player may answer it in the Career tab.
   const eventIds = Object.keys(ctx.content.careerEvents ?? {});
   if (eventIds.length > 0 && cs.pendingEvent == null && ctx.rng.chance(CAREER_EVENT_CHANCE)) {

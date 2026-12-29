@@ -228,11 +228,11 @@ export function head(g, a, back, side, hat, mood, stage) {
         box(x - 1, ey + 2, 3, 1, ink);
         box(x + d * 2, ey + (mood === 'sleep' ? 1 : 3), 1, 1, ink);
       } else {
-        if(tiny||kid){oval(x,ey+2,2,2,ink);box(x-1,ey+3,3,1,f.eyeColor)}
+        if(tiny||kid){oval(x,ey+2,2,2,ink);box(x-1,ey+3,3,1,x>20&&f.rightEye||f.eyeColor)}
         if(teen){box(x-2,ey,4,1,ink);box(x+2*d,ey-1,1,1,ink)}
         if(young)box(x+2*d,ey,1,1,ink)
         box(x - 1, ey, 2, h, ink);
-        box(x - 1, ey + h - 2, 2, 1, mix(f.eyeColor, ink, 0.28));
+        box(x - 1, ey + h - 2, 2, 1, mix(x>20&&f.rightEye||f.eyeColor, ink, 0.28));
         box(x - 1, ey, tiny||kid?2:1, tiny?2:1, '#fff6dc');
         if (Math.abs(p.eyeTilt) > 0.23 || p.eyeSize > 0.3)
           box(x + (d > 0 ? 1 : -2), ey - Math.round(p.eyeTilt), 1, 1, ink);

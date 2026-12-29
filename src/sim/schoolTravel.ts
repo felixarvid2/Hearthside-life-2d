@@ -48,6 +48,10 @@ export function campus(s: WorldState, db: ContentDB) {
       path: { to: { x: 12, z: 17 }, finish: P('stone-pavers') },
       furniture: [
         ...desks,
+        F('table-dining-oak',9,14),
+        F('fridge-standard',5,15),
+        F('chair-dining-oak',9,15,2),
+        F('chair-dining-oak',10,13),
         F('bookcase-open', 6, 5),
         F('bookcase-open', 8, 5),
         F('bookcase-open', 16, 5),

@@ -337,6 +337,10 @@ export class GameCore {
   // Saves
   // ---------------------------------------------------------------------------------------------
 
+  async historyFor(slotId:string){
+    if(!this.saves||!isSlotId(slotId))return []
+    return (await this.saves.history(slotId)).map(({n,meta})=>({n,save:toSlotInfo(meta)}))
+  }
   async listSaves(): Promise<SaveSlotInfo[]> {
     if (!this.saves) return emptySlots();
     return (await this.saves.list()).map(toSlotInfo);
@@ -356,10 +360,10 @@ export class GameCore {
     return r.ok ? OK : fail(r.error);
   }
 
-  async loadFrom(slotId: string): Promise<Result & { report?: string[] }> {
+  async loadFrom(slotId: string,revision?:number): Promise<Result & { report?: string[] }> {
     if (!this.saves) return fail(NO_STORAGE);
     if (!isSlotId(slotId)) return fail(`"${slotId}" is not a save slot.`);
-    const r = await this.saves.load(slotId, this.content);
+    const r = revision===undefined?await this.saves.load(slotId, this.content):await this.saves.loadRevision(slotId,revision,this.content);
     if (!r.ok) return fail(r.error);
     this.enterWorld(r.state, loadedSpeed(r.state));
     const report = [...(r.recovered ? [r.recovered.message] : []), ...describeReport(r.report)];
@@ -498,7 +502,7 @@ export class GameCore {
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
 
   manage(action: LifeCommand): Result {
-    const studio = this.mode()==='build' && ['shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
+    const studio = this.mode()==='build' && ['fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
     if (!this.world || (this.mode() !== 'live'&&!studio)) return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {

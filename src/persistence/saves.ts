@@ -189,6 +189,25 @@ export class SaveStore {
     return SLOT_IDS.map((id) => (byKey.has(id) ? readMeta(id, byKey.get(id)) : emptyMeta(id)));
   }
 
+  async history(slot:SlotId):Promise<{n:number,meta:SaveMeta}[]>{
+    if(slot==='backup')return []
+    const r=await this.run('readonly',async tx=>{
+      const list:{n:number,meta:SaveMeta}[]=[]
+      for(let n=1;n<=BACKUPS_PER_SLOT;n++){
+        const data=await tx.get<unknown>('saves',backupKey(slot,n))
+        if(!data)continue
+        const meta=readMeta(slot,data)
+        if(!meta.empty&&!meta.problem)list.push({n,meta})
+      }
+      return list
+    },'read earlier saves')
+    return r.ok?r.value:[]
+  }
+  loadRevision(slot:SlotId,n:number,content:ContentDB):Promise<LoadResult>{
+    if(!Number.isInteger(n)||n<1||n>BACKUPS_PER_SLOT)return Promise.resolve({ok:false,code:'invalid',error:'Unknown revision.'})
+    return this.loadOne(slot,backupKey(slot,n),content)
+  }
+
   /** The most recently saved non-empty slot, or null. */
   async latest(): Promise<SaveMeta | null> {
     let best: SaveMeta | null = null;

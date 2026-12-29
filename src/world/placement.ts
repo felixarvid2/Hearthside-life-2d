@@ -156,7 +156,13 @@ export function validatePlacement(state: WorldState, content: ContentDB, lotId: 
   }
 
   const blocking = blocksMovement(def);
+  const hatch = lot.basement;
+  if (hatch && def.stair && req.level >= 3) reasons.push('The cellar uses the fifth level.');
   if (blocking) {
+    if (hatch && ((req.level === 0 && fp.has(keyOf(hatch))) ||
+      (req.level === 4 && fp.has(keyOf({ x: hatch.x + hatch.dx, z: hatch.z + hatch.dz }))))) {
+      reasons.push('Keep the cellar stairs clear.');
+    }
     if (doorTiles(lot, content, req.level).some((t) => fp.has(keyOf(t)))) reasons.push('Keep doorways clear.');
     if (lot.entry.level === req.level && fp.has(keyOf(lot.entry))) reasons.push('Keep the lot entry clear.');
     const person = Object.values(state.people).find((p) => p.location.kind === 'lot' && p.location.lotId === lot.id

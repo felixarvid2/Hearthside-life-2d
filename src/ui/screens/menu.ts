@@ -36,6 +36,34 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   const view = h('div', { class: 'menu-view' });
   const status = h('div', { class: 'menu-status', role: 'alert' });
   status.hidden = true;
+  const limits = button({
+    label: 'Test build · Known limitations', icon: 'info', small: true, variant: 'secondary',
+    onClick: () => {
+      const m = modal({ title: t('Kvar att göra', 'Known limitations') });
+      const sections = [
+        [t('Bygga', 'Building'), t(
+          'Sneda och böjda väggar följer rutnätet för gångvägar och rum. En källare tar ett av fem plan och följer med i sparfilen men saknas i husritningar.',
+          'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes up one of five levels. It is saved with the world but excluded from house plans.')],
+        [t('Familjeliv och skola', 'Family and school'), t(
+          'Vissa åldrar delar rörelser. Alla animationer passar ännu inte varje kroppslängd. Eleven kan välja aktiviteter men har inget eget veckoschema.',
+          'Some ages share movements. Animations may not line up at every height. Pupils can choose activities but do not have individual weekly timetables.')],
+        [t('Kafé', 'Café'), t(
+          'Gäster spelar ännu inte biljard på egen hand. Personalen arbetar enligt schema utan att gå mellan stationerna. Avsluta alla notor innan du bygger om.',
+          'Guests cannot yet play pool independently. Staff follow shifts without walking between stations. Settle all bills before remodelling.')],
+        [t('Sparade spel', 'Saved games'), t(
+          'Exportera gärna din gamla värld innan du provar testversionen. Spara sedan på en ny plats.',
+          'Export your old world before trying the test build, then use a new save slot.')],
+      ];
+      for (const [heading, text] of sections) {
+        m.body.append(h('h3', { text: heading }), h('p', { text }));
+      }
+      m.body.append(h('a', {
+        text: t('Alla 58 steg och vad som återstår', 'All 58 steps and outstanding work (Swedish)'),
+        attrs: { href: 'https://github.com/felixarvid2/Hearthside-life-2d/blob/main/STATUS-24.md', target: '_blank', rel: 'noopener noreferrer' },
+      }));
+      m.footer.append(button({ label: 'Close', variant: 'primary', onClick: () => m.close() }));
+    },
+  });
   const changes = button({label: 'What’s new', icon:'info', small:true, variant:'ghost', onClick:()=>{
     const m=modal({title:edition});
     for (const [v, sv, en, info, details] of releases) {
@@ -57,7 +85,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   }});
   const card = h('div', { class: 'menu-card hud-box' },
     h('div', { class: 'menu-brand' }, logoMark(52), h('div', {}, h('h1', { class: 'brand-title', text: 'Hearthside Life' }), h('p', { class: 'brand-tag', text: edition }))),
-    status, view, h('div',{class:'edition-options'},languagePicker(),changes,button({label:"Offline",icon:"save",small:true,variant:"ghost",onClick:installDialog})));
+    limits, status, view, h('div',{class:'edition-options'},languagePicker(),changes,button({label:"Offline",icon:"save",small:true,variant:"ghost",onClick:installDialog})));
   const el = h('div', { class: 'menu-screen' }, card);
   card.addEventListener('pointerdown', (e) => e.stopPropagation());
   let destroyed = false;

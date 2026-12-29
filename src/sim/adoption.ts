@@ -84,19 +84,22 @@ function parentsFor(ctx: SimCtx, adopter: Person): Person[] {
 }
 
 /** A random person of the stage whose skin, hair and eyes come from the parents. */
-function palettedDraft(ctx: SimCtx, parents: Person[], spec: AdoptionSpec, lastName: string) {
+function palettedDraft(ctx: SimCtx, parents: Person[], spec: AdoptionSpec, lastName: string,birth:boolean) {
   const pronouns = { ...PRONOUN_PRESETS[spec.sex === 'girl' ? 'she' : 'he'] };
   const draft = randomPersonDraft(ctx.rng, ctx.content, {
     firstName: spec.firstName.trim(), lastName, pronouns, frame: spec.sex === 'girl' ? 'b' : 'a', lifeStage: spec.stage, careerChance: 0,
   });
   const a = draft.appearance;
   const pick = <T>(f: (p: Person) => T): T => f(ctx.rng.pick(parents));
+  if(birth){
   const skin = parents.length > 1 ? mixHex(parents[0]!.appearance.skin, parents[1]!.appearance.skin, ctx.rng.range(0.2, 0.8)) : parents[0]!.appearance.skin;
   a.skin = shadeHex(skin, ctx.rng.range(-0.04, 0.04));
-  a.hair.color = pick((p) => p.appearance.hair.color);
+  a.hair.color = pick((p) => ctx.state.journal?.arc?.people[p.id]?.choice.natural as typeof a.hair.color || p.appearance.hair.color);
+  for(const key of Object.keys(a.face.params)){const donor=pick(p=>p.appearance.face.params[key]);if(Number.isFinite(donor))a.face.params[key]=donor}
   a.hair.highlight = null;
   a.face.eyeColor = pick((p) => p.appearance.face.eyeColor);
   a.face.browColor = browFor(a.hair.color);
+  }
   draft.bio = '';
   // Little ones have fewer traits and no career; teens the full three.
   draft.traits = draft.traits.slice(0, spec.stage === 'baby' ? 1 : spec.stage === 'teen' ? 3 : 2);
@@ -118,7 +121,7 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false
   const occ = `adopt:${hh.id}:${n}`;
   const parents = parentsFor(ctx, adopter);
   const lastName = spec.lastName?.trim() || adopter.lastName;
-  const draft = palettedDraft(ctx, parents, spec, lastName);
+  const draft = palettedDraft(ctx, parents, spec, lastName,birth);
 
   if(!birth){
   const paid = transact(state, ctx.events, hh.id, -preview.fee, 'family', `Adoption fee: ${spec.firstName.trim()}`, { occurrence: occ });

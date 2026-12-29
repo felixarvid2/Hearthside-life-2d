@@ -71,6 +71,7 @@ export const overview: Page = {
     if (!today.length) upcoming.append(muted(t('Inget mer planerat i dag.', 'No more plans today.')));
     upcoming.append(
       row(
+        btn(t('Tillsammans','Together'),()=>b.go('together'),'family',true),
         btn(t('Veckokalender', 'Calendar'), () => b.go('calendar'), 'clock', true),
         btn(t('Kvartersliv','Neighbourhood life'),()=>b.go('village'),'social'),
         btn(t('Veckomål', 'Weekly goals'), () => b.go('challenge'), 'star'),

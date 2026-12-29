@@ -26,7 +26,7 @@ import {
   tr,
 } from './kit';
 
-function capture(people: Person[], portrait: boolean) {
+export function capture(people: Person[], portrait: boolean) {
   const view = document.querySelector<HTMLCanvasElement>('#game-canvas');
   if (!view || !view.width) return '';
   const c = h('canvas'),

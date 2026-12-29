@@ -156,7 +156,7 @@ export function candidatesFor(ctx: SimCtx, p: Person): Candidate[] {
       if (!freeUsePointExists(ctx, p, def, ref.obj.id)) continue;
       const c = objectCenter(ref);
       const addresses: NeedId[] = [];
-      const score = interactionScore(ctx, p, def, dist(loc.x, loc.z, c.x, c.z), ref.obj.id, addresses);
+      const score = interactionScore(ctx, p, def, dist(loc.x, loc.z, c.x, c.z), ref.obj.id, addresses) * (beh==='sleep'&&ctx.state.journal?.arc?.people[p.id]?.choice['bed.'+loc.lotId]===ref.obj.id ? 4 : 1);
       if (score > 0) out.push({ req: { interactionId: iid, target: { kind: 'object', objectId: ref.obj.id, slotId: null }, ...(data ? { data } : {}) }, score, key: `${iid}@${ref.obj.id}`, addresses });
     }
   }

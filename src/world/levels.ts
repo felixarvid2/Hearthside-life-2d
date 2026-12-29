@@ -149,11 +149,16 @@ export function lotStairs(lot: Lot, content: Pick<ContentDB, 'objects'>): StairG
 }
 
 export function stairLinks(lot: Lot, content: Pick<ContentDB, 'objects'>): StairLink[] {
-  return lotStairs(lot, content).flatMap((g) => g.links);
+  const links=lotStairs(lot, content).flatMap((g) => g.links)
+  // Layer 4 is reserved for the underground storey on excavated lots.
+  const b=lot.basement
+  if(b)links.push({objectId:'cellar-'+lot.id,level:4,foot:{x:b.x+b.dx,z:b.z+b.dz,level:4},head:{x:b.x,z:b.z,level:0},cells:[],cost:5})
+  return links;
 }
 
 /** True when the lot has a staircase object (even one that cannot go anywhere). */
 export function hasStairs(lot: Lot, content: Pick<ContentDB, 'objects'>): boolean {
+  if(lot.basement)return true;
   for (const o of Object.values(lot.objects)) if (content.objects[o.defId]?.stair) return true;
   return false;
 }
@@ -167,7 +172,7 @@ export function linkNodes(link: StairLink, up: boolean): Tile[] {
   const out: Tile[] = [];
   if (up) {
     link.cells.forEach((c, i) => out.push({ x: c.x, z: c.z, level: link.level, rise: round3((LEVEL_HEIGHT * (i + 0.5)) / n) }));
-    out.push({ x: link.head.x, z: link.head.z, level: link.level + 1, rise: 0 });
+    out.push({ x: link.head.x, z: link.head.z, level: link.head.level ?? link.level + 1, rise: 0 });
   } else {
     [...link.cells].reverse().forEach((c, i) => out.push({ x: c.x, z: c.z, level: link.level, rise: round3((LEVEL_HEIGHT * (n - i - 0.5)) / n) }));
     out.push({ x: link.foot.x, z: link.foot.z, level: link.level, rise: 0 });
@@ -260,6 +265,13 @@ function anchorNear(lot: Lot, map: SupportMap, x: number, z: number): boolean {
 /** Everything wrong with the floors, walls and furniture above level 0 (empty when the lot has nothing up there). */
 export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): LevelProblem[] {
   const out: LevelProblem[] = [];
+  const hatch = lot.basement;
+  if (hatch) {
+    for (const [level, x, z] of [[0, hatch.x, hatch.z], [4, hatch.x + hatch.dx, hatch.z + hatch.dz]]) {
+      const key = tileKey(level, x, z);
+      if (!lot.floors[key]) out.push({ kind: 'floor', level, key, text: 'Keep the floor at the cellar stairs.' });
+    }
+  }
   if (!hasUpperContent(lot)) return out;
   const maps = new Map<number, SupportMap>();
   const holes = new Map<number, Set<string>>();
@@ -272,6 +284,7 @@ export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): Le
     if (level >= MAX_LEVELS) { out.push({ kind: 'floor', level, key, text: 'That floor does not exist.' }); continue; }
     if (x < 0 || z < 0 || x >= lot.width || z >= lot.depth) continue;
     if (holesOf(level).has(`${x},${z}`)) { out.push({ kind: 'hole', level, key, text: 'The stairs open up there; it cannot have a floor.' }); continue; }
+    if(level===4&&lot.basement)continue
     const m = mapOf(level);
     const i = z * lot.width + x;
     if (m.supported[i] === 1) continue;
@@ -367,7 +380,8 @@ export function balconyWarningText(warnings: readonly BalconyWarning[]): string[
 export function levelSeeds(lot: Lot, content: Pick<ContentDB, 'objects'>, level: number): Tile[] {
   if (level === 0) return lot.entry.level === 0 ? [{ x: lot.entry.x, z: lot.entry.z }] : [];
   const out: Tile[] = [];
-  for (const l of stairLinks(lot, content)) if (l.level + 1 === level) out.push({ x: l.head.x, z: l.head.z });
+  if(level===4&&lot.basement)return [{x:lot.basement.x+lot.basement.dx,z:lot.basement.z+lot.basement.dz}]
+  for (const l of stairLinks(lot, content)) if ((l.head.level??l.level + 1) === level) out.push({ x: l.head.x, z: l.head.z });
   return out;
 }
 
@@ -383,7 +397,7 @@ export function connectedLevels(lot: Lot, content: Pick<ContentDB, 'objects'>, f
   for (let changed = true; changed;) {
     changed = false;
     for (const l of links) {
-      const lo = l.level, hi = l.level + 1;
+      const lo = l.level, hi = l.head.level??l.level + 1;
       if (out.has(lo) && !out.has(hi)) { out.add(hi); changed = true; }
       if (out.has(hi) && !out.has(lo)) { out.add(lo); changed = true; }
     }

@@ -1,5 +1,6 @@
 // Skill experience and levels. Skills are recorded on a person the first time they are practiced.
 
+import {computeRooms,roomAt} from '../world/rooms'
 import type { ContentDB, SkillDef } from '../content/types';
 import { logicStudy, researchStudy } from '../content/skillEffects';
 import { addFeed } from '../core/state';
@@ -47,6 +48,17 @@ export function addSkillXp(ctx: SimCtx, p: Person, skillId: string, baseXp: numb
   // Logic and Programming specifically (Milestone 11, task C).
   let study = skillId === 'logic' ? 1 : 1 + logicStudy(p.skills.logic?.level ?? 1);
   if (skillId === 'logic' || skillId === 'programming') study *= 1 + researchStudy(p.skills.research?.level ?? 1);
+  const loc=p.location
+  if(loc.kind==='lot'){
+    const studyRoom=ctx.state.journal?.arc?.designs[loc.lotId]?.choice.study
+    if(studyRoom&&['logic','research','programming','writing','painting'].includes(skillId)){
+      const room=roomAt(computeRooms(ctx.state.lots[loc.lotId],loc.level),Math.floor(loc.x),Math.floor(loc.z))
+      if(room&&!room.outdoor&&[room.level,room.tiles[0].x,room.tiles[0].z,room.tiles.length].join('.')===studyRoom)baseXp*=1.2
+    }
+  }
+  const mind=ctx.state.journal?.arc?.people[p.id]?.score
+  if((mind?.focus??0)>ctx.now)baseXp*=1.15
+  if(mind?.lifestyle!==undefined&&['logic','painting','charisma','fitness'][mind.lifestyle]===skillId)baseXp*=1.1
   s.xp = Math.round((s.xp + baseXp * traitSkillMult(ctx.content, p, skillId) * study) * 100) / 100;
   const level = skillLevelFor(def, s.xp);
   if (level > s.level) {

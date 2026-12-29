@@ -386,10 +386,11 @@ export class Game implements GameAPI {
 
   // ---- saves ----
 
+  historyFor(slotId:string){return this.core.historyFor(slotId)}
   listSaves(): Promise<SaveSlotInfo[]> { return this.core.listSaves(); }
   latestSave(): Promise<SaveSlotInfo | null> { return this.core.latestSave(); }
   saveTo(slotId: string, name: string): Promise<Result> { return this.core.saveTo(slotId, name); }
-  loadFrom(slotId: string): Promise<Result & { report?: string[] }> { return this.core.loadFrom(slotId); }
+  loadFrom(slotId: string,revision?:number): Promise<Result & { report?: string[] }> { return this.core.loadFrom(slotId,revision); }
   deleteSave(slotId: string): Promise<Result> { return this.core.deleteSave(slotId); }
   exportWorld(): string | null { return this.core.exportWorld(); }
   importWorld(json: string): Promise<Result & { report?: string[] }> { return this.core.importWorld(json); }

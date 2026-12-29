@@ -16,6 +16,7 @@
 import { dayIndex, minuteOfDay } from '../core/clock';
 import { isCaregiverStage, isDependentStage } from '../core/lifeStages';
 import { addFeed, isProcessed, markProcessed, transact } from '../core/state';
+import {computeRooms,roomAt} from '../world/rooms'
 import type { ActionInstance, Id, NeedId, Person, WorldState } from '../core/types';
 import { NEED_IDS } from '../core/types';
 import { ageUp, ageUpProblem } from './aging';
@@ -97,13 +98,40 @@ export function isCarriedBy(ctx: Pick<SimCtx, 'state'>, baby: Person, carrierId:
   return carrier.queue.some((x) => isCareId(x.interactionId) && x.target.kind === 'person' && x.target.personId === baby.id && x.data.carried === true);
 }
 
+// A play session is supervised, confined to one room and interrupted by ordinary care.
+export function floorTime(ctx:SimCtx,p:Person){
+ const b=ctx.state.journal?.arc?.people[p.id],loc=lotLoc(p)
+ if(!b||!loc||!b.choice.supervisor)return false
+ const adult=ctx.state.people[b.choice.supervisor],a=adult&&lotLoc(adult)
+ if(!a||p.lifeStage!=='baby'||p.carriedBy||beingCaredFor(ctx,p.id)||a.lotId!==loc.lotId||a.level!==loc.level||a.posture==='lying'||ctx.now>=b.score.floorEnd||p.needs.energy<12){
+ delete b.choice.supervisor;return false
+ }
+ const lot=ctx.state.lots[loc.lotId],rooms=computeRooms(lot,loc.level)
+ const room=roomAt(rooms,Math.floor(a.x),Math.floor(a.z))
+ const from={x:Math.floor(loc.x),z:Math.floor(loc.z)}
+ if(!room||room.outdoor||roomAt(rooms,from.x,from.z)!==room){delete b.choice.supervisor;return false}
+ if(b.score.floorNext>ctx.now)return true
+ const origin=loc.posture==='lying'?{x:Math.floor(a.x),z:Math.floor(a.z)}:from
+ const options=[[1,0],[0,1],[-1,0],[0,-1]].map(([x,z])=>({x:origin.x+x,z:origin.z+z})).filter(t=>
+ roomAt(rooms,t.x,t.z)===room&&Math.hypot(a.x-t.x-.5,a.z-t.z-.5)<=4&&ctx.nav.canStep(loc.lotId,loc.level,origin,t)&&
+ !Object.values(ctx.state.people).some(q=>{const l=lotLoc(q);return !!l&&l.lotId===loc.lotId&&l.level===loc.level&&Math.floor(l.x)===t.x&&Math.floor(l.z)===t.z}))
+ if(!options.length){delete b.choice.supervisor;return false}
+ const to=options[(Math.floor(ctx.now/2)+p.id.length)%options.length]
+ loc.facing=Math.atan2(to.x-origin.x,to.z-origin.z)
+ loc.x=to.x+.5;loc.z=to.z+.5;loc.posture='seated'
+ setAnim(p,'idle',ctx.now)
+ b.score.floorNext=ctx.now+2
+ p.needs.fun=Math.min(100,p.needs.fun+1)
+ return true
+}
+
 /** Keeps every baby on a lot in a crib unless somebody is caring for it. Runs every 15 game minutes. */
 export function settleDependents(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     // A carry mark whose carrier is gone, off the lot or no longer caring (an edited or interrupted save) is dropped.
     if (p.carriedBy && !isCarriedBy(ctx, p, p.carriedBy)) delete p.carriedBy;
     if (p.lifeStage !== 'baby' || !lotLoc(p) || beingCaredFor(ctx, p.id)) continue;
-    settleBaby(ctx, p);
+    if(!floorTime(ctx,p))settleBaby(ctx, p);
   }
 }
 

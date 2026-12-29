@@ -37,6 +37,34 @@ export function choreograph(c, act, progress, age, still, work) {
     return c;
   }
   switch (key) {
+    case 'first.hands':
+      pose('', 13, -13+beat, -7, -9, 0, .04)
+      break
+    case 'first.embrace':
+      pose('', 13, -21+lift*2, 5, -12, 2, .08)
+      break
+    case 'first.peck':
+      pose('', 8,-16,-4,-12,1,.14)
+      break
+    case 'first.steady':
+      pose('', 2,-20,-2,-18,2*lift,.08)
+      break
+    case 'first.dance':case 'friends':case 'ball':
+      pose('', 12,-20+beat*6,-12,-15-beat*6,2*lift,.09*beat)
+      c.foot=beat*5
+      break
+    case 'arc.promise':case 'arc.meeting':
+      if(key==='arc.meeting'&&n===0)pose('shirt',8,-19+4*beat,-8,-19+4*beat,0)
+      else if(n===0)pose('pages',10,-17+beat,-6,-17,1)
+      else if(n===1)pose('blocks',10,-7-10*lift,-3,-9,4-lift)
+      else pose('brush',9+beat*6,-16+lift*4,-6,-12,2+lift,.08)
+      break
+    case 'arc.garden':
+      pose('sand',11,-6-10*lift,-4,-6,8,.16)
+      break
+    case 'arc.tutor':
+      pose('pages',8,-17+beat,-6,-17,1)
+      break
     case 'layTable':
       pose('plate', 9 + 6 * lift, -19 + 6 * lift, -1, -15, 3 * lift, 0.08 * lift);
       break;

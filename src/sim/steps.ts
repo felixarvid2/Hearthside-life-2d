@@ -186,10 +186,12 @@ export function pickUsePoint(
   if (!loc) return `${p.firstName} isn't here.`;
   const from = opts.from ?? loc;
   const rank = (c: UseCandidate) => (opts.preferLevel === undefined || candidateLevel(c) === opts.preferLevel ? 0 : 1);
+  const preference = a.interactionId==='sleep' ? ctx.state.journal?.arc?.people[p.id] : undefined
+  const side = preference?.score['side.'+loc.lotId]
   const scored = candidates
     .map((c, i) => {
       const ap = approachOf(c);
-      return { c, i, d: ap ? dist(from.x, from.z, ap.x + 0.5, ap.z + 0.5) : Infinity };
+      return { c, i, d: ap ? (preference?.choice['bed.'+loc.lotId]===c.objectId&&i===side?-100:0)+dist(from.x, from.z, ap.x + 0.5, ap.z + 0.5) : Infinity };
     })
     .filter((s) => Number.isFinite(s.d))
     .sort((x, y) => rank(x.c) - rank(y.c) || x.d - y.d || x.i - y.i);

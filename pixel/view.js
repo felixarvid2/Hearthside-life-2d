@@ -3,6 +3,7 @@ import {sitting,foreground} from './seating'
 import {broadcasts,drawScreen} from './screens'
 import {followRoad} from './journey'
 import {outside,seatMotion,activityClip,drawClip,umbrella,relay,guideHands} from './quarter'
+import {dayPart} from '../src/life/arc'
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
 import {motion,pose,petPlay,tableFrame,clubStand} from './motion'
@@ -478,7 +479,15 @@ export class GameView {
     this.scale = Math.max(0.65, Math.min(this.aw / 716, this.ah / 490)) * this.zoom;
     this.g.imageSmoothingEnabled = false;
   }
+  terrainHeight(x,z) {
+    const heights=this.lot?.elevations
+    if(!heights)return 0
+    const ix=Math.floor(x-.5),iz=Math.floor(z-.5),tx=x-.5-ix,tz=z-.5-iz
+    const h=(dx,dz)=>clamp(heights[this.level+':'+(ix+dx)+':'+(iz+dz)]||0,-4,4)
+    return .3*((1-tz)*((1-tx)*h(0,0)+tx*h(1,0))+tz*((1-tx)*h(0,1)+tx*h(1,1)))
+  }
   project(x, z, y = 0) {
+    if(this.lot?.elevations)y+=this.terrainHeight(x,z)
     const [u, v] = V(x - this.x, z - this.z, this.r);
     return [Math.round((u - v) * 24), Math.round((u + v) * 12 - y * 30)];
   }
@@ -486,7 +495,11 @@ export class GameView {
     return V((dy / 24 + dx / 48) / this.scale, (dy / 24 - dx / 48) / this.scale, (4 - this.r) % 4);
   }
   groundPointAt(x, y) {
-    const [u, v] = this.inverse(x - this.cx, y - this.cy);
+    let [u, v] = this.inverse(x - this.cx, y - this.cy);
+    if(this.lot?.elevations)for(let i=0;i<5;i++){
+      const dy=this.terrainHeight(this.x+u,this.z+v)*30*this.scale
+      ;[u,v]=this.inverse(x-this.cx,y-this.cy+dy)
+    }
     return { x: this.x + u, z: this.z + v };
   }
   tileAt(x, y) {
@@ -600,7 +613,10 @@ export class GameView {
       for (let i = 0; i < lot.depth; i++)
         for (let j = 0; j < lot.width; j++) if ((i + j) % 2 === 0) this.tile(i, j, 1, 1, '#694947');
     }
-    if (this.level > 0) {
+    if(lot.basement&&this.level===4){
+      this.box(-1024,-700,2048,1400,'#493039')
+      this.tile(0,0,lot.width,lot.depth,'#654444','#a06546')
+    }else if (this.level > 0) {
       // Ground the selected storey in the rest of the house. Each lower floor is
       // drawn just once per camera/lot change, with its own picking buffers.
       const lower = Object.assign(Object.create(this), {
@@ -742,7 +758,7 @@ export class GameView {
     }
     const sign = v > b ? 1 : -1;
     let col = f ? f.tint || colors(this.content.wallDesigns[f.designId], f.paletteId)[0] : '#f7cc96';
-    if (w.corner !== undefined && !opening) {
+    if ((w.corner !== undefined||w.path) && !opening) {
       const [[x0, z0], [x1, z1]] = segment(w),
         [sx, sy] = this.project(x0, z0),
         [ex, ey] = this.project(x1, z1);
@@ -906,16 +922,34 @@ export class GameView {
     g.save();
     if (ghost) g.globalAlpha = 0.73;
     if (o.id === this.highlight || ghost) g.filter = 'brightness(1.2)';
+    const trim=o.trim
+    if(trim&&[trim.dx,trim.dz,trim.lift,trim.size].every(n=>Number.isFinite(n)&&Math.abs(n)<=150)){
+      const [tx,ty]=this.project(o.x+w/2+trim.dx/100,o.z+d/2+trim.dz/100,lift+trim.lift/100)
+      g.translate(Math.round(tx),Math.round(ty))
+      g.scale((trim.flip?-1:1)*trim.size/100,trim.size/100)
+      g.translate(-x,-y)
+    }
     g.drawImage(img.c, X, Y);
+    if(trim?.pattern&&o.defId.includes('rug')&&/^[01]{36}$/.test(trim.pattern)&&/^#[0-9a-f]{6}$/i.test(trim.ink)){
+      for(let i=0;i<36;i++)if(trim.pattern[i]==='1'){
+        const point=(u,v)=>this.project(o.x+w*(.1+.8*(i%6+u)/6),o.z+d*(.1+.8*(Math.floor(i/6)+v)/6))
+        this.poly([point(0,0),point(1,0),point(1,1),point(0,1)],trim.ink)
+      }
+    }
+    if(o.foldedBed){
+      this.box(x-10,y-45,20,36,'#623e39');this.box(x-9,y-44,18,33,'#f6bd77')
+      this.box(x-7,y-42,14,30,'#fef4d4');this.box(x-7,y-36,14,22,'#bb5a46')
+      this.box(x-7,y-29,14,3,'#ec8a53')
+    }
     if(!ghost)details(this,o,x+chairX,y+chairY)
     const channel=!ghost && this.onAir?.get(o.id)
     if(channel)drawScreen(g,def,(o.rot+this.r)%4,x,y,channel.content,this.opts.reducedMotion?0:Math.floor(this.clock*6))
     g.restore();
     if (ghost) return;
-    if (o.defId === 'plant-potted') {
+    if (o.defId === 'plant-potted'&&!trim) {
       g.drawImage(images.plant, x - 15, y - 42, 30, 45);
     }
-    if (o.defId === 'rug-rectangle') {
+    if (o.defId === 'rug-rectangle'&&!trim) {
       for (let j = 0; j < 4; j++)
         for (let k = 0; k < 4; k++) {
           const [a, b] = this.project(o.x + (w * (j + 0.5)) / 4, o.z + (d * (k + 0.5)) / 4);
@@ -980,8 +1014,10 @@ export class GameView {
     walk=m.walking
     const sleep = /sleep|nap/i.test(id)||act?.data.chapter==='campSleep'&&act.phase==='perform';
     const sprint = moving && (/run|jog/i.test(id + p.walkStyle) || p.needs.bladder < 15);
-    const emotion = computeMood(this.content, p).value;
-    const mood = sleep||m.blink||m.yawn
+    const extra=s.journal?.arc?.people[p.id],z=extra?.score||{},now=s.clock.minutes
+    const emotion = z.sad>now?-24:z.joy>now?66:computeMood(this.content, p).value;
+    const reading=lying&&act?.phase==='perform'&&act?.data.bedtimeBook
+    const mood = (sleep&&!reading)||m.blink||m.yawn
       ? 'sleep'
       : emotion < -18 || Math.min(...Object.values(p.needs)) < 16
         ? 'sad'
@@ -1013,9 +1049,11 @@ export class GameView {
         },
       };
     }
-    const fig = avatar(p.appearance, outfit, walk, back, wet, false, mood, p.lifeStage);
-
-    const size = actors[p.lifeStage] || 1;
+    const life=extra?{...p.appearance,face:{...p.appearance.face,rightEye:extra.choice.eye,freckles:z.style0?.9:p.appearance.face.freckles},wristband:z.style2,leftSock:extra.choice.sock}:p.appearance
+    if(z.style1)outfit={...outfit,accessories:[...outfit.accessories,{accessoryId:'round-glasses',color:'#55343c'}]}
+    const fig = avatar(life, outfit, walk, back, wet, false, mood, p.lifeStage);
+    const growth=s.settings&&['child','teen','baby'].includes(p.lifeStage)?(dayPart(s,p)-.4)*.16:0
+    const size = (actors[p.lifeStage] || 1)*(1+growth+clamp(z.height||0,-6,6)*.022);
     if (this.opts.shadows && !seat && !lying)
       this.oval(u, y, 11 * size, 4 * size, water ? '#267c9d88' : '#56273769');
     if (chair) {
@@ -1042,6 +1080,18 @@ export class GameView {
       dx=(a-u)*close;dy=(b-v)*close
       if(m.dance&&!m.still){dx+=Math.sign(a-u)*Math.sin(m.t*4)*3;dy+=Math.sign(a-u)*Math.cos(m.t*4)*2}
     }
+    if(act?.phase==='perform'&&act.data.ready&&['first.hands','first.embrace','first.peck','first.dance'].includes(act.data.chapter)){
+      const job=s.journal?.chapters?.jobs.find(j=>j.pending.includes(act.id))
+      const q=job&&s.people[job.who.find(id=>id!==p.id)]?.location
+      if(q?.kind==='lot'&&q.level===t.level){
+        const [px,py]=this.project(q.x,q.z,q.rise||0),rx=px-u,ry=py-v
+        const reach=this.opts.reducedMotion?.6:Math.min(1,act.elapsed/1.1,Math.max(0,(act.duration-act.elapsed)/1.1))
+        const space=({'first.hands':22,'first.embrace':13,'first.peck':18,'first.dance':22})[act.data.chapter]
+        const sign=Math.sign(rx)||Math.sign(ry)||1
+        dx=reach*(rx-sign*space)*.5;dy=reach*ry*.38
+        if(act.data.chapter==='first.dance'&&!this.opts.reducedMotion){dx+=Math.sin(this.clock*4)*3*sign;dy+=Math.cos(this.clock*4)*2}
+      }
+    }
     g.translate(u+Math.round(dx)+(p.carriedBy?8:0), y+Math.round(dy)-m.lift);
     g.scale((Math.sin(dir) < Math.cos(dir) ? -1 : 1) * size, size);
     if (water) {
@@ -1065,9 +1115,20 @@ export class GameView {
         }
       }
     }
-    if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
+    if(p.lifeStage==='baby'&&extra?.choice.supervisor&&!p.carriedBy&&seat){
+      const offset=this.opts.reducedMotion?0:Math.sin(this.clock*7)*2
+      g.translate(0,-2);g.rotate(.26)
+      g.drawImage(fig,0,0,40,40,-20,-36+offset,40,38)
+      for(const side of [-1,1])this.box(side*10,-5+side*offset,5,6,p.appearance.skin)
+    }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
     else pose(g,fig,m,outfit,seat,lying,water,back)
     g.restore();
+    if(reading){
+      const bx=Math.round(u-6),by=Math.round(y-17)
+      this.box(bx-1,by,14,9,'#694633');this.box(bx,by,12,8,'#45857c')
+      this.box(bx,by,5,6,'#ffe7b0');this.box(bx+6,by,5,6,'#fff0c1')
+      this.box(bx+1,by+2,3,1,'#a67850');this.box(bx+7,by+2,3,1,'#a67850')
+    }
     if(scene?.relay)relay(this,s,p,m,u,y,size)
     if(moving&&!water)umbrella(this,p,s,u,y)
     if (water) {
@@ -1081,6 +1142,13 @@ export class GameView {
         this.box(u + Math.cos(j * 2.7) * 12, y - ((this.clock * 10 + 7 * j) % 16), 2, 2, '#deffff');
     if(chair)foreground(this,chair)
     const head = y - (lying ? 20 : water ? 40 : 51) * size;
+    const story=act?.phase==='perform'&&String(act.data?.chapter||'')
+    if(z.chat>now||story&&story.startsWith('first.')){
+      const bx=Math.round(u+10),by=Math.round(head-10+(this.opts.reducedMotion?0:Math.sin(this.clock*4)*2))
+      this.box(bx-1,by,17,11,'#664032');this.box(bx,by+1,15,9,'#ffefcc');this.box(bx+2,by+9,3,3,'#ffefcc')
+      if(z.chat>now){for(let j=0;j<3;j++)this.box(bx+3+j*4,by+5,2,2,'#633f31')}
+      else{this.box(bx+4,by+3,3,3,'#c64453');this.box(bx+8,by+3,3,3,'#c64453');this.box(bx+5,by+5,5,2,'#c64453');this.box(bx+7,by+7,1,1,'#c64453')}
+    }
     if(m.pair?.kind==='pool'&&m.pair.players[m.pair.turn]===p.id){
       this.box(u+10,head-12,9,9,'#43283b');this.box(u+12,head-10,5,5,'#8fec78')
     }
@@ -1275,6 +1343,14 @@ export class GameView {
     const island=!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
     if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
     g.drawImage(this.bg, -1024, -700);
+    if(lot.basement&&(this.level===0||this.level===4)){
+      const {x,z,dx,dz}=lot.basement
+      const a=x+(this.level?dx:0),b=z+(this.level?dz:0)
+      this.tile(a,b,1,1,'#392332','#f7bc70')
+      for(let j=0;j<5;j++){
+        this.tile(a+.09,b+.08+j*.16,.82,.13,j%2?'#a36742':'#efb672','#613737',this.level?j*.08:0)
+      }
+    }
     if(island&&!this.level){
       for(const [x,z,w,d] of [[-60,-60,lot.width+120,60],[-60,lot.depth,lot.width+120,60],[-60,0,60,lot.depth],[lot.width,0,60,lot.depth]])this.tile(x,z,w,d,'#57bbcc')
       for(let i=0;i<800;i++){
@@ -1338,6 +1414,22 @@ export class GameView {
       if (club?.lot === lot.id && (club.until > s.clock.minutes || club.trophies.length || (club.show && club.entries.length))) {
         const [x, y] = this.project(lot.entry.x, lot.entry.z);
         add(y, () => clubStand(g, x - 24, y, club, legacy.projects));
+      }
+    }
+    if(!this.level&&mode==='live'&&s.journal?.arc&&lot.id===s.households?.[s.activeHouseholdId]?.homeLotId){
+      for(const shop of s.journal?.arc?.cafes[s.activeHouseholdId]||[])for(const tab of shop.tabs){
+        const person=s.people[tab.guest],walk=tab.walk
+        if(tab.paused!==undefined||!person||person.location.kind==='lot'||!walk?.length)continue
+        const n=Math.max(0,Math.min(walk.length-1,((s.clock.minutes+(this.betweenTicks||0))-tab.start)*3))
+        const a=walk[Math.floor(n)],b=walk[Math.ceil(n)]
+        const [gx,gy]=this.project(a.x+.5+(b.x-a.x)*(n%1),a.z+.5+(b.z-a.z)*(n%1))
+        add(gy,()=>{
+          const walking=n<walk.length-1&&!this.opts.reducedMotion
+          const fig=avatar(person.appearance,currentOutfit(person),walking?[0,1,0,2][Math.floor(this.clock*9)%4]:0,false,false,false,tab.served?'joy':'',person.lifeStage)
+          this.oval(gx,gy,10,4,'#35293255');g.drawImage(fig,gx-20,gy-50)
+          this.box(gx+8,gy-45,10,10,'#673636');this.box(gx+10,gy-43,6,6,tab.served?'#8fdf90':'#ffce66')
+          if(tab.served){this.oval(gx+9,gy-14,6,3,'#fffada');this.box(gx+6,gy-18,6,4,'#c97939')}
+        })
       }
     }
     // Customers follow the public path to the counter, queuing a tile apart.

@@ -216,11 +216,14 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const shortcut=(key:string,label:string,glyph:string,focus?:string)=>body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,key,focus)}},icon(glyph,20),label))
     const world=api.state()!, chapters=world.journal?.chapters
     if(pick.kind==='person'&&world.people[pick.personId]?.householdId===world.activeHouseholdId){
+      shortcut('together',t('Tillsammans','Together'),'people')
       shortcut('camp','Tallskär','map')
       shortcut('week',t('Familjeveckan','Family week'),'family',pick.personId)
     }
     if(pick.kind==='object'){
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
+      if(/fridge|stove/.test(def))shortcut('pantry',t('Skafferi','Pantry'),'hunger')
+      if(/billiard-table|counter/.test(def))shortcut('cafe',t('Eget kafé','My café'),'money')
       if(/fridge/.test(def))shortcut('week',t('Gemensam frukost','Breakfast together'),'hunger')
       if(/workbench|table-dining|desk-|bench-|chair-|sofa/.test(def)||chapters?.shops[world.activeHouseholdId]?.placed.some(x=>x.ids.includes(id)))shortcut('wood',t('Snickeriet','Workshop'),'build',id)
       if(/bed-/.test(def))shortcut('week',t('Kvällsrutin','Bedtime'),'book','night')
@@ -232,6 +235,8 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       }, icon('hair', 20), t('Byt frisyr', 'Change hairstyle')));
     }
     if(pick.kind==='person'){
+      if(personId!==pick.personId)shortcut('heart',t('Relationer','Relationships'),'heart',pick.personId)
+      else shortcut('details24',t('Min stil','My style'),'person')
       body.push(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'village',pick.personId)}},icon('social',20),t('Kvartersliv','Neighbourhood life')))
     }
     if(pick.kind==='object'){

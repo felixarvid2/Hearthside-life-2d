@@ -19,7 +19,7 @@ export interface LevelGraph {
 /** Keeps the links that can actually be walked (both ends free). */
 export function usableLinks(grids: ReadonlyArray<NavGrid>, links: readonly StairLink[]): StairLink[] {
   return links.filter((l) => {
-    const lo = grids[l.level], hi = grids[l.level + 1];
+    const lo = grids[l.level], hi = grids[l.head.level??l.level + 1];
     return !!lo && !!hi && isFree(lo, l.foot.x, l.foot.z) && isFree(hi, l.head.x, l.head.z);
   });
 }
@@ -34,7 +34,7 @@ function linkMap(graph: LevelGraph): Map<number, Array<{ to: number; link: Stair
   const add = (from: number, e: { to: number; link: StairLink; up: boolean }) => { const l = out.get(from); if (l) l.push(e); else out.set(from, [e]); };
   for (const link of graph.links) {
     const a = nodeId(g0, link.level, link.foot.x, link.foot.z);
-    const b = nodeId(g0, link.level + 1, link.head.x, link.head.z);
+    const b = nodeId(g0, link.head.level??link.level + 1, link.head.x, link.head.z);
     add(a, { to: b, link, up: true });
     add(b, { to: a, link, up: false });
   }

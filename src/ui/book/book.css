@@ -623,3 +623,5 @@ html.high-contrast .hb :is([aria-pressed='true'], [aria-current='true']) {
 .town-frame{position:relative;overflow:hidden;border:3px solid #884b34;border-radius:10px;background:#a6c85c}
 .town-canvas{display:block;width:100%;image-rendering:pixelated;cursor:pointer}
 .town-point{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:10%;height:10%;box-shadow:0 0 0 2px #704130;border:3px solid #ffeb70;border-radius:50%}
+.arc-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:4px}.arc-tabs .btn{min-width:0;white-space:normal;line-height:1.2}.hb .hb-field input[type=range]{width:100%;accent-color:#a44c34}.hb .hb-field input[type=color]{height:38px;min-width:72px;border:2px solid #8a4c30;border-radius:6px;cursor:pointer}
+@media(max-width:600px){.arc-tabs .btn{font-size:10px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:4px 1px;min-height:50px;height:auto}.arc-tabs .btn-label{white-space:normal;overflow-wrap:anywhere;letter-spacing:-.3px}}

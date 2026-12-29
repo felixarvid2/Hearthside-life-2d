@@ -232,6 +232,8 @@ export type Rot = 0 | 1 | 2 | 3;
 export type EdgeDir = 'h' | 'v';
 
 export interface Lot {
+  basement?: {x:number; z:number; dx:number; dz:number};
+  elevations?:Record<string,number>;
   /** A reserved residential project. The household pays for land on moving in. */
   buildSiteFor?: Id;
   id: Id;
@@ -350,6 +352,7 @@ export interface TilePos { x: number; z: number; level: number }
 /** A wall on one grid edge. 'h' edge (x,z): segment (x,z)-(x+1,z); side 'a' faces tile (x,z-1), side 'b' faces (x,z).
  *  'v' edge (x,z): segment (x,z)-(x,z+1); side 'a' faces tile (x-1,z), side 'b' faces (x,z). */
 export interface Wall {
+  path?: number[];
   corner?: number;
   /** Equal to edgeKey(level, dir, x, z): the wall's identity is its edge. */
   id: string;
@@ -394,6 +397,8 @@ export interface Opening {
 }
 
 export interface PlacedObject {
+  foldedBed?:boolean;
+  trim?: {dx:number;dz:number;lift:number;size:number;flip:boolean;pattern?:string;ink?:string};
   dyes?:Dyes;
   id: Id;
   defId: string;

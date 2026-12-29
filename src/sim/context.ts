@@ -168,6 +168,7 @@ export function isVisitor(ctx: Pick<SimCtx, 'state'>, p: Person): boolean {
   const loc = lotLoc(p);
   if (!loc) return false;
   if (ctx.state.lots[loc.lotId]?.kind === 'venue') return false;
+  if(ctx.state.journal?.arc?.homes[p.householdId]?.choice.dorm===loc.lotId&&ctx.state.journal.trades[p.householdId]?.courses[p.id]?.housing)return false
   if(ctx.state.journal?.chapters?.island===loc.lotId)return false;
   if(ctx.state.journal?.coast?.trips[p.householdId]?.lot===loc.lotId)return false;
   if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id&&ctx.state.households[x.host]?.homeLotId===loc.lotId))return false;

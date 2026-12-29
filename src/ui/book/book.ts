@@ -1,3 +1,4 @@
+import {arcPages} from './arc'
 import { familyYear,pets } from './year'
 import { shifts,shops,bank } from './enterprise'
 import { cityPage, council } from './city'
@@ -42,7 +43,7 @@ import {coast} from './coast'
 import {kinship} from './kinship'
 import {weekPage,shopPage,campPage} from './chapters'
 const catalogue: Page[] = [
-  overview,weekPage,shopPage,campPage,village,viewer,cityPage,council,
+  overview,weekPage,...arcPages,shopPage,campPage,village,viewer,cityPage,council,
   clubhouse,station,legacy,kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
   routines,

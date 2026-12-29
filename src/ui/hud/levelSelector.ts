@@ -21,19 +21,26 @@ export function createLevelSelector(api: GameAPI, sound: (id: SoundId) => void):
   el.hidden = true;
 
   /** Highest floor that can be chosen: the top floor in use, or the next empty one while building. */
+  const lot=()=>{const s=api.state();return s?.lots[s.activeLotId]}
+  const cellar=()=>!!lot()?.basement
   const top = (): number => {
+    const l=lot()
+    if(l?.basement){
+     const n=Math.max(0,...Object.keys(l.floors).map(k=>Number(k.split(':')[0])).filter(n=>n<4))
+     return Math.min(3,n+Number(api.mode()==='build'))
+    }
     const lv = api.view.levels?.();
     if (!lv) return 0;
     return Math.min(lv.max - 1, api.mode() === 'build' ? lv.count : lv.count - 1);
   };
   const go = (to: number) => {
     const max = top();
-    const next = Math.max(0, Math.min(max, to));
+    const next = cellar()&&to===-1?4:Math.max(0, Math.min(max, to));
     if (next === (api.view.level?.() ?? 0)) return;
     api.view.setLevel?.(next);
     sound('click');
   };
-  upBtn.addEventListener('click', () => go((api.view.level?.() ?? 0) + 1));
+  upBtn.addEventListener('click', () => go(cellar()&&api.view.level?.()===4?0:(api.view.level?.() ?? 0) + 1));
   downBtn.addEventListener('click', () => go((api.view.level?.() ?? 0) - 1));
   for (const b of [upBtn, downBtn, el]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
 
@@ -42,15 +49,17 @@ export function createLevelSelector(api: GameAPI, sound: (id: SoundId) => void):
     if (!lv || !api.view.setLevel || !api.state()) { el.hidden = true; return; }
     let level = api.view.level?.() ?? 0;
     // leaving Build mode (or an undo) can leave the view on a floor that is no longer there
-    if (level > top()) { api.view.setLevel(top()); level = api.view.level?.() ?? top(); }
+    const underground=cellar()&&level===4
+    if (!underground&&level > top()) { api.view.setLevel(top()); level = api.view.level?.() ?? top(); }
     const show = api.mode() === 'build' || lv.count > 1;
     el.hidden = !show;
-    setText(label, `Floor ${level + 1}`);
+    setText(label, underground?'B1':`Floor ${level + 1}`);
     const text = lv.count > 1 ? `Floor ${level + 1} of ${lv.count}` : `Floor ${level + 1}`;
     el.title = text;
     label.setAttribute('aria-label', text);
-    upBtn.disabled = level >= top();
-    downBtn.disabled = level <= 0;
+    if(underground)label.setAttribute('aria-label','B1')
+    upBtn.disabled = !underground&&level >= top();
+    downBtn.disabled = cellar()?underground:level <= 0;
     toggleClass(el, 'is-upper', level > 0);
   };
 

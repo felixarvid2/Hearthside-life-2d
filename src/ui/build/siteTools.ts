@@ -1,3 +1,4 @@
+import {curvePanel} from './curvePanel'
 import type { Panel } from '../kit/components';
 import { confirmDialog, modal, toast } from '../kit/components';
 import { box, row, field, btn, select, h, t, tr, textInput, money, line, muted, heading } from '../book/kit';
@@ -156,6 +157,16 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
   function designs() {
     const m = modalFor(t('Ritningar', 'Designs'));
     const deck = box();
+    const floorPlan=()=> {
+      const plan=captureHouse(lot(),db,t('Kopia av våning ','Floor copy ')+(level()+1))
+      const only=<T extends {level:number}>(items:T[])=>items.filter(x=>x.level===level()).map(x=>({...x,level:0}))
+      plan.cells=only(plan.cells)
+      plan.walls=only(plan.walls)
+      plan.openings=only(plan.openings)
+      plan.objects=only(plan.objects).filter(o=>!db.objects[o.defId].stair)
+      plan.pools=[];plan.roofs=[];plan.fences=[]
+      return plan
+    }
     const list = () => [
       ...world().journal!.designs,
       modelHome(world(), db, t('Lilla torpet', 'Little cottage'), false),
@@ -193,6 +204,16 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
         'build',
         true,
       ),
+      btn(t('Kopiera våningen som enplanshus','Copy storey as single-floor house'),()=>{
+        const a=floorPlan()
+        if(!a.cells.length){toast(t('Bygg ett golv först.','Build a floor first.'),'error');return}
+        const r=api.manage({kind:'shelve',plan:a})
+        if(!r.ok){toast(tr(r.reason),'error');return}
+        plans=list()
+        choose.replaceChildren(...plans.map((a,i)=>h('option',{value:String(i),text:a.name})))
+        choose.value='0';show()
+        toast(t('Våningen finns i biblioteket utan trappor eller tak.','Saved without stairs or roofs.'),'success')
+      },'save'),
       heading(t('Spara bygget', 'Save this build'), 'save'),
       field(t('Husets namn', 'House name'), name),
       btn(
@@ -213,6 +234,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       ),
       heading(t('Byggateljé', 'Design studio'), 'build'),
       row(
+        btn(t('Form & detaljer','Shapes & details'),()=>{m.close();curvePanel(sh)},'build',true),
         studio(t('Planritningar', 'Floor plans'), 'plans', 'home'),
         studio(t('Rum', 'Rooms'), 'library', 'box'),
         studio(t('Uterum', 'Outdoors'), 'outdoors', 'leaf'),

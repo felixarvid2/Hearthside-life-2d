@@ -96,7 +96,10 @@ import { routineCommand, routineTick, routineValid, type Routine, type RoutineCo
 import {familyAction,familyFrom,familyTick,type Family,type FamilyAction} from './kinship'
 import {discover,readEvening,eveningAction,eveningTick,type Evening,type EventAction} from './evening'
 import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
+import {readArc,cleanPairs,type Arc,type ArcAction} from './arc'
+import {arcAction,arcEvent} from './arcLife'
 export interface Journal {
+  arc:Arc;
   chapters:Chapters;
   village:Village;
   evening:Evening;
@@ -134,7 +137,11 @@ export interface Journal {
   routines: Routine[];
 }
 import {detail,type FinishAction} from './atelier'
+import {landscape,type Landscape} from '../building/landscape'
+import {executeDesign,type Fold,type RoomUse,type WallShape,type Adjust} from '../building/curves'
 export type LifeCommand =
+  | WallShape | Adjust | RoomUse | Fold | Landscape
+  | ArcAction
   | Choice
   | VillageAction
   | EventAction
@@ -181,6 +188,7 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    arc:readArc(s,raw.arc),
     chapters:readChapters(s,raw.chapters),
     village:readVillage(s,raw.village),
     evening:readEvening(s,raw.evening),
@@ -231,6 +239,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
         routineValid(r) && (r.last === -1 || natural(r.last)) && natural(r.queued) && !!s.people[r.personId],
     ),
   };
+  cleanPairs(s);
   if (!s.journal.districts.some((d) => d.id === s.journal!.pinnedDistrict)) delete s.journal.pinnedDistrict;
   for (const p of Object.values(s.people)) {
     recordAddress(s, p, true);
@@ -239,6 +248,9 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
+    case 'landscape':return landscape(c,a)
+    case 'fold':case 'curve':case 'roomUse':case 'adjust':return executeDesign(c,a);
+    case 'arc':return arcAction(c,a);
     case 'chapter':return chapterAction(c,a);
     case 'village':return villageAction(c,a);
     case 'evening':{
@@ -402,6 +414,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   outingEvent(c, e);
   homeEvent(c, e);
   chapterEvent(c,e);
+  arcEvent(c,e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
     eveningTick(c);
     villageTick(c);
