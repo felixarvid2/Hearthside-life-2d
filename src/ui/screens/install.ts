@@ -1,7 +1,6 @@
 import { modal, button } from '../kit/components';
 import { h } from '../kit/dom';
 import { t } from '../book/text';
-import { version } from '../../../package.json';
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;
@@ -73,32 +72,6 @@ export function installDialog() {
   describe();
   if (!offline && site()) window.addEventListener('hearthside-offline', describe, { once: true });
   m.body.append(status);
-  if (site() && location.hostname === 'felixarvid2.github.io') {
-    const downloads = h('div', { class: 'hb-row' });
-    for (const [label, suffix] of [
-      ['Android', '.apk'],
-      ['Windows 64-bit', '-windows-x64.exe'],
-      ['Debian / Ubuntu', '-linux.deb'],
-    ] as const) {
-      downloads.append(
-        h('a', {
-          class: 'btn btn-secondary',
-          text: label,
-          attrs: { download: true, href: './downloads/Hearthside-Life-' + version + suffix },
-        }),
-      );
-    }
-    m.body.append(
-      h('h3', { text: t('Hämta spelet', 'Download the game') + ' · ' + version }),
-      downloads,
-      h('p', {
-        text: t(
-          'Datorpaketen kör spelet offline i din webbläsare. Windows kan varna för okänd utgivare. Du kan också installera från webbläsaren.',
-          'The desktop packages run offline in your browser. Windows may show an unknown publisher warning. Browser installation is also available.',
-        ),
-      }),
-    );
-  }
   if (!installed() && site()) {
     for (const [os, how] of [
       [

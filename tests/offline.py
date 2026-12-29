@@ -35,6 +35,7 @@ with sync_playwright() as pw:
     assert page.evaluate("navigator.serviceWorker.controller.scriptURL")==url+'sw.js'
     page.get_by_role('button',name='Offline',exact=True).tap()
     page.get_by_text("Spelet finns sparat offline",exact=False).wait_for()
+    assert page.locator('a[download][href*="downloads/Hearthside-Life-"]').count()==0
     page.keyboard.press('Escape')
     page.get_by_role('button',name='Nytt spel',exact=True).tap()
     page.get_by_text('Tre generationer',exact=True).tap()

@@ -51,15 +51,9 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-På webben öppnar du **Offline** i huvudmenyn. Vänta tills spelet bekräftar att kopian är sparad. Där finns även anvisningar för att installera från webbläsaren och länkar till separata paket.
+**9.0.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
-| Plattform | Hämta version 9.0.0 | Så körs spelet |
-| --- | --- | --- |
-| Android | [APK](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-9.0.0.apk) | Kräver Android 8 eller senare med uppdaterad Android System WebView. Installation från Chrome fungerar också. |
-| Windows 64-bit | [Installationsfil](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-9.0.0-windows-x64.exe) | Installeras för ditt konto och använder din webbläsare. Filen är osignerad och Windows kan varna för okänd utgivare. |
-| Debian och Ubuntu | [Debianpaket](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-9.0.0-linux.deb) | Öppna via programmenyn i datorns webbläsare. |
-
-Sparplatser är lokala. **Exportera världen innan du byter webbläsare, enhet eller app, eller avinstallerar.** [Kontrollsummor för paketen och exempelfilerna](docs/downloads/SHA256SUMS) · [Bygg Android-paketet](platform/android/README.md) · [Bygg datorpaketen](platform/desktop/README.md)
+Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 
 ## Nytt i 2.0.0
 
@@ -159,7 +153,6 @@ python tests/devices.py
 npm run test:expansion
 python tests/rail.py
 python tests/archipelago.py
-python tests/android_files.py docs/downloads/Hearthside-Life-9.0.0.apk
 ```
 
 Kvarterstestet bygger från en tom karta i svensk mobilvy och importerar båda filtyperna i separata engelska profiler. Androidtestet kör spelfilen ur APK:n i Chromium med en simulerad filväljare. Det kontrollerar också avbrott och misslyckade skrivningar. För att prova den riktiga systemdialogen behöver du en Android-enhet.
