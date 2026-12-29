@@ -409,12 +409,12 @@ function layoutToasts(): void {
   const home = host.getBoundingClientRect();
   if (!hit(home)) return;
   const origin = (host.offsetParent ?? document.body).getBoundingClientRect();
-  const floorY = window.innerHeight - (Number.parseFloat(document.documentElement.style.getPropertyValue('--shell-bottom')) || 0) - gap;
+  const floorY = layout().height - (Number.parseFloat(document.documentElement.style.getPropertyValue('--shell-bottom')) || 0) - gap;
   // below the menu, else above it (never above the stack's own top edge)
   if (a.bottom + gap + home.height <= floorY) { host.style.top = `${a.bottom + gap - origin.top}px`; return; }
   if (a.top - gap - home.height >= home.top) { host.style.top = `${a.top - gap - home.height - origin.top}px`; return; }
   // beside it, where there is room for a readable column
-  const left = a.left - gap - 2 * gap, right = window.innerWidth - a.right - gap - 2 * gap;
+  const left = a.left - gap - 2 * gap, right = layout().width - a.right - gap - 2 * gap;
   if (Math.max(left, right) >= 200) {
     const w = Math.min(420, Math.max(left, right));
     const x = right >= left ? a.right + gap : a.left - gap - w;

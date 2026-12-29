@@ -135,9 +135,8 @@ export function panelInsets(panelEl: HTMLElement): Insets {
   if (panelEl.hidden || !panelEl.isConnected) return none;
   const r = panelEl.getBoundingClientRect();
   if (r.width === 0 || r.height === 0) return none;
-  const vw = window.visualViewport?.width ?? window.innerWidth;
-  const vh = window.visualViewport?.height ?? window.innerHeight;
-  if (layout().portrait) return { ...none, bottom: Math.max(0, Math.round(vh - r.top)) };
+  const { width: vw, height: vh, portrait } = layout();
+  if (portrait) return { ...none, bottom: Math.max(0, Math.round(vh - r.top)) };
   return { ...none, right: Math.max(0, Math.round(vw - r.left)) };
 }
 

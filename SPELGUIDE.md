@@ -1,6 +1,6 @@
-# Hearthside Life 15.1.0
+# Hearthside Life 15.1.1
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
 
 ## Nytt i 15.1.0
 
@@ -192,7 +192,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

@@ -2,9 +2,13 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 15.1.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 15.1.1 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Nytt i 15.1.1
+
+På Android följer menyraden och de fästa behoven den synliga spelytan när webbläsarens verktygsfält visas eller döljs.
 
 ## Nytt i 15.1.0
 
@@ -82,7 +86,7 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-**15.1.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
+**15.1.1 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 
@@ -182,6 +186,8 @@ Kör `node platform/web/examples.mjs` för att återskapa och kontrollera Sommar
 ### Testa mobilvyn, delning och offline
 
 Med Python och Playwright kan du köra `python tests/mobile_hud.py` efter bygget. Installera vid behov med `python -m pip install playwright` och `python -m playwright install chromium`. Testet öppnar en egen webbläsarprofil och kontrollerar bland annat personbyte, alla sju kameraknappar, skärmrotation, byggläge och att hjärtats inställning finns kvar efter omladdning.
+
+Kör även `python tests/android_viewport.py` för att simulera olika höjdmått från Samsung Internet och Vivaldi i Chromium. Testet kontrollerar att knapparna går att trycka på även när verktygsfälten ändrar storlek.
 
 ```sh
 python tests/neighbourhood.py

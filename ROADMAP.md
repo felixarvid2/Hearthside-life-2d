@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[15.1.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[15.1.1](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.1)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 15.1.1 · Mobilmenyer
+
+Menyraden, kameran och behoven hålls inom den synliga spelytan även när Samsung Internet rapporterar olika höjder för samma flik.
 
 ## 15.1.0 · Hela vägen hem
 
