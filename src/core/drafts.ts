@@ -22,6 +22,7 @@ export interface PersonDraft {
 }
 
 export interface HouseholdDraft {
+  emptyPlot?: number;
   scenario?:'generations'|'neighbourhood'|'city';
   town?:{name:string;district:string;mode:number;landscape:number};
   name: string;

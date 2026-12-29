@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[18.1.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.1.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[18.2.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.2.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 18.2.0 · Bygg direkt på tomten
+
+Välj **Nytt spel → Tom tomt** eller öppna **Bygg → Tom tomt** hemma hos en befintlig familj. Rita rum, placera ritningar, möblera och prova gångvägar med hammaren. Du kan bygga klart innan familjen flyttar. [Så bygger du ditt hus](SPELGUIDE.md#1820--bygg-direkt-på-tomten).
 
 ## 18.1.0 · Skolvägen och snickeriet
 

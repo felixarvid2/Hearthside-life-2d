@@ -1,4 +1,5 @@
 import {field,select,t,box,textInput} from '../book/kit'
+import { LOT_SIZES } from '../../world/lots';
 import { installDialog } from './install';
 import { openBook } from '../book/book';
 import { edition, releases } from '../releases';
@@ -22,7 +23,7 @@ export interface MainMenu { el: HTMLElement; card: HTMLElement; destroy(): void 
 
 export interface MainMenuHandlers {
   /** Opens the creator; the app calls api.startNewGame(mode, draft) when it finishes. */
-  createHousehold(mode: Extract<StartMode, 'create' | 'sandbox'>): void;
+  createHousehold(mode: Extract<StartMode, 'create' | 'sandbox'>, emptyPlot?:number): void;
 }
 
 type View = 'main' | 'new' | 'sandbox';
@@ -153,11 +154,26 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     }}))
   }
 
+  const emptyHome=(premade:HouseholdDraft[])=>{
+    const m=modal({title:t('Tom tomt','Empty plot')})
+    const size=select(LOT_SIZES.map(v=>[String(v),v+' × '+v] as const))
+    const family=select([['new',t('Skapa ett hushåll','Create a household')],...premade.map((p,i)=>[String(i),p.name] as const)])
+    const mode=select([['create',t('Familjeliv · $12 000','Family life · $12,000')],['sandbox',t('Kreativt · bygg gratis','Creative · free building')]])
+    m.body.append(box(field(t('Hushåll','Household'),family),field(t('Tomtstorlek','Plot size'),size),field(t('Spelläge','Mode'),mode)))
+    m.footer.append(button({label:t('Börja bygga','Start building'),icon:'build',variant:'primary',onClick:()=>{
+      const play=mode.value==='sandbox'?'sandbox':'create'
+      m.close()
+      if(family.value==='new')handlers.createHousehold(play,+size.value)
+      else void start(play,{...premade[+family.value]!,emptyPlot:+size.value})
+    }}))
+  }
+
   const renderNew = () => {
     const premade = api.premadeHouseholds();
     setChildren(view,
       h('div', { class: 'menu-head' }, back('main'), h('h2', { text: 'Start a new game' })),
       h('div', { class: 'menu-choices' },
+        rowButton({icon:'build',title:t('Tom tomt','Empty plot'),subtitle:t('Välj familj och tomtstorlek. Börja direkt i byggläget.','Pick a family and plot size. Start in Build mode.'),onClick:()=>emptyHome(premade)}),
         rowButton({icon:'map',title:t('Grunda en stad','Found a town'),tag:'6.0',subtitle:t('Välj landskap, familj och spelläge.','Choose a landscape, family and play mode.'),onClick:()=>foundTown(premade)}),
         rowButton({ icon:'map',title:'Family neighbourhood',tag:'3.0',subtitle:'Build homes for three generations of the Ek family. Start with nine plots and host your first neighbourhood party.',onClick:()=>{
           const d=premade.find(d=>d.name==='Ek');if(d)void start('create',{...d,scenario:'neighbourhood'});

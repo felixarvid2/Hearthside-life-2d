@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ['18.2.0','Bygg på en tom tomt','Build on an empty plot','Välj Tom tomt under Nytt spel eller öppna hammaren hemma. Rita rum, placera ritningar, möblera och prova gångvägar direkt på tomten. Flytta in när du är redo.','Choose Empty plot in New game or open Build at home. Draw rooms, place designs, furnish and test routes right on the plot. Move in when you’re ready.'],
   ['18.1.0','Skolvägen och snickeriet','School routes and the workshop','Välj skolväg i Familjeveckan och följ resan till Björkbacken. Rita en egen kökshörna i Snickeriet. Se familjen bygga möbler, packa och resa tält.','Pick a school route in Family week and follow the trip to Björkbacken. Design a dining nook in the Workshop. Watch the family build furniture, pack and pitch a tent.'],
   ['18.0.0','En sommar på Tallskär','A summer on Tallskär','Öppna Familjeboken. Dela på frukosten, rita egna möbler eller ta båten via Lindö och slå läger på Tallskär.','Open the family book. Share breakfast, design furniture or take the ferry via Lindö and camp on Tallskär.'],
   ['15.1.4','Byt frisyr','Change hairstyle','Tryck på din figur eller en spegel och välj Byt frisyr. Du kan också öppna Frisyr i garderoben.','Tap your character or a mirror and choose Change hairstyle. You can also open Hairstyle in the wardrobe.'],

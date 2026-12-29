@@ -345,7 +345,7 @@ export function createStructureTools(deps: StructureDeps): StructureTools {
       case 'wall': return tool.shape === 'run'
         ? (t ? 'Drag on the ground to draw a wall. Use two fingers to move the view.' : 'Drag on the ground to draw a wall; let go to build it. Esc cancels, right-drag moves the view.')
         : (t ? 'Tap near a grid line to place one piece of wall, then confirm.' : 'Click near a grid line to place one piece of wall.');
-      case 'room': return t ? 'Drag a rectangle on the ground, adjust the corners, then confirm.' : 'Drag a rectangle on the ground; let go to build the room. Esc cancels.';
+      case 'room': return 'Drag or tap two opposite corners.';
       case 'opening': return t ? 'Tap a wall to see the door or window there, then confirm.' : 'Point at a wall and click to place it. R turns it around.';
       case 'moveOpening': return tool.openingId ? 'Now tap the wall to move it to.' : tool.flip ? 'Tap a door or window to turn it around.' : 'Tap the door or window to pick it up.';
       case 'eraseOpening': return t ? 'Tap a door or window to remove it, then confirm.' : 'Click a door or window to remove it.';
@@ -379,7 +379,7 @@ export function createStructureTools(deps: StructureDeps): StructureTools {
     const pv = s.preview;
     let kind: 'ok' | 'bad' | 'info' = 'info';
     let iconName = 'info';
-    let title = hintFor();
+    let title = s.pending&&s.target&&!s.target.to&&!pv?'Tap the end point.':hintFor();
     let detail = '';
     if (pv && s.target) {
       const sum = summarize(pv);

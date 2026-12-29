@@ -420,7 +420,7 @@ export class BuildSession {
 
   /** Re-runs the preview of the current target (after undo, redo or any change to the lot). */
   refresh(): void {
-    if (!this.target) return;
+    if (!this.target || (this.pending && !this.target.to && !this.preview)) return;
     this.lastKey = '';
     this.runPreview();
   }
@@ -434,6 +434,7 @@ export class BuildSession {
   }
 
   private dropTarget(): void {
+    if (this.pending && this.target && !this.target.to && !this.preview) this.api.sitePreview?.(null, true);
     this.target = null;
     this.preview = null;
     this.pending = false;
@@ -481,6 +482,22 @@ export class BuildSession {
     const mode = toolMode(tool);
     const mouse = kind === 'mouse';
     if (mode === 'drag') {
+      if(tool.kind==='room'||(tool.kind==='wall'&&tool.shape==='run')){
+        const g=this.ground(x,y)
+        if(!g)return true
+        if(this.target&&!this.target.to){
+          this.target={...this.target,to:g}
+          this.afterPoint(false)
+        }else{
+          this.dropTarget()
+          this.api.buildCancel()
+          this.target={from:g,level:this.level()}
+          this.pending=true
+          this.api.sitePreview?.({level:this.level(),tiles:[{x:Math.floor(g.x),z:Math.floor(g.z)}],newWalls:[],existingWalls:[],removedWalls:[],openingEdges:[],removedOpeningEdges:[],blocked:[]},true)
+          this.emit()
+        }
+        return true
+      }
       if (tool.kind === 'pool' || ((tool.kind === 'floor' || tool.kind === 'eraseFloor' || tool.kind === 'terrain') && tool.shape === 'rect')) {
         const g = this.ground(x, y);
         if (!g) return true;
@@ -647,7 +664,8 @@ export class BuildSession {
     const tool = this.tool();
     const t = this.target;
     if (!tool || !t || toolMode(tool) !== 'drag' || !this.pending) return [];
-    const a = t.from, b = t.to ?? t.from;
+    if(!t.to)return [];
+    const a = t.from, b = t.to;
     if ((tool.kind === 'floor' || tool.kind === 'eraseFloor' || tool.kind === 'terrain') && tool.shape === 'rect') {
       return [
         { id: 'a', x: Math.floor(a.x) + 0.5, z: Math.floor(a.z) + 0.5 },

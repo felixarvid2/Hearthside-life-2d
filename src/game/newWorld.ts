@@ -17,7 +17,7 @@ import { applyHouseholdTies, createPerson } from '../sim/people';
 import { generateNeighbourhood } from './neighbourhood';
 import { FIRST_VISIT_MINUTE } from '../sim/tuning';
 import { neighbours, scheduleVisit } from '../sim/visitors';
-import { createLot, inLot } from '../world/lots';
+import { createLot, inLot, LOT_SIZES } from '../world/lots';
 import { LotNav } from '../world/nav';
 import { doorTiles } from '../world/placement';
 import { computeRooms, roomIndex } from '../world/rooms';
@@ -75,13 +75,17 @@ export function createNewWorld(content: ContentDB, opts: NewWorldOptions): World
   const neighborAddress = `${homeNumber + 2} ${street}`;
 
   // Home lot and household (owner set before furnishing so the furniture belongs to the household).
+  const empty=household.emptyPlot;
+  const side=empty??LOT_SIZE;
+  if(!LOT_SIZES.includes(side))throw new Error('Unsupported plot size.');
   const home = createLot(state, {
-    name: names.pick(HOME_NAMES), address: homeAddress, width: LOT_SIZE, depth: LOT_SIZE, kind: 'residential',
-    landValue: HOME_LAND_VALUE, entry: { ...HOME_ENTRY },
+    name: names.pick(HOME_NAMES), address: homeAddress, width: side, depth: side, kind: 'residential',
+    landValue: HOME_LAND_VALUE, entry: { x:side/2,z:side-1,level:0 },
   });
   const hh = addHousehold(state, household.name.trim() || household.members[0]!.lastName || 'Household', 0, home.id, true);
   home.ownerHouseholdId = hh.id;
-  furnishStarterHouse(state, content, home.id);
+  if(empty)home.built=true;
+  else furnishStarterHouse(state, content, home.id);
 
   // Neighbour lot and household.
   const next = createLot(state, {
@@ -102,7 +106,7 @@ export function createNewWorld(content: ContentDB, opts: NewWorldOptions): World
   // The playable household stands just inside the front door.
   const spots = arrivalSpots(state, content, home, household.members.length);
   const memberIds: Id[] = household.members.map((draft, i) => {
-    const s = spots[i] ?? spots[spots.length - 1]!;
+    const s = empty ? {x:home.entry.x+(i%2?1:-1)*Math.ceil(i/2),z:side-1} : spots[i] ?? spots[spots.length - 1]!;
     const at: PersonLocation = { kind: 'lot', lotId: home.id, level: 0, x: s.x + 0.5, z: s.z + 0.5, facing: .2, posture: 'standing' };
     return createPerson(state, content, draft, hh.id, at).id;
   });

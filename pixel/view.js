@@ -1471,6 +1471,10 @@ export class GameView {
           this.poly([a, b, [b[0], b[1] - 48], [a[0], a[1] - 48]], col, '#fff4bf');
         }
       }
+    if (this.grid && this.build?.furnishings) {
+      const byDepth = this.build.furnishings.map(o => [this.project(o.x,o.z)[1],o]);
+      for(const [,o] of byDepth.sort((a,b)=>a[0]-b[0]))this.object(o,true);
+    }
     const hour = (s.clock.minutes / 60) % 24;
     if (!this.menu && !this.grid) {
       const night = clamp(Math.max((hour - 17) / 4, (7 - hour) / 2), 0, 1);

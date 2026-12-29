@@ -15,6 +15,7 @@ import {openBook} from './book/book'
 // wheel zooms at the cursor. Keyboard shortcuts per docs/UI_SPEC.md. Only active in live/buy/build; the
 // creator may use the canvas freely while mode is 'creator'.
 
+import {siteInput} from './build/siteInput'
 import { poolAt } from '../world/pools';
 import type { FinishRef } from '../core/types';
 import type { PaintTool, PickResult } from '../game/api';
@@ -172,6 +173,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
   };
 
   const buildTap = (pick: PickResult, at: { x: number; y: number }, kind: PointerKind) => {
+    if(siteInput.get(api)?.pick(at.x,at.y))return;
     if (api.buildTool()) { sh.build.tap(at.x, at.y, kind, pick); return; }
     const tool = api.paintTool();
     if (!tool) { sh.build.selectRoomAt(at.x, at.y); return; }
@@ -222,6 +224,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
     const m = api.mode();
     if (m === 'buy' && api.placement()) { api.placementAt(at.x, at.y); return; }
     if (m === 'build') {
+      if(siteInput.get(api)?.pick(at.x,at.y,true))return;
       if (api.buildTool()) { sh.build.hover(at.x, at.y); return; }
       const tool = api.paintTool();
       if (!tool) { sh.build.hoverRoom(at.x, at.y); return; }
@@ -329,6 +332,11 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
 
   onWin('keydown', (e) => {
     if (!active() || modalOpen() || isTypingTarget(e.target as HTMLElement | null)) return;
+    const site=siteInput.get(api)
+    if(api.mode()==='build'&&site?.active()){
+      if(e.key==='Escape'){site.cancel();e.preventDefault();return}
+      if(e.key==='Enter'&&!(e.target as HTMLElement|null)?.closest('button')){site.confirm();e.preventDefault();return}
+    }
     if (e.key === 'Enter' && api.mode() === 'build' && sh.build.state().canConfirm && !(e.target as HTMLElement | null)?.closest('button, a, [role="tab"], [role="radio"]')) {
       e.preventDefault();
       sh.build.confirm();

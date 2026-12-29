@@ -134,7 +134,7 @@ export function neighbourhoodInfo(ctx: SimCtx): NeighbourhoodInfo {
   const movers = members.filter((p) => p.location.kind === 'lot' || (p.location.kind === 'offlot' && p.location.place === 'home' && !p.location.transit)).map((p) => p.id);
   const trip = activeTrip(state);
   const origin: Lot | undefined = activeLot;
-  const lots: LotInfo[] = Object.values(state.lots).map((lot) => {
+  const lots: LotInfo[] = Object.values(state.lots).filter(lot => !lot.buildSiteFor).map((lot) => {
     const venue = venueInfo(lot);
     const household = Object.values(state.households).find((h) => h.homeLotId === lot.id) ?? null;
     const vacant = isVacant(state, lot);

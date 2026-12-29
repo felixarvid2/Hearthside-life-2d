@@ -229,6 +229,7 @@ export interface BuildMeasure {
 }
 
 export interface BuildHighlight {
+  furnishings?: import('../core/types').PlacedObject[];
   level: number;
   /** Edge keys of walls that would be created (red when the plan is invalid). */
   newWalls: string[];

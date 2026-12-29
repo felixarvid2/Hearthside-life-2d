@@ -50,6 +50,7 @@ import { evaluatePaint, finishAt, paintCommand, paintTargetFor, sameFinish, type
 import { evaluatePlacement, isUnchangedMove, placementCommand } from './core/placement';
 import { emptySlots, NO_STORAGE, toSlotInfo } from './core/saves';
 import { createNewWorld } from './newWorld';
+import { createLot, LOT_SIZES, landPrices } from '../world/lots';
 import { ensureNeighbourhood, ensureTownChildren } from './neighbourhood';
 
 export type { PaintHighlight } from './core/paint';
@@ -155,7 +156,7 @@ export class GameCore {
     });
     this.autosaves = new AutosavePolicy({
       saves: o.saves,
-      getState: () => this.world,
+      getState: () => this.savedWorld(),
       isBusy: () => this.place !== null || this.highlight !== null || this.buildTools.active(),
       delayMs: o.autosaveDelayMs ?? 3000,
       everySeconds: (o.autosaveEveryMinutes ?? 5) * 60,
@@ -177,6 +178,47 @@ export class GameCore {
   /** Current world, or null before a game is started or loaded. Treat as read-only. */
   state(): WorldState | null { return this.world; }
 
+  // The camera visits a building site while the simulation is paused. Residents,
+  // queues and the active lot in a saved world stay at their real locations.
+  private editorOrigin: Id | null = null;
+  private savedWorld(): WorldState | null {
+    return this.world && this.editorOrigin ? {...this.world,activeLotId:this.editorOrigin} : this.world;
+  }
+  editSite(size: number, name = ''): Result {
+    const s=this.world;
+    if(!s || !isEditMode(this.currentMode))return fail('Open Build mode first.');
+    const hh=s.households[s.activeHouseholdId]!;
+    if(size){
+      if(this.editorOrigin || s.activeLotId!==hh.homeLotId || !LOT_SIZES.includes(size))return fail('Go home before building.');
+      let site=Object.values(s.lots).find(l=>l.buildSiteFor===hh.id);
+      if(!site){
+        if(!name.trim())return fail('Choose a valid design and a name.');
+        const n=Object.keys(s.lots).length;
+        site=createLot(s,{name:name.trim().slice(0,40), address:'Lönnvägen '+n, width:size,depth:size,
+          kind:'residential', landValue:landPrices[size],
+          entry:{x:size/2,z:size-1,level:0}});
+        site.built=true;
+        site.buildSiteFor=hh.id;
+        site.ownerHouseholdId=hh.id;
+        site.map={x:12+n*17%76,y:12+n*29%76};
+      }
+      this.editorOrigin=s.activeLotId;
+      s.activeLotId=site.id;
+    }else{
+      if(!this.editorOrigin)return OK;
+      s.activeLotId=this.editorOrigin;
+      this.editorOrigin=null;
+    }
+    this.clearPaint();
+    this.buildTools.reset();
+    this.cancelPlacement();
+    this.selObj=null;
+    this.undoStack.clear();
+    this.nav.invalidateAll();
+    this.notify('undo');this.notify('lot');this.notify('state');
+    this.autosaves.request();
+    return OK;
+  }
   mode(): GameMode { return this.currentMode; }
 
   /**
@@ -197,6 +239,7 @@ export class GameCore {
       this.undoStack.clear();
       this.notify('undo');
     }
+    if(this.editorOrigin&&!isEditMode(m))this.editSite(0);
     this.currentMode = m;
     if (m === 'live') this.accumulator.reset();
     if (isEditMode(prev) !== isEditMode(m) && this.spd !== 0) this.notify('speed');
@@ -244,6 +287,7 @@ export class GameCore {
       for(let k=0;k<9;k++)state.journal!.city.terrain[district.id+':'+k]=[0,k%3===0?2:1,k<3?3:0,k%2?4:0][city.landscape]
     }
     this.enterWorld(state);
+    if(draft.emptyPlot)this.setMode('build');
     return OK;
   }
 
@@ -260,6 +304,7 @@ export class GameCore {
     for (const person of Object.values(state.people))
       for (const m of person.memories ?? []) if (typeof m.text==='string') m.text=clocks24(m.text);
     prepareJournal(state,this.content);
+    this.editorOrigin = null;
     this.world = state;
     this.place = null;
     this.tool = null;
@@ -307,7 +352,7 @@ export class GameCore {
     if (!this.world) return fail('No game is running.');
     if (!this.saves) return fail(NO_STORAGE);
     if (!isManualSlot(slotId)) return fail(`"${slotId}" is not a save slot you can write to. Use slot-1 to slot-5.`);
-    const r = await this.saves.save(slotId, name, this.world);
+    const r = await this.saves.save(slotId, name, this.savedWorld()!);
     return r.ok ? OK : fail(r.error);
   }
 
@@ -329,7 +374,7 @@ export class GameCore {
   }
 
   /** JSON of the current world for download; null when no game is running. */
-  exportWorld(): string | null { return this.world ? exportWorldJson(this.world, this.now()) : null; }
+  exportWorld(): string | null { return this.world ? exportWorldJson(this.savedWorld()!, this.now()) : null; }
 
   /** Imports an exported world and plays it (stored saves are not touched). */
   async importWorld(json: string): Promise<Result & { report?: string[] }> {
@@ -453,7 +498,8 @@ export class GameCore {
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
 
   manage(action: LifeCommand): Result {
-    if (!this.world || this.mode() !== 'live') return fail('Return to Live mode first.');
+    const studio = this.mode()==='build' && ['shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
+    if (!this.world || (this.mode() !== 'live'&&!studio)) return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
       if(action.kind==='chapter'&&action.page==='shop'||['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){

@@ -61,10 +61,11 @@ function duration(state:WorldState,from:Lot|undefined,lot:Lot){
  if(from&&(city?.cellars[from.id]===lot.id||city?.cellars[lot.id]===from.id||city?.apartments[from.id]?.includes(lot.id)||city?.apartments[lot.id]?.includes(from.id)))return 2
  return Math.max(5,Math.round((from?travelMinutes(from,lot):20)*[1,.76,.62,.44][mode]*(city?.projects.includes(0)?.8:1)))
 }
-export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean } = {}): string | null {
+export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean; movingIn?: boolean } = {}): string | null {
   const state = ctx.state;
   const lot = state.lots[lotId];
   if (!lot) return 'There is no such place.';
+  if (lot.buildSiteFor && !(opts.movingIn && lot.buildSiteFor === state.activeHouseholdId)) return 'That home is under construction.';
   const hh = state.households[state.activeHouseholdId];
   const k=state.journal?.coast
   const ch=state.journal?.chapters, vacation=ch?.camps[state.activeHouseholdId]?.trip

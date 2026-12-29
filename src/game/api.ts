@@ -372,6 +372,8 @@ export interface GameAPI {
   /** Main menu with the live starter-house backdrop. */
   showMenu(): void;
   /** Creates people from the draft (or a premade household for guided start) and moves them in. */
+  sitePreview?(highlight:BuildHighlight|null,ok:boolean):void;
+  editSite?(size:number,name?:string):Result;
   startNewGame(mode: StartMode, draft: HouseholdDraft): Promise<Result>;
   /** Premade households and the neighbour, for guided start and the creator's presets. */
   premadeHouseholds(): HouseholdDraft[];

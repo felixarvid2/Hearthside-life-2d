@@ -23,6 +23,8 @@ import {
   searchField, selectField, setAttr, setBadge, setHidden, stripes, thumbImg, undoRedo, type Insets,
 } from '../buy/editorCommon';
 import './build.css';
+import type {Shell} from '../hud/shell'
+import {siteTools} from './siteTools'
 
 export interface BuildModeUI extends ModeUI {
   /** Shows the result of the latest api.paintPreview(pick) (the shell calls this after each preview; null clears it). */
@@ -53,7 +55,7 @@ const UNIT: Record<Kind, { one: string; many: string; short: string }> = {
 type PreviewSource = GameAPI & { lastPaintPreview?: () => PaintPreview | null };
 
 /** Build mode panels: wall and floor finish catalogs, palettes, scope, eyedropper, undo/redo. */
-export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: BuildSession): BuildModeUI {
+export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: BuildSession, sh?:Shell): BuildModeUI {
   const session = sessionIn ?? new BuildSession(api, { sound: (id) => { try { api.sound(id); } catch { /* optional */ } }, toast });
   const el = h('div', { class: 'bb-mode bb-build-mode' });
   el.hidden = true;
@@ -193,7 +195,13 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
   const structure = createStructureTools({
     api, session,
     restoreFinish: (k, ref) => { st[k].finish = ref && { ...ref }; },
-    selectedFinish: (k) => st[k].finish,
+    selectedFinish: (k) => {
+      if(k==='floor'&&!st.floor.finish){
+        const oak=design('floor','oak-planks');
+        if(oak)return {designId:oak.id,paletteId:oak.palettes[0].id};
+      }
+      return st[k].finish;
+    },
     designName: (k, ref) => design(k, ref.designId)?.name ?? humanize(ref.designId),
   });
   const exterior = createExteriorTools({ api, session });
@@ -207,6 +215,9 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
   const reopen = reopenButton('Build tools', 'build', () => { userClosed = false; reopen.hidden = true; p.open(); });
   el.appendChild(reopen);
 
+  const site=sh?siteTools(sh,p,()=>{
+    setSection('paint');session.clearRoomSelection();session.setTool(null);api.setPaintTool(null)
+  },()=>{setSection('room');p.open();userClosed=false;reopen.hidden=true}):null
   let grid: CardGrid<SurfaceDesign> | null = null;
   let gridKey = '';
 
@@ -653,6 +664,11 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
       visible = true;
       el.hidden = false;
       if (section !== 'paint') setSection('paint');
+      site?.refresh();
+      const world=api.state(),lot=world?.lots[world.activeLotId];
+      if(lot&&!Object.keys(lot.walls).length&&!Object.keys(lot.objects).length){
+        userClosed=false;setSection('room')
+      }
       if (!userClosed) p.open();
       reopen.hidden = !userClosed;
       refresher.mark('all');
@@ -660,6 +676,7 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
     },
     hide() {
       visible = false;
+      site?.cancel();
       exterior.leave();
       el.hidden = true;
       refresher.cancel();
@@ -668,6 +685,7 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
       visible = false;
       refresher.cancel();
       for (const off of offs.splice(0)) off();
+      site?.destroy();
       if (!sessionIn) session.destroy();
       p.destroy();
       el.remove();

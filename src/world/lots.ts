@@ -5,6 +5,7 @@ import type { Cents, Id, Lot, LotKind, TilePos, WorldState } from '../core/types
 import { validLevel } from './levels';
 
 /** Lot sizes the game supports in M1 (square lots, tiles per side). */
+export const landPrices: Record<number,number>={24:300000,32:500000,48:800000};
 export const LOT_SIZES: readonly number[] = [24, 32, 48];
 
 export interface CreateLotOptions {

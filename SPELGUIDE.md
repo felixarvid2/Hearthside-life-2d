@@ -1,6 +1,19 @@
-# Hearthside Life 18.1.0
+# Hearthside Life 18.2.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.1.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.2.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## 18.2.0 · Bygg direkt på tomten
+
+**En ny familj** kan börja på bar mark. Välj **Nytt spel → Tom tomt** och skapa ett hushåll eller välj ett färdigt. Välj 24 × 24, 32 × 32 eller 48 × 48 rutor. I Familjeliv har du $12 000 från start. I Kreativt bygger du gratis.
+
+1. Öppna **Bygg** med hammaren. På en tom tomt är **Rum** redan valt. Tryck på två motsatta hörn eller dra över marken. På mobilen kan du dra i de vita handtagen innan du trycker på **Bygg**. På datorn bygger du direkt när du släpper efter ett musdrag.
+2. Svep bland verktygen för väggar, dörrar, fönster, trappor och tak. Tryck på pilen för att visa hela panelen.
+3. Under **Ritningar** kan du spara huset eller välja ett hus eller rum. Tryck på **Placera i spelvärlden**, tryck på marken, välj **Vrid** om det behövs och bekräfta med **Bygg**.
+4. Välj **Möblera** för att köpa inredning. Gå tillbaka till hammaren och välj **Gångväg**. Tryck där du vill att familjen ska kunna gå. Du ser om det finns en väg från tomtens entré.
+
+**En befintlig familj** kan öppna **Bygg → Tom tomt** hemma. Hushållet kan ha ett pågående bygge med fast tomtstorlek. Du betalar direkt för bygget och för marken först vid inflyttning. Markpriset är $3 000, $5 000 eller $8 000 beroende på storlek. I Kreativt är även marken gratis.
+
+Välj **Leva** för att gå hem. Fortsätt via **Bygg → Min tomt**. Byte av tomt tömmer ångrahistoriken. När du står på byggtomten väljer du **Min tomt → Flytta in**. Läs igenom beloppen innan du bekräftar. Då säljs ditt gamla hem med möblerna eller så lämnar du tillbaka hyresbostaden med möblerna.
 
 ## 18.1.0 · Skolvägen och snickeriet
 
@@ -251,7 +264,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.1.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=18.2.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 
@@ -283,7 +296,7 @@ Under **Släkt** kan du skriva en hälsning i gästboken. När du har klarat all
 
 ## Rita ett eget hem
 
-Öppna **Familjeboken → Byggateljé → Planritningar**. Välj **Rita rum** och tryck på två motsatta hörn i rutnätet. Lägg till dörrar och fönster. Använd **Prova gångvägar** för att kontrollera om familjen kommer fram, särskilt runt trappor.
+Öppna **Bygg → Ritningar → Planritningar**. Du når också verktyget via **Familjeboken → Byggateljé**. Välj **Rita rum** och tryck på två motsatta hörn i rutnätet. Lägg till dörrar och fönster. Använd **Prova gångvägar** för att kontrollera om familjen kommer fram, särskilt runt trappor.
 
 ![Två våningar i ritverktyget, med kostnad och isometrisk förhandsvisning](screenshots/blueprint.png)
 

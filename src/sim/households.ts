@@ -218,7 +218,8 @@ export function movePreview(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): Mov
   if (lot.kind !== 'residential') return none('Only homes can be lived in.');
   if (lot.id === hh.homeLotId) return none('You already live here.');
   if (!isVacant(state, lot)) return none(`${lot.name} is not empty.`);
-  const mode = lot.rent !== undefined ? 'rent' : lot.price !== undefined ? 'buy' : null;
+  const site=lot.buildSiteFor===hh.id;
+  const mode = lot.rent !== undefined ? 'rent' : site||lot.price !== undefined ? 'buy' : null;
   if (!mode) return none(`${lot.name} is not available.`);
   if (activeTrip(state)) return none('Wait until the trip is over.');
   const old = hh.homeLotId ? state.lots[hh.homeLotId] : undefined;
@@ -227,7 +228,7 @@ export function movePreview(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): Mov
   const leaves = choice === 'leave' ? 0 : furniture.worth;
   const proceeds = sells ? Math.round(Math.max(0, homeLotValue(state, hh.id) - leaves) * SALE_RATE) : 0;
   const furnitureCash = choice === 'sell' ? furniture.saleValue : 0;
-  const cost = mode === 'rent' ? lot.rent! : lot.price!;
+  const cost = site ? (state.settings.unlimitedFunds?0:lot.landValue) : mode === 'rent' ? lot.rent! : lot.price!;
   const money = formatMoney;
   const lines = [
     mode === 'rent'
@@ -242,7 +243,7 @@ export function movePreview(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): Mov
   if (hh.funds + proceeds + furnitureCash < cost && !state.settings.unlimitedFunds) return { ok: false, reason: `Not enough household funds (${money(cost)} needed).`, lotId, mode, cost, proceeds, lines, furniture };
   const here = hh.memberIds.filter((id) => { const p = state.people[id]; return !!p && !!lotLoc(p); });
   if (here.length > 0) {
-    const tp = travelProblem(ctx, here, lot.id);
+    const tp = travelProblem(ctx, here, lot.id, {movingIn: site});
     if (tp) return { ok: false, reason: tp, lotId, mode, cost, proceeds, lines, furniture };
   }
   return { ok: true, lotId, mode, cost, proceeds, lines, furniture };
@@ -307,6 +308,7 @@ export function moveHousehold(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): {
   }
   if (preview.mode === 'buy') {
     lot.ownerHouseholdId = hh.id;
+    delete lot.buildSiteFor;
     delete lot.price;
     for (const o of Object.values(lot.objects)) o.ownerHouseholdId = hh.id;
   }

@@ -154,3 +154,38 @@ body.is-landscape.is-compact .bb-build-buttons .bb-lbl-short { display: inline; 
 body.is-portrait .bb-build-panel.has-footer[data-height='half'] { height: 58%; }
 /* before anything is drawn the hint is one line; the full text is the tooltip */
 body.is-portrait .bb-build-status[data-state='info'] .bb-build-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Plot, plans, shop and route check remain reachable without the family HUD. */
+.bb-build-panel .site-bar {
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 16px;
+}
+.bb-build-panel .site-bar .btn {
+ min-width:0;min-height:48px;height:auto;flex-direction:column;justify-content:center;gap:3px;
+ padding:5px 1px;font-size:clamp(10px,3vw,13px);line-height:1.15;
+}
+.site-dialog .hb-stack,.site-dialog .hb-field {display:flex;flex-direction:column;gap:9px}
+.site-dialog .hb-field {font-weight:bold;gap:4px}
+.site-dialog .hb-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.site-dialog .hb-row .btn-label {white-space:normal;overflow-wrap:anywhere}
+.site-action .hb-row {display:flex;gap:6px;flex-wrap:wrap}
+body.is-portrait .panel.bb-build-panel.has-footer[data-height='half'] {height:clamp(275px,44%,390px)}
+body.is-portrait .bb-build-panel:not([data-height='full']) .bb-tool-tabs {
+  flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;scrollbar-width:thin
+}
+body.is-portrait .bb-build-panel:not([data-height='full']) .bb-tool-tabs .tab {flex:0 0 auto;min-width:55px;min-height:44px}
+body.is-portrait .bb-build-panel:not([data-height='full']) .bb-subbar {position:static}
+body.is-portrait .bb-build-panel .bb-build-buttons .btn {min-height:42px}
+body.is-portrait .site-active .site-action .btn {font-size:12px}
+@media (max-width:350px) {
+  .site-bar .btn-label {font-size:10px}
+  .site-dialog .hb-row .btn {font-size:12px}
+}
+.site-dialog :is(h3,p){margin:0;line-height:1.4}
+.site-dialog h3 {display:flex;align-items:center;gap:5px;margin-top:8px;font-size:1rem}
+.site-dialog .text-input{width:100%;min-width:0}
+.site-dialog .btn {justify-content:center}
+.site-dialog .hb-row .btn,.site-action .btn{flex:1;min-width:0;padding:0 5px}
+.site-action {display:none}
+.bb-build-panel.site-active .panel-body>:not(.site-action),.bb-build-panel.site-active .panel-dismiss,
+.bb-build-panel.site-active .bb-footer,.bb-build-panel.site-active .bb-undo {display:none}
+.site-active .site-action {display:grid;gap:8px;font-weight:700}

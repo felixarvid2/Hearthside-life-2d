@@ -206,6 +206,7 @@ export class Game implements GameAPI {
   private onCoreChange(what: UiChange): void {
     const v = this.gameView;
     switch (what) {
+      case 'lot': if(this.core.mode()==='build'||this.core.mode()==='buy')this.showCoreWorld(false);break;
       case 'mode': this.onModeChanged(); break;
       case 'selection': {
         v.setSelected(this.core.selected());
@@ -333,6 +334,10 @@ export class Game implements GameAPI {
     this.core.setMode('menu');
   }
 
+  sitePreview(highlight:import('../building/buildPlans').BuildHighlight|null,ok:boolean){
+    this.gameView.setBuildPreview(highlight,ok);
+  }
+  editSite(size:number,name?:string):Result{return this.core.editSite(size,name)}
   startNewGame(mode: StartMode, draft: HouseholdDraft): Promise<Result> {
     try {
       return Promise.resolve(this.core.startNewGame(mode, draft));

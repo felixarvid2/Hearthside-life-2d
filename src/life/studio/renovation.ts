@@ -128,7 +128,7 @@ export function renovation(c: LifeContext, a: RenovationAction) {
       return fail('Choose an amount within the stage budget.');
     return transfer(c, x, a.withdraw ? -a.amount : a.amount);
   }
-  if (x.lotId !== s.activeLotId || hh.homeLotId !== x.lotId) return fail('Visit the renovation site first.');
+  if (x.lotId !== s.activeLotId || (hh.homeLotId !== x.lotId && s.lots[x.lotId]?.buildSiteFor!==hh.id)) return fail('Visit the renovation site first.');
   if (x.completed && x.plan.walls.some((w) => !s.lots[x.lotId]!.walls[edge(moved(w, x.at))]))
     return fail('Restore the original walls before continuing.');
   return (

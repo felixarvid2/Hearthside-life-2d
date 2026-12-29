@@ -19,9 +19,16 @@ def exercise(page, url):
     meters, actions = find(".vitals-bars"), find(".vitals-actions")
     tools = find("#camera-tools button")
 
+    def show_lot():
+        # Liv can depart for school during the first few minutes. The route view
+        # intentionally hides the dock until the player returns to the lot.
+        if find('.on-route .hud-trip').is_visible():
+            find('.on-route .hud-trip').tap()
+
     def ready():
         page.wait_for_function("hearthside.game.mode() === 'live'")
         page.evaluate("window.game = hearthside.game; game.setSpeed(0)")
+        show_lot()
         expect(heart).to_be_visible()
 
     def verify_person():
@@ -74,6 +81,7 @@ def exercise(page, url):
         verify_person()
     before = meters.inner_text()
     page.evaluate("hearthside.debug.step(35)")
+    show_lot()
     expect(meters).not_to_have_text(before, use_inner_text=True)
     verify_person()
     print("OK  Six live needs, person switching and compact buttons")

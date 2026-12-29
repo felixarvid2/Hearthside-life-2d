@@ -41,7 +41,7 @@ import {atelier} from './atelier'
 import {coast} from './coast'
 import {kinship} from './kinship'
 import {weekPage,shopPage,campPage} from './chapters'
-const pages: Page[] = [
+const catalogue: Page[] = [
   overview,weekPage,shopPage,campPage,village,viewer,cityPage,council,
   clubhouse,station,legacy,kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
@@ -79,14 +79,16 @@ const groups = {
 export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
   const { api } = sh;
   const s = api.state();
-  if (!s || api.mode() !== 'live' || !s.journal) return;
+  const building = api.mode()==='build';
+  const pages=building?[plans,library,materials,outdoors,renovate,share]:catalogue;
+  if (!s || (!building&&api.mode() !== 'live') || !s.journal) return;
   sh.closePanels();
   sh.closeContextMenu();
   sh.dismissHint();
   const speed = api.speed();
-  api.setSpeed(0);
+  if(!building)api.setSpeed(0);
   const m = modal({
-    title: t('Familjeboken', 'Household book'),
+    title: building ? groups.studio() : t('Familjeboken', 'Household book'),
     wide: true,
     onClose: () => {
       if (api.mode() === 'live' && api.state() === s && speed !== 0) api.setSpeed(speed);
@@ -261,8 +263,7 @@ export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
     );
     body.dataset.page = page.id;
     body.replaceChildren(
-      header,
-      per,
+      ...(building?[]:[header,per]),
       h('h2', { class: 'hb-title' }, icon(page.icon, 24), page.title()),
       page.draw(b),
     );

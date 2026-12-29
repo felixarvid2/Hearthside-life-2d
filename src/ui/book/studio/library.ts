@@ -1,3 +1,4 @@
+import {siteInput} from '../../build/siteInput'
 import { exportDesign, shareLink } from './files';
 import { schedule } from './renovate';
 import { routes } from './routes';
@@ -93,7 +94,7 @@ export function place(b: Book, a: Blueprint, page = 'library') {
   const { s, api, home } = b,
     db = api.content,
     lot = s.lots[s.activeLotId]!;
-  if (lot.id !== home.homeLotId)
+  if (lot.id !== home.homeLotId && lot.buildSiteFor!==home.id)
     return panel(
       line(t('Åk hem för att bygga.', 'Go home before building.')),
       btn(
@@ -172,6 +173,9 @@ export function place(b: Book, a: Blueprint, page = 'library') {
   );
   return panel(
     heading(lot.name, 'home'),
+    api.mode()==='build'&&btn(t('Placera i spelvärlden','Place in world'),()=>{
+      b.close();siteInput.get(api)?.start(a,at)
+    },'build',true),
     muted(
       t(
         'Tryck på kartan för att placera. Den gula pilen är tomtens ingång.',

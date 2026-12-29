@@ -300,7 +300,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
     void import('./build/buildMode').then((mod) => {
       buildLoading = false;
       if (destroyed) return;
-      buildUI ??= mod.mountBuildMode(root, api, buildSession);
+      buildUI ??= mod.mountBuildMode(root, api, buildSession,sh);
       if (api.mode() === 'build') buildUI.show();
     }).catch((err: unknown) => {
       buildLoading = false;
@@ -326,7 +326,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
   const loadCreatorModule = () => (creatorModule ??= import('./creator/creatorScreen').catch((err: unknown) => { creatorModule = null; throw err; }));
   let creatorLoading = false;
 
-  const startCreator = async (mode: Extract<StartMode, 'create' | 'sandbox'>) => {
+  const startCreator = async (mode: Extract<StartMode, 'create' | 'sandbox'>, emptyPlot?:number) => {
     if (creator || creatorLoading) return;
     creatorLoading = true;
     ctx.close();
@@ -348,7 +348,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
     try {
       const ui = mod.mountCreator(root, api, {
         mode,
-        onDone: (draft: HouseholdDraft) => { void finishCreator(mode, draft); },
+        onDone: (draft: HouseholdDraft) => { void finishCreator(mode, emptyPlot?{...draft,emptyPlot}:draft); },
         onCancel: () => {
           destroyCreator();
           try { api.creator.hide(); } catch { /* ignore */ }
@@ -417,7 +417,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
 
   const showMenu = () => {
     if (menu) return;
-    menu = createMainMenu(sh, { createHousehold: (mode) => { void startCreator(mode); } });
+    menu = createMainMenu(sh, { createHousehold: (mode,size) => { void startCreator(mode,size); } });
     layer.appendChild(menu.el);
   };
   const hideMenu = () => { menu?.destroy(); menu = null; };

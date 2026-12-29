@@ -232,6 +232,8 @@ export type Rot = 0 | 1 | 2 | 3;
 export type EdgeDir = 'h' | 'v';
 
 export interface Lot {
+  /** A reserved residential project. The household pays for land on moving in. */
+  buildSiteFor?: Id;
   id: Id;
   name: string;
   address: string;
