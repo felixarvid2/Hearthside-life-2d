@@ -54,6 +54,7 @@ export function decayNeeds(ctx: SimCtx, p: Person): void {
   const mult = loc.kind === 'offlot' ? OFFLOT_DECAY_MULT : 1;
   const lying = loc.kind === 'lot' && loc.posture === 'lying';
   const withOthers = loc.kind === 'offlot' && (loc.place === 'work' || loc.place === 'school');
+  const awake = typeof p.restedAt === 'number' ? ctx.now - p.restedAt : -1;
   for (const n of NEED_IDS) {
     if (n === 'energy' && lying) continue;
     if (n === 'social' && withOthers) { changeNeed(ctx, p, n, (COMPANY_SOCIAL_PER_HOUR / 60) * TICK_MINUTES); continue; }
@@ -61,7 +62,10 @@ export function decayNeeds(ctx: SimCtx, p: Person): void {
     const fit = n === 'energy' ? fitnessEnergyDecay(p.skills.fitness?.level ?? 1) : 1;
     // A steady wellness practice slows how fast energy and fun run down (Milestone 11).
     const calm = n === 'energy' || n === 'fun' ? wellnessDecay(p.skills.wellness?.level ?? 1) : 1;
-    const rate = (NEED_DECAY_PER_HOUR[n] / 60) * TICK_MINUTES * mult * posture * fit * calm * traitDecayMult(ctx, p, n);
+    const trait = traitDecayMult(ctx,p,n);
+    // Rested mornings last longer. By evening the same daily cost catches up.
+    const rhythm = n!=='energy'||awake<0 ? 1 : awake<480 ? 0.8 : 1.2;
+    const rate = (NEED_DECAY_PER_HOUR[n] / 60) * TICK_MINUTES * mult * posture * fit * calm * rhythm * (n==='energy'?Math.min(1.12,trait):trait);
     changeNeed(ctx, p, n, -rate);
   }
 }

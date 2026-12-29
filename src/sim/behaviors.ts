@@ -41,15 +41,14 @@ import {
   travelToBehavior,
 } from './travel';
 import {
-  MEAL_SPOIL_MINUTES, READ_SEAT_RADIUS, SLEEP_NIGHT_BEDTIME, SLEEP_NIGHT_END, SLEEP_WAKE_BEFORE_SHIFT, SLEEP_WAKE_MINUTE, SLEEP_WAKE_SPREAD,
+  MEAL_SPOIL_MINUTES, READ_SEAT_RADIUS,
   TV_SEAT_RADIUS,
 } from './tuning';
-import { atDayMinute, dayIndex, hourOfDay } from '../core/clock';
-import { nextShift } from './careers';
+import { nightWake } from './rest';
 import { ageUp, ageUpProblem } from './aging';
 import { adoptionStartProblem } from './adoption';
 import { careBehavior } from './care';
-import { completeHomework, homeworkProblem, nextSchoolDay } from './school';
+import { completeHomework, homeworkProblem } from './school';
 import { addMoodlet } from './mood';
 
 // ---------------------------------------------------------------------------------------------
@@ -288,7 +287,7 @@ export function switchOutfit(ctx: SimCtx, p: Person, category: OutfitCategory, i
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'outfit' });
 }
 
-/** Sleep: lie in a bed slot until energy is full, wearing the sleep outfit while in bed. */
+/** Sleep to the morning alarm at night, or until rested during the day. */
 const sleepBehavior: Behavior = {
   ...restoreBehavior,
   step(ctx, p, a) {
@@ -299,7 +298,7 @@ const sleepBehavior: Behavior = {
   },
   tick(ctx, p, a) {
     if (typeof a.data.wakeAt !== 'number') return null;
-    if (ctx.now >= a.data.wakeAt || a.elapsed >= 13 * 60) return 'done';
+    if (ctx.now >= a.data.wakeAt || a.elapsed >= 480) return 'done';
     // Wake early for a bursting bladder or real hunger.
     return p.needs.bladder < 8 || p.needs.hunger < 8 ? 'done' : null;
   },
@@ -307,7 +306,7 @@ const sleepBehavior: Behavior = {
     const r = chargeCost(ctx, p, a);
     if (r) return r;
     if (a.data.wakeAt === undefined) {
-      const wake = morningWake(ctx, p);
+      const wake = nightWake(ctx, p);
       if (wake !== null) a.data.wakeAt = wake;
     }
     if (a.data.prevOutfit === undefined && (p.outfits.outfits.sleep?.length ?? 0) > 0) {
@@ -318,29 +317,13 @@ const sleepBehavior: Behavior = {
     return null;
   },
   end(ctx, p, a) {
+    if (a.elapsed >= 6 * 60) p.restedAt = ctx.now;
     if (a.data.prevOutfit === undefined) return;
     const prev = a.data.prevOutfit as OutfitCategory;
     const idx = typeof a.data.prevOutfitIndex === 'number' ? a.data.prevOutfitIndex : 0;
     switchOutfit(ctx, p, 'everyday', prev === 'everyday' ? idx : 0);
   },
 };
-
-/**
- * When sleep starts in the evening or at night: the next morning wake time (06:30-07:45, spread per
- * person), earlier when a shift starts soon. Null for daytime sleep, which ends when rested.
- */
-function morningWake(ctx: SimCtx, p: Person): number | null {
-  const h = hourOfDay(ctx.now);
-  if (!(h >= SLEEP_NIGHT_BEDTIME || h < SLEEP_NIGHT_END)) return null;
-  const day = h >= SLEEP_NIGHT_BEDTIME ? dayIndex(ctx.now) + 1 : dayIndex(ctx.now);
-  let wake = atDayMinute(day, SLEEP_WAKE_MINUTE + (hashString(p.id) % (SLEEP_WAKE_SPREAD / 15 + 1)) * 15);
-  const shift = nextShift(ctx.state, ctx.content, p, ctx.now);
-  if (shift && shift.start - SLEEP_WAKE_BEFORE_SHIFT < wake) wake = Math.max(ctx.now + 60, shift.start - SLEEP_WAKE_BEFORE_SHIFT);
-  // Pupils are up in time for school.
-  const school = p.school ? nextSchoolDay(ctx.state, ctx.content, p, ctx.now) : null;
-  if (school && school.start - SLEEP_WAKE_BEFORE_SHIFT < wake && school.start - ctx.now < 24 * 60) wake = Math.max(ctx.now + 60, school.start - SLEEP_WAKE_BEFORE_SHIFT);
-  return wake;
-}
 
 /** Seats a TV can be watched from: within 5 m and facing it. */
 function tvSeats(ctx: SimCtx, p: Person, tv: ObjRef): UseCandidate[] {

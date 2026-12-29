@@ -325,7 +325,7 @@ export const CAREERS: CareerDef[] = [
   {
     id: 'cafeHelper',
     name: 'Kettle & Crumb Cafe',
-    description: 'Clear tables, take orders and learn the coffee machine after school. Weekday evenings, with shifts from 4:00 to 7:30 PM.',
+    description: 'Clear tables, take orders and learn the coffee machine after school. Weekday evenings, with shifts from 16:00 to 19:30.',
     icon: 'hunger',
     skills: ['cooking', 'charisma'],
     partTime: true,
@@ -339,7 +339,7 @@ export const CAREERS: CareerDef[] = [
   {
     id: 'shelfStocker',
     name: 'Greengage Market',
-    description: 'Fill the shelves and help customers after school on weekday evenings, from 4:30 to 8:00 PM.',
+    description: 'Fill the shelves and help customers after school on weekday evenings, from 16:30 to 20:00.',
     icon: 'money',
     skills: ['logic', 'handiness'],
     partTime: true,
@@ -353,7 +353,7 @@ export const CAREERS: CareerDef[] = [
   {
     id: 'lifeguard',
     name: 'Lakeside Pool',
-    description: 'Watch the water and keep the pool tidy on weekend mornings, from 9:00 AM to 1:00 PM. Fitness helps.',
+    description: 'Watch the water and keep the pool tidy on weekend mornings, from 09:00 to 13:00. Fitness helps.',
     icon: 'energy',
     skills: ['fitness', 'logic'],
     partTime: true,
@@ -367,7 +367,7 @@ export const CAREERS: CareerDef[] = [
   {
     id: 'dogWalker',
     name: 'Happy Tails Dog Walking',
-    description: 'Walk the neighbourhood dogs on Monday, Wednesday and Friday afternoons, from 4:00 to 7:00 PM.',
+    description: 'Walk the neighbourhood dogs on Monday, Wednesday and Friday afternoons, from 16:00 to 19:00.',
     icon: 'people',
     skills: ['charisma', 'fitness'],
     partTime: true,

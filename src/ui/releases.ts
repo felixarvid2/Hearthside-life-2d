@@ -3,6 +3,13 @@ import { version } from '../../package.json';
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
   [
+    '6.1.1',
+    'Dygnsrytm',
+    'Daily rhythm',
+    'Personerna planerar sömnen efter jobb och skola. Alla klockor visar 24-timmarstid.',
+    'Bedtime adapts to work and school. All clocks use 24-hour time.',
+  ],
+  [
     '6.1.0',
     'På jobbet',
     'At work',

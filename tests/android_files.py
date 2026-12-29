@@ -1,6 +1,6 @@
 """Test the Android build's JS file bridge with offline Chromium.
 
-Usage: python tests/android_files.py path/to/Hearthside-Life-6.1.0.apk
+Usage: python tests/android_files.py path/to/Hearthside-Life-6.1.1.apk
 
 The bytes come from the APK. Browser automation stands in for WebView and
 the user-controlled system file picker. Native launch is a separate test.

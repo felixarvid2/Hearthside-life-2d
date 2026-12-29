@@ -1,3 +1,4 @@
+import { clocks24 } from '../core/clock';
 // UI text only. Keep the simulation, identifiers and exported saves locale-independent.
 import { jobText } from '../content/jobs';
 import catalogue from './sv.json';
@@ -48,9 +49,6 @@ function phrase(text: string, depth = 0): string {
       .split(' - ')
       .map((x) => phrase(x, depth + 1))
       .join(' – ');
-  const clock = text.match(/^(\d{1,2}):(\d\d) (AM|PM)$/);
-  if (clock)
-    return String((Number(clock[1]) % 12) + (clock[3] === 'PM' ? 12 : 0)).padStart(2, '0') + ':' + clock[2];
   const numbered = text.match(/^(\d+\. )(.+)$/);
   if (numbered) return numbered[1]! + phrase(numbered[2]!, depth + 1);
   // Named reunions can contain a middle dot inside an otherwise ordinary feed
@@ -78,14 +76,14 @@ function phrase(text: string, depth = 0): string {
   return text;
 }
 export function localize(raw: string): string {
-  if (locale === 'en' || !raw) return raw;
+  if (locale === 'en' || !raw) return raw ? clocks24(raw) : raw;
   return swedish(raw);
 }
 /** Locale-independent entry point for checking catalogue and generated lines. */
 export function swedish(raw: string): string {
   const hit = cache.get(raw);
   if (hit !== undefined) return hit;
-  const result = raw.replace(/\S(?:.*\S)?/g, (part) => phrase(part));
+  const result = clocks24(raw).replace(/\S(?:.*\S)?/g, (part) => phrase(part));
   if (cache.size > 5000) cache.clear();
   cache.set(raw, result);
   return result;

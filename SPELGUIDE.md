@@ -1,6 +1,14 @@
-# Hearthside Life 6.1.0
+# Hearthside Life 6.1.1
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.1). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Dygnsrytm i 6.1.1
+
+Med självständigt beteende på planerar personen läggtiden bakåt från nästa arbets- eller skoldag. Sikta på 7–8 timmars sömn och en ledig säng per person. Om jobbet börjar 06:00 planeras väckning till 04:45. På en ledig dag kan personen sova längre efter en sen kväll. Energin sjunker långsammare de första åtta timmarna efter minst sex timmars sömn.
+
+Du kan fortfarande välja att vila på dagen. Den som sovit för lite, tränat hårt eller har akuta behov kan behöva vila tidigare. Bebisar och småbarn har egna rutiner.
+
+Klockan går från **00:00 till 23:59**. Skriv exempelvis **17:30** eller **1730** när du ställer in en aktivitet.
 
 ## Jobb i 6.1.0
 
@@ -56,7 +64,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.1) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

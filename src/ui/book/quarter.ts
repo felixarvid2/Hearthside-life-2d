@@ -308,7 +308,7 @@ function gathering(b: Book, d: District, data: Status) {
       send,
     );
     v.addEventListener('input', update);
-    v.addEventListener('change', update);
+    v.addEventListener('change', (event) => { if (event.target !== at) update(); });
     update();
   }
   return grid(v, meetings);

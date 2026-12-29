@@ -491,6 +491,8 @@ export interface Person {
   dislikes: string[];
   aspiration: AspirationState | null;
   needs: Needs;
+  /** End of the last substantial sleep, used for the waking energy curve. */
+  restedAt?: GameMinutes;
   moodlets: Moodlet[];
   skills: Record<string, SkillState>;
   career: CareerState | null;

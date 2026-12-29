@@ -6,7 +6,7 @@ import type { NeedId } from '../core/types';
 /** Base need decay per game hour for an awake adult on the lot (brief section 8). */
 export const NEED_DECAY_PER_HOUR: Readonly<Record<NeedId, number>> = {
   hunger: 6.5,
-  energy: 5,
+  energy: 3.9,
   hygiene: 4,
   bladder: 11,
   fun: 4.2,
@@ -48,17 +48,12 @@ export const AUTONOMY_MIN_SCORE: Readonly<Record<0 | 1 | 2, number>> = { 0: 1.2,
 /** Autonomy: default repetition cooldown after an autonomous action completes (minutes). */
 export const AUTONOMY_REPEAT_COOLDOWN = 45;
 
-/** Sleep rhythm: night hours in which going to bed is favoured, the daytime energy below which people
- *  still go to bed, and the morning wake window (minute of day, plus up to SLEEP_WAKE_SPREAD per person). */
-export const SLEEP_NIGHT_START = 21;
-export const SLEEP_NIGHT_END = 6;
-export const SLEEP_DAY_ENERGY = 35;
-export const SLEEP_WAKE_MINUTE = 6 * 60;
+/** About 16 waking hours and 8 hours in bed. Reserve time to eat and commute. */
+export const NIGHT_MINUTES = 475;
+export const SLEEP_WAKE_MINUTE = 6 * 60 + 30;
 export const SLEEP_WAKE_SPREAD = 45;
-/** Sleep that starts at or after this hour (or before SLEEP_NIGHT_END) lasts until the morning wake time. */
-export const SLEEP_NIGHT_BEDTIME = 19;
-/** Wake up this many minutes before a shift starts. */
-export const SLEEP_WAKE_BEFORE_SHIFT = 90;
+export const SLEEP_WAKE_BEFORE_SHIFT = 75;
+export const AUTO_NAP_BELOW = 18;
 
 /** Social: acceptance is clamped to this band so nothing is ever certain. */
 export const SOCIAL_ACCEPT_MIN = 0.03;

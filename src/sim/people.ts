@@ -17,7 +17,7 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /**
  * Creates a Person from a creator draft, adds it to `state.people` and to the household's members.
- * Initial needs are drawn from the world rng (70-90). Skills start empty and are recorded when first
+ * Initial needs are drawn from the world rng (70-90, with 95-100 energy in the morning). Skills start empty and are recorded when first
  * practiced. A draft career is joined at level 1; a draft aspiration starts at stage 0.
  */
 export function createPerson(
@@ -26,9 +26,11 @@ export function createPerson(
   const hh = state.households[householdId];
   if (!hh) throw new Error(`createPerson: unknown household ${householdId}`);
   const rng = new Rng(state.rng);
+  const now = state.clock.minutes;
   const needs = {} as Needs;
   for (const n of NEED_IDS) needs[n] = Math.round(rng.range(70, 90));
-  const now = state.clock.minutes;
+  // Preserve the seeded draw order and start the morning rested.
+  if (now % 1440 >= 360 && now % 1440 <= 600) needs.energy = 95 + Math.round((needs.energy-70)/4);
   const careerOk = draft.careerId !== null && content.careers[draft.careerId] !== undefined;
   // Aspirations are for adults: a draft imported with a child's aspiration simply starts without one.
   const aspirationOk = draft.aspirationId !== null && content.aspirations[draft.aspirationId] !== undefined && ADULT_STAGES.includes(draft.lifeStage);
@@ -52,6 +54,7 @@ export function createPerson(
       ? { aspirationId: draft.aspirationId, stage: 0, progress: {}, completedStages: 0, rewards: [] }
       : null,
     needs,
+    ...(needs.energy>=95 ? {restedAt:now} : {}),
     moodlets: [],
     skills: {},
     career: careerOk && draft.careerId

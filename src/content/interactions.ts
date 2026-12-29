@@ -4,12 +4,9 @@
 // table in docs/ARCHITECTURE.md); this file only holds data.
 //
 // Balance reference - base need decay per game hour, implemented by the simulation (src/sim):
-//   hunger -6.5, energy -5 (awake only), hygiene -4, bladder -11, fun -5, social -3.5.
+//   hunger -6.5, energy -3.9 (awake only), hygiene -4, bladder -11, fun -5, social -3.5.
 // Targets used below:
-// - Sleep on a standard bed (stats.energy 1) restores +12 energy/h: 10 -> 100 in 7.5 h. Budget beds
-//   (energy 0.85) take ~8.8 h, sofas (0.7) are for naps only.
-// - Sleep and nap also add +3.5 hunger/h and +6 bladder/h, which slows overnight decay to a net -3 hunger/h and
-//   -5 bladder/h; the simulation therefore needs no extra posture-specific decay rule for lying people.
+// - A standard bed restores 13 energy per hour. Night sleep slows hunger and bladder decay.
 // - A meal portion restores 45-60 hunger (RecipeDef.hunger, applied by the eatMeal behaviour); a snack +25.
 // - The toilet refills bladder at +600/h (empty -> full in 10 min); a shower refills hygiene in ~25 min.
 // - Fun activities give +16..+28 fun/h before object `fun` multipliers; practice activities give 40-60 skill xp/h
@@ -36,11 +33,11 @@ const LYING_OFFSETS = { hunger: 3.5, bladder: 6 };
 
 const REST: InteractionDef[] = [
   def({
-    id: 'sleep', ages: ['toddler', 'child', 'teen', 'youngAdult', 'adult', 'elder'], name: 'Sleep', description: 'Go to bed and sleep until fully rested (at most 10 hours). Changes into sleepwear while in bed.',
+    id: 'sleep', ages: ['toddler', 'child', 'teen', 'youngAdult', 'adult', 'elder'], name: 'Sleep', description: 'Sleep for about 7–8 hours at night. Wake earlier for work or school.',
     icon: 'bed', kind: 'object', slotKinds: ['sleep'], behavior: 'sleep', posture: 'lying',
     anims: { prepare: 'lieDown', perform: 'sleep', cleanup: 'getUp' },
-    duration: { kind: 'untilFull', need: 'energy', maxMinutes: 600 },
-    needsPerHour: { energy: 12, ...LYING_OFFSETS }, moodletOnComplete: 'wellRested',
+    duration: { kind: 'untilFull', need: 'energy', maxMinutes: 480 },
+    needsPerHour: { energy: 13, hunger: 5.3, bladder: 9.6 }, moodletOnComplete: 'wellRested',
     autonomy: { enabled: true, ads: { energy: 80 }, tags: ['rest', 'sleep'] },
   }),
   def({

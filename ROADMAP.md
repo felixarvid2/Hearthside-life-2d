@@ -1,8 +1,12 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[6.1.0](https://felixarvid2.github.io/Hearthside-life-2d/)**. Efter 3.0.0 samlades följande delmål i en gemensam uppdatering. Versionsnumren visar arbetets indelning.
+Den spelbara utgåvan är **[6.1.1](https://felixarvid2.github.io/Hearthside-life-2d/)**. Efter 3.0.0 samlades följande delmål i en gemensam uppdatering. Versionsnumren visar arbetets indelning.
 
 Varje rad beskriver något du kan prova. Funktionerna bygger vidare på originalspelets simulering. [Spelguiden](SPELGUIDE.md) visar hur du börjar från en tom karta, flyttar in släkten och sparar kvarteret.
+
+## 6.1.1 · Dygnsrytm
+
+Sömnen anpassas till skola och arbetstider. Energin sjunker långsammare efter en god natts sömn. Klockor och inmatningsfält har 24-timmarsformat.
 
 ## 6.1.0 · På jobbet
 

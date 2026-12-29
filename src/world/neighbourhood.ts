@@ -1,3 +1,4 @@
+import { formatClock } from '../core/clock';
 // The neighbourhood's lot records (Milestone 7): thirteen generated lots plus the two the new world creates first
 // (the player's home and the next-door house), their map positions, travel times and the opening hours and
 // capacity of the public venues. Pure data and helpers; the NPC households that live in the lots are generated in
@@ -51,10 +52,8 @@ export function lotIsOpen(lot: Pick<Lot, 'kind' | 'venueType'>, minuteOfDay: num
   return !v || (minuteOfDay >= v.open && minuteOfDay < v.close);
 }
 
-/** "7:00 AM - 9:00 PM". */
 export function hoursText(v: VenueInfo): string {
-  const t = (m: number) => { const hr = Math.floor(m / 60); return `${((hr + 11) % 12) + 1}:00 ${hr < 12 ? 'AM' : 'PM'}`; };
-  return `${t(v.open)} - ${t(v.close)}`;
+  return formatClock(v.open)+' - '+formatClock(v.close);
 }
 
 /** Plan of one generated lot. Households of the occupied homes are attached in game/neighbourhood.ts (by `home` index). */

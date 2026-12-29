@@ -5,6 +5,7 @@
 // better (hysteresis), so people do not flip between similar options. Visitors use a restricted set.
 
 import type { InteractionDef, SocialDef } from '../content/types';
+import { nightPlan } from './rest';
 import { hourOfDay } from '../core/clock';
 import type { ActionInstance, NeedId, Person } from '../core/types';
 import { NEED_IDS } from '../core/types';
@@ -31,7 +32,7 @@ import { isVisitPending, neighbours } from './visitors';
 import { currentWeather, outdoorGateReason } from './weather';
 import { personAvailable, romanceInterest, socialAcceptance, socialRequirementReason } from './social';
 import {
-  EVENT_EAT_SCORE, LONELY_INVITE_BELOW, SOCIAL_DESPERATE, SOCIAL_INTERRUPT_BELOW, SLEEP_DAY_ENERGY, SLEEP_NIGHT_END, SLEEP_NIGHT_START, AUTONOMY_INTERRUPT_FACTOR, AUTONOMY_INTERRUPT_NEED, AUTONOMY_INTERVAL, AUTONOMY_MIN_SCORE, AUTONOMY_PICK_BAND,
+  EVENT_EAT_SCORE, LONELY_INVITE_BELOW, SOCIAL_DESPERATE, SOCIAL_INTERRUPT_BELOW, AUTO_NAP_BELOW, AUTONOMY_INTERRUPT_FACTOR, AUTONOMY_INTERRUPT_NEED, AUTONOMY_INTERVAL, AUTONOMY_MIN_SCORE, AUTONOMY_PICK_BAND,
 } from './tuning';
 import type { ActionRequest } from './types';
 
@@ -83,16 +84,6 @@ export function cooldownMult(ctx: SimCtx, p: Person, id: string, targetKey: stri
   return (p.cooldowns[id] ?? -Infinity) > ctx.now ? 0.25 : 1;
 }
 
-/**
- * Day/night rhythm for going to bed: at night (SLEEP_NIGHT_START..SLEEP_NIGHT_END) sleep is strongly
- * favoured unless the person is nearly rested; during the day people only go to bed when really tired.
- */
-export function sleepTimeFactor(now: number, energy: number): number {
-  const h = hourOfDay(now);
-  if (h >= SLEEP_NIGHT_START || h < SLEEP_NIGHT_END) return energy < 90 ? 3 : 0;
-  return energy < SLEEP_DAY_ENERGY ? 1 : 0;
-}
-
 /** Extra score for greeting a stranger who is on the lot. */
 const STRANGER_GREETING_BONUS = 1;
 
@@ -105,7 +96,19 @@ export function interactionScore(ctx: SimCtx, p: Person, def: InteractionDef, di
   let s = needScore(ctx, p, def.autonomy.ads, addresses);
   if (!visitor && ctx.state.settings.autonomyLevel === 2) s = s * (def.skill ? 1.5 : 1) + 0.05;
   if (visitor) s += VISITOR_BASE;
-  if (def.behavior === 'sleep') s *= sleepTimeFactor(ctx.now, p.needs.energy);
+  // A low energy bar alone should not send someone to bed in the middle of the day.
+  if (p.lifeStage==='toddler' && def.behavior==='sleep' && p.needs.energy>35 && hourOfDay(ctx.now)>=6 && hourOfDay(ctx.now)<20) return 0;
+  if (!visitor && p.lifeStage !== 'toddler') {
+    if (def.id==='nap' && p.needs.energy>=AUTO_NAP_BELOW) return 0;
+    if (def.autonomy.tags.includes('active') && p.needs.energy<48) return 0;
+    if (def.behavior==='sleep') {
+      const plan=nightPlan(ctx,p);
+      if (!plan || ctx.now<plan.bed) return 0;
+      if (p.needs.energy>=91 || p.needs.hunger<18 || p.needs.bladder<20) return 0;
+      if (!addresses.includes('energy')) addresses.push('energy');
+      s=Math.max(12,s*3);
+    }
+  }
   if (s <= 0) return 0;
   s *= biasFor(ctx, p, def.id, def.autonomy.tags);
   s /= 1 + distance / 15;
@@ -230,6 +233,15 @@ export function candidatesFor(ctx: SimCtx, p: Person): Candidate[] {
     }
     const hw = homeworkCandidate(ctx, p);
     if (hw) out.push(hw);
+  }
+  // Before an early start avoid committing to long hobbies just before bedtime.
+  const plan = !visitor && p.lifeStage !== 'toddler' ? nightPlan(ctx,p) : null;
+  if (plan && ctx.now<plan.bed && plan.bed-ctx.now<=60) {
+    for (const c of out) {
+      const d=ctx.content.interactions[c.req.interactionId];
+      if (d?.duration.kind==='fixed' && d.duration.minutes>plan.bed-ctx.now+5
+        && !c.addresses.some(id=>p.needs[id]<30)) c.score*=0.1;
+    }
   }
   // Weather, season and place gating (Milestone 12): autonomy never picks something the rules out.
   return out.filter((c) => {
@@ -430,6 +442,8 @@ export function runAutonomy(ctx: SimCtx): void {
     // Running autonomous activity: interrupt only for an urgent need, with hysteresis.
     if (p.queue.length > 1 || !behaviorFor(ctx, head)?.interruptible) continue;
     const urgent = NEED_IDS.filter((n) => p.needs[n] < AUTONOMY_INTERRUPT_NEED);
+    const bedtime = p.lifeStage!=='toddler' && !visitor && nightPlan(ctx,p);
+    if (bedtime && ctx.now>=bedtime.bed && p.needs.energy<91 && !urgent.length) urgent.push('energy');
     if (urgent.length === 0) continue;
     const cur = currentScore(ctx, p, head);
     const better = candidatesFor(ctx, p)

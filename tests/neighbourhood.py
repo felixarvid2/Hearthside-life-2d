@@ -108,7 +108,7 @@ def campaign(p, family, street):
     expect(p.locator(".hb-content")).to_contain_text("Spela i nya hemmet")
     book(p)
     click(p, "Fest")
-    start = p.locator('.hb-content input[type="time"]')
+    start = p.locator('.hb-content input.clock24')
     start.fill("17:00")
     send = p.get_by_role("button", name="Bjud in till fest")
     expect(send).to_be_disabled()

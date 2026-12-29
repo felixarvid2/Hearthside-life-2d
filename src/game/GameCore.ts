@@ -14,6 +14,7 @@ import { saleValue as saleValueOf, supportBlockReason } from '../building/plans'
 import { sellObject, setObjectFinish as setObjectFinishCommand, storeObject } from '../building/commands';
 import { migrateModularLook } from '../characters/modular/look';
 import { startQuarter } from '../life/quarter';
+import { clocks24 } from '../core/clock';
 import { prepareJournal, manage, observe, type LifeCommand } from '../life/game';
 import { haircut, validHair, type Haircut } from '../life/looks';
 import type { ModularLook } from '../characters/modular/types';
@@ -255,6 +256,9 @@ export class GameCore {
     ensureNeighbourhood(state, this.content);
     // Saves from before the town had children: the households that should have some get them now (ids of everyone else stay).
     ensureTownChildren(state, this.content);
+    for (const entry of state.feed) if (typeof entry.text==='string') entry.text=clocks24(entry.text);
+    for (const person of Object.values(state.people))
+      for (const m of person.memories ?? []) if (typeof m.text==='string') m.text=clocks24(m.text);
     prepareJournal(state,this.content);
     this.world = state;
     this.place = null;

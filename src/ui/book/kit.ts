@@ -1,3 +1,4 @@
+import { formatClock } from '../../core/clock';
 import type { GameAPI, Result } from '../../game/api';
 import type { WorldState, Household, Person } from '../../core/types';
 import type { LifeCommand } from '../../life/game';
@@ -82,15 +83,38 @@ export function select(items: readonly (readonly [string, string])[], value?: st
   if (value !== undefined && items.some(([id]) => id === value)) el.value = value;
   return el;
 }
-export function time(n: number) {
-  const minute = Math.floor(n) % 1440;
-  return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
-}
+export const time = formatClock;
+// A browser's native time picker may force a 12-hour clock even for Swedish pages.
 export function clock(n: number) {
-  return h('input', { type: 'time', class: 'text-input', value: time(n), attrs: { step: 60 } });
+  const input = h('input', {
+    type: 'text',
+    class: 'text-input clock24',
+    value: time(n),
+    placeholder: 'HH:MM',
+    attrs: {
+      inputmode: 'numeric',
+      maxlength: 5,
+      pattern: '([01][0-9]|2[0-3]):[0-5][0-9]',
+      required: true,
+      autocomplete: 'off',
+    },
+  });
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('input', () => {
+    const raw = input.value.trim();
+    if (/^\d{4}$/.test(raw)) input.value = raw.slice(0, 2) + ':' + raw.slice(2);
+    input.setAttribute('aria-invalid', String(!input.validity.valid));
+  });
+  input.addEventListener('blur', () => {
+    const match = input.value.trim().match(/^(\d{1,2}):?([0-5]\d)$/);
+    if (match && +match[1] < 24) input.value = time(60 * Number(match[1]) + Number(match[2]));
+    input.setAttribute('aria-invalid', String(!input.validity.valid));
+  });
+  return input;
 }
 export function toMinutes(el: HTMLInputElement) {
-  return el.valueAsNumber / 60000;
+  const value = el.value.match(/^([01]?\d|2[0-3]):?([0-5]\d)$/);
+  return value ? 60 * Number(value[1]) + Number(value[2]) : NaN;
 }
 export function textInput(value = '', max = 32) {
   return h('input', { type: 'text', class: 'text-input', value, attrs: { maxlength: max } });
@@ -111,7 +135,10 @@ export function check(label: string, checked = false) {
 export function portrait(p: Person) {
   return h('img', {
     class: 'hb-face',
-    attrs: { src: avatar(p.appearance,currentOutfit(p),0,false,false,false,'',p.lifeStage).toDataURL(), alt: '' },
+    attrs: {
+      src: avatar(p.appearance, currentOutfit(p), 0, false, false, false, '', p.lifeStage).toDataURL(),
+      alt: '',
+    },
   });
 }
 export function personOptions(people: Person[]) {

@@ -27,8 +27,13 @@ export function atDayMinute(day: number, minuteOfDayValue: number): GameMinutes 
 export function formatClock(m: GameMinutes): string {
   const mod = Math.floor(minuteOfDay(m));
   const h = Math.floor(mod / 60), min = mod % 60;
-  const h12 = ((h + 11) % 12) + 1;
-  return `${h12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+}
+
+/** Old worlds may contain already formatted clocks in their history. */
+export function clocks24(text:string): string {
+  return text.replace(/\b(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)\b/gi,(_,h,min,half)=>
+    String(Number(h)%12+(half.toUpperCase()==='PM'?12:0)).padStart(2,'0')+':'+min);
 }
 
 export function formatDay(m: GameMinutes): string {

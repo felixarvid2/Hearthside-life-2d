@@ -321,6 +321,13 @@ export function performRates(
       if (need === 'energy') v *= fitnessEnergyCost(fit);
       else if (need === 'hygiene') v *= fitnessSweat(fit);
     }
+    if (def.behavior==='sleep') {
+      // Even a basic bed supports a full night's recovery. Better beds still restore faster.
+      if (need==='energy') v = Math.max(12.5,v);
+      if (need==='hunger' || need==='bladder') v = base;
+    }
+    // Base decay already covers normal exertion, keep extra costs for strenuous tasks.
+    if (need==='energy' && v<0) v *= def.autonomy.tags.includes('active') ? 0.6 : 0.35;
     out[need] = v;
   }
   return out;
