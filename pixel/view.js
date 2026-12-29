@@ -3,7 +3,7 @@ import {sitting,foreground} from './seating'
 import {broadcasts,drawScreen} from './screens'
 import {followRoad} from './journey'
 import {outside,seatMotion,activityClip,drawClip,umbrella,relay,guideHands} from './quarter'
-import {dayPart} from '../src/life/arc'
+import {dayPart,phase} from '../src/life/arc'
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
 import {motion,pose,petPlay,tableFrame,clubStand} from './motion'
@@ -758,7 +758,7 @@ export class GameView {
     }
     const sign = v > b ? 1 : -1;
     let col = f ? f.tint || colors(this.content.wallDesigns[f.designId], f.paletteId)[0] : '#f7cc96';
-    if ((w.corner !== undefined||w.path) && !opening) {
+    if ((w.corner !== undefined&&!opening)||w.path) {
       const [[x0, z0], [x1, z1]] = segment(w),
         [sx, sy] = this.project(x0, z0),
         [ex, ey] = this.project(x1, z1);
@@ -782,6 +782,18 @@ export class GameView {
         '#ecac6c',
         '#865332',
       );
+      if(opening&&height>10){
+        const door=!opening.defId.includes('window')
+        const face=(l,r,b,t,fill,edge)=>{
+          const at=(f,h)=>[sx+f*(ex-sx),sy+f*(ey-sy)-h]
+          this.poly([at(l,b),at(l,t),at(r,t),at(r,b)],fill,edge)
+        }
+        const low=door?0:height*.32
+        face(.06,.94,low,height-6,'#874530','#573024')
+        face(.14,.86,low+2,height-9,door?'#d18a52':'#a3e6ee','#ffe2a8')
+        if(door)face(.23,.33,16,19,'#ffde68','#955932')
+        else face(.45,.55,low+2,height-9,'#ffeed0','#ffeed0')
+      }
       return;
     }
     const base = (l, h, n, c) => {
@@ -909,7 +921,8 @@ export class GameView {
     const lift = support ? this.content.objects[support.defId]?.height || 0.7 : 0;
     const [x, y] = this.project(o.x + w / 2, o.z + d / 2, lift);
     const evening=this.displayed?.journal?.evening
-    const pair=evening?.pairs.find(r=>r.table===o.id&&r.start&&r.suspended===undefined)
+    const pair=evening?.pairs.find(r=>r.table===o.id&&r.start&&r.suspended===undefined)||
+      (o.defId==='billiard-table'&&this.displayed?.journal?.arc?.cafes[this.displayed.activeHouseholdId]?.find(v=>v.match?.table===o.id)?.match)
     const rails=evening?.rails[o.id]
     const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&(!!pair||Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id))
     const design=benchPlan(this,o)
@@ -926,14 +939,34 @@ export class GameView {
     if(trim&&[trim.dx,trim.dz,trim.lift,trim.size].every(n=>Number.isFinite(n)&&Math.abs(n)<=150)){
       const [tx,ty]=this.project(o.x+w/2+trim.dx/100,o.z+d/2+trim.dz/100,lift+trim.lift/100)
       g.translate(Math.round(tx),Math.round(ty))
+      if(Number.isFinite(trim.angle))g.rotate(trim.angle*Math.PI/180)
       g.scale((trim.flip?-1:1)*trim.size/100,trim.size/100)
       g.translate(-x,-y)
     }
     g.drawImage(img.c, X, Y);
-    if(trim?.pattern&&o.defId.includes('rug')&&/^[01]{36}$/.test(trim.pattern)&&/^#[0-9a-f]{6}$/i.test(trim.ink)){
+    if(trim?.pixels&&o.defId.includes('rug')&&/^[a-f0-9]{864}$/i.test(trim.pixels)){
+      for(let i=0;i<144;i++){
+        const point=(u,v)=>this.project(o.x+w*(.08+.84*(i%12+u)/12),o.z+d*(.08+.84*(Math.floor(i/12)+v)/12))
+        this.poly([point(0,0),point(1,0),point(1,1),point(0,1)],'#'+trim.pixels.slice(i*6,i*6+6))
+      }
+    }else if(trim?.pattern&&o.defId.includes('rug')&&/^[01]{36}$/.test(trim.pattern)&&/^#[0-9a-f]{6}$/i.test(trim.ink)){
       for(let i=0;i<36;i++)if(trim.pattern[i]==='1'){
         const point=(u,v)=>this.project(o.x+w*(.1+.8*(i%6+u)/6),o.z+d*(.1+.8*(Math.floor(i/6)+v)/6))
         this.poly([point(0,0),point(1,0),point(1,1),point(0,1)],trim.ink)
+      }
+    }
+    if(o.defId==='counter-basic'){
+      const h=this.displayed?.journal?.arc?.homes[this.displayed?.activeHouseholdId]
+      const n=[0,1,2,3].find(i=>h?.choice['station'+i]===o.id)
+      if(n!==undefined){
+        const running=this.displayed.journal.chapters.jobs.some(j=>j.key==='arc.bake'&&j.id===o.id)
+        const pulse=running&&!this.opts.reducedMotion?Math.round(Math.sin(this.clock*10)):0
+        const a=x-9,b=y-38+ pulse,col=['#7bafa7','#ba7151','#a8443e','#d1a342'][n]
+        this.box(a-1,b-2,20,13,'#5e3b39');this.box(a,b,18,10,col);this.box(a+2,b+6,3,2,running?'#acff65':'#f1deb3')
+        if(n===0){this.oval(x,b-3,8,5,'#fff0bf');this.oval(x,b-5,4,4,'#ffb3af')}
+        if(n===1){this.oval(x,b-1,11,5,'#642f22');this.oval(x,b-2,9,4,'#f9bd56');for(let i=-1;i<=1;i++)this.box(x+i*4,b-4,2,4,'#bd7940')}
+        if(n===2){this.box(x-5,b+1,11,6,'#492e34');this.oval(x,b+5,4,1,'#ffcb5c')}
+        if(n===3){this.box(x-5,b-13,10,12,'#bde9e1');this.box(x-4,b-8,8,7,'#e98049');this.box(x-6,b-14,12,2,'#67463e')}
       }
     }
     if(o.foldedBed){
@@ -943,7 +976,7 @@ export class GameView {
     }
     if(!ghost)details(this,o,x+chairX,y+chairY)
     const channel=!ghost && this.onAir?.get(o.id)
-    if(channel)drawScreen(g,def,(o.rot+this.r)%4,x,y,channel.content,this.opts.reducedMotion?0:Math.floor(this.clock*6))
+    if(channel)drawScreen(g,def,(o.rot+this.r)%4,x,y,channel.content,this.opts.reducedMotion?0:channel.content==='training'?Math.floor((this.displayed.clock.minutes-channel.start)*96/30+18):Math.floor(this.clock*6))
     g.restore();
     if (ghost) return;
     if (o.defId === 'plant-potted'&&!trim) {
@@ -1007,7 +1040,7 @@ export class GameView {
     const water = (act?.phase==='perform'&&['campwade','campswim'].includes(act.data.chapter))||wet && act.interactionId !== 'takeShower';
     const seat = t.posture === 'seated',
       lying = t.posture === 'lying';
-    let dir = t.facing + (this.r * Math.PI) / 2,
+    let dir = t.facing + (this.r * Math.PI) / 2+(chair?.angle||0),
       back = (!water || !!chair) && Math.sin(dir) + Math.cos(dir) < -0.1;
     const id = act?.phase === 'perform' ? act.interactionId : p.anim.id;
     const m=motion(this,p,s,id,act,moving,lying,water)
@@ -1031,6 +1064,7 @@ export class GameView {
         : sprint
           ? outfitFor(p, 'athletic')
           : currentOutfit(p);
+    if(!wet&&!sleep&&z.clubUntil>now)outfit=outfitFor(p,['everyday','athletic','formal'][z.clubStyle||0])
     if (act?.interactionId === 'goToWork') outfit = outfitFor(p, 'work');
     if (!wet && !sleep && s.journal?.years?.[p.householdId]?.partyUntil > s.clock.minutes)
       outfit = outfitFor(p, 'formal');
@@ -1049,9 +1083,12 @@ export class GameView {
         },
       };
     }
+    if(!wet&&!sleep&&z.dressedUntil>now)outfit=outfitFor(p,['formal','everyday','athletic'][z.partyDress||0])
     const life=extra?{...p.appearance,face:{...p.appearance.face,rightEye:extra.choice.eye,freckles:z.style0?.9:p.appearance.face.freckles},wristband:z.style2,leftSock:extra.choice.sock}:p.appearance
     if(z.style1)outfit={...outfit,accessories:[...outfit.accessories,{accessoryId:'round-glasses',color:'#55343c'}]}
-    const fig = avatar(life, outfit, walk, back, wet, false, mood, p.lifeStage);
+    const age=s.settings?phase(s,p):p.lifeStage
+    const visual=age==='preteen'||p.lifeStage==='baby'?{...life,growthStage:age,onesie:extra?.choice.onesie}:life
+    const fig = avatar(visual, outfit, walk, back, wet, false, mood, p.lifeStage);
     const growth=s.settings&&['child','teen','baby'].includes(p.lifeStage)?(dayPart(s,p)-.4)*.16:0
     const size = (actors[p.lifeStage] || 1)*(1+growth+clamp(z.height||0,-6,6)*.022);
     if (this.opts.shadows && !seat && !lying)
@@ -1123,6 +1160,12 @@ export class GameView {
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
     else pose(g,fig,m,outfit,seat,lying,water,back)
     g.restore();
+    if(act?.phase==='perform'&&act.data.chapter==='arc.friend'){
+      const y0=y-14+(this.opts.reducedMotion?0:Math.round(Math.sin(this.clock*4)*3)),x0=u+21
+      this.oval(x0,y0,10,9,'#a2e3db');this.oval(x0-6,y0-7,4,6,'#a2e3db');this.oval(x0+6,y0-7,4,6,'#a2e3db')
+      for(const d of [-1,1])this.box(x0+d*4,y0-2,2,3,'#454153')
+      this.box(x0-1,y0+2,3,2,'#df8f82')
+    }
     if(reading){
       const bx=Math.round(u-6),by=Math.round(y-17)
       this.box(bx-1,by,14,9,'#694633');this.box(bx,by,12,8,'#45857c')
@@ -1374,13 +1417,27 @@ export class GameView {
       add = (z, fn) => queue.push([z, fn]);
     summer(this,s,lot,add)
     if(mode==='live')outside(this,s,lot,add,island)
+    const focus=s.people?.[this.selected]?.location
+    const centre=mode==='live'&&this.walls==='cutaway'&&focus?.kind==='lot'&&focus.lotId===lot.id&&focus.level===this.level?this.project(focus.x,focus.z):null
+    const fadeMode=document.documentElement.dataset.fade
+    const blend=this.opts.reducedMotion||fadeMode==='instant'?1:1-Math.exp(-dt*(fadeMode==='slow'?3:10))
+    if(this.fadeLot!==lot){this.fadeLot=lot;this.fades=new Map()}
+    const occlusion=(id,x,y,w,h,draw)=>{
+      const blocked=centre&&Math.abs(x-centre[0])<w&&y>centre[1]&&y-centre[1]<h
+      const previous=this.fades.get(id)??1
+      const alpha=previous+((blocked ? .28 : 1)-previous)*blend
+      if(!blocked&&alpha>.995){this.fades.delete(id);draw();return}
+      this.fades.set(id,alpha)
+      g.save();g.globalAlpha*=alpha;draw();g.restore()
+    }
     const openings = {};
     for (const o of Object.values(lot.openings)) openings[o.wallId] = o;
     for (const w of [...Object.values(lot.walls), ...Object.values(lot.fences || {})]) {
       if (w.level !== this.level) continue;
       const f = w.dir === 'h',
         depth = this.project(w.x + (f ? 0.5 : 0), w.z + (f ? 0 : 0.5))[1];
-      add(depth, () => this.wall(w, openings[w.id], !!w.defId));
+      const x=this.project(w.x+(f ? .5 : 0),w.z+(f?0:.5))[0]
+      add(depth,()=>occlusion(w.id,x,depth,32,55,()=>this.wall(w,openings[w.id],!!w.defId)))
     }
     for (const o of Object.values(lot.objects)) {
       if (o.level !== this.level || (o.id === this.ghost?.objectId && this.ghost?.source === 'move'))
@@ -1391,7 +1448,10 @@ export class GameView {
       let depth = this.project(o.x + w / 2, o.z + d / 2)[1];
       if (o.defId.includes('rug') || o.defId === 'picnic-blanket' || def.layer === 'rug') depth = -1000;
       if (o.supportId) depth += 13;
-      add(depth, () => this.object(o));
+      if(/plant|tree|bookcase|wardrobe|cabinet|fridge/.test(o.defId)){
+        const x=this.project(o.x+w/2,o.z+d/2)[0]
+        add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
+      }else add(depth, () => this.object(o));
     }
     for (const it of Object.values(s.items)) {
       const t = it.position;
@@ -1416,21 +1476,51 @@ export class GameView {
         add(y, () => clubStand(g, x - 24, y, club, legacy.projects));
       }
     }
-    if(!this.level&&mode==='live'&&s.journal?.arc&&lot.id===s.households?.[s.activeHouseholdId]?.homeLotId){
-      for(const shop of s.journal?.arc?.cafes[s.activeHouseholdId]||[])for(const tab of shop.tabs){
+    if(!this.level&&mode==='live'&&s.journal?.arc){
+      for(const shop of s.journal.arc.cafes[s.activeHouseholdId]||[]){
+      if(lot.id!==(shop.lot||s.households[s.activeHouseholdId]?.homeLotId))continue
+      const staff=Object.entries(shop.routes||{}).map(([guest,r])=>({guest,walk:r.path,start:r.start,job:r.job}))
+      for(const tab of [...shop.tabs,...staff]){
         const person=s.people[tab.guest],walk=tab.walk
-        if(tab.paused!==undefined||!person||person.location.kind==='lot'||!walk?.length)continue
-        const n=Math.max(0,Math.min(walk.length-1,((s.clock.minutes+(this.betweenTicks||0))-tab.start)*3))
+        if(tab.paused!==undefined||!person||person.location.kind==='lot'&&person.location.lotId===lot.id||!walk?.length)continue
+        const n=Math.max(0,Math.min(walk.length-1,((s.clock.minutes+(this.betweenTicks||0))-(tab.arrival??tab.start))*3))
         const a=walk[Math.floor(n)],b=walk[Math.ceil(n)]
         const [gx,gy]=this.project(a.x+.5+(b.x-a.x)*(n%1),a.z+.5+(b.z-a.z)*(n%1))
         add(gy,()=>{
           const walking=n<walk.length-1&&!this.opts.reducedMotion
           const fig=avatar(person.appearance,currentOutfit(person),walking?[0,1,0,2][Math.floor(this.clock*9)%4]:0,false,false,false,tab.served?'joy':'',person.lifeStage)
           this.oval(gx,gy,10,4,'#35293255');g.drawImage(fig,gx-20,gy-50)
+          if(tab.job!==undefined){
+            this.box(gx-7,gy-19,14,12,['#4d958c','#ffd882','#85b6d2','#b25164','#999'][tab.job])
+            this.box(gx-6,gy-18,12,2,'#fffada')
+            if(tab.job===1){this.box(gx-9,gy-53,18,8,'#fffdf2');this.oval(gx,gy-53,12,5,'#fffdf2')}
+            if(tab.job===0){this.oval(gx+10,gy-16,9,3,'#fff4d8');this.box(gx+6,gy-20,7,4,'#c97939')}
+            return
+          }
+          const match=shop.match,idx=match?.players.indexOf(tab.guest)??-1
+          if(idx>=0){
+            const table=lot.objects[match.table]
+            if(table&&!match.winner&&match.turn===idx){
+              const [tx,ty]=this.project(table.x+1,table.z+1)
+              const dx=tx-gx,dy=ty-gy,reach=Math.max(1,Math.hypot(dx,dy))
+              const d= match.shot&&s.clock.minutes-match.shot<1&&!this.opts.reducedMotion?8:0
+              g.strokeStyle='#6b3b20';g.lineWidth=3;g.beginPath();g.moveTo(gx-15*dx/reach,gy-17-15*dy/reach);g.lineTo(gx+(25+d)*dx/reach,gy-17+(25+d)*dy/reach);g.stroke()
+              g.lineWidth=1;g.strokeStyle='#fad28c';g.stroke()
+            }
+            this.box(gx+8,gy-49,13,14,match.winner===tab.guest?'#bb6f2b':'#254d47')
+            g.fillStyle='#ffedaf';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText(String(match.score[idx]),gx+14,gy-38)
+            return
+          }
           this.box(gx+8,gy-45,10,10,'#673636');this.box(gx+10,gy-43,6,6,tab.served?'#8fdf90':'#ffce66')
+          if(tab.requested!==undefined&&!tab.served&&!walking){
+            this.box(gx+7,gy-40,13,16,'#753929');this.box(gx+8,gy-39,11,14,'#fff2c4')
+            this.box(gx+10,gy-37,7,3,['#bf6832','#e9849f','#ecbb5e','#d7513e','#96bb36'][tab.requested])
+            this.box(gx+10,gy-32,7,1,'#965831');this.box(gx+10,gy-29,5,1,'#965831')
+          }
           if(tab.served){this.oval(gx+9,gy-14,6,3,'#fffada');this.box(gx+6,gy-18,6,4,'#c97939')}
         })
       }
+    }
     }
     // Customers follow the public path to the counter, queuing a tile apart.
     for(const [hid,t] of Object.entries(s.journal?.trades||{})){
@@ -1527,6 +1617,14 @@ export class GameView {
       add(chair?Math.max(chair.depth+0.1,depth+1):depth+shift, () => this.person(p,pos,s,chair));
     }
     queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
+    if (this.walls==='up'&&!this.roofs&&!this.roofEdit&&lot.ceilings) {
+      for(const [key,color] of Object.entries(lot.ceilings)){
+        const [floor,x,z]=key.split(':').map(Number)
+        if(floor!==this.level||!lot.floors[key]||!/^#[0-9a-f]{6}$/i.test(color))continue
+        const top=(dx,dz)=>this.project(x+dx,z+dz,2.1)
+        this.poly([top(0,0),top(1,0),top(1,1),top(0,1)],color,'#472e3e28')
+      }
+    }
     if ((this.roofs && this.walls === 'up') || this.roofEdit)
       for (const roof of Object.values(lot.roofs || {})) if (roof.level === this.level){
        this.roof(roof)

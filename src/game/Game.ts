@@ -1,9 +1,11 @@
+import {portraitAppearance} from '../life/arc';
 // Game: implements GameAPI (src/game/api.ts) by composing GameCore (pure state, simulation, tools, saves)
 // with GameView (isometric pixel rendering, camera, picking, previews, portraits). Screen-space methods go through
 // the view's picking; everything that changes the world goes through GameCore. Also owns the main loop,
 // player settings (localStorage), sound, thumbnails, portraits and the main-menu backdrop.
 
 import { GameView, portraitKey, surfaceThumbnail } from '../../pixel/view';
+import {capture} from '../ui/book/album'
 import { localize } from '../ui/language';
 import { currentOutfit } from '../characters/outfits';
 import { NEIGHBOR_HOUSEHOLD, setStageBodyAvailability } from '../characters/creator';
@@ -173,6 +175,20 @@ export class Game implements GameAPI {
       });
     }
     this.crashGuard.run('render', () => { this.gameView.render(this.core.mode(), dt, this.core.speed()); });
+    const state=this.core.state()
+    const book=state?.journal?.arc?.homes[state.activeHouseholdId]
+    if(state&&book?.choice.weddingPhoto&&this.core.mode()==='live'){
+      const people=book.choice.photoGroup?.split(',').map(id=>state.people[id]).filter(Boolean)
+      const caption=book.choice.weddingPhoto
+      delete book.choice.weddingPhoto
+      if(people?.length===2&&state.clock.minutes-book.score.photoTime<20){
+        const id=people.find(u=>u.householdId===state.activeHouseholdId)?.id
+        if(id)this.crashGuard.run('render',()=>{
+          const image=capture(people,true)
+          if(image)this.core.manage({kind:'photo',personId:id,sourceId:'now',caption,image})
+        })
+      }
+    }
     const ms = performance.now() - t0;
     if (dt > 0) this.fps += (1 / dt - this.fps) * 0.1;
     this.frameMs += (ms - this.frameMs) * 0.1;
@@ -386,6 +402,7 @@ export class Game implements GameAPI {
 
   // ---- saves ----
 
+  restoreHome(slotId:string,n:number,cost?:number){return this.core.restoreHome(slotId,n,cost)}
   historyFor(slotId:string){return this.core.historyFor(slotId)}
   listSaves(): Promise<SaveSlotInfo[]> { return this.core.listSaves(); }
   latestSave(): Promise<SaveSlotInfo | null> { return this.core.latestSave(); }
@@ -592,12 +609,14 @@ export class Game implements GameAPI {
     const pr = this.gameView.portraitRenderer;
     if (!p || !pr) return null;
     const outfit = currentOutfit(p);
-    const key = portraitKey(p.appearance, outfit, p.lifeStage);
+    const world=this.core.state()!
+    const appearance=portraitAppearance(world,p)
+    const key = portraitKey(appearance, outfit, p.lifeStage);
     const hit = pr.cached(key);
     if (hit) return hit;
     if (!this.portraitPending.has(key)) {
       this.portraitPending.add(key);
-      void pr.request(p.appearance, outfit, p.lifeStage).then((url: string) => {
+      void pr.request(appearance, outfit, p.lifeStage).then((url: string) => {
         this.portraitPending.delete(key);
         if (url) this.emit('portraits');
       });

@@ -18,7 +18,7 @@ export function landscape(c: LifeContext, a: Landscape) {
   const { s } = c,
     lot = s.lots[s.activeLotId],
     hh = s.households[s.activeHouseholdId];
-  if (!c.build || !lot || !(lot.buildSiteFor === hh.id || lot.id === hh.homeLotId))
+  if (!c.build || !lot || !(lot.buildSiteFor === hh.id || lot.id === hh.homeLotId || s.journal?.arc.cafes[hh.id]?.some(v=>v.lot===lot.id)))
     return fail('Choose a home lot.');
   if (
     !Array.isArray(a.ends) ||

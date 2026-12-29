@@ -1,3 +1,7 @@
+import { nextAt } from './shared';
+import { shiftOn } from '../sim/careers';
+import { hashString } from '../sim/context';
+import { attending } from './schoolDay';
 import { createLot } from '../world/lots';
 import { furnishStarterHouse } from '../world/starter';
 import { ingredients } from '../life/produce';
@@ -38,7 +42,7 @@ import {
   like,
 } from './arc';
 import { firstLove, firstDone, dates, checkAges } from './firstLove';
-import { runStaff, onShift, cafeAction, earnSkill, serve, endLesson } from './cafe';
+import { venueTick, runStaff, onShift, cafeAction, earnSkill, serve, endLesson } from './cafe';
 import { spot, local, task, type Job } from './chapter';
 import { trade, tradeAction } from './enterprise';
 import { startDinner, recipes } from './home';
@@ -55,6 +59,7 @@ export const both = (s: WorldState, p: Person, q: Person) => {
     Math.hypot(a.x - b.x, a.z - b.z) <= 6
   );
 };
+export const insights = ['bookish', 'artistic', 'outgoing', 'athletic'];
 export const pupil = (p: Person) => ['child', 'teen'].includes(p.lifeStage);
 export function emotion(s: WorldState, p: Person) {
   const x = s.journal?.arc?.people[p.id]?.score || {},
@@ -121,6 +126,16 @@ export function arcAction(c: LifeContext, a: ArcAction) {
   const day = Math.floor(now / 1440) + 1;
   const group = members(s).filter((u) => u === p || a.ids?.includes(u.id));
   switch (act) {
+    case 'joinDinner': {
+      if (!q || q.householdId === p.householdId || !q.isNpc || q.lifeStage === 'baby' || !atHome(s, p))
+        return denied;
+      if (!v && h.choice.sundayGuest === q.id) {
+        delete h.choice.sundayGuest;
+        return ok;
+      }
+      h.choice.sundayGuest = q.id;
+      return ok;
+    }
     case 'sunday': {
       if (h.choice.weekly) {
         delete h.choice.weekly;
@@ -133,16 +148,34 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       return ok;
     }
     case 'meal': {
-      const r = startDinner(c, p.id, v || recipes(c.db, p)[0]?.id);
+      const guest = s.people[h.choice.sundayGuest];
+      const guests = guest && atHome(s, guest) && guest.isNpc ? [guest] : [];
+      if (
+        a.other &&
+        (!q ||
+          !group.includes(q) ||
+          q === p ||
+          !atHome(s, q) ||
+          !['teen', 'youngAdult', 'adult', 'elder'].includes(q.lifeStage))
+      )
+        return denied;
+      const r = startDinner(
+        c,
+        p.id,
+        v || recipes(c.db, p)[0]?.id,
+        guests.map((g) => g.id),
+      );
       if (!r.ok) return r;
       const d = s.journal!.dinners.find((d) => d.householdId === home.id)!;
       d.shared = true;
-      d.diners = group
+      d.diners = [...group, ...guests]
         .filter((u) => u.lifeStage !== 'baby')
         .map((u) => ({ personId: u.id, status: 'waiting' }));
-      const helper = group.find(
-        (u) => u !== p && ['teen', 'youngAdult', 'adult', 'elder'].includes(u.lifeStage) && atHome(s, u),
-      );
+      const helper =
+        q ||
+        group.find(
+          (u) => u !== p && ['teen', 'youngAdult', 'adult', 'elder'].includes(u.lifeStage) && atHome(s, u),
+        );
       const counter = Object.values(lot.objects).find((o) => /counter|table-dining/.test(o.defId));
       if (helper) task(c, [helper], 'arc.prep', 5, 5, spot(c, helper, counter), d.action, 0, 'hunger');
       for (const u of group) profile(s, u).choice.topic = 'meal';
@@ -168,10 +201,31 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       }
       return count ? ok : denied;
     }
+    case 'exerciseTV': {
+      const tv = lot.objects[v];
+      if (
+        !tv ||
+        !c.db.objects[tv.defId]?.interactions.includes('watchTv') ||
+        tv.condition?.broken ||
+        home.powerOff ||
+        group.some((u) => u.lifeStage === 'baby' || u.lifeStage === 'toddler') ||
+        s.journal!.chapters.jobs.some((j) => j.id === v)
+      )
+        return denied;
+      return task(c, group, 'arc.exercise', 55, 30, spot(c, p, tv), v);
+    }
     case 'gather':
       return task(c, group, 'arc.talk', 88, 12);
     case 'topic': {
-      if (!q || q === p || !both(s, p, q) || z.talk > now || n > 2) return denied;
+      if (!q || q === p || !both(s, p, q) || z.talk > now || n > 4) return denied;
+      if ((n === 3 && lot.id !== home.homeLotId) || (n === 4 && !lot.venueType)) return denied;
+      const listeners = members(s).filter((u) => u !== p && u !== q && both(s, p, u) && both(s, q, u));
+      for (const listener of listeners) {
+        const heard = profile(s, listener);
+        heard.score['heard.' + p.id] = n;
+        heard.score['time.' + p.id] = now;
+        heard.choice['place.' + p.id] = lot.name;
+      }
       const other = profile(s, q);
       const same = b.choice.topic && b.choice.topic === other.choice.topic;
       for (const [a, d] of [
@@ -187,6 +241,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       for (const u of [p, q]) {
         const r = profile(s, u);
         u.needs.social = Math.min(100, u.needs.social + 12);
+        r.choice[n === 1 ? 'focus' : 'joy'] = 'Samtal|Conversation';
         r.score[n === 1 ? 'focus' : 'joy'] = now + 90;
         if (n === 2) r.score.sad = 0;
         r.score.chat = now + 8;
@@ -194,8 +249,8 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       log(
         s,
         p,
-        ['Ett skratt', 'Gemensamma planer', 'Fick stöd'][n] + ' · ' + q.firstName,
-        ['Laughter', 'Plans', 'Support'][n] + ' · ' + q.firstName,
+        ['Ett skratt', 'Gemensamma planer', 'Fick stöd', 'Vårt hem', 'Utflykten'][n] + ' · ' + q.firstName,
+        ['Laughter', 'Plans', 'Support', 'Our home', 'The outing'][n] + ' · ' + q.firstName,
       );
       return ok;
     }
@@ -268,8 +323,34 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         !Object.values(lot.objects).some((o) => /fridge/.test(o.defId))
       )
         return denied;
+      if (
+        Object.values(s.people).some((u) =>
+          u.queue.some((a) => a.target.kind === 'item' && a.target.itemId === meal.id),
+        )
+      )
+        return fail('Someone is eating that meal.');
+      const fridge = Object.values(lot.objects).find((o) => /fridge/.test(o.defId))!;
+      meal.position = { x: fridge.x + 0.5, z: fridge.z + 0.5, level: fridge.level, onObjectId: fridge.id };
+      meal.stored = true;
+      c.events.emit({ type: 'item.changed', lotId: lot.id, itemId: meal.id });
       meal.spoilsAt += 1440;
       h.score['cold.' + v] = meal.spoilsAt;
+      return ok;
+    }
+    case 'unpack': {
+      const meal = s.items[v];
+      if (
+        !meal ||
+        !atHome(s, p) ||
+        meal.kind !== 'meal' ||
+        !meal.stored ||
+        meal.lotId !== home.homeLotId ||
+        p.location.kind !== 'lot'
+      )
+        return denied;
+      meal.position = { x: p.location.x, z: p.location.z, level: p.location.level };
+      delete meal.stored;
+      c.events.emit({ type: 'item.changed', lotId: lot.id, itemId: meal.id });
       return ok;
     }
     case 'nurture': {
@@ -288,9 +369,25 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       if (n === 1 && target.defId !== 'garden-fruit-tree') return denied;
       return task(c, [p], 'arc.garden', 93, 12, spot(c, p, target), v, n);
     }
+    case 'station':
+      if (
+        !atHome(s, p) ||
+        n > 3 ||
+        !h.score['tool' + n] ||
+        lot.objects[v]?.defId !== 'counter-basic' ||
+        s.journal!.chapters.jobs.some((j) => j.key === 'arc.bake' && (j.id === v || j.n === n + 1))
+      )
+        return denied;
+      for (let k = 0; k < 4; k++) if (h.choice['station' + k] === v) delete h.choice['station' + k];
+      h.choice['station' + n] = v;
+      return ok;
     case 'machine':
       if (n > 3 || h.score['tool' + n] || !pay(-6000, 'Kitchen equipment')) return denied;
       h.score['tool' + n] = 1;
+      const free = Object.values(lot.objects).find(
+        (o) => o.defId === 'counter-basic' && ![0, 1, 2, 3].some((k) => h.choice['station' + k] === o.id),
+      );
+      if (free) h.choice['station' + n] = free.id;
       return ok;
     case 'bake': {
       if (
@@ -301,7 +398,12 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         trade(s).produce < 2
       )
         return denied;
-      const oven = Object.values(lot.objects).find((o) => /stove|oven/.test(o.defId));
+      const oven = n
+        ? lot.objects[h.choice['station' + (n - 1)]]
+        : Object.values(lot.objects).find((o) => /stove|oven/.test(o.defId));
+      if (n && oven?.defId !== 'counter-basic') return fail('Place the appliance on a counter.');
+      if (oven && s.journal!.chapters.jobs.some((j) => j.key === 'arc.bake' && j.id === oven.id))
+        return fail('That station is busy.');
       if (!oven) return fail('Needs a stove.');
       return task(c, [p], 'arc.bake', 5, 18, spot(c, p, oven), oven.id, n, 'hunger');
     }
@@ -370,7 +472,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         !q ||
         !isAdult(p) ||
         isAdult(q) ||
-        p.householdId !== q.householdId ||
+        (p.householdId !== q.householdId && !kin(s, p, q)) ||
         !both(s, p, q) ||
         b.choice.promised ||
         n > 2
@@ -385,6 +487,70 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       if (!q || b.choice.promised !== q.id || now > z.until || !both(s, p, q)) return denied;
       return task(c, [p, q], 'arc.promise', [17, 10, 35][z.plan], 20, undefined, q.id, z.plan);
     }
+    case 'playdate': {
+      if (
+        !isAdult(p) ||
+        !atHome(s, p) ||
+        !q?.isNpc ||
+        q.lifeStage !== 'toddler' ||
+        q.householdId === p.householdId ||
+        q.location.kind !== 'offlot' ||
+        q.location.place !== 'home' ||
+        isVisitPending(s, q.id) ||
+        !members(s).some((u) => u.lifeStage === 'toddler' && atHome(s, u))
+      )
+        return denied;
+      const carer = s.households[q.householdId]?.memberIds
+        .map((id) => s.people[id])
+        .find(
+          (u) =>
+            u &&
+            isAdult(u) &&
+            u.isNpc &&
+            u.location.kind === 'offlot' &&
+            u.location.place === 'home' &&
+            !isVisitPending(s, u.id),
+        );
+      if (!carer) return fail('Invite a family with an available adult.');
+      for (const u of [carer, q])
+        scheduleVisit(s, u.id, now + 15, 'playdate:' + u.id + ':' + now, { lotId: lot.id, invitedBy: p.id });
+      h.choice.playGuest = q.id;
+      h.choice.playCarer = carer.id;
+      h.score.playAt = now + 15;
+      return ok;
+    }
+    case 'nursery': {
+      if (
+        !isAdult(p) ||
+        !atHome(s, p) ||
+        !q ||
+        q.lifeStage !== 'baby' ||
+        !both(s, p, q) ||
+        q.householdId !== p.householdId
+      )
+        return denied;
+      const kid = profile(s, q);
+      if (n === 0) kid.score.gate = kid.score.gate ? 0 : 1;
+      else if (n === 1 && /^#[a-f0-9]{6}$/i.test(v)) kid.choice.onesie = v;
+      else if (n === 2 && ['curious', 'calm', 'social'].includes(v)) kid.choice.temper = v;
+      else return denied;
+      return ok;
+    }
+    case 'childGoal': {
+      if (p.lifeStage !== 'child' || n > 3 || n < 0 || !Number.isInteger(n)) return denied;
+      const advanced = phase(s, p) === 'preteen';
+      if (v === 'project' && (!advanced || !(z['growth' + n] >= 3))) return denied;
+      return task(
+        c,
+        [p],
+        'arc.childGoal',
+        [35, 49, 10, 88][n],
+        v === 'project' ? 45 : 20,
+        undefined,
+        v === 'project' ? 'project' : 'practice',
+        n,
+      );
+    }
     case 'crawl': {
       if (
         !q ||
@@ -396,10 +562,10 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       )
         return denied;
       const kid = profile(s, q);
-      if (!(kid.score.care >= 4)) return denied;
+      if (phase(s, q) !== 'infant' || !(kid.score.care >= 4)) return denied;
       kid.choice.supervisor = p.id;
       kid.score.floorNext = now;
-      kid.score.floorEnd = now + 30;
+      kid.score.floorEnd = now + (kid.choice.temper === 'calm' ? 45 : 30);
       return c.sim.crawl(q) ? ok : fail('Stand in the same room and leave a clear play area.');
     }
     case 'guide': {
@@ -411,6 +577,10 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       inc(kid, 'value' + n);
       inc(kid, 'care');
       const level = kid.score.care;
+      if (q.lifeStage === 'baby' && level >= 2 && !kid.score.infant) {
+        kid.score.infant = 1;
+        log(s, q, 'Från nyfödd till spädbarn', 'From newborn to infant');
+      }
       if (q.lifeStage === 'baby' && [2, 4].includes(level))
         log(s, q, level === 2 ? 'Sitter själv' : 'Kryper', level === 2 ? 'Sits up' : 'Crawls');
       if (q.lifeStage === 'toddler') inc(kid, n % 2 ? 'imagination' : 'thinking');
@@ -429,6 +599,24 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       )
         return denied;
       return task(c, [p, q], 'arc.playmate', 10, 20);
+    case 'playFriend':
+      if (!b.choice.friend || p.lifeStage !== 'child' || n > 2) return denied;
+      return task(c, [p], 'arc.friend', [10, 35, 49][n], 25, undefined, '', n);
+    case 'resolve':
+      if (!q || !isAdult(p) || !pupil(q) || !both(s, p, q) || n > 2) return denied;
+      {
+        const kid = profile(s, q);
+        if (!kid.choice.dilemma || kid.score.respondBy < now) return denied;
+        delete kid.choice.dilemma;
+        inc(kid, 'value' + [1, 2, 3][n], kid.score.respondBy - now >= 60 ? 2 : 1);
+        bond(s, p, q, 2 + n);
+        {
+          kid.choice.joy = 'Familjeråd|Family advice';
+          kid.score.joy = now + 120;
+        }
+        log(s, q, 'Fick hjälp att välja', 'Worked through a dilemma');
+        return ok;
+      }
     case 'imaginary':
       if (!pupil(p) || !v.trim()) return denied;
       b.choice.friend = v.trim().slice(0, 20);
@@ -436,63 +624,227 @@ export function arcAction(c: LifeContext, a: ArcAction) {
     case 'growth':
       if (n > 3) return denied;
       return task(c, [p], 'arc.growth', [17, 35, 73, 55][n], 20, undefined, '', n);
+    case 'reflect': {
+      if (
+        (!isAdult(p) && p.lifeStage !== 'teen') ||
+        z.lifestyle === undefined ||
+        !(z['habit' + z.lifestyle] >= 4) ||
+        !(z.xp > (z.lastChange || 0) + 3)
+      )
+        return denied;
+      const next = insights[z.lifestyle];
+      const remaining = p.traits.filter((id) => id !== v);
+      if (
+        !p.traits.includes(v) ||
+        p.traits.includes(next) ||
+        remaining.some(
+          (id) => c.db.traits[id]?.conflicts.includes(next) || c.db.traits[next]?.conflicts.includes(id),
+        )
+      )
+        return fail('Choose a compatible trait.');
+      p.traits = p.traits.map((t) => (t === v ? next : t));
+      z.lastChange = z.xp;
+      log(s, p, 'En ny sida av mig', 'A new side of me');
+      return ok;
+    }
+    case 'renew': {
+      if (p.lifeStage !== 'adult' || dayPart(s, p) < 0.5 || z.renew || n > 3) return denied;
+      z.renew = n + 1;
+      z.renewUntil = now + 7 * 1440;
+      z.renewCount = 0;
+      return ok;
+    }
+    case 'budget': {
+      if (
+        !isAdult(p) ||
+        now >= 1440 ||
+        h.score.startBudget ||
+        !/^\d{1,6}$/.test(v) ||
+        home.funds < 0 ||
+        s.settings.unlimitedFunds
+      )
+        return denied;
+      const amount = Number(v) * 100 - home.funds;
+      if (!amount || !pay(amount, 'Starting budget')) return denied;
+      h.score.startBudget = 1;
+      return ok;
+    }
     case 'reward':
-      if (n > 2 || !(z.points >= 3) || z['talent' + n]) return denied;
+      if (n > 3 || !(z.points >= 3) || z['talent' + n]) return denied;
       z.points -= 3;
       z['talent' + n] = 1;
       return ok;
     case 'story':
       if (n > 2) return denied;
+      if (!n) {
+        delete h.score.nextStory;
+        delete h.choice.nextReader;
+      }
       h.score.story = n;
       return ok;
     case 'morning':
-      if (!h.score.story || h.score.picked === day || n > 2) return denied;
+      if (!h.score.story || h.score.picked === day || n > 3) return denied;
+      const sleeping = members(s)
+        .filter((u) => u.lifeStage !== 'baby')
+        .every((u) => u.queue[0]?.interactionId === 'sleep' && u.queue[0]?.phase === 'perform');
+      if (sleeping && (now % 1440 >= 1080 || now % 1440 < 360)) {
+        if (h.score.nextStory) return denied;
+        h.score.nextStory = n + 1;
+        h.choice.nextReader = p.id;
+        return ok;
+      }
       h.score.picked = day;
       for (const u of h.score.story === 2 ? members(s) : [p]) {
         const person = profile(s, u);
         person.score.wish = n;
+        person.choice[n === 0 ? 'focus' : 'joy'] = 'Morgonval|Morning decision';
         person.score[n === 0 ? 'focus' : 'joy'] = now + 120;
       }
+      return ok;
+    case 'names':
+      if (n > 1 || v.length > 25 || /[\u0000-\u001f]/.test(v)) return denied;
+      p.middleName = v.trim();
+      p.surnameFirst = !!n;
+      c.events.emit({ type: 'person.changed', personId: p.id, what: 'appearance' });
       return ok;
     case 'look':
       if (n > 12) return denied;
       z.height = n - 6;
-      b.choice.nick = v.trim().slice(0, 20);
+      p.nickname = b.choice.nick = v.trim().slice(0, 20);
       play(s, p.id, 28);
       return ok;
     case 'tone':
-      if (!/^#[0-9a-f]{6}$/i.test(v) || n > 2) return denied;
+      if (!/^#[0-9a-f]{6}$/i.test(v) || n > 4) return denied;
       if (n === 0) {
         b.choice.natural ??= p.appearance.hair.color;
         p.appearance.hair.color = v;
       }
-      if (n === 1) b.choice.eye = v;
-      if (n === 2) b.choice.sock = v;
+      if (n === 1) p.appearance.face.rightEye = b.choice.eye = v;
+      if (n === 3) p.appearance.rightSock = v;
+      if (n === 4) p.appearance.face.eyeColor = v;
+      if (n === 2) p.appearance.leftSock = b.choice.sock = v;
+      c.events.emit({ type: 'person.changed', personId: p.id, what: 'appearance' });
       return ok;
     case 'style':
       if (n > 4) return denied;
       z['style' + n] = +!z['style' + n];
+      if (n === 0) {
+        if (z.style0) z.oldFreckles = p.appearance.face.freckles;
+        p.appearance.face.freckles = z.style0 ? 0.9 : z.oldFreckles || 0;
+      }
+      if (n === 1) p.appearance.glasses = !!z.style1;
+      if (n === 2) p.appearance.wristband = !!z.style2;
+      if (n === 3) p.appearance.ostomy = !!z.style3;
+      if (n === 4) p.appearance.bodyHair = !!z.style4;
+      c.events.emit({ type: 'person.changed', personId: p.id, what: 'appearance' });
       return ok;
     case 'bound':
       if (!isAdult(p) || n > 3) return denied;
       z['bound' + n] = +!z['bound' + n];
       return ok;
+    case 'hall': {
+      if (p.lifeStage !== 'teen' || !local(s, p)) return denied;
+      if (!s.lots[h.choice.hall]) {
+        const hall = createLot(s, {
+          name: 'Björkbackens balsal',
+          address: 'Skolvägen 4',
+          kind: 'venue',
+          venueType: 'arts',
+          width: 32,
+          depth: 32,
+          entry: { x: 16, z: 31, level: 0 },
+          landValue: 0,
+        });
+        hall.built = false;
+        hall.map = { x: 54, y: 15 };
+        h.choice.hall = hall.id;
+      }
+      if (s.activeLotId === h.choice.hall)
+        return c.sim.travelHome(group.filter((u) => u.lifeStage === 'teen' && local(s, u)).map((u) => u.id));
+      const guests = group.filter((u) => u.lifeStage === 'teen').map((u) => u.id);
+      return c.sim.travel(guests, h.choice.hall);
+    }
+    case 'afterparty':
+      if (!b.choice.prom || p.lifeStage !== 'teen' || z.afterparty || z.lastParty === day || !local(s, p))
+        return denied;
+      return task(
+        c,
+        [
+          p,
+          ...Object.values(s.people)
+            .filter((u) => u !== p && u.lifeStage === 'teen' && both(s, p, u) && !u.queue.length)
+            .slice(0, 5),
+        ],
+        'arc.afterparty',
+        49,
+        40,
+      );
+    case 'agree':
+      if (
+        !q ||
+        !isAdult(q) ||
+        !isAdult(p) ||
+        !both(s, p, q) ||
+        commitmentOf(s, p.id)?.otherId !== q.id ||
+        n > 2
+      )
+        return denied;
+      {
+        const partner = profile(s, q);
+        if (partner.choice.proposal === p.id) {
+          if (n === partner.score.request) {
+            for (const [u, w] of [
+              [p, q],
+              [q, p],
+            ]) {
+              const r = profile(s, u);
+              r.score['agreement.' + w.id] = n + 1;
+              delete r.choice.proposal;
+              log(s, u, 'Gemensamt beslut · ' + w.firstName, 'Agreement · ' + w.firstName);
+            }
+            bond(s, p, q, 4);
+            return ok;
+          }
+          delete partner.choice.proposal;
+        }
+        if (q.isNpc && q.householdId !== p.householdId) {
+          if (peekRel(s, q.id, p.id).trust < 10 || (n === 2 && q.needs.social < 40))
+            return fail('Your partner would prefer a different plan.');
+          z['agreement.' + q.id] = n + 1;
+          partner.score['agreement.' + p.id] = n + 1;
+          bond(s, p, q, 3);
+        } else {
+          b.choice.proposal = q.id;
+          z.request = n;
+        }
+        return ok;
+      }
     case 'tripDate': {
       if (
         !q ||
         q === p ||
         kin(s, p, q) ||
         !mutualRomance(p, q) ||
-        q.householdId !== p.householdId ||
+        (q.householdId !== p.householdId &&
+          (!q.isNpc ||
+            like(s, p, q) < 10 ||
+            q.location.kind !== 'offlot' ||
+            q.location.place !== 'home' ||
+            isVisitPending(s, q.id))) ||
         !s.lots[v] ||
         !['cafe', 'park', 'arts', 'library', 'market', 'gym'].includes(s.lots[v].venueType || '')
       )
         return denied;
       if ([p, q].some((u) => profile(s, u).score.bound0)) return fail('Respect their boundaries.');
-      const r = c.sim.travel([p.id, q.id], v);
+      if (now % 1440 < 360 || now % 1440 >= 1320) return fail('Dates start between 06:00 and 22:00.');
+      const r = c.sim.travel(p.householdId === q.householdId ? [p.id, q.id] : [p.id], v);
       if (r.ok) {
         b.choice.nextDate = v;
         b.choice.withDate = q.id;
+        b.choice.route = (a.ids || [])
+          .filter((id) => id !== v && s.lots[id]?.venueType)
+          .slice(0, 3)
+          .join(',');
       }
       return r;
     }
@@ -516,6 +868,16 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       if (n === 3 && commitmentOf(s, p.id)?.otherId !== q.id) return denied;
       return task(c, [p, q], 'arc.adult', [6, 55, 59, 45][n], 30, undefined, '', n);
     }
+    case 'reserveCake': {
+      const order = h.batches?.[n];
+      if (!order || !isAdult(p) || !atHome(s, p)) return denied;
+      order.reserved = !order.reserved;
+      return ok;
+    }
+    case 'formal':
+      if (!isAdult(p) || !commitmentOf(s, p.id) || n > 2) return denied;
+      z.dress = n;
+      return ok;
     case 'weddingPlan':
       if (!isAdult(p) || !commitmentOf(s, p.id) || n > 2 || !v.trim()) return denied;
       b.choice.intended = commitmentOf(s, p.id)!.otherId;
@@ -558,6 +920,65 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       scheduleVisit(s, q.id, at, 'classmate:' + p.id + ':' + at, { invitedBy: p.id, lotId: home.homeLotId });
       return ok;
     }
+    case 'timetable':
+      if (!p.school || !pupil(p) || !/^[012]{5}$/.test(v)) return denied;
+      b.choice.week = v;
+      return ok;
+    case 'paintLocker':
+      if (!p.school || n > 4) return denied;
+      z.paint = n;
+      return ok;
+    case 'skip':
+      if (!attending(p) || z.lesson > now || z.walkTo !== undefined || z.skipped === day || !p.school)
+        return denied;
+      z.skipped = day;
+      z.lesson = now + 35;
+      z.period = 6;
+      if (hashString(p.id + day) % 3 || z.warnings) {
+        inc(b, 'warnings');
+        p.school.performance = Math.max(-100, p.school.performance - 8);
+        log(s, p, 'Rektorn ringde hem', 'The principal called home');
+        note(c, p.firstName + ' · Missed class. The principal called home.', p.id);
+      } else p.needs.fun = Math.min(100, p.needs.fun + 12);
+      return ok;
+    case 'supportVisit':
+      if (!p.school || !(z.absence >= 3) || !atHome(s, p)) return denied;
+      return task(c, [p], 'arc.support', 17, 45);
+    case 'campus':
+      if (!isAdult(p) || !trade(s).courses[p.id] || n > 2 || z.campus === day) return denied;
+      return task(c, [p], 'arc.campus', [28, 10, 49][n], 45, undefined, '', n);
+    case 'planExam': {
+      const study = trade(s).courses[p.id];
+      if (!study || !isAdult(p) || n > 2 || study.credits < 3 || z.exam >= study.credits) return denied;
+      const at = nextAt(now, [540, 840, 1080][n]);
+      const shift = shiftOn(c.db, p, Math.floor(at / 1440));
+      if (shift && shift.start < at + 60 && shift.end > at) return fail('That conflicts with a shift.');
+      z.examAt = at;
+      return ok;
+    }
+    case 'assignment':
+      if (!isAdult(p) || !trade(s).courses[p.id] || n > 1 || z['work' + n]) return denied;
+      return task(c, [p], 'arc.assignment', n === 0 ? 17 : 88, 40, undefined, '', n);
+    case 'assembly':
+      if (!z.diploma || z.assembly || !local(s, p)) return denied;
+      return task(
+        c,
+        [p, ...group.filter((u) => u !== p && local(s, u) && u.lifeStage !== 'baby')],
+        'arc.assembly',
+        49,
+        35,
+      );
+    case 'clubRule':
+      if (!h.choice.club || n > 2 || !/^[012]$/.test(v)) return denied;
+      h.score.clubRule = n;
+      h.score.clubStyle = +v;
+      h.choice.founder = p.id;
+      h.choice.roster = [...new Set(a.ids || [])]
+        .filter((id) => s.people[id] && pupil(s.people[id]))
+        .slice(0, 8)
+        .join(',')
+        .slice(0, 170);
+      return ok;
     case 'locker':
       if (!pupil(p)) return denied;
       b.choice.locker = v.slice(0, 22);
@@ -606,6 +1027,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       )
         return denied;
       z.diploma = 1;
+      z.bestSubject = [0, 1, 2].sort((a, d) => (z['grade' + d] || 0) - (z['grade' + a] || 0))[0];
       log(s, p, 'Studentdagen', 'Graduation');
       play(s, p.id, 49);
       return ok;
@@ -626,12 +1048,18 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         dorm.map = { x: 51, y: 13 };
         dorm.built = true;
         h.choice.dorm = dorm.id;
+        const roommate = Object.values(s.people).find(
+          (u) => isAdult(u) && u.isNpc && u.householdId !== p.householdId && !isVisitPending(s, u.id),
+        );
+        if (roommate) h.choice.roommate = roommate.id;
       }
       if (local(s, p) && s.activeLotId === h.choice.dorm) return c.sim.travelHome([p.id]);
       return c.sim.travel([p.id], h.choice.dorm);
     }
     case 'exam': {
       const study = trade(s).courses[p.id];
+      if (study?.credits === 6 && (!z.work0 || !z.work1))
+        return fail('Finish the assignment and presentation first.');
       if (!study || study.credits < 3 || z.exam >= study.credits || !isAdult(p) || !local(s, p))
         return denied;
       return task(c, [p], 'arc.exam', 19, 60, undefined, '', study.track);
@@ -715,7 +1143,10 @@ export function arcDone(c: LifeContext, j: Job) {
       ]) {
         applyRelDelta(s, u.id, v.id, { friendship: 5, trust: 4 }, now);
         u.needs.fun = Math.min(100, u.needs.fun + 15);
-        profile(s, u).score.joy = now + 150;
+        {
+          profile(s, u).choice.joy = 'Ett löfte hölls|A promise kept';
+          profile(s, u).score.joy = now + 150;
+        }
         log(s, u, 'Höll löftet · ' + v.firstName, 'Kept a promise · ' + v.firstName);
         earnSkill(c, u, ['logic', 'charisma', 'painting'][j.n], 15);
       }
@@ -727,8 +1158,25 @@ export function arcDone(c: LifeContext, j: Job) {
         const u = s.people[id];
         u.needs.social = Math.min(100, u.needs.social + 20);
         for (const other of j.who.slice(i + 1)) bond(s, u, s.people[other], 4);
-        profile(s, u).score.joy = now + 120;
-        if (j.key === 'arc.playmate') inc(profile(s, u), 'play');
+        {
+          profile(s, u).choice.joy = 'Umgänge|Time together';
+          profile(s, u).score.joy = now + 120;
+        }
+        if (j.key === 'arc.playmate') {
+          const kid = profile(s, u);
+          inc(kid, 'play');
+          if (u.lifeStage === 'toddler') inc(kid, kid.score.play % 2 ? 'imagination' : 'thinking');
+          for (const other of j.who)
+            if (other !== u.id && inc(kid, 'grewUp.' + other) === 3) {
+              applyRelDelta(s, u.id, other, { friendship: 8, trust: 4 }, now);
+              log(
+                s,
+                u,
+                'Vi växte upp ihop · ' + s.people[other].firstName,
+                'Growing up together · ' + s.people[other].firstName,
+              );
+            }
+        }
       }
       break;
     }
@@ -746,13 +1194,77 @@ export function arcDone(c: LifeContext, j: Job) {
       break;
     }
     case 'arc.tutor':
+      if (b.score.worrySchool > 0) {
+        b.score.worrySchool--;
+        if (!b.score.worrySchool) inc(b, 'points');
+      }
       learn(c, p, b.score.subject || 0);
       break;
+    case 'arc.exercise': {
+      if (!s.lots[j.lot]?.objects[j.id]) break;
+      for (const id of j.who) {
+        const u = s.people[id];
+        earnSkill(c, u, 'fitness', 22);
+        u.needs.fun = Math.min(100, u.needs.fun + 20);
+        u.needs.hygiene = Math.max(0, u.needs.hygiene - 7);
+        if (j.who.length > 1) {
+          u.needs.social = Math.min(100, u.needs.social + 12);
+          if (u !== p) bond(s, p, u, 3);
+        }
+        inc(profile(s, u), 'habit3');
+        profile(s, u).score.trained3 = now;
+      }
+      break;
+    }
+    case 'arc.childGoal': {
+      if (p.lifeStage !== 'child' || j.n < 0 || j.n > 3) break;
+      const count = inc(b, 'growth' + j.n);
+      const skill = ['logic', 'painting', 'fitness', 'charisma'][j.n];
+      if (j.id === 'project' && phase(s, p) === 'preteen' && !b.score['project' + j.n]) {
+        b.score['project' + j.n] = 1;
+        inc(b, 'points', 2);
+        log(s, p, 'Mitt första projekt', 'My first project');
+      }
+      if (count === 3) {
+        inc(b, 'points');
+        log(s, p, 'Nytt barndomsmål', 'Childhood achievement');
+      }
+      earnSkill(c, p, skill, j.id === 'project' ? 36 : 14);
+      p.needs.fun = Math.min(100, p.needs.fun + 15);
+      break;
+    }
+    case 'arc.friend': {
+      if (!b.choice.friend || p.lifeStage !== 'child') break;
+      inc(b, 'imagination', 2);
+      if (inc(b, 'friendship') === 3) {
+        inc(b, 'points');
+        log(s, p, b.choice.friend + ' · bästa vänner', b.choice.friend + ' · best friends');
+      }
+      earnSkill(c, p, ['logic', 'painting', 'charisma'][j.n], 14);
+      p.needs.fun = Math.min(100, p.needs.fun + 20);
+      p.needs.social = Math.min(100, p.needs.social + 10);
+      log(s, p, 'Lek med ' + b.choice.friend, 'Playing with ' + b.choice.friend);
+      break;
+    }
     case 'arc.growth': {
       const n = j.n;
       if (n > 3) return;
       inc(b, 'habit' + n);
+      b.score['trained' + n] = now;
+      if (
+        b.score.lifestyle !== undefined &&
+        b.score.lifestyle !== n &&
+        b.score['habit' + n] > b.score['habit' + b.score.lifestyle]
+      )
+        b.score.lifestyle = n;
       inc(b, 'xp');
+      if (b.score.renew === n + 1 && b.score.renewUntil >= now && b.score.renewCount < 5) {
+        if (inc(b, 'renewCount') === 5) {
+          b.score.reinvented = n + 1;
+          inc(b, 'points', 3);
+          log(s, p, 'En ny riktning', 'A new direction');
+        }
+      }
       if (n === 2 && b.score.fear) {
         b.score.worry = Math.max(0, b.score.worry - 1);
         if (!b.score.worry) {
@@ -766,6 +1278,7 @@ export function arcDone(c: LifeContext, j: Job) {
         b.score.wish = (n + 1) % 4;
       }
       earnSkill(c, p, ['logic', 'painting', 'charisma', 'fitness'][n], 12 + 5 * (b.score['talent' + n] || 0));
+      b.choice[n < 2 ? 'focus' : 'joy'] = 'Övning|Practice';
       b.score[n < 2 ? 'focus' : 'joy'] = now + 180;
       p.needs.fun = Math.min(100, p.needs.fun + 12);
       if (b.score['habit' + n] === 3) {
@@ -816,16 +1329,72 @@ export function arcDone(c: LifeContext, j: Job) {
       log(s, p, 'Fyra portioner', 'Four servings');
       break;
     }
+    case 'arc.afterparty':
+      for (const id of j.who) {
+        const u = s.people[id];
+        if (!u || u.lifeStage !== 'teen') continue;
+        const guest = profile(s, u);
+        guest.score.afterparty = 1;
+        guest.score.lastParty = Math.floor(now / 1440) + 1;
+        u.needs.fun = Math.min(100, u.needs.fun + 28);
+        log(s, u, 'Efterfest', 'Afterparty');
+      }
+      break;
+    case 'arc.assembly':
+      if (b.score.assembly) break;
+      b.score.assembly = 1;
+      inc(b, 'points', 2);
+      for (const id of j.who) {
+        {
+          profile(s, s.people[id]).choice.joy = 'Studentfirande|Graduation';
+          profile(s, s.people[id]).score.joy = now + 180;
+        }
+        log(s, s.people[id], 'Studentfirande · ' + p.firstName, 'Graduation day · ' + p.firstName);
+      }
+      break;
+    case 'arc.support':
+      if (!p.school || !(b.score.absence >= 3)) break;
+      b.score.absence = 0;
+      b.score.followUp = 0;
+      b.score.worrySchool = 0;
+      p.school.performance = Math.min(100, p.school.performance + 12);
+      log(s, p, 'Stödsamtal med skolan', 'School support meeting');
+      break;
+    case 'arc.assignment':
+      if (!trade(s).courses[p.id] || b.score['work' + j.n]) break;
+      b.score['work' + j.n] = 1;
+      earnSkill(c, p, j.n ? 'charisma' : 'writing', 20);
+      break;
+    case 'arc.campus':
+      if (b.score.campus === Math.floor(now / 1440) + 1) break;
+      b.score.campus = Math.floor(now / 1440) + 1;
+      b.score.society = j.n;
+      inc(b, 'campusXP');
+      earnSkill(c, p, ['painting', 'logic', 'charisma'][j.n], 15);
+      p.needs.social = Math.min(100, p.needs.social + 20);
+      if (s.people[h.choice.roommate] && h.choice.dorm === s.activeLotId)
+        bond(s, p, s.people[h.choice.roommate], 5);
+      log(s, p, 'Föreningsträff', 'Student society meeting');
+      break;
     case 'arc.exam': {
       const study = trade(s).courses[p.id];
       if (!study || study.track !== j.n || study.credits <= b.score.exam) break;
       b.score.exam = study.credits;
+      delete b.score.examAt;
+      if (study.credits >= 6 && b.score.work0 && b.score.work1 && !b.score.degree) {
+        b.score.degree = study.track + 1;
+        inc(b, 'points', 3);
+        log(s, p, 'Universitetsexamen', 'University degree');
+      }
       const skill = ['logic', 'charisma', 'painting'][j.n];
       const grade = (p.skills[skill]?.level || 1) + Math.floor((b.score['grade' + j.n] || 0) / 2);
       earnSkill(c, p, skill, 25 + 5 * grade);
       if (grade >= 3) {
         inc(b, 'points');
-        b.score.focus = now + 180;
+        {
+          b.choice.focus = 'Tentamen|Exam';
+          b.score.focus = now + 180;
+        }
       }
       log(s, p, 'Tentamen · ' + grade + ' ★', 'Exam · ' + grade + ' ★');
       break;
@@ -855,11 +1424,13 @@ export function arcDone(c: LifeContext, j: Job) {
         [q, p],
       ]) {
         const z = profile(s, u).score;
-        const score = z.bound3 && j.n === 1 ? 8 : 4;
+        const score = (z.bound3 && j.n === 1 ? 8 : 4) + (z['agreement.' + v.id] === j.n + 1 ? 3 : 0);
         inc(profile(s, u), 'couple.' + v.id, score);
         applyRelDelta(s, u.id, v.id, { friendship: 3, romance: score, trust: 1 }, now);
         log(s, u, 'Dejt · ' + v.firstName, 'Date · ' + v.firstName);
       }
+      if (b.choice.route && b.choice.withDate === q.id && q.householdId === p.householdId)
+        b.score.nextStop = now + 5;
       if (j.n === 3) year(s).partyUntil = now + 240;
       break;
     }
@@ -871,14 +1442,50 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
     now = s.clock.minutes;
   if (!arc) return;
   if (e.type === 'travel' && e.what === 'arrived') {
+    const home = arc.homes[s.activeHouseholdId];
+    if (home?.choice.hall === e.lotId) {
+      year(s).partyUntil = now + 240;
+      for (const id of e.personIds) {
+        const student = s.people[id];
+        if (!student || student.lifeStage !== 'teen') continue;
+        const friend = s.people[profile(s, student).choice.peer];
+        if (friend?.lifeStage === 'teen' && friend.isNpc && !isVisitPending(s, friend.id))
+          scheduleVisit(s, friend.id, now + 2, 'ball:' + friend.id + ':' + now, {
+            lotId: e.lotId,
+            invitedBy: id,
+            curfew: now + 240,
+          });
+      }
+    }
+    if (
+      home?.choice.dorm === e.lotId &&
+      s.people[home.choice.roommate] &&
+      !isVisitPending(s, home.choice.roommate)
+    ) {
+      scheduleVisit(s, home.choice.roommate, now + 1, 'dorm:' + e.lotId + ':' + now, {
+        lotId: e.lotId,
+        invitedBy: e.personIds[0],
+        curfew: now + 1440,
+      });
+    }
     for (const id of e.personIds) {
       const u = s.people[id],
-        r = arc.people[id];
+        r: import('./arc').RecordBook = arc.people[id];
       if (!u || r?.choice.nextDate !== e.lotId) continue;
       const other = r.choice.withDate;
       delete r.choice.nextDate;
-      delete r.choice.withDate;
-      if (!e.personIds.includes(other)) continue;
+      if (!e.personIds.includes(other)) {
+        if (s.people[other]?.isNpc && mutualRomance(u, s.people[other]) && !kin(s, u, s.people[other])) {
+          scheduleVisit(s, other, now + 1, 'date:' + id + ':' + now, {
+            lotId: e.lotId,
+            invitedBy: id,
+            curfew: now + 140,
+          });
+          r.score.awaitDate = now + 90;
+          r.choice.meetPlace = e.lotId;
+        }
+        continue;
+      }
       const venue = s.lots[e.lotId].venueType;
       const choice = venue === 'park' ? 1 : venue === 'cafe' ? 0 : 2;
       const result = arcAction(c, { kind: 'arc', action: 'adultDate', personId: id, other, n: choice });
@@ -893,6 +1500,19 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
         shop.staff = shop.staff.filter((id) => id !== e.personId);
       }
   }
+  if (e.type === 'action.finished' && e.result === 'done' && s.people[e.personId]) {
+    const u = s.people[e.personId],
+      record = arc.people[u.id];
+    const n = ['readBook', 'paint', 'friendlyChat', 'workOut'].indexOf(e.interactionId);
+    if (record && n >= 0 && (record.score.wish ?? 0) === n) {
+      inc(record, 'points');
+      record.score.wish = (n + 1) % 4;
+      {
+        record.choice.joy = 'Uppfylld önskan|Wish fulfilled';
+        record.score.joy = now + 90;
+      }
+    }
+  }
   if (e.type === 'aspiration' && e.what === 'complete' && s.people[e.personId]) {
     const b = profile(s, s.people[e.personId]);
     inc(b, 'points', 3);
@@ -902,10 +1522,16 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
     const a = profile(s, s.people[e.actorId]),
       b = profile(s, s.people[e.targetId]);
     if (e.accepted) {
+      if (e.socialId === 'greet' || e.socialId === 'introduce')
+        a.score.newFriend = b.score.newFriend = now + 1440;
+      a.choice.joy = b.choice.joy = 'Umgänge|Socialising';
       a.score.joy = b.score.joy = now + 60;
       if (e.socialId === 'apologize') b.score.sad = 0;
     } else {
-      a.score.sad = now + 120;
+      {
+        a.choice.sad = 'Avvisad|Rejection';
+        a.score.sad = now + 120;
+      }
       inc(a, 'worry');
       if (a.score.worry >= 3) a.score.fear = 1;
     }
@@ -915,7 +1541,17 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
     const p = s.people[e.personId];
     if (p) {
       const b = profile(s, p);
-      if (e.stage === 'child') earnSkill(c, p, 'logic', (b.score.thinking || 0) * 5);
+      if (e.stage === 'child') {
+        earnSkill(c, p, 'logic', (b.score.thinking || 0) * 5);
+        earnSkill(c, p, 'painting', (b.score.imagination || 0) * 5);
+      }
+      if (e.stage === 'teen') {
+        for (const [i, skill] of ['logic', 'painting', 'fitness', 'charisma'].entries())
+          if (b.score['growth' + i] >= 3) {
+            b.score['talent' + [0, 1, 3, 2][i]] = 1;
+            earnSkill(c, p, skill, b.score['project' + i] ? 70 : 30);
+          }
+      }
       if (e.stage === 'youngAdult') {
         const idx = [0, 1, 2, 3, 4].find((i) => b.score['value' + i] >= 3);
         if (idx !== undefined) {
@@ -925,6 +1561,10 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
       }
     }
   }
+  if (e.type === 'lot.changed') {
+    for (const shop of arc.cafes[s.activeHouseholdId] || [])
+      if (shop.tabs.length && (shop.lot || active(s).homeLotId) === e.lotId) shop.reroute = true;
+  }
   if (e.type === 'school') {
     const p = s.people[e.personId];
     if (!p) return;
@@ -932,12 +1572,40 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
     if (e.what === 'missed') {
       inc(b, 'absence');
       if (b.score.absence === 3) {
-        b.score.sad = now + 360;
+        {
+          b.choice.sad = 'Skolfrånvaro|School absence';
+          b.score.sad = now + 360;
+        }
         log(s, p, 'Skolan erbjuder stöd', 'School offers support');
       }
     }
+    if (e.what === 'missed' && b.score.absence === 5) {
+      b.score.followUp = 1;
+      note(c, p.firstName + ' · School support meeting requested.', p.id);
+      log(s, p, 'Skolan ordnar hembesök', 'School arranges a home visit');
+      const helper = Object.values(s.people).find(
+        (u) => u.isNpc && isAdult(u) && u.householdId !== p.householdId,
+      );
+      if (helper && active(s).homeLotId)
+        scheduleVisit(s, helper.id, nextAt(now, 1020), 'schoolVisit:' + p.id + ':' + now, {
+          lotId: active(s).homeLotId!,
+          invitedBy: p.id,
+        });
+    }
     if (e.what === 'returned' && p.school) {
-      learn(c, p, b.score.subject || 0);
+      if (!b.choice.dilemma && Math.floor(now / 1440) % 3 === 1) {
+        b.choice.dilemma = 'project';
+        b.score.respondBy = now + 360;
+        note(c, p.firstName + ' · School project. Ask a parent for advice.', p.id);
+      }
+      const index = Math.floor(now / 1440) % 7;
+      if (b.score.skipped !== Math.floor(now / 1440) + 1)
+        learn(c, p, Number(b.choice.week?.[index] ?? b.score.subject ?? 0));
+      if (b.score.afterparty) {
+        p.needs.energy = Math.max(0, p.needs.energy - 8);
+        delete b.score.afterparty;
+      }
+      if (b.score.followUp && b.score.absence > 0) b.score.followUp = 0;
       b.score.absence = 0;
     }
   }
@@ -951,14 +1619,20 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
           if (tab.paused !== undefined) continue;
           if (
             owner !== s.activeHouseholdId ||
-            s.households[owner]?.homeLotId !== s.activeLotId ||
+            (shop.lot || s.households[owner]?.homeLotId) !== s.activeLotId ||
             now - tab.start - (tab.away || 0) >= 480
           ) {
             endLesson(c, tab);
             tab.paused = now;
             continue;
           }
-          tab.wages = (tab.wages || 0) + shop.staff.filter((id) => onShift(s, id)).length * 12;
+          // Split the cost of each employee-minute exactly once across active guests.
+          const open = shop.tabs.filter((t) => t.paused === undefined && now - t.start - (t.away || 0) < 480);
+          const payroll = shop.staff.filter((id) => s.people[id] && onShift(s, id)).length * 12;
+          tab.wages =
+            (tab.wages || 0) +
+            Math.floor(payroll / open.length) +
+            Number(open.indexOf(tab) < payroll % open.length);
           if (
             tab.lesson !== undefined &&
             (now >= tab.lesson + 30 ||
@@ -966,21 +1640,120 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
           )
             endLesson(c, tab);
         }
+    for (const v of arc.cafes[s.activeHouseholdId] || []) {
+      const owner = members(s).find((p) => isAdult(p) && local(s, p)) || members(s).find(isAdult);
+      if (owner) venueTick(c, v, owner);
+    }
+    if (h?.score.playAt && now >= h.score.playAt) {
+      const guest = s.people[h.choice.playGuest],
+        carer = s.people[h.choice.playCarer],
+        child = members(s).find((u) => u.lifeStage === 'toddler' && local(s, u));
+      if (now > h.score.playAt + 45 || !guest || !carer || guest.lifeStage !== 'toddler')
+        delete h.score.playAt;
+      else if (
+        child &&
+        local(s, carer) &&
+        local(s, guest) &&
+        task(c, [child, guest], 'arc.playmate', 10, 20).ok
+      )
+        delete h.score.playAt;
+    }
     for (const student of members(s)) {
+      if (student.lifeStage === 'baby' || student.lifeStage === 'child') {
+        const step = phase(s, student);
+        if (step === 'infant' || step === 'preteen') {
+          const rec = profile(s, student);
+          if (!rec.score[step]) {
+            rec.score[step] = 1;
+            log(
+              s,
+              student,
+              step === 'preteen' ? 'På väg mot tonåren' : 'Nu är jag spädbarn',
+              step === 'preteen' ? 'Preteen years' : 'Infancy',
+            );
+          }
+        }
+      }
       if (student.lifeStage === 'baby' && arc.people[student.id]?.choice.supervisor && !student.carriedBy)
         c.sim.crawl(student);
+      const studentBook = arc.people[student.id];
+      if (studentBook?.score.examAt && studentBook.score.examAt <= now) {
+        delete studentBook.score.examAt;
+        const exam = arcAction(c, { kind: 'arc', action: 'exam', personId: student.id });
+        if (!exam.ok) note(c, exam.reason, student.id);
+      }
       const arrived = schoolStep(s, student);
       if (arrived) arcAction(c, { kind: 'arc', action: 'lesson', personId: student.id, ...arrived });
     }
     if (now % 5 !== 0) return;
+    if (h?.choice.weekly && h.choice.sundayGuest && Math.floor(now / 1440) % 7 === 6 && now % 1440 === 930) {
+      const guest = s.people[h.choice.sundayGuest];
+      if (
+        guest &&
+        s.people[h.choice.weekly]?.householdId === s.activeHouseholdId &&
+        !isVisitPending(s, guest.id)
+      ) {
+        const late = guest.location.kind === 'offlot' && ['work', 'school'].includes(guest.location.place);
+        const accepted = guest.needs.energy > 10 && peekRel(s, guest.id, h.choice.weekly).friendship >= -10;
+        h.score.guestAt = accepted ? now + (late ? 120 : 75) : 0;
+        if (accepted)
+          scheduleVisit(s, guest.id, h.score.guestAt, 'sunday:' + guest.id + ':' + now, {
+            lotId: active(s).homeLotId!,
+            invitedBy: h.choice.weekly,
+          });
+        log(
+          s,
+          s.people[h.choice.weekly],
+          guest.firstName + (accepted ? (late ? ' · 17:30' : ' · 16:45') : ' tackade nej'),
+          guest.firstName + (accepted ? (late ? ' · 17:30' : ' · 16:45') : ' declined'),
+        );
+      }
+    }
     celebration(s);
+    if (
+      now % 1440 === 1020 &&
+      h?.choice.roster &&
+      h.choice.club &&
+      h.score.lastMeeting !== Math.floor(now / 1440) + 1
+    ) {
+      const roster = h.choice.roster
+        .split(',')
+        .map((id) => s.people[id])
+        .filter(
+          (u) =>
+            u &&
+            pupil(u) &&
+            (!h.score.clubRule ||
+              (h.score.clubRule === 1 ? u.lifeStage === 'teen' : (u.school?.performance ?? 0) >= 25)) &&
+            ((!u.queue.length && u.location.kind === 'lot') ||
+              (u.location.kind === 'offlot' && u.location.place === 'home')),
+        );
+      if (roster.length >= 2) {
+        h.score.lastMeeting = Math.floor(now / 1440) + 1;
+        inc(h, 'clubXP', roster.length);
+        for (const u of roster) {
+          const member = profile(s, u);
+          member.score.clubStyle = h.score.clubStyle;
+          member.score.clubUntil = now + 60;
+          if (!h.score.club) inc(member, 'looks');
+          if (h.score.clubXP >= 5) {
+            member.choice.focus = 'Klubbträff|Club meeting';
+            member.score.focus = now + 120;
+          }
+          earnSkill(c, u, ['painting', 'logic', 'charisma'][h.score.club], 12);
+          log(s, u, h.choice.club, h.choice.club);
+        }
+        bond(s, roster[0], roster[1], 3);
+      }
+    }
     if (
       h?.choice.weekly &&
       Math.floor(now / 1440) % 7 === 6 &&
       now % 1440 >= 1020 &&
       now % 1440 <= 1140 &&
       now % 30 === 0 &&
-      h.score.sunday !== Math.floor(now / 1440)
+      h.score.sunday !== Math.floor(now / 1440) &&
+      (!(h.score.guestAt >= now) || now % 1440 >= 1110)
     ) {
       const result = arcAction(c, {
         kind: 'arc',
@@ -994,17 +1767,68 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
     }
     if (arc.pairs.length) checkAges(c);
     for (const p of members(s)) {
-      const b = arc.people[p.id];
+      const b = h?.score.nextStory ? profile(s, p) : arc.people[p.id];
       if (!b) continue;
       const z = b.score,
         a = p.queue[0];
+      if (z.nextStop && now >= z.nextStop) {
+        const [place, ...remaining] = (b.choice.route || '').split(',');
+        delete z.nextStop;
+        const result = arcAction(c, {
+          kind: 'arc',
+          action: 'tripDate',
+          personId: p.id,
+          other: b.choice.withDate,
+          value: place,
+          ids: remaining,
+        });
+        if (!result.ok) {
+          if (!z.retryUntil) z.retryUntil = now + 30;
+          if (now < z.retryUntil && s.people[b.choice.withDate] && local(s, p)) z.nextStop = now + 5;
+          else {
+            delete z.retryUntil;
+            delete b.choice.route;
+            note(c, result.reason, p.id);
+          }
+        } else delete z.retryUntil;
+      }
+      if (z.awaitDate) {
+        const u = s.people[b.choice.withDate];
+        if (now > z.awaitDate || b.choice.meetPlace !== s.activeLotId || !u) delete z.awaitDate;
+        else if (local(s, u) && local(s, p)) {
+          const result = arcAction(c, {
+            kind: 'arc',
+            action: 'adultDate',
+            personId: p.id,
+            other: u.id,
+            n: s.lots[s.activeLotId].venueType === 'park' ? 1 : 0,
+          });
+          if (result.ok) delete z.awaitDate;
+        }
+      }
+      if (b.choice.dilemma && now > z.respondBy) {
+        delete b.choice.dilemma;
+        b.choice.sad = 'Inget svar|No reply';
+        z.sad = now + 120;
+      }
+      if (now % 1440 === 360) {
+        for (let i = 0; i < 4; i++)
+          if (z['habit' + i] && now - z['trained' + i] > 4320) {
+            z['habit' + i]--;
+            if (z.lifestyle === i && z['habit' + i] < 2) delete z.lifestyle;
+          }
+        if (z.absence >= 3 && !z.worrySchool) z.worrySchool = 2;
+      }
       if (b.choice.promised && now > z.until) {
         const child = s.people[b.choice.promised];
         delete b.choice.promised;
         if (child) {
           applyRelDelta(s, child.id, p.id, { trust: -5 }, now);
           inc(b, 'missed.' + child.id);
-          profile(s, child).score.sad = now + 180;
+          {
+            profile(s, child).choice.sad = 'Brutet löfte|Broken promise';
+            profile(s, child).score.sad = now + 180;
+          }
           log(s, child, 'Brutet löfte · ' + p.firstName, 'Broken promise · ' + p.firstName);
         }
       }
@@ -1016,7 +1840,14 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
         if (
           a.interactionId === 'workOut' &&
           local(s, p) &&
-          Object.values(s.lots[s.activeLotId].objects).some((o) => /^tv/.test(o.defId))
+          members(s).some(
+            (u) =>
+              u !== p &&
+              both(s, p, u) &&
+              u.queue[0]?.phase === 'perform' &&
+              u.queue[0].interactionId === 'watchTv' &&
+              u.queue[0].data.programme === 'match',
+          )
         )
           p.needs.fun = Math.min(100, p.needs.fun + 1);
 
@@ -1036,11 +1867,36 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
             }
         }
       }
-      if (now % 1440 === 360 && h?.score.story)
-        z.wish = p.needs.social < 40 ? 2 : z.sad > now ? 1 : (z.xp || 0) % 4;
+      if (now % 1440 === 360 && h?.score.story) {
+        const atHomeLot = s.lots[active(s).homeLotId || ''];
+        const objects = Object.values(atHomeLot?.objects || {});
+        z.wish =
+          p.needs.social < 40 || z.newFriend > now
+            ? 2
+            : z.sad > now
+              ? 1
+              : z.focus > now
+                ? 0
+                : objects.some((o) => o.defId.includes('easel'))
+                  ? 1
+                  : objects.some((o) => o.defId.includes('treadmill'))
+                    ? 3
+                    : (z.xp || 0) % 4;
+        if (h.score.nextStory && (h.score.story === 2 || h.choice.nextReader === p.id)) {
+          z.wish = h.score.nextStory - 1;
+          const mood = z.wish < 2 ? 'focus' : 'joy';
+          z[mood] = now + 180;
+          b.choice[mood] = 'Nattens val|Overnight choice';
+          h.score.picked = Math.floor(now / 1440) + 1;
+        }
+      }
+    }
+    if (now % 1440 === 360 && h?.score.nextStory) {
+      delete h.score.nextStory;
+      delete h.choice.nextReader;
     }
     for (const v of arc.cafes[s.activeHouseholdId] || []) {
-      if (!v.tabs.length) continue;
+      if (!v.tabs.length || (v.lot || active(s).homeLotId) !== s.activeLotId) continue;
       v.staff = v.staff.filter(
         (id) => s.people[id] && peekRel(s, id, active(s).memberIds[0]).friendship > -30,
       );
@@ -1074,6 +1930,20 @@ function celebration(s: WorldState) {
       .filter((p) => p?.location.kind === 'lot' && p.location.lotId === event.lotId);
     if (!couple.every((id) => present.some((p) => p.id === id))) continue;
     const part = (step + plan.score.order) % 3;
+    if (s.weather?.current === 'rain' && !h.score['rain.' + event.id]) {
+      h.score['rain.' + event.id] = 1;
+      h.score.nextScene = now + 10;
+      log(s, s.people[couple[0]], 'Regnpaus · festen flyttar in', 'Rain break · reception moving inside');
+      continue;
+    }
+    h.choice.photoGroup = couple.join(',');
+    h.choice.weddingPhoto = ['Tal', 'Tårta', 'Dans'][part] + ' · ' + plan.choice.wedding;
+    h.score.photoTime = now;
+    for (const id of couple) {
+      const rec = profile(s, s.people[id]);
+      rec.score.dressedUntil = now + 50;
+      rec.score.partyDress = plan.score.dress || 0;
+    }
     h.score[key] = step + 1;
     h.score.nextScene = now + 25;
     for (const u of present) {
@@ -1082,9 +1952,12 @@ function celebration(s: WorldState) {
         u.needs.social = Math.min(100, u.needs.social + 10);
       }
       if (part === 1) {
-        const fresh = takePortion(h, now);
+        const fresh = takePortion(h, now, true);
         u.needs.hunger = Math.min(100, u.needs.hunger + (fresh ? 50 : 20));
-        if (fresh) profile(s, u).score.joy = now + 90;
+        if (fresh) {
+          profile(s, u).choice.joy = 'Bröllop|Wedding';
+          profile(s, u).score.joy = now + 90;
+        }
       }
       if (part === 2) u.needs.fun = Math.min(100, u.needs.fun + 20);
       play(s, u.id, [88, 3, 49][part], 0, 12);

@@ -34,6 +34,7 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
     depth: a.depth,
     cells: a.cells.map((v) => ({
       ...pos(v),
+      ...(v.ceiling ? { ceiling: v.ceiling } : {}),
       ...(v.finish ? { finish: finish(v.finish) } : {}),
       ...(v.balcony === true ? { balcony: true } : {}),
       ...(v.patio === true ? { patio: true } : {}),
@@ -41,6 +42,8 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
     walls: a.walls.map((w) => ({
       ...sameEdge(w),
       height: w.height,
+      path: w.path,
+      corner: w.corner,
       sideA: finish(w.sideA),
       sideB: finish(w.sideB),
     })),
@@ -50,9 +53,28 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
       defId: o.defId,
       rot: o.rot,
       finishes: { ...o.finishes },
+      ...(o.trim
+        ? {
+            trim: {
+              dx: o.trim.dx,
+              dz: o.trim.dz,
+              lift: o.trim.lift,
+              size: o.trim.size,
+              angle: o.trim.angle,
+              flip: o.trim.flip,
+              ink: o.trim.ink,
+              pattern: o.trim.pattern,
+              pixels: o.trim.pixels,
+            },
+          }
+        : {}),
       ...(o.dyes ? { dyes: { body: o.dyes.body, detail: o.dyes.detail } } : {}),
     })),
   };
+  if (a.basement) {
+    const { x, z, dx, dz } = a.basement;
+    plan.basement = { x, z, dx, dz };
+  }
   if (a.fences?.length)
     plan.fences = a.fences.map((f) => ({
       ...sameEdge(f),

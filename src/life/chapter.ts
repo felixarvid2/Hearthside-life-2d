@@ -199,6 +199,10 @@ export function syncJobs(c: LifeContext) {
   const { s } = c;
   for (const job of [...s.journal!.chapters.jobs]) {
     const who = job.who.map((id) => s.people[id]);
+    if(job.key==='arc.exercise' || job.key==='first.movie'){
+      const screen=s.lots[job.lot]?.objects[job.id]
+      if(!screen||screen.condition?.broken||s.households[job.house]?.powerOff){stop(c,job);continue}
+    }
     if (
       who.some((p) => !local(s, p)) ||
       (!job.started && s.clock.minutes - job.at > 90) ||
@@ -219,7 +223,7 @@ export function syncJobs(c: LifeContext) {
         const l = p.location,
           t = who[(i + 1) % who.length].location;
         const obj = s.lots[job.lot].objects[job.id];
-        if (who.length === 1 && l.kind === 'lot' && obj)
+        if ((who.length === 1||job.key==='arc.exercise'||job.key==='first.movie') && l.kind === 'lot' && obj)
           l.facing = Math.atan2(obj.x + 0.5 - l.x, obj.z + 0.5 - l.z);
         else if (who.length > 1 && l.kind === 'lot' && t.kind === 'lot')
           l.facing = Math.atan2(t.x - l.x, t.z - l.z);

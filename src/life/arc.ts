@@ -11,9 +11,37 @@ export type ArcAction = {
   value?: string;
   ids?: string[];
 };
-export type Batch = { crop?: string; quality?: number; flavour: number; expires: number; left: number };
+export type Batch = {
+  reserved?: boolean;
+  crop?: string;
+  quality?: number;
+  flavour: number;
+  expires: number;
+  left: number;
+};
 export type RecordBook = { batches?: Batch[]; score: Record<string, number>; choice: Record<string, string> };
+export type ServiceRoute = { path: { x: number; z: number }[]; start: number; job: number; target: string };
+export type Match = {
+  kind: 'pool';
+  table: string;
+  players: string[];
+  score: number[];
+  turn: number;
+  shot: number;
+  next: number;
+  winner?: string;
+};
 export type Tab = {
+  arrival?: number;
+  subject?: string;
+  won?: number;
+  welcomed?: boolean;
+  purchased?: string;
+  choice?: string;
+  requested?: number;
+  portions?: number;
+  table?: string;
+  servedAt?: number;
   paused?: number;
   away?: number;
   lesson?: number;
@@ -28,7 +56,25 @@ export type Tab = {
   served: number;
 };
 export type Cafe = {
+  lot?: string;
+  opens?: number;
+  closes?: number;
+  auto?: boolean;
+  nextGuest?: number;
+  ledger?: number;
+  independent?: boolean;
+  subject?: string;
+  trait?: string;
+  interest?: string;
+  stock?: import('../building/plans').BuyRequest;
+  forSale?: string;
+  routes?: Record<string, ServiceRoute>;
+  match?: Match;
+  reroute?: boolean;
+  zones?: Record<string, string>;
+  wins?: number;
   name: string;
+  menu?: number[];
   activity: string;
   audience: string;
   rate: number;
@@ -39,6 +85,7 @@ export type Cafe = {
   total: number;
   stars: number;
   perk: number;
+  perks?: number[];
   rooms: Record<string, string>;
   receipts: string[];
 };
@@ -105,8 +152,39 @@ export function readArc(s: WorldState, x?: Arc): Arc {
         (z) =>
           z &&
           [z.name, z.activity, z.audience].every(validText) &&
+          (!z.menu ||
+            (Array.isArray(z.menu) &&
+              z.menu.length <= 5 &&
+              z.menu.every((k) => Number.isInteger(k) && k >= 0 && k < 5))) &&
           Number.isSafeInteger(z.total) &&
           [z.rate, z.entry, z.closed, z.stars, z.perk].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+          (z.perks === undefined ||
+            (Array.isArray(z.perks) &&
+              z.perks.length === 3 &&
+              z.perks.every((k) => Number.isSafeInteger(k) && k >= 0 && k <= 3))) &&
+          (z.lot === undefined || (ref(z.lot) && !!s.lots[z.lot])) &&
+          (z.ledger === undefined || Number.isSafeInteger(z.ledger)) &&
+          (!z.routes ||
+            (typeof z.routes === 'object' &&
+              Object.values(z.routes).every(
+                (r) =>
+                  r &&
+                  Array.isArray(r.path) &&
+                  r.path.length > 0 &&
+                  r.path.length <= 4096 &&
+                  r.path.every((k) => k && Number.isInteger(k.x) && Number.isInteger(k.z)),
+              ))) &&
+          (!z.match ||
+            (ref(z.match.table) &&
+              Array.isArray(z.match.players) &&
+              z.match.players.length === 2 &&
+              z.match.players.every(ref) &&
+              Array.isArray(z.match.score) &&
+              z.match.score.length === 2 &&
+              z.match.score.every(Number.isSafeInteger))) &&
+          (!z.stock ||
+            (ref(z.stock.defId) &&
+              [z.stock.x, z.stock.z, z.stock.level, z.stock.rot].every(Number.isInteger))) &&
           z.rate <= 200 &&
           z.entry <= 200 &&
           Array.isArray(z.tabs) &&
@@ -117,6 +195,8 @@ export function readArc(s: WorldState, x?: Arc): Arc {
               [t.paused, t.away, t.lesson, t.wages].every(
                 (n) => n === undefined || (Number.isFinite(n) && n >= 0 && n < 1e10),
               ) &&
+              (t.requested === undefined ||
+                (Number.isInteger(t.requested) && t.requested >= 0 && t.requested < 5)) &&
               (!t.teacher || ref(t.teacher)) &&
               (!t.walk ||
                 (Array.isArray(t.walk) &&
@@ -179,12 +259,16 @@ export const dayPart = (s: WorldState, p: Person) =>
   );
 export const phase = (s: WorldState, p: Person) =>
   p.lifeStage === 'baby'
-    ? dayPart(s, p) < 0.33
+    ? dayPart(s, p) < 0.33 && !s.journal?.arc?.people[p.id]?.score.infant
       ? 'newborn'
       : 'infant'
-    : p.lifeStage === 'child' && dayPart(s, p) >= 0.7
+    : p.lifeStage === 'child' && (dayPart(s, p) >= 0.7 || s.journal?.arc?.people[p.id]?.score.preteen)
       ? 'preteen'
       : p.lifeStage;
+export function portraitAppearance(s: WorldState, p: Person) {
+  if (p.lifeStage !== 'baby' && p.lifeStage !== 'child') return p.appearance;
+  return { ...p.appearance, growthStage: phase(s, p), onesie: s.journal?.arc?.people[p.id]?.choice.onesie };
+}
 export function pairFor(s: WorldState, a: string, b: string) {
   return s.journal!.arc.pairs.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
 }
@@ -253,9 +337,11 @@ export function freshness(h: RecordBook, now: number) {
   h.batches = h.batches.filter((x) => x.expires > now && x.left > 0);
   h.score.pies = h.batches.reduce((n, x) => n + x.left, 0);
 }
-export function takePortion(h: RecordBook, now: number) {
+export function takePortion(h: RecordBook, now: number, wedding = false, flavour?: number) {
   freshness(h, now);
-  const batch = h.batches?.[0];
+  const batch =
+    (wedding && h.batches?.find((b) => b.reserved)) ||
+    h.batches?.find((b) => !b.reserved && (flavour === undefined || b.flavour === flavour));
   if (!batch) return false;
   batch.left--;
   freshness(h, now);

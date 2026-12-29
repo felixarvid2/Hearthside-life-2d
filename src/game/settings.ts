@@ -13,6 +13,9 @@ export const SETTINGS_KEY = 'hearthside-pixel.settings.v1';
 export const SETTINGS_VERSION = 3;
 
 export const DEFAULT_SETTINGS: Readonly<GameSettings> = Object.freeze({
+  alternateCamera:false,
+  catalogSize:'normal',
+  fadeSpeed:'normal',
   masterVolume: 0.8,
   soundVolume: 0.8,
   musicVolume: 0.35,
@@ -81,6 +84,9 @@ export function mergeSettings(base: GameSettings, patch: Partial<GameSettings> |
   const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const vol = (k: 'masterVolume' | 'soundVolume' | 'musicVolume') => { const v = num(patch[k]); if (v !== null) out[k] = clamp(v, 0, 1); };
   vol('masterVolume'); vol('soundVolume'); vol('musicVolume');
+  if(typeof patch.alternateCamera==='boolean')out.alternateCamera=patch.alternateCamera
+  if(patch.catalogSize==='normal'||patch.catalogSize==='large'||patch.catalogSize==='compact')out.catalogSize=patch.catalogSize
+  if(patch.fadeSpeed==='normal'||patch.fadeSpeed==='slow'||patch.fadeSpeed==='instant')out.fadeSpeed=patch.fadeSpeed
   const ts = num(patch.textScale);
   if (ts !== null) out.textScale = clamp(ts, TEXT_SCALE_MIN, TEXT_SCALE_MAX);
   if (patch.quality === 'low' || patch.quality === 'high') out.quality = patch.quality;

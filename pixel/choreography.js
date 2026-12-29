@@ -37,6 +37,22 @@ export function choreograph(c, act, progress, age, still, work) {
     return c;
   }
   switch (key) {
+    case 'arc.exercise':{
+      const h=still?.5:(1-Math.cos(8*Math.PI*f))/2
+      pose('',14,-11-h*22,-14,-11-h*22,3*(1-h))
+      c.foot=3*h
+      break
+    }
+    case 'first.movie':
+      pose('',6,-15+beat,-6,-15,2)
+      break
+    case 'first.note':case 'arc.exam':case 'arc.assignment':case 'arc.support':
+      pose('pages',10,-18+beat,-5,-16,1)
+      break
+    case 'arc.assembly':case 'arc.afterparty':
+      pose('',12,-18+beat*10,-12,-18-beat*10,3*lift,.08*beat)
+      c.foot=beat*6
+      break
     case 'first.hands':
       pose('', 13, -13+beat, -7, -9, 0, .04)
       break

@@ -19,6 +19,13 @@ export function sitting(view, person, pos) {
   const r=(o.rot+view.r)%4
   const model=o.defId==='sun-lounger'?'chair-deck':o.defId
   const runs=SEAT_LAYERS[model]?.[slot.id]?.[r]
+  if(o.trim){
+    const t=o.trim,angle=(t.angle||0)*Math.PI/180,scale=t.size/100
+    const [tx,ty]=view.project(o.x+w/2+t.dx/100,o.z+d/2+t.dz/100)
+    const [px,py]=view.project(pos.x,pos.z)
+    const a=px-x+dx,b=py-y+dy-slot.height*30
+    return {o,slot,x:tx,y:ty,dx:tx-px+scale*(a*Math.cos(angle)-b*Math.sin(angle)),dy:ty-py+slot.height*30+scale*(b*Math.cos(angle)+a*Math.sin(angle)),r,runs,depth:ty,angle,scale}
+  }
   return {o,slot,x:x+dx,y:y+dy,dx,dy,r,runs,depth:y}
 }
 
@@ -42,5 +49,9 @@ export function foreground(view,seat) {
     }
     map.set(runs,front)
   }
-  view.ctx.drawImage(front,x+sprite.dx,y+sprite.dy)
+  if(seat.scale){
+    const g=view.ctx
+    g.save();g.translate(x,y);g.rotate(seat.angle);g.scale(seat.scale,seat.scale)
+    g.drawImage(front,sprite.dx,sprite.dy);g.restore()
+  }else view.ctx.drawImage(front,x+sprite.dx,y+sprite.dy)
 }

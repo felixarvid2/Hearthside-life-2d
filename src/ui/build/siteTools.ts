@@ -4,7 +4,7 @@ import { confirmDialog, modal, toast } from '../kit/components';
 import { box, row, field, btn, select, h, t, tr, textInput, money, line, muted, heading } from '../book/kit';
 import type { Shell } from '../hud/shell';
 import { openBook } from '../book/book';
-import { captureHouse, modelHome } from '../../life/studio/district';
+import { captureHouse, modelHome, upperFloor } from '../../life/studio/district';
 import { propose, findSite } from '../../life/studio/build';
 import { rotatePlan } from '../../life/studio/draw';
 import { routeTo } from '../../life/studio/storeys';
@@ -160,12 +160,26 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
     const floorPlan=()=> {
       const plan=captureHouse(lot(),db,t('Kopia av våning ','Floor copy ')+(level()+1))
       const only=<T extends {level:number}>(items:T[])=>items.filter(x=>x.level===level()).map(x=>({...x,level:0}))
+      delete plan.basement
       plan.cells=only(plan.cells)
       plan.walls=only(plan.walls)
       plan.openings=only(plan.openings)
       plan.objects=only(plan.objects).filter(o=>!db.objects[o.defId].stair)
       plan.pools=[];plan.roofs=[];plan.fences=[]
       return plan
+    }
+    const copyAbove=async(furnish:boolean)=>{
+      const source=level()
+      const a=upperFloor(lot(),db,source,furnish),at={x:0,z:0}
+      if(source>=4||source===3&&lot().basement||!a.cells.length){
+        toast(t('Välj ett plan med en ledig våning ovanför.','Choose a storey with room above.'),'error');return
+      }
+      const result=propose(world(),db,a,at)
+      if(!result.ok){toast(tr(result.reason),'error');return}
+      if(!await confirmDialog({title:t('Kopiera till våningen ovanför?','Copy to the floor above?'),text:a.cells.length+' m² · '+money(result.cost),confirm:t('Bygg','Build')}))return
+      const r=api.manage({kind:'construct',plan:a,at})
+      if(!r.ok){toast(tr(r.reason),'error');return}
+      m.close();api.view.setLevel?.(source+1)
     }
     const list = () => [
       ...world().journal!.designs,
@@ -214,6 +228,9 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
         choose.value='0';show()
         toast(t('Våningen finns i biblioteket utan trappor eller tak.','Saved without stairs or roofs.'),'success')
       },'save'),
+      heading(t('Våningen ovanför','Floor above'),'build'),
+      muted(t('Placera en trappa på det här planet först. Kopian hamnar rakt ovanför med plats för trappan.','Place stairs on this floor first. The copy aligns with the floor below, leaving the stairwell open.')),
+      row(btn(t('Kopiera stomme','Copy structure'),()=>copyAbove(false)),btn(t('Med möbler','Include furniture'),()=>copyAbove(true))),
       heading(t('Spara bygget', 'Save this build'), 'save'),
       field(t('Husets namn', 'House name'), name),
       btn(

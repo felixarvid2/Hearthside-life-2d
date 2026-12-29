@@ -1,11 +1,12 @@
 {
   "name": "hearthside-pixel",
   "private": true,
-  "version": "24.0.0-rc.1",
+  "version": "24.0.0-rc.2",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test.mjs",
+    "test:finish24": "node tests/finish24.mjs",
     "test:release24": "node tests/release24.mjs",
     "test:arc": "node tests/arc.mjs",
     "test:generations": "node tests/generations.mjs",

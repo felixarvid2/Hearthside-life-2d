@@ -50,6 +50,14 @@ export function addSkillXp(ctx: SimCtx, p: Person, skillId: string, baseXp: numb
   if (skillId === 'logic' || skillId === 'programming') study *= 1 + researchStudy(p.skills.research?.level ?? 1);
   const loc=p.location
   if(loc.kind==='lot'){
+    const lot=ctx.state.lots[loc.lotId]
+    if(lot?.specialty==='compact'){
+      const area=Object.keys(lot.floors).length
+      if(area>0&&area<=64)baseXp*=area<=32?1.2:1.1
+    }else if(lot?.specialty&&({
+      kitchen:['cooking','gardening'],studio:['painting','writing','guitar'],
+      workshop:['handiness','programming','logic'],gym:['fitness']
+    }[lot.specialty]?.includes?.(skillId)))baseXp*=1.15
     const studyRoom=ctx.state.journal?.arc?.designs[loc.lotId]?.choice.study
     if(studyRoom&&['logic','research','programming','writing','painting'].includes(skillId)){
       const room=roomAt(computeRooms(ctx.state.lots[loc.lotId],loc.level),Math.floor(loc.x),Math.floor(loc.z))
@@ -57,6 +65,8 @@ export function addSkillXp(ctx: SimCtx, p: Person, skillId: string, baseXp: numb
     }
   }
   const mind=ctx.state.journal?.arc?.people[p.id]?.score
+  if(mind?.ambition)baseXp*=1+Math.min(.15,.03*mind.ambition)
+  if(mind?.reinvented&&['logic','painting','charisma','fitness'][mind.reinvented-1]===skillId)baseXp*=1.2
   if((mind?.focus??0)>ctx.now)baseXp*=1.15
   if(mind?.lifestyle!==undefined&&['logic','painting','charisma','fitness'][mind.lifestyle]===skillId)baseXp*=1.1
   s.xp = Math.round((s.xp + baseXp * traitSkillMult(ctx.content, p, skillId) * study) * 100) / 100;

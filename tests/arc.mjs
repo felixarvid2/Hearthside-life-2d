@@ -148,6 +148,11 @@ for (const t of cafe().tabs)
   }
 step(30);
 await load();
+step(90);
+assert(cafe().match?.winner, JSON.stringify(cafe()));
+assert(cafe().match.score.includes(3));
+await load();
+assert.equal(cafe().wins, 1);
 for (const g of guests.slice(0, 2)) ok(use('biz.out', { other: g.id }));
 console.log('PASS purchased pool table with two customers and private home');
 await reset();
@@ -238,6 +243,17 @@ game.undo();
 assert(!study());
 game.redo();
 assert(study());
+const roomDesign = { kind: 'roomUse', level: 0, room: room.id };
+ok(game.manage({ ...roomDesign, ceiling: '#ffdeea' }));
+assert.equal(Object.keys(lot().ceilings).length, room.tiles.length);
+game.undo();
+assert(!lot().ceilings);
+game.redo();
+ok(game.manage({ ...roomDesign, specialty: 'compact' }));
+assert.equal(lot().specialty, 'compact');
+game.undo();
+assert(!lot().specialty);
+game.redo();
 const rug = Object.values(lot().objects).find((o) => o.defId.includes('rug'));
 ok(
   game.manage({
@@ -270,7 +286,9 @@ await load();
 assert(curved().length > 0);
 assert.equal(lot().objects[rug.id].trim.pattern, '10'.repeat(18));
 assert(study());
-console.log('PASS rug pattern and study');
+assert.equal(lot().specialty, 'compact');
+assert.equal(Object.keys(lot().ceilings).length, room.tiles.length);
+console.log('PASS rug pattern, ceiling, lot trait and study');
 console.log('PASS shaped wall paid, undone, redone and reloaded');
 
 game = newGame();

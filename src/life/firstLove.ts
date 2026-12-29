@@ -1,12 +1,25 @@
 import type { WorldState, Person } from '../core/types';
 import { peer, cleanPairs, pairFor, like, profile, type ArcAction } from './arc';
-import { task, stop, local, type Job } from './chapter';
+import { task, spot, stop, local, type Job } from './chapter';
 import { type LifeContext, fail, ok } from './shared';
 import { addMemory, applyRelDelta } from '../sim/relationships';
 import { log, year } from './year';
-export const dates = ['steady', 'fika', 'hands', 'embrace', 'peck', 'dance'] as const;
+export const dates = [
+  'steady',
+  'fika',
+  'movie',
+  'stroll',
+  'note',
+  'hands',
+  'embrace',
+  'peck',
+  'dance',
+] as const;
 const labels: Record<string, string[]> = {
   steady: ['Blev ihop', 'Going steady'],
+  stroll: ['Promenad', 'A walk'],
+  movie: ['Filmkväll', 'Movie night'],
+  note: ['Ett litet brev', 'A little note'],
   fika: ['Första fikan', 'Café date'],
   hands: ['Hand i hand', 'Holding hands'],
   embrace: ['En kram', 'Hug'],
@@ -73,6 +86,7 @@ export function firstLove(c: LifeContext, p: Person, q: Person | undefined, a: A
     x.past = true;
     x.no = p.id;
     for (const u of [p, q]) {
+      profile(s, u).choice.sad = 'Uppbrott|Breakup';
       profile(s, u).score.sad = s.clock.minutes + 480;
       log(s, u, 'Vi gjorde slut', 'We broke up');
     }
@@ -89,6 +103,7 @@ export function firstLove(c: LifeContext, p: Person, q: Person | undefined, a: A
   if (act === 'decline' && x.ask === q.id) {
     x.no = p.id;
     cancel();
+    profile(s, q).choice.sad = 'Avvisad|Rejection';
     profile(s, q).score.sad = s.clock.minutes + 120;
     return ok;
   }
@@ -99,7 +114,8 @@ export function firstLove(c: LifeContext, p: Person, q: Person | undefined, a: A
   const partnered = (id: string) => m.pairs.some((y) => y.together && (y.a === id || y.b === id) && y !== x);
   if (partnered(p.id) || partnered(q.id) || (verb === 'steady' && x.together))
     return fail('Already in a relationship.');
-  if (!x.together && !['steady', 'fika'].includes(verb)) return fail('Ask to go steady first.');
+  if (!x.together && !['steady', 'fika', 'movie', 'stroll', 'note'].includes(verb))
+    return fail('Ask to go steady first.');
   if (!responding) {
     if (!local(s, p) || !local(s, q)) return fail('Meet on the same lot first.');
     if (!x.interest.includes(p.id) && !x.together) return fail('Choose a crush first.');
@@ -109,19 +125,48 @@ export function firstLove(c: LifeContext, p: Person, q: Person | undefined, a: A
       return ok;
     }
     // NPCs answer for themselves. A refusal cannot be retried by the asker.
-    if (like(s, p, q) < (verb === 'fika' ? 10 : 25) || q.needs.energy < 12) {
+    const common = p.traits.filter((t) => q.traits.includes(t)).length;
+    const interest = profile(s, p).score.lifestyle;
+    const affinity = Math.min(
+      6,
+      common * 2 + (interest !== undefined && interest === profile(s, q).score.lifestyle ? 2 : 0),
+    );
+    if (
+      like(s, p, q) + affinity < (['fika', 'stroll', 'movie', 'note'].includes(verb) ? 10 : 25) ||
+      q.needs.energy < 12
+    ) {
       x.no = q.id;
+      profile(s, p).choice.sad = 'Avvisad|Rejection';
       profile(s, p).score.sad = s.clock.minutes + 120;
       return ok;
     }
   }
   if (!local(s, p) || !local(s, q)) return fail('Meet on the same lot first.');
+  const tv =
+    verb === 'movie'
+      ? Object.values(s.lots[s.activeLotId].objects).find(
+          (o) => c.db.objects[o.defId]?.interactions.includes('watchTv') && !o.condition?.broken,
+        )
+      : undefined;
+  if (verb === 'movie' && !tv) return fail('Choose a lot with a TV.');
   const r = task(
     c,
     [p, q],
     'first.' + verb,
-    verb === 'fika' ? 6 : verb === 'dance' ? 49 : 88,
-    verb === 'fika' ? 18 : 5,
+    verb === 'movie'
+      ? 17
+      : verb === 'stroll'
+        ? 55
+        : verb === 'note'
+          ? 35
+          : verb === 'fika'
+            ? 6
+            : verb === 'dance'
+              ? 49
+              : 88,
+    verb === 'movie' ? 40 : verb === 'stroll' ? 20 : verb === 'fika' ? 18 : 5,
+    verb === 'stroll' ? s.lots[s.activeLotId].entry : tv ? spot(c, p, tv) : undefined,
+    tv?.id || '',
   );
   if (r.ok) {
     x.ask = x.verb = '';
@@ -136,7 +181,13 @@ export function firstDone(c: LifeContext, j: Job) {
   if (!labels[verb] || !p || p.lifeStage !== 'teen' || (q && q.lifeStage !== 'teen')) return;
   if (rom) {
     const x = q && pairFor(s, p.id, q.id);
-    if (!x || !peer(s, p, q) || x.no || (!x.together && !['steady', 'fika'].includes(verb))) return;
+    if (
+      !x ||
+      !peer(s, p, q) ||
+      x.no ||
+      (!x.together && !['steady', 'fika', 'movie', 'stroll', 'note'].includes(verb))
+    )
+      return;
     if (verb === 'steady') {
       if (s.journal!.arc.pairs.some((y) => y.together && [y.a, y.b].some((id) => j.who.includes(id)))) return;
       x.together = true;

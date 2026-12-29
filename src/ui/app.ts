@@ -481,6 +481,8 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
   const applySettings = () => {
     const s = api.settings();
     const scale = Math.max(TEXT_SCALE_MIN, Math.min(TEXT_SCALE_MAX, Number(s.textScale) || 1));
+    document.documentElement.dataset.catalog=s.catalogSize||'normal'
+    document.documentElement.dataset.fade=s.fadeSpeed||'normal'
     docStyle.setProperty('--text-scale', String(scale));
     toggleClass(document.body, 'reduced-motion', !!s.reducedMotion);
     toggleClass(document.documentElement, 'high-contrast', !!s.highContrast);

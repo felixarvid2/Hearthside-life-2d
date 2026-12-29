@@ -109,18 +109,21 @@ export function floorTime(ctx:SimCtx,p:Person){
  const lot=ctx.state.lots[loc.lotId],rooms=computeRooms(lot,loc.level)
  const room=roomAt(rooms,Math.floor(a.x),Math.floor(a.z))
  const from={x:Math.floor(loc.x),z:Math.floor(loc.z)}
- if(!room||room.outdoor||roomAt(rooms,from.x,from.z)!==room){delete b.choice.supervisor;return false}
+ const here=roomAt(rooms,from.x,from.z)
+ const allowed=(r:typeof room)=>r&&!r.outdoor&&(r===room||(!b.score.gate&&room&&r.tiles.some(t=>Math.hypot(a.x-t.x-.5,a.z-t.z-.5)<=2)))
+ if(!room||room.outdoor||!allowed(here)){delete b.choice.supervisor;return false}
  if(b.score.floorNext>ctx.now)return true
  const origin=loc.posture==='lying'?{x:Math.floor(a.x),z:Math.floor(a.z)}:from
  const options=[[1,0],[0,1],[-1,0],[0,-1]].map(([x,z])=>({x:origin.x+x,z:origin.z+z})).filter(t=>
- roomAt(rooms,t.x,t.z)===room&&Math.hypot(a.x-t.x-.5,a.z-t.z-.5)<=4&&ctx.nav.canStep(loc.lotId,loc.level,origin,t)&&
+ allowed(roomAt(rooms,t.x,t.z))&&Math.hypot(a.x-t.x-.5,a.z-t.z-.5)<=4&&ctx.nav.canStep(loc.lotId,loc.level,origin,t)&&
  !Object.values(ctx.state.people).some(q=>{const l=lotLoc(q);return !!l&&l.lotId===loc.lotId&&l.level===loc.level&&Math.floor(l.x)===t.x&&Math.floor(l.z)===t.z}))
  if(!options.length){delete b.choice.supervisor;return false}
  const to=options[(Math.floor(ctx.now/2)+p.id.length)%options.length]
  loc.facing=Math.atan2(to.x-origin.x,to.z-origin.z)
  loc.x=to.x+.5;loc.z=to.z+.5;loc.posture='seated'
  setAnim(p,'idle',ctx.now)
- b.score.floorNext=ctx.now+2
+ if(b.choice.temper==='social')p.needs.social=Math.min(100,p.needs.social+2)
+ b.score.floorNext=ctx.now+(b.choice.temper==='curious'?1:2)
  p.needs.fun=Math.min(100,p.needs.fun+1)
  return true
 }

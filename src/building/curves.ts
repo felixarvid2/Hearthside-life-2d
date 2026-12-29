@@ -1,7 +1,7 @@
 import { validatePlacement } from '../world/placement';
 import { emit } from './commands';
 import { computeRooms } from '../world/rooms';
-import type { WorldState } from '../core/types';
+import type { Lot, WorldState } from '../core/types';
 import { edgeKey } from '../core/ids';
 import { buildCommand } from './buildCommands';
 import { planBuild, type EdgeRef, type BuildRequest } from './buildPlans';
@@ -10,7 +10,7 @@ import type { UndoableCommand } from '../core/commands';
 import type { LifeContext } from '../life/shared';
 import { fail, ok } from '../life/shared';
 export type Fold = { kind: 'fold'; id: string };
-export type RoomUse = { kind: 'roomUse'; level: number; room: number };
+export type RoomUse = { kind: 'roomUse'; level: number; room: number; ceiling?: string; specialty?: string };
 export type WallShape = { kind: 'curve'; level: number; ends: number[]; bend: number };
 export type Adjust = {
   kind: 'adjust';
@@ -20,6 +20,8 @@ export type Adjust = {
   lift: number;
   size: number;
   flip: boolean;
+  angle?: number;
+  pixels?: string;
   pattern?: string;
   ink?: string;
 };
@@ -43,29 +45,59 @@ export function linePlan(s: WorldState, db: ContentDB, a: WallShape) {
     x + (u - x) * t - (4 * t * (1 - t) * a.bend * (v - z)) / len,
     z + (v - z) * t + (4 * t * (1 - t) * a.bend * (u - x)) / len,
   ];
-  // Keep the navigation mesh and room flood fill on the same closed chain of tile edges.
+  // The paths between adjacent tile centres form the dual of the wall grid.
+  // Intersect the actual quadratic with each line of centres. Tangencies do
+  // not change sides. A tiny fixed offset resolves a simultaneous crossing
+  // in the same direction even when the user draws the wall backwards.
+  const cuts: { axis: number; t: number; delta: number }[] = [];
+  const mid = curve(0.5);
+  for (const axis of [0, 1]) {
+    const from = [x, z][axis],
+      to = [u, v][axis];
+    const b = 4 * (mid[axis] - from) - (to - from),
+      q = to - from - b;
+    for (let i = 0; i < (axis ? lot.depth : lot.width); i++) {
+      const c = from - i - 0.5 - (axis ? 2e-8 : 1e-8);
+      const disc = b * b - 4 * q * c;
+      if (disc <= 0) continue;
+      const roots =
+        Math.abs(q) < 1e-10 ? [-c / b] : [(-b - Math.sqrt(disc)) / (2 * q), (-b + Math.sqrt(disc)) / (2 * q)];
+      for (const t of roots) if (t > 0 && t < 1) cuts.push({ axis, t, delta: Math.sign(b + 2 * q * t) });
+    }
+    const turn = -b / (2 * q);
+    if (turn > 0 && turn < 1 && (curve(turn)[axis] < 0 || curve(turn)[axis] > (axis ? lot.depth : lot.width)))
+      return null;
+  }
+  cuts.sort((a, b) => a.t - b.t);
+  if (!cuts.length) return null;
   const edges: EdgeRef[] = [],
-    keys = new Set<string>();
+    keys = new Set<string>(),
+    path: number[][] = [];
   let px = x,
     pz = z;
-  const N = Math.ceil((len + 4 * Math.abs(a.bend)) * 12);
-  const push = (dir: 'h' | 'v', xx: number, zz: number) => {
-    const key = edgeKey(level, dir, xx, zz);
-    if (keys.has(key) || lot.walls[key]) return false;
+  for (const [i, cut] of cuts.entries()) {
+    const xx = px + (cut.axis ? 0 : cut.delta),
+      zz = pz + (cut.axis ? cut.delta : 0);
+    const edge = { dir: (cut.axis ? 'v' : 'h') as 'h' | 'v', x: Math.min(px, xx), z: Math.min(pz, zz) };
+    const key = edgeKey(level, edge.dir, edge.x, edge.z);
+    if (keys.has(key) || lot.walls[key]) return null;
+    const start = i ? (cut.t + cuts[i - 1].t) / 2 : 0;
+    const end = i === cuts.length - 1 ? 1 : (cut.t + cuts[i + 1].t) / 2;
     keys.add(key);
-    edges.push({ dir, x: xx, z: zz });
-    return true;
-  };
-  for (let i = 1; i <= N; i++) {
-    const [xx, zz] = curve(i / N).map(Math.round);
-    if (px !== xx && !push('h', Math.min(px, xx), pz)) return null;
-    if (pz !== zz && !push('v', xx, Math.min(pz, zz))) return null;
+    edges.push(edge);
+    path.push([...curve(start), ...curve(end)]);
     px = xx;
     pz = zz;
   }
-  const req: BuildRequest = { kind: 'walls', shape: 'run', edges, level };
+  if (px !== u || pz !== v) return null;
+  const req: BuildRequest = {
+    kind: 'walls',
+    shape: 'run',
+    edges,
+    level,
+    segments: Object.fromEntries([...keys].map((k, i) => [k, path[i]])),
+  };
   const plan = planBuild(s, db, lot.id, s.activeHouseholdId, req);
-  const path = edges.map((_, i) => [...curve(i / edges.length), ...curve((i + 1) / edges.length)]);
   return { plan, req, path, keys: [...keys] };
 }
 export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | Fold) {
@@ -73,7 +105,11 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
     lot = s.lots[s.activeLotId];
   if (
     !c.build ||
-    !(s.households[s.activeHouseholdId].homeLotId === lot.id || lot.buildSiteFor === s.activeHouseholdId)
+    !(
+      s.households[s.activeHouseholdId].homeLotId === lot.id ||
+      lot.buildSiteFor === s.activeHouseholdId ||
+      s.journal?.arc.cafes[s.activeHouseholdId]?.some((v) => v.lot === lot.id)
+    )
   )
     return fail('Choose your home or building site.');
   if (a.kind === 'fold') {
@@ -108,8 +144,52 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
   }
   if (a.kind === 'roomUse') {
     if (!Number.isInteger(a.level) || a.level < 0 || a.level >= lot.levels) return fail('Invalid level.');
+    if (a.specialty !== undefined) {
+      if (!['', 'compact', 'kitchen', 'studio', 'workshop', 'gym'].includes(a.specialty))
+        return fail('Choose a lot type.');
+      const before = lot.specialty;
+      const put = (specialty?: Lot['specialty']) => {
+        if (specialty) lot.specialty = specialty;
+        else delete lot.specialty;
+        return ok;
+      };
+      const apply = () => put(a.specialty as Lot['specialty']);
+      return c.build({
+        label: 'Lot type',
+        apply,
+        reapply: apply,
+        revert() {
+          put(before);
+        },
+      });
+    }
     const r = computeRooms(lot, a.level).find((r) => r.id === a.room && !r.outdoor);
     if (!r) return fail('Select a room.');
+    if (a.ceiling !== undefined) {
+      const color = a.ceiling;
+      if (color !== '' && !/^#[a-f0-9]{6}$/i.test(color)) return fail('Choose a ceiling colour.');
+      const before = lot.ceilings;
+      const after = { ...before };
+      for (const t of r.tiles) {
+        const id = [a.level, t.x, t.z].join(':');
+        if (color) after[id] = color;
+        else delete after[id];
+      }
+      const put = (data?: Record<string, string>) => {
+        if (data && Object.keys(data).length) lot.ceilings = data;
+        else delete lot.ceilings;
+        return ok;
+      };
+      const apply = () => put(after);
+      return c.build({
+        label: 'Ceiling',
+        apply,
+        reapply: apply,
+        revert() {
+          put(before);
+        },
+      });
+    }
     const designs = s.journal!.arc.designs;
     const target = (designs[lot.id] ??= { score: {}, choice: {} });
     const old = target.choice.study;
@@ -166,7 +246,13 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
   )
     return fail('Invalid adjustment.');
   const def = c.db.objects[o.defId];
-  if (!decorative(o.defId, def.category)) return fail('Choose a decoration.');
+  const chair = def.slots.some((slot) => slot.posture === 'seated') && /chair|sofa|bench|stool/.test(o.defId);
+  if (!chair && !decorative(o.defId, def.category)) return fail('Choose a seat or a decoration.');
+  if (chair && (a.flip || a.lift || a.size < 75 || a.size > 125)) return fail('Keep seats on the floor.');
+  if (!Number.isInteger(a.angle ?? 0) || Math.abs(a.angle ?? 0) > 45)
+    return fail('Choose an angle within 45 degrees.');
+  if (a.pixels !== undefined && (!o.defId.includes('rug') || !/^([a-f0-9]{6}){144}$/i.test(a.pixels)))
+    return fail('Choose a rug pattern.');
   if (a.pattern !== undefined && (!/^[01]{36}$/.test(a.pattern) || !/^#[0-9a-f]{6}$/i.test(a.ink || '')))
     return fail('Invalid pattern.');
   const before = o.trim;
@@ -177,6 +263,8 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
       lift: a.lift,
       size: a.size,
       flip: !!a.flip,
+      angle: a.angle,
+      pixels: a.pixels,
       pattern: a.pattern,
       ink: a.ink,
     };

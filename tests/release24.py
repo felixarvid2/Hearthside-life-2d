@@ -10,6 +10,10 @@ with sync_playwright() as pw:
         p.screenshot(path='/tmp/h24-menu.png')
         click(p,'Testversion · Kvar att göra')
         expect(p.get_by_role('link', name='Alla 58 steg och vad som återstår')).to_be_visible()
+        p.get_by_role('link', name='Alla 58 steg och vad som återstår').tap()
+        expect(p.get_by_role('heading',name='24.0',exact=True)).to_have_count(1)
+        assert p.evaluate("JSON.parse(document.getElementById('release-checklist').textContent).length") == 58
+        p.keyboard.press('Escape')
         p.keyboard.press('Escape')
         click(p,'English')
         expect(p.get_by_role('button', name='Test build · Known limitations')).to_be_visible()

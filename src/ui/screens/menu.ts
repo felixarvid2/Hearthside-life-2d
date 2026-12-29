@@ -42,14 +42,14 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
       const m = modal({ title: t('Kvar att göra', 'Known limitations') });
       const sections = [
         [t('Bygga', 'Building'), t(
-          'Sneda och böjda väggar följer rutnätet för gångvägar och rum. En källare tar ett av fem plan och följer med i sparfilen men saknas i husritningar.',
-          'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes up one of five levels. It is saved with the world but excluded from house plans.')],
+          'Sneda och böjda väggar följer rutnätet för gångvägar och rum. Källaren tar ett av fem plan. En vriden soffa behöver fortfarande sin ursprungliga golvyta.',
+          'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes one of five levels. Rotated sofas still need their original floor space.')],
         [t('Familjeliv och skola', 'Family and school'), t(
-          'Vissa åldrar delar rörelser. Alla animationer passar ännu inte varje kroppslängd. Eleven kan välja aktiviteter men har inget eget veckoschema.',
-          'Some ages share movements. Animations may not line up at every height. Pupils can choose activities but do not have individual weekly timetables.')],
+          'Vissa åldrar delar rörelser. Alla animationer passar ännu inte varje kroppslängd. I skolan styr du eleven mellan fasta aktiviteter.',
+          'Some ages share movements. Animations may not line up at every height. At school you direct pupils between preset activities.')],
         [t('Kafé', 'Café'), t(
-          'Gäster spelar ännu inte biljard på egen hand. Personalen arbetar enligt schema utan att gå mellan stationerna. Avsluta alla notor innan du bygger om.',
-          'Guests cannot yet play pool independently. Staff follow shifts without walking between stations. Settle all bills before remodelling.')],
+          'Ett biljardparti åt gången per verksamhet. Gästerna följer egna vägar och kan gå genom andra personer. Besöket pausas om vägen blockeras.',
+          'One pool match per business at a time. Guests follow their own paths and can pass through people. Blocked routes pause the visit.')],
         [t('Sparade spel', 'Saved games'), t(
           'Exportera gärna din gamla värld innan du provar testversionen. Spara sedan på en ny plats.',
           'Export your old world before trying the test build, then use a new save slot.')],
@@ -57,10 +57,21 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
       for (const [heading, text] of sections) {
         m.body.append(h('h3', { text: heading }), h('p', { text }));
       }
-      m.body.append(h('a', {
+      const checklist=h('a', {
         text: t('Alla 58 steg och vad som återstår', 'All 58 steps and outstanding work (Swedish)'),
-        attrs: { href: 'https://github.com/felixarvid2/Hearthside-life-2d/blob/main/STATUS-24.md', target: '_blank', rel: 'noopener noreferrer' },
-      }));
+        attrs: { href: './STATUS-24.md' },
+      });
+      const contents=document.getElementById('release-checklist')
+      if(contents)checklist.addEventListener('click',event=>{
+        event.preventDefault()
+        const list=modal({title:t('Alla 58 steg','All 58 steps · Swedish'),wide:true})
+        list.body.setAttribute('translate','no')
+        for(const [v,done,left] of JSON.parse(contents.textContent||'[]')){
+          list.body.append(h('h3',{text:v}),h('p',{text:done}),h('p',{},h('strong',{text:'Återstår · '}),left))
+        }
+        list.footer.append(button({label:'Close',onClick:()=>list.close()}))
+      })
+      m.body.append(checklist)
       m.footer.append(button({ label: 'Close', variant: 'primary', onClick: () => m.close() }));
     },
   });

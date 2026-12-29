@@ -80,7 +80,14 @@ export function propose(
   const result = editAccess(s, s.activeLotId, s.activeHouseholdId);
   if ('reason' in result) return fail(result.reason);
   const { lot: old, hh } = result;
-  if (!(s.journal?.coast?.lots[0]===old.id&&s.journal.coast.owners.includes(hh.id))&&old.buildSiteFor!==hh.id&&hh.homeLotId !== old.id && s.journal?.city?.cellars[hh.homeLotId||'']!==old.id) return fail('Go home before building.');
+  if (
+    !(s.journal?.coast?.lots[0] === old.id && s.journal.coast.owners.includes(hh.id)) &&
+    !s.journal?.arc?.cafes[hh.id]?.some((v) => v.lot === old.id) &&
+    old.buildSiteFor !== hh.id &&
+    hh.homeLotId !== old.id &&
+    s.journal?.city?.cellars[hh.homeLotId || ''] !== old.id
+  )
+    return fail('Go home before building.');
   if (!validBlueprint(db, plan)) return fail('This design cannot be built.');
   if (!fits(old, continuation ? new Set() : occupied(s, db, old), plan, at))
     return fail('Pick an empty part of the lot.');
@@ -91,12 +98,19 @@ export function propose(
     walls: { ...old.walls },
     openings: { ...old.openings },
   };
+  if ((plan.basement && (old.basement || old.levels >= 5)) || (old.basement && levels(plan) >= 5))
+    return fail('The fifth layer is in use.');
   const state = { ...s, lots: { ...s.lots, [lot.id]: lot } };
   const cost = chargeFor(s, costs(db, plan).total);
   if (!Number.isSafeInteger(cost) || cost < 0) return fail('The estimate is invalid.');
   const skip = holes(db, plan);
   const added = plan.cells.map((t) => moved(t, at));
+  if (added.some((t) => t.ceiling)) {
+    lot.ceilings = { ...old.ceilings };
+    for (const t of added) if (t.ceiling) lot.ceilings[key(t)] = t.ceiling;
+  }
   for (let level = 0; level < levels(plan); level++) {
+    if (level === 4 && plan.basement) lot.basement = moved(plan.basement, at);
     const diff: BuildDiff = { level, walls: [], openings: [], floors: [] };
     for (const t of added)
       if (t.level === level && t.finish && !skip.has(tileKey(level, t.x - at.x, t.z - at.z)))
@@ -115,7 +129,9 @@ export function propose(
             z: w.z,
             dir: w.dir,
             level,
-            height: w.height, corner:w.corner,
+            height: w.height,
+            corner: w.corner,
+            path: w.path?.map((n, i) => n + (i % 2 ? at.z : at.x)),
             sideA: copy(w.sideA),
             sideB: copy(w.sideB),
             boughtAt: s.clock.minutes,
@@ -134,7 +150,8 @@ export function propose(
             id,
             defId: o.defId,
             wallId: edge(moved(o, at)),
-            flip: o.flip,trim:o.trim,
+            flip: o.flip,
+            trim: o.trim,
             span: def.width,
             purchasePrice: chargeFor(s, def.price),
             boughtAt: s.clock.minutes,
@@ -164,6 +181,7 @@ export function propose(
         { x: req.x, z: req.z, rot: req.rot, level, supportId: test.supportId },
         { finishes: fin.finishes, purchasePrice: chargeFor(s, def.price), ownerHouseholdId: hh.id },
       );
+      if (piece.trim) obj.trim = copy(piece.trim);
       if (piece.dyes) obj.dyes = copy(piece.dyes);
       lot.objects[obj.id] = obj;
     }
@@ -250,8 +268,12 @@ export function propose(
   const usable = usableLinks(reach.grids, stairs);
   if (stairs.some((k) => !old.objects[k.objectId] && !usable.some((u) => u.objectId === k.objectId)))
     return fail('Leave a clear floor tile at each end of the stairs.');
-  for (let i = 1; i < levels(plan); i++)
-    if (!usable.some((l) => l.level === i - 1 && (continuation || !old.objects[l.objectId])))
+  const above = plan.basement
+    ? 1 + Math.max(0, ...plan.cells.filter((t) => t.level !== 4).map((t) => t.level))
+    : levels(plan);
+  const extension = plan.cells.every((t) => t.level > 0);
+  for (let i = 1; i < above; i++)
+    if (!usable.some((l) => l.level === i - 1 && (extension || continuation || !old.objects[l.objectId])))
       return fail('Connect each floor with stairs.');
   const inaccessible = (t: TilePos) => {
     const grid = reach.grids[t.level],
@@ -304,6 +326,10 @@ export function buildProject(s: WorldState, a: Project, work?: StageFunds): Undo
     lot.floors = from.floors;
     lot.objects = from.objects;
     lot.levels = from.levels;
+    if (from.ceilings) lot.ceilings = from.ceilings;
+    else delete lot.ceilings;
+    if (from.basement) lot.basement = from.basement;
+    else delete lot.basement;
     if (from.fences) lot.fences = from.fences;
     else delete lot.fences;
     if (from.roofs) lot.roofs = from.roofs;

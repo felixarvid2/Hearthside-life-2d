@@ -1,5 +1,6 @@
 // Save and Load dialogs, world export (download a backup) and import (file picker).
 
+import {localize as translateRestore} from '../language';
 import type { SaveSlotInfo } from '../../game/api';
 import { activeHousehold } from '../../core/state';
 import { button, confirmDialog, modal, promptDialog, toast, type Modal } from '../kit/components';
@@ -144,6 +145,15 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
         for(const {n,save} of history){
           const label=save.savedAt.slice(0,16).replace('T',' ')+' UTC · '+formatGameTime(save.gameMinutes)+' · '+save.householdName
           d.body.append(button({label,icon:'load',onClick:()=>{d.close();void doLoad(s,label,n)}}))
+          if(!opts.fromMenu&&api.restoreHome)d.body.append(button({label:t('Återställ bara huset','Restore home only'),icon:'home',small:true,onClick:async()=>{
+            const check=await api.restoreHome!(s.slotId,n)
+            if(!check.ok)return toast(translateRestore(check.reason),'error')
+            const title=t('Återställ bara huset','Restore home only')
+            if(!await confirmDialog({title,text:t('Huset ersätts. Nyare möbler flyttas till förrådet. Saknade möbler köps för ','Replace the house and store newer furniture. Buy missing furniture for ')+'$'+((check.cost||0)/100).toFixed(2)+'?',confirm:title}))return
+            const result=await api.restoreHome!(s.slotId,n,check.cost)
+            if(!result.ok)return toast(translateRestore(result.reason),'error')
+            d.close();m.close();toast(t('Huset återställt','House restored'),'success')
+          }}))
         }
       }}):null
       load.setAttribute('aria-label', `Load ${title}`);

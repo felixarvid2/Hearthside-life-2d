@@ -287,6 +287,9 @@ export interface BuildApplyResult {
 }
 
 export interface GameSettings {
+  alternateCamera?: boolean;
+  catalogSize?: 'compact'|'normal'|'large';
+  fadeSpeed?: 'slow'|'normal'|'instant';
   masterVolume: number; // 0..1
   soundVolume: number;
   musicVolume: number;
@@ -393,6 +396,7 @@ export interface GameAPI {
   };
 
   // ---- saves ----
+  restoreHome?(slotId:string,n:number,cost?:number):Promise<Result & {cost?:number}>;
   historyFor?(slotId:string):Promise<{n:number;save:SaveSlotInfo}[]>;
   listSaves(): Promise<SaveSlotInfo[]>;
   latestSave(): Promise<SaveSlotInfo | null>;

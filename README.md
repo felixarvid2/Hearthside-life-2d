@@ -1,20 +1,22 @@
 # Hearthside Life · Pixel Edition
 
-**Webbversion 24.0.0-rc.1** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
+**Lokalt webbbygge 24.0.0-rc.2** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
 
-Det här är en testversion. Välj **Testversion · Kvar att göra** på startskärmen för begränsningar. Exportera din befintliga värld innan du spelar och använd gärna en ny sparplats. Du kan också öppna `Hearthside-Life.html` lokalt.
+Det här är en lokal testversion. Pages har kvar 24.0.0-rc.1. Välj **Testversion · Kvar att göra** på startskärmen för begränsningar. Exportera din befintliga värld innan du spelar och använd gärna en ny sparplats. Du kan också öppna `Hearthside-Life.html` lokalt.
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 24.0.0-rc.1 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela det lokala webbbygget](Hearthside-Life.html)** · [Tidigare version på Pages](https://felixarvid2.github.io/Hearthside-life-2d/) · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
-## 24.0.0-rc.1 · Familjeliv, skola och eget kafé
+## 24.0.0-rc.2 · Familjeliv, skola och eget kafé
 
 Prova **Tillsammans** i familjeboken. Dela på matlagningen, följ barnens uppväxt och låt tonåringar utforska en första förälskelse. Under **Skolliv** kan du följa eleven under skoldagen. Öppna ett kafé hemma, använd din egen skörd och lägg schema för kök, servering och disk.
 
-Välj **Bygg → Ritningar → Form & detaljer** för att gräva en källare under huset. Spara hela världen för att behålla källaren. Husritningar sparar bara våningarna ovan jord.
+Välj **Bygg → Ritningar → Form & detaljer** för att gräva en källare, måla ett innertak eller prova kompaktboende. I **Ritningar** kan du också kopiera en våning rakt upp när trappan är på plats. Spara hela världen för att behålla källaren. Hela husritningar tar nu med både källaren och trappan. De går att rotera innan du bygger.
+
+I **Skolliv** kan du välja veckans ämnen. Under **Eget kafé** kan en vuxen köpa en lokal, kombinera biljard, lektioner och servering, anställa personal och föra över överskott från en separat kassa. I sparhistoriken kan du återställa bara hemmet och behålla dagens datum och familj.
 
 ## 18.2.0 · Bygg direkt på tomten
 

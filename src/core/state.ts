@@ -100,7 +100,10 @@ export function peopleOnLot(state: WorldState, lotId: Id): Person[] {
   return Object.values(state.people).filter((p) => p.location.kind === 'lot' && p.location.lotId === lotId);
 }
 
-export function fullName(p: Pick<Person, 'firstName' | 'lastName'>): string { return `${p.firstName} ${p.lastName}`.trim(); }
+export function fullName(p: Pick<Person, 'firstName' | 'lastName' | 'middleName' | 'surnameFirst'>): string {
+  const given=[p.firstName,p.middleName].filter(Boolean).join(' ')
+  return (p.surnameFirst?[p.lastName,given]:[given,p.lastName]).join(' ').trim()
+}
 
 /** Deep copy through JSON: also proves the state is serializable. */
 export function cloneState(state: WorldState): WorldState { return JSON.parse(JSON.stringify(state)) as WorldState; }

@@ -93,7 +93,7 @@ export type BuildShape = 'segment' | 'run' | 'rect';
 
 export type BuildRequest =
   | {
-    kind: 'walls'; level: number; shape: BuildShape; edges: EdgeRef[]; rect?: Rect;
+    kind: 'walls'; level: number; segments?:Record<string,number[]>; shape: BuildShape; edges: EdgeRef[]; rect?: Rect;
     spec?: WallSpec; /** Floor fill for the rectangular room tool. */ floor?: { tiles: Point[]; finish: FinishRef };
     openings?: OpeningSpec[];
   }
@@ -396,8 +396,14 @@ function planWalls(state: WorldState, content: ContentDB, lot: Lot, req: Extract
     if (seen.has(key)) continue;
     seen.add(key);
     if (lot.walls[key]) { d.counts.wallsExisting++; d.highlight.existingWalls.push(key); continue; }
-    const paid = chargeFor(state, unit);
+    const segment=req.segments?.[key]
+    if(segment&&(!Array.isArray(segment)||segment.length!==4||!segment.every(Number.isFinite))){
+      d.reasons.push('Invalid wall segment.');continue
+    }
+    const length=segment?Math.hypot(segment[2]-segment[0],segment[3]-segment[1]):1
+    const paid = chargeFor(state, Math.round(unit*length));
     const wall: Wall = {
+      ...(segment?{path:segment}:{}),
       id: key, level, dir: e.dir, x: e.x, z: e.z, height,
       sideA: { designId: fa.designId, paletteId: fa.paletteId }, sideB: { designId: fb.designId, paletteId: fb.paletteId },
       purchasePrice: paid, boughtAt: state.clock.minutes,

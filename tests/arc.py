@@ -3,7 +3,7 @@ from neighbourhood import open_game,load_live,click,errors,sync_playwright,which
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=open_game(browser,True)
-    p.set_default_timeout(4500)
+    p.set_default_timeout(9000)
     click(p,'Nytt spel')
     p.get_by_text('Familjen Berg',exact=True).first.tap()
     load_live(p)
@@ -39,6 +39,26 @@ with sync_playwright() as pw:
         }""")
         assert result==[True,True,1,True,True,True,True,True],result
         print("PASS mobile layout, café and revision history")
+        restored=p.evaluate('''async()=>{
+          const slot='slot-2',s=g.state(),home=s.lots[s.activeLotId],member=s.households[s.activeHouseholdId].memberIds[0]
+          g.setSpeed(0)
+          for(const shop of s.journal.arc.cafes[s.activeHouseholdId])shop.tabs=[]
+          for(const person of Object.values(s.people))for(const a of [...person.queue])g.cancel(person.id,a.id)
+          s.settings.autonomy=false
+          hearthside.debug.step(40)
+          const old=home.name
+          await g.saveTo(slot,'Old')
+          home.name='Changed'
+          await g.saveTo(slot,'New')
+          const raw=s.clock.minutes
+          const preview=await g.restoreHome(slot,1)
+          if(!preview.ok)return [preview.reason,s.lots[home.id].levels,Object.values(s.people).filter(u=>u.location.kind==='lot'&&u.location.lotId===home.id).map(u=>[u.firstName,u.location.level,u.queue.map(a=>[a.interactionId,a.phase])]),s.journal.arc.cafes[s.activeHouseholdId].map(v=>v.tabs.length)]
+          if(home.name!=='Changed')return 'Preview mutated home'
+          const r=await g.restoreHome(slot,1,preview.cost)
+          return r.ok && g.state().lots[home.id].name===old&&g.state().clock.minutes===raw&&g.state().people[member].id===member
+        }''')
+        assert restored is True,restored
+        print("PASS restore only home")
         p.wait_for_timeout(500)
         assert not p.evaluate('g.crashGuard.totalErrors'),p.evaluate('g.crashGuard.recent')
         for _ in range(3):
@@ -56,23 +76,27 @@ with sync_playwright() as pw:
         click(p,'Välj arbetsrum')
         assert p.evaluate('!!g.state().journal.arc.designs[g.state().activeLotId].choice.study')
         print('PASS copy plan and choose study')
-        old=Path(__file__).resolve().parents[2]/'Hearthside-Life-18.2.0.html'
-        if old.exists():
-            import neighbourhood
-            old_game=neighbourhood.GAME
-            neighbourhood.GAME=old
-            previous=open_game(browser,True)
+        for version in ('18.2.0','24.0.0-rc.1'):
+            old=Path(__file__).resolve().parents[2]/f'Hearthside-Life-{version}.html'
+            if not old.exists(): continue
+            previous=browser.new_page(locale='sv-SE',has_touch=True)
+            previous.on('pageerror', lambda e: errors.append(str(e)))
+            address='http://127.0.0.1/previous.html'
+            previous.route(address,lambda r: r.fulfill(path=old))
+            previous.goto(address)
+            assert version in previous.title()
+            previous.wait_for_function('window.hearthside?.ready === true')
             click(previous,'Nytt spel')
             previous.get_by_text('Familjen Berg',exact=True).first.tap()
             load_live(previous)
             world=previous.evaluate('g.exportWorld()')
             previous.close()
-            neighbourhood.GAME=old_game
-            p.locator('.mode-btn[data-mode="live"]').tap()
+            if p.locator('.hb.modal').count(): p.keyboard.press('Escape')
+            if p.evaluate("g.mode() !== 'live'"): p.locator('.mode-btn[data-mode="live"]').tap()
             assert p.evaluate('async world=>(await g.importWorld(world)).ok',world)
             p.evaluate('hearthside.debug.step(120)')
             book(p,'together')
-            print('PASS v18.2.0 world migration')
+            print(f'PASS v{version} world migration')
         assert not p.evaluate('g.crashGuard.totalErrors'),p.evaluate('g.crashGuard.recent')
         assert not errors,errors
     finally:

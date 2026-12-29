@@ -16,6 +16,7 @@ import { natural, ref } from '../shared';
 // Plans carry catalogue selections and relative positions only. Never copy a resident, an
 // ownership id, a bill, perishable food, the condition of an object or a purchase price.
 export interface Cell extends TilePos {
+  ceiling?: string;
   finish?: FinishRef;
   balcony?: boolean;
   patio?: boolean;
@@ -24,25 +25,28 @@ export type Railing = Omit<Fence, 'id' | 'purchasePrice' | 'boughtAt'>;
 export type Basin = Omit<Pool, 'id' | 'purchasePrice' | 'boughtAt'>;
 export type Cover = Omit<Roof, 'id' | 'purchasePrice' | 'boughtAt'>;
 export interface Line extends TilePos {
-  corner?:number;
+  path?: number[];
+  corner?: number;
   dir: EdgeDir;
   height: number;
   sideA: FinishRef;
   sideB: FinishRef;
 }
 export interface Aperture extends TilePos {
-  trim?:number
+  trim?: number;
   dir: EdgeDir;
   defId: string;
   flip: boolean;
 }
 export interface Piece extends TilePos {
+  trim?: import('../../core/types').PlacedObject['trim'];
   dyes?: Dyes;
   defId: string;
   rot: Rot;
   finishes: Record<string, string>;
 }
 export interface Blueprint {
+  basement?: Lot['basement'];
   kind: 'room' | 'house';
   name: string;
   width: number;
@@ -71,11 +75,23 @@ export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): 
   const relative = (t: XY) => ({ x: t.x - x0, z: t.z - z0, level: 0 });
   const tile = (t: XY) => tileKey(room.level, t.x, t.z);
   const coords = new Set(room.tiles.map(tile));
-  const cells = room.tiles.map((t) => ({ ...relative(t), finish: lot.floors[tile(t)] }));
+  const cells = room.tiles.map((t) => ({
+    ...relative(t),
+    finish: lot.floors[tile(t)],
+    ceiling: lot.ceilings?.[tile(t)],
+  }));
   const lines = new Set(room.sides.map((s) => s.wallId));
   const walls = [...lines].map((id) => {
     const w = lot.walls[id]!;
-    return { ...relative(w), dir: w.dir,corner:w.corner, height: w.height, sideA: w.sideA, sideB: w.sideB };
+    return {
+      ...relative(w),
+      dir: w.dir,
+      corner: w.corner,
+      path: w.path?.map((n, i) => n - (i % 2 ? z0 : x0)),
+      height: w.height,
+      sideA: w.sideA,
+      sideB: w.sideB,
+    };
   });
   const openings = Object.values(lot.openings)
     .filter((o) => lines.has(o.wallId))
@@ -91,7 +107,14 @@ export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): 
         db.objects[o.defId] &&
         objectTiles(o, db.objects[o.defId]).every((t) => coords.has(tile(t))),
     )
-    .map((o) => ({ ...relative(o), defId: o.defId, rot: o.rot, finishes: o.finishes, dyes: o.dyes }));
+    .map((o) => ({
+      ...relative(o),
+      defId: o.defId,
+      rot: o.rot,
+      finishes: o.finishes,
+      dyes: o.dyes,
+      trim: o.trim,
+    }));
   return copy({ kind: 'room', name, width, depth, cells, walls, openings, objects });
 }
 export function allRooms(lot: Lot) {
@@ -100,10 +123,12 @@ export function allRooms(lot: Lot) {
     .filter((r) => !r.outdoor);
 }
 export function wallPrice(db: ContentDB, w: Line) {
-  return (
-    structurePrice(w.height) +
-    db.wallDesigns[w.sideA.designId]!.price +
-    db.wallDesigns[w.sideB.designId]!.price
+  const scale = w.path ? Math.hypot(w.path[2] - w.path[0], w.path[3] - w.path[1]) : 1;
+  return Math.round(
+    scale *
+      (structurePrice(w.height) +
+        db.wallDesigns[w.sideA.designId]!.price +
+        db.wallDesigns[w.sideB.designId]!.price),
   );
 }
 export function holes(db: ContentDB, a: Blueprint) {
@@ -120,7 +145,7 @@ export function costs(db: ContentDB, a: Blueprint) {
   const fences = (a.fences ?? []).reduce((n, f) => n + exteriorOf(db).fences[f.defId]!.price, 0);
   const floors = a.cells.reduce(
     (n, t) => n + (t.finish && !skip.has(key(t)) ? db.floorDesigns[t.finish.designId]!.price : 0),
-    0,
+    a.basement ? 25000 + 1250 * a.cells.filter((t) => t.level === 4 && t.finish).length : 0,
   );
   const walls = a.walls.reduce((n, w) => n + wallPrice(db, w), 0);
   const openings = a.openings.reduce((n, o) => n + db.openings[o.defId]!.price, 0);
@@ -174,10 +199,33 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       return false;
     const inside = (t: TilePos) =>
       natural(t.x) && natural(t.z) && t.x < a.width && t.z < a.depth && validLevel(t.level);
+    if (a.basement !== undefined) {
+      if (a.kind !== 'house' || !a.basement) return false;
+      const { x, z, dx, dz } = a.basement;
+      if (![x, z, dx, dz].every(Number.isSafeInteger) || Math.abs(dx) + Math.abs(dz) !== 1) return false;
+      if (
+        ![
+          [0, x, z],
+          [4, x, z],
+          [4, x + dx, z + dz],
+        ].every(([l, i, j]) => a.cells.some((t) => t.level === l && t.x === i && t.z === j && t.finish))
+      )
+        return false;
+      if (
+        a.cells.filter((t) => t.level === 4 && t.finish).length < 4 ||
+        a.objects.some((o) => o.level >= 3 && db.objects[o.defId]?.stair)
+      )
+        return false;
+    }
     const tiles = new Set(a.cells.map(key));
     if (
       tiles.size !== a.cells.length ||
-      !a.cells.every((t) => inside(t) && (t.finish === undefined || validFinish(db, t.finish)))
+      !a.cells.every(
+        (t) =>
+          inside(t) &&
+          (t.ceiling === undefined || hex(t.ceiling)) &&
+          (t.finish === undefined || validFinish(db, t.finish)),
+      )
     )
       return false;
     const lines = new Set(a.walls.map(edge));
@@ -185,7 +233,12 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       lines.size !== a.walls.length ||
       !a.walls.every(
         (w) =>
-          validLevel(w.level) && (w.corner===undefined||[0,1,2,3].includes(w.corner)) &&
+          validLevel(w.level) &&
+          (w.path === undefined ||
+            (Array.isArray(w.path) &&
+              w.path.length === 4 &&
+              w.path.every((v, i) => Number.isFinite(v) && Math.abs(v - (i % 2 ? w.z : w.x)) <= 2))) &&
+          (w.corner === undefined || [0, 1, 2, 3].includes(w.corner)) &&
           natural(w.z) &&
           natural(w.x) &&
           (w.dir === 'h'
@@ -305,6 +358,11 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
     return a.objects.every(
       (o) =>
         inside(o) &&
+        (o.trim === undefined ||
+          ([o.trim.dx, o.trim.dz, o.trim.lift, o.trim.size, o.trim.angle ?? 0].every(
+            (n) => Number.isFinite(n) && Math.abs(n) <= 150,
+          ) &&
+            (!o.trim.pixels || /^[a-f0-9]{864}$/i.test(o.trim.pixels)))) &&
         (o.dyes === undefined || (hex(o.dyes.body) && hex(o.dyes.detail))) &&
         ref(o.defId) &&
         !!db.objects[o.defId] &&

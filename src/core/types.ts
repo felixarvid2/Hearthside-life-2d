@@ -234,6 +234,8 @@ export type EdgeDir = 'h' | 'v';
 export interface Lot {
   basement?: {x:number; z:number; dx:number; dz:number};
   elevations?:Record<string,number>;
+  ceilings?:Record<string,string>;
+  specialty?:'compact'|'kitchen'|'studio'|'workshop'|'gym';
   /** A reserved residential project. The household pays for land on moving in. */
   buildSiteFor?: Id;
   id: Id;
@@ -398,7 +400,7 @@ export interface Opening {
 
 export interface PlacedObject {
   foldedBed?:boolean;
-  trim?: {dx:number;dz:number;lift:number;size:number;flip:boolean;pattern?:string;ink?:string};
+  trim?: {dx:number;dz:number;lift:number;size:number;flip:boolean;angle?:number;pattern?:string;ink?:string;pixels?:string};
   dyes?:Dyes;
   id: Id;
   defId: string;
@@ -489,6 +491,9 @@ export interface Person {
   id: Id;
   householdId: Id;
   firstName: string;
+  nickname?:string;
+  middleName?:string;
+  surnameFirst?:boolean;
   lastName: string;
   pronouns: Pronouns;
   lifeStage: LifeStage;
@@ -692,6 +697,12 @@ export type MemoryKind =
 export type BodyFrame = 'a' | 'b';
 
 export interface Appearance {
+  leftSock?:Hex;
+  rightSock?:Hex;
+  bodyHair?:boolean;
+  ostomy?:boolean;
+  wristband?:boolean;
+  glasses?:boolean;
   frame: BodyFrame;
   skin: Hex;
   /** Body shape controls, each -1..1 (0 = frame default). Ids defined by characters/content. */
@@ -702,6 +713,7 @@ export interface Appearance {
     /** Face controls, each -1..1. */
     params: Record<string, number>;
     eyeColor: Hex;
+    rightEye?:Hex;
     browStyle: string;
     browColor: Hex;
     freckles: number; // 0..1

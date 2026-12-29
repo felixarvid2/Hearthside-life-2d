@@ -253,7 +253,7 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
         progress.xp += 25;
         progress.level = skillLevelFor(c.db.skills[skill], progress.xp);
       }
-      if (study.credits === 6) log(s, p, p.firstName + ' tog examen', p.firstName + ' graduated');
+      if (study.credits === 6) log(s, p, p.firstName + ' har sex studiepoäng', p.firstName + ' has six credits');
       return ok;
     }
     case 'housing':

@@ -99,6 +99,16 @@ function palettedDraft(ctx: SimCtx, parents: Person[], spec: AdoptionSpec, lastN
   a.hair.highlight = null;
   a.face.eyeColor = pick((p) => p.appearance.face.eyeColor);
   a.face.browColor = browFor(a.hair.color);
+  a.face.freckles=pick(p=>p.appearance.face.freckles)
+  a.face.browStyle=pick(p=>p.appearance.face.browStyle)
+  a.face.blush=pick(p=>p.appearance.face.blush)
+  for(const key of Object.keys(a.body)){
+    const value=pick(p=>p.appearance.body[key])
+    if(Number.isFinite(value))a.body[key]=value
+  }
+  const donor=ctx.rng.pick(parents)
+  const hidden=ctx.state.journal?.arc?.people[donor.id]?.choice.hiddenEye
+  if(hidden&&/^#[a-f0-9]{6}$/i.test(hidden)&&ctx.rng.chance(0.25))a.face.eyeColor=hidden as typeof a.face.eyeColor
   }
   draft.bio = '';
   // Little ones have fewer traits and no career; teens the full three.
@@ -134,6 +144,12 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false
   const lot = here ? state.lots[here.lotId] : undefined;
   if (here && lot) location = { kind: 'lot', lotId: here.lotId, level: here.level, x: here.x, z: here.z, facing: here.facing, posture: 'standing' };
   const child = createPerson(state, ctx.content, draft, hh.id, location);
+  if(birth&&state.journal?.arc&&parents.length){
+    const arc=state.journal.arc,record=arc.people[child.id]??={score:{},choice:{}}
+    record.choice.natural=child.appearance.hair.color
+    record.choice.hiddenEye=(parents.find(u=>u.appearance.face.eyeColor!==child.appearance.face.eyeColor)||parents[0]).appearance.face.eyeColor
+    record.score.height=Math.round(parents.reduce((n,u)=>n+(arc.people[u.id]?.score.height||0),0)/parents.length)
+  }
   child.stageDays = 0;
   if (lot && spec.stage !== 'baby') {
     const spot = entrySpots(ctx, lot, 1)[0];

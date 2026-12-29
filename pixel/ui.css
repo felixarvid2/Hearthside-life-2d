@@ -1535,3 +1535,10 @@ body:has(.hud.on-route) .toast{display:none}
 .join-grid .chair{background:#a74838}.join-grid .bench{background:#2b7c72}.join-grid .corner{background:#334e61}
 .join-grid .table,.join-grid .round{background:#9e572b;color:#ffe9ad}
 .join-grid button:focus-visible,.join-grid button:hover{outline:2px solid #552537;outline-offset:-2px}
+
+html[data-catalog="compact"] { --catalog-card: 5rem }
+html[data-catalog="large"] { --catalog-card: 9.5rem }
+html:is([data-catalog="compact"],[data-catalog="large"]) :is(.bb-browse .card-grid,.cr-thumb-grid,.cr-preset-grid,.cr-hair-grid,.cr-card-grid) {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,var(--catalog-card)),1fr)) !important;
+}
+.settings-section select {max-width:100%; min-height:44px;background:var(--surface,#fff0cf);color:inherit;font:inherit;}

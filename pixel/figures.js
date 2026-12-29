@@ -198,7 +198,7 @@ export function avatar(
     }
     if (!frame) paint(20, 46, 1, 4, '#402638');
   }
-  const age=stages[stage]||stages.adult
+  const age=stages[a.growthStage]||stages[stage]||stages.adult
   const shape = a.body;
   const cut = a.frame === 'b' ? -1 : 1;
   const breadth = (shape.build || 0) * 0.16 + (shape.muscle || 0) * 0.06;
@@ -220,17 +220,23 @@ export function avatar(
   g.imageSmoothingEnabled = false;
   g.drawImage(body, 0, 31, 40, 22, 0, 31, 40, 22 - lift);
   if(!swim&&a.leftSock)paint(15,44,4,3,a.leftSock)
-  if(a.wristband)paint(11,39,4,2,'#58bea3')
+  if(!swim&&a.rightSock)paint(22,44,4,3,a.rightSock)
+  if(a.wristband){paint(11,39,4,2,'#58bea3');paint(12,39,2,2,'#fff0cc')}
+  if(!back&&a.ostomy){paint(23,38,5,6,'#604047');paint(24,38,3,5,'#edd0ab');paint(24,39,3,1,'#be9979')}
+  if(a.bodyHair&&['teen','youngAdult','adult','elder'].includes(stage)){
+    for(const x of [11,27]){paint(x,37,1,1,'#734832');paint(x+1,36,1,1,'#895433')}
+  }
   tailoring(g,a,o,stage,frame,back,wet)
   const hat = o.accessories.find((ac) => /hat|fedora|cap|beret|beanie/.test(ac.accessoryId));
   if(stage==='baby') infant(g,a,o,back,profile,mood,frame)
   else {
     g.save()
     if(stage==='elder')g.translate(back?0:1,1)
-    head(g, a, back, profile, hat, mood, stages[stage]?stage:'adult');
+    head(g, a, back, profile, hat, mood, a.growthStage==='preteen'?'preteen':stages[stage]?stage:'adult');
     g.restore()
   }
-  for (const ac of o.accessories) {
+  const glasses=a.glasses&&!o.accessories.some(ac=>ac.accessoryId==='round-glasses')
+  for (const ac of glasses?[...o.accessories,{accessoryId:'round-glasses',color:'#55343c'}]:o.accessories) {
     if(stage==='baby')break
     const k = ac.accessoryId;
     if (!back && /glass|shade|spectacle/.test(k)) {

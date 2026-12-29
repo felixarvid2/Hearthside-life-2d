@@ -22,6 +22,16 @@ export function picture(id,frame=0) {
   const stars=()=>{for(let i=0;i<21;i++)box((78+i*17-f*(1+i%2))%32,i*7%18,1,1,i%3?white:sky)}
   box(0,0,32,18,navy)
   switch(id){
+    case 'training':{
+      box(0,0,32,14,'#5ca49b');box(0,14,32,4,'#e39768')
+      const lift=Math.round(4+4*Math.sin(f*Math.PI/12))
+      for(const x of [6,16,26]){
+        box(x-1,4,3,3,'#ffdea4');box(x-1,7,3,5,x===16?yellow:red)
+        box(x-2,11,2,4,navy);box(x+1,11,2,4,navy)
+        for(let i=1;i<=3;i++)for(const d of [-1,1])box(x+d*i,8-i*lift/4,2,2,white)
+      }
+      break
+    }
     case 'reef':
       box(0,0,32,6,sky);box(0,6,32,7,'#198ec6')
       for(let x=0;x<32;x+=7) {
@@ -170,6 +180,10 @@ export function broadcasts(state,lot){
     if(!o||!screenFor(o.defId)||o.condition?.broken)continue
     const content=screenContent(a)
     if(content && (!on.has(o.id)||a.phaseSince>=on.get(o.id).start))on.set(o.id,{content,start:a.phaseSince})
+  }
+  for(const j of state.journal?.chapters?.jobs||[]){
+    if(j.lot===lot.id&&j.started!==undefined&&['arc.exercise','first.movie'].includes(j.key))
+      on.set(j.id,{content:j.key==='arc.exercise'?'training':'orbit',start:j.started})
   }
   return on
 }

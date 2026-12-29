@@ -1,5 +1,5 @@
 """Tap the real objects in the pixel edition. Optional argument: deployed URL."""
-import base64
+import base64, re
 from pathlib import Path
 from neighbourhood import open_game,load_live,click,errors,sync_playwright,which
 
@@ -77,8 +77,14 @@ with sync_playwright() as pw:
     print('PASS 20 screens x 4 rotations',flush=True)
 
     def tap(name):
+        # A school run may start while another household member watches TV.
+        for _ in range(10):
+            if not p.evaluate('v.following'): break
+            p.get_by_role('button',name=re.compile('Visa tomt|Nästa resa')).tap()
+            p.wait_for_timeout(200)
         p.evaluate('center('+name+')')
-        p.wait_for_timeout(500)
+        p.wait_for_function('id=>v.anchorOf({objectId:id})?.visible',arg=p.evaluate(name+'.id'))
+        p.wait_for_timeout(350)
         pos=p.evaluate("""o=>{
             let {x,y}=v.anchorOf({objectId:o.id})
             y+=v.scale*9

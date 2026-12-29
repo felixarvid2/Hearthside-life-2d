@@ -78,6 +78,9 @@ const START_MODES: readonly StartMode[] = ['guided', 'create', 'sandbox'];
 
 interface EditContext { state: WorldState; lot: Lot; hh: Household }
 
+import {validateWorld} from '../persistence/schema';
+import {strandedPerson} from '../world/structure';
+import {transact} from '../core/state';
 export class GameCore {
   readonly content: ContentDB;
   readonly events = new EventBus();
@@ -336,6 +339,48 @@ export class GameCore {
   // ---------------------------------------------------------------------------------------------
   // Saves
   // ---------------------------------------------------------------------------------------------
+
+  async restoreHome(slotId:string,n:number,confirmCost?:number):Promise<Result & {cost?:number}>{
+    const world=this.world
+    if(!this.saves||!isSlotId(slotId)||!world||this.mode()!=='live')return fail('Open your household first.')
+    const revision=await this.saves.loadRevision(slotId,n,this.content)
+    if(!revision.ok)return fail(revision.error)
+    const old=revision.state,hh=world.households[world.activeHouseholdId],id=hh.homeLotId
+    if(!id||id!==world.activeLotId||world!==this.world||world.seed!==old.seed||old.households[hh.id]?.homeLotId!==id||
+       !old.lots[id]||old.lots[id].width!==world.lots[id].width||old.lots[id].depth!==world.lots[id].depth)return fail('Choose an earlier save of this home.')
+    const lot=world.lots[id],saved=old.lots[id]
+    if(Object.values(world.people).some(u=>u.location.kind==='lot'&&u.location.lotId===id&&(u.queue.length||u.location.level>=saved.levels))||
+       world.journal?.arc.cafes[hh.id]?.some(shop=>!shop.lot&&shop.tabs.length))return fail('Finish activities and visits before restoring.')
+    const next=structuredClone(world)
+    const local=next.households[hh.id]
+    const copy=next.lots[id]={...saved,ownerHouseholdId:lot.ownerHouseholdId,rent:lot.rent,landValue:lot.landValue,map:lot.map}
+    let cost=0
+    for(const obj of Object.values(copy.objects)){
+      const present=lot.objects[obj.id]
+      if(present&&present.defId===obj.defId){
+        copy.objects[obj.id]={...present,x:obj.x,z:obj.z,level:obj.level,rot:obj.rot,supportId:obj.supportId,finishes:obj.finishes,dyes:obj.dyes,trim:obj.trim}
+      }else{
+        if(present||Object.values(world.lots).some(l=>l.id!==id&&l.objects[obj.id])||
+          Object.values(world.households).some(h=>h.inventory.some(i=>i.object.id===obj.id)))return fail('An item from this version has moved elsewhere.')
+        const price=this.content.objects[obj.defId]?.price
+        if(price===undefined||obj.garden)return fail('A restored item is unavailable.')
+        cost+=price;obj.purchasePrice=price;obj.boughtAt=world.clock.minutes
+      }
+    }
+    for(const obj of Object.values(lot.objects))if(!copy.objects[obj.id]){
+      if(obj.garden||obj.supportId)return fail('Store garden items and decorations first.')
+      local.inventory.push({object:obj,storedAt:next.clock.minutes})
+    }
+    if(Object.values(world.items).some(it=>it.lotId===id&&it.position.onObjectId&&!copy.objects[it.position.onObjectId])||
+      strandedPerson(world,this.content,lot,copy))return fail('Clear the floor and surfaces before restoring.')
+    next.nextId=Math.max(world.nextId,old.nextId)
+    if(next.settings.unlimitedFunds)cost=0
+    if(validateWorld(next,this.content).errors.length)return fail('Could not restore this home safely.')
+    if(confirmCost===undefined)return {ok:true,cost}
+    if(cost!==confirmCost||cost&&!transact(next,this.events,hh.id,-cost,'build','Restore home').ok)return fail('Check the cost and try again.')
+    this.enterWorld(next,0)
+    return OK
+  }
 
   async historyFor(slotId:string){
     if(!this.saves||!isSlotId(slotId))return []

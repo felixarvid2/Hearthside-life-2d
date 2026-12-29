@@ -2,6 +2,7 @@ import type { ContentDB } from '../../content/types';
 import type { Lot, TilePos, WorldState } from '../../core/types';
 import { newId, parseEdgeKey, parseTileKey } from '../../core/ids';
 import { createLot } from '../../world/lots';
+import { stairHoles } from '../../world/levels';
 import { objectTiles } from '../../world/placement';
 import { buildVenueLot } from '../../world/venues';
 import { isVenueType, type VenueType } from '../../world/neighbourhood';
@@ -58,11 +59,11 @@ export function canClear(s: WorldState, d: District, i: number) {
 }
 
 /** Architectural snapshot of a whole lot. No object ids, occupants, consumables, or transaction data. */
-export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
+export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = false): Blueprint {
   const cells = new Map<string, Cell>();
   const cell = (pos: TilePos) => {
     const k = key(pos);
-    if (!cells.has(k)) cells.set(k, { ...pos, finish: lot.floors[k] });
+    if (!cells.has(k)) cells.set(k, { ...pos, finish: lot.floors[k], ceiling: lot.ceilings?.[k] });
   };
   for (const k in lot.floors) cell(parseTileKey(k));
   const objects = Object.values(lot.objects)
@@ -77,13 +78,15 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
         rot: o.rot,
         finishes: o.finishes,
         dyes: o.dyes,
+        trim: o.trim,
       };
     });
   const pools = Object.values(lot.pools ?? {}).map(({ level, x0, z0, x1, z1, styleId, ladders }) => {
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) cell({ x, z, level });
     return { level, x0, z0, x1, z1, styleId, ladders };
   });
-  const walls = Object.values(lot.walls).map(({ x, z, level, dir, height, sideA, sideB,corner }) => ({
+  const walls = Object.values(lot.walls).map(({ x, z, level, dir, height, sideA, sideB, corner, path }) => ({
+    path,
     corner,
     x,
     z,
@@ -96,10 +99,11 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
   const openings = Object.values(lot.openings).map((o) => ({
     ...parseEdgeKey(o.wallId),
     defId: o.defId,
-    flip: o.flip,trim:o.trim,
+    flip: o.flip,
+    trim: o.trim,
   }));
   const roofs = Object.values(lot.roofs ?? {}).map(
-    ({ level, x0, z0, x1, z1, styleId, ridge, pitch, finish,dormer }) => ({
+    ({ level, x0, z0, x1, z1, styleId, ridge, pitch, finish, dormer }) => ({
       dormer,
       level,
       x0,
@@ -133,12 +137,8 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
     roofs,
     fences,
   };
-  // A blueprint has no underground storey. Never copy B1 as an upstairs floor.
-  if (lot.basement) {
-    for (const parts of [a.cells, objects, pools, walls, openings, roofs, fences]) {
-      for (let i = parts.length - 1; i >= 0; --i) if (parts[i].level === 4) parts.splice(i, 1);
-    }
-  }
+  if (lot.basement) a.basement = { ...lot.basement };
+  if (wholeLot) return copy(a);
   const points = [
     ...a.cells.flatMap((p) => [p, { x: p.x + 1, z: p.z + 1 }]),
     ...[...fences, ...walls].flatMap((p) => [
@@ -156,6 +156,33 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string): Blueprint {
     x = Math.min(...xs),
     z = Math.min(...zs);
   return copy(translate(a, { x: -x, z: -z }, Math.max(...xs) - x, Math.max(...zs) - z));
+}
+// Copy in lot coordinates so a translated or asymmetrical house stays aligned.
+export function upperFloor(lot: Lot, db: ContentDB, source: number, furnish: boolean): Blueprint {
+  const a = captureHouse(lot, db, 'Upper floor', true),
+    level = source + 1;
+  const holes = stairHoles(lot, db, level);
+  const lift = <T extends TilePos>(pieces: T[]) =>
+    pieces.filter((t) => t.level === source).map((t) => ({ ...t, level }));
+  const cells = lift(a.cells).filter((t) => t.finish && !holes.has(t.x + ',' + t.z) && !lot.floors[key(t)]);
+  const included = new Set(cells.map(key));
+  const objects = furnish
+    ? lift(a.objects).filter(
+        (o) =>
+          !db.objects[o.defId].stair &&
+          objectTiles(o, db.objects[o.defId]).every((t) => included.has(key({ ...t, level }))),
+      )
+    : [];
+  return {
+    name: a.name,
+    kind: 'house',
+    width: a.width,
+    depth: a.depth,
+    cells,
+    objects,
+    walls: lift(a.walls),
+    openings: lift(a.openings),
+  };
 }
 function emptyLot(s: WorldState, side: number, name: string, venueType?: VenueType) {
   const t = { ...s, lots: { ...s.lots }, settings: { ...s.settings, unlimitedFunds: false } };

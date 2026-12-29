@@ -1,3 +1,4 @@
+import {fullName} from '../../core/state'
 // Household strip: one portrait per member with mood ring, selection and away badge.
 // Tap selects (and centres the camera); tapping the selected portrait again opens the person panel.
 
@@ -52,7 +53,7 @@ export function createStrip(sh: Shell): Strip {
       const ring = h('span', { class: 'member-ring' }, img, ini);
       const badge = h('span', { class: 'member-badge' }, icon('briefcase', 14));
       badge.hidden = true;
-      const name = h('span', { class: 'member-name', text: p.firstName });
+      const name = h('span', { class: 'member-name', text: p.nickname||p.firstName });
       const btn = h('button', { type: 'button', class: 'member', dataset: { personId: p.id } }, ring, badge, name);
       btn.addEventListener('click', () => {
         const st = api.state();
@@ -115,8 +116,8 @@ export function createStrip(sh: Shell): Strip {
       const want = kind ? awayIconName(kind) : 'briefcase';
       if (want !== v.badgeIcon) { v.badgeIcon = want; v.badge.replaceChildren(icon(want, 14)); }
       // away: the badge shows why, the name line shows the return time (the full text is in the label)
-      setText(v.name, away?.at ? away.at : p.firstName);
-      const label = `${p.firstName} ${p.lastName}, mood ${mood.label}${away ? `, ${away.label.toLowerCase()}${away.back ? `, ${away.back.toLowerCase()}` : ''}` : ''}${selected ? ', selected. Press again for details' : ''}`;
+      setText(v.name, away?.at ? away.at : p.nickname||p.firstName);
+      const label = `${fullName(p)}, mood ${mood.label}${away ? `, ${away.label.toLowerCase()}${away.back ? `, ${away.back.toLowerCase()}` : ''}` : ''}${selected ? ', selected. Press again for details' : ''}`;
       v.btn.setAttribute('aria-label', label);
       v.btn.title = label;
     }

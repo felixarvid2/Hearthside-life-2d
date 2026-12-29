@@ -46,6 +46,8 @@ export function agenda(s: WorldState, db: ContentDB, day: number) {
 
   for (const p of members(s)) {
     const people = [p.id];
+    const exam=s.journal?.arc?.people[p.id]?.score.examAt
+    if(exam&&Math.floor(exam/1440)===day)list.push({kind:'invite',label:'Tentamen / Exam',people,start:exam,end:exam+60})
     const work = shiftOn(db, p, day);
     if (work&&!(trip?.people.includes(p.id)&&work.start>=Math.floor(trip.start/1440)*1440&&work.start<trip.back)) list.push({ kind: 'shift', start: work.start, end: work.end, people, label: work.career.name });
     const school = schoolDayOn(db, p, day);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {captureHouse} from './src/life/studio/district';export {levelProblems} from './src/world/levels';export {validatePlacement} from './src/world/placement';export {applyRelDelta} from './src/sim/relationships';export {computeRooms} from './src/world/rooms';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
+      "export {cleanPlan} from './src/life/studio/share';export {rotatePlan} from './src/life/studio/draw';export {propose} from './src/life/studio/build';export {captureHouse} from './src/life/studio/district';export {levelProblems} from './src/world/levels';export {validatePlacement} from './src/world/placement';export {applyRelDelta} from './src/sim/relationships';export {computeRooms} from './src/world/rooms';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -59,7 +59,35 @@ assert(!lot().basement);
 game.redo();
 const b = lot().basement;
 assert(b);
-assert(!c.exports.captureHouse(lot(), db, 'Test').cells.some((t) => t.level === 4));
+{
+  const { captureHouse, cleanPlan, rotatePlan, propose } = c.exports;
+  let design = cleanPlan(db, captureHouse(lot(), db, 'Test'));
+  assert(design?.basement);
+  assert(!cleanPlan(db, { ...design, basement: { ...design.basement, dx: 7 } }));
+  const id = s.activeLotId;
+  const bare = {
+    ...lot(),
+    levels: 1,
+    objects: {},
+    walls: {},
+    openings: {},
+    floors: {},
+    pools: {},
+    fences: {},
+    roofs: {},
+    basement: undefined,
+  };
+  const world = { ...s, lots: { ...s.lots, [id]: bare }, people: {}, items: {} };
+  for (let i = 0; i < 4; i++) {
+    const q = propose(world, db, design, { x: 1, z: 1 });
+    ok(q);
+    assert.equal(q.lot.basement.x, design.basement.x + 1);
+    assert.equal(q.lot.basement.z, design.basement.z + 1);
+    assert.equal(Object.keys(q.lot.floors).filter((k) => k.startsWith('4:')).length, 100);
+    assert.deepEqual(c.exports.levelProblems(q.lot, db), []);
+    design = rotatePlan(db, design);
+  }
+}
 for (const [level, x, z] of [
   [0, b.x, b.z],
   [4, b.x + b.dx, b.z + b.dz],
@@ -132,10 +160,17 @@ const baby = s.people[liv],
 baby.lifeStage = 'baby';
 baby.school = null;
 baby.location = { ...parent.location, posture: 'lying' };
+baby.stageDays = 0;
+assert(!use('crawl', { other: liv }).ok);
+ok(use('nursery', { n: 0, other: liv }));
+ok(use('nursery', { n: 1, other: liv, value: '#a29344' }));
+ok(use('nursery', { n: 2, other: liv, value: 'social' }));
 for (let i = 0; i < 4; i++) {
   ok(use('guide', { other: liv, n: 1 }));
   world().people[lo].score.guide = 0;
 }
+assert(world().people[liv].score.infant);
+assert(world().people[liv].score.gate);
 ok(use('crawl', { other: liv }));
 const first = { ...baby.location };
 step(2);

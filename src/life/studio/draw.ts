@@ -18,6 +18,7 @@ export function translate(a: Blueprint, d: XY, width: number, depth: number): Bl
     ...a,
     width,
     depth,
+    ...(a.basement ? { basement: moved(a.basement, d) } : {}),
     ...(a.fences ? { fences: a.fences.map((f) => moved(f, d)) } : {}),
     ...(a.pools
       ? {
@@ -43,7 +44,7 @@ export function translate(a: Blueprint, d: XY, width: number, depth: number): Bl
         }
       : {}),
     cells: a.cells.map((v) => moved(v, d)),
-    walls: a.walls.map((v) => moved(v, d)),
+    walls: a.walls.map((v) => ({ ...moved(v, d), path: v.path?.map((n, i) => n + (i % 2 ? d.z : d.x)) })),
     openings: a.openings.map((v) => moved(v, d)),
     objects: a.objects.map((v) => moved(v, d)),
   };
@@ -66,6 +67,7 @@ export function rotatePlan(db: ContentDB, a: Blueprint): Blueprint {
     ...a,
     width: a.depth,
     depth: a.width,
+    ...(a.basement ? { basement: { ...cw(a.basement), dx: -a.basement.dz || 0, dz: a.basement.dx } } : {}),
     cells: a.cells.map((t) => cw(t)),
     ...(a.fences ? { fences: a.fences.map((f) => turn(f)) } : {}),
     ...(a.pools
@@ -97,7 +99,8 @@ export function rotatePlan(db: ContentDB, a: Blueprint): Blueprint {
       : {}),
     walls: a.walls.map((w) => ({
       ...turn(w),
-      ...(w.corner===undefined?{}:{corner:(w.corner+1)%4}),
+      ...(w.path ? { path: [a.depth - w.path[1], w.path[0], a.depth - w.path[3], w.path[2]] } : {}),
+      ...(w.corner === undefined ? {} : { corner: (w.corner + 1) % 4 }),
       sideA: w.dir === 'h' ? w.sideB : w.sideA,
       sideB: w.dir === 'h' ? w.sideA : w.sideB,
     })),
@@ -202,7 +205,8 @@ export function drawRoom(a: Blueprint, p: XY, q: XY, level: number, palette?: Sc
 }
 export function changeOpening(a: Blueprint, p: XY, level: number, side: TileSide, defId?: string) {
   const wall = edgeOnSide(level, p, side);
-  if (a.walls.some(w=>edge(w)===wall.key&&w.corner!==undefined))return fail('Straighten the corner first.')
+  if (a.walls.some((w) => edge(w) === wall.key && w.corner !== undefined))
+    return fail('Straighten the corner first.');
   if (!a.walls.some((w) => edge(w) === wall.key)) return fail('Choose an edge with a wall.');
   a.openings = a.openings.filter((o) => edge(o) !== wall.key);
   if (defId) a.openings.push(aperture(wall, wall.dir, defId));
@@ -255,30 +259,43 @@ export function erasePiece(db: ContentDB, a: Blueprint, p: XY, level: number) {
   return ok;
 }
 
-export function chamfer(a:Blueprint,p:XY,level:number){
- const sides=(['n','e','s','w'] as const).map(s=>a.walls.find(w=>edge(w)===edgeOnSide(level,p,s).key))
- for(let i=0;i<4;i++){
-  const u=sides[(i+3)%4],v=sides[i]
-  if(!u||!v||a.openings.some(o=>edge(o)===edge(u)||edge(o)===edge(v)))continue
-  if(u.corner===i&&v.corner===i){delete u.corner;delete v.corner;return ok}
-  if(u.corner!==undefined||v.corner!==undefined)continue
-  u.corner=v.corner=i
-  return ok
- }
- return fail('Pick an empty corner with two walls.')
+export function chamfer(a: Blueprint, p: XY, level: number) {
+  const sides = (['n', 'e', 's', 'w'] as const).map((s) =>
+    a.walls.find((w) => edge(w) === edgeOnSide(level, p, s).key),
+  );
+  for (let i = 0; i < 4; i++) {
+    const u = sides[(i + 3) % 4],
+      v = sides[i];
+    if (!u || !v || a.openings.some((o) => edge(o) === edge(u) || edge(o) === edge(v))) continue;
+    if (u.corner === i && v.corner === i) {
+      delete u.corner;
+      delete v.corner;
+      return ok;
+    }
+    if (u.corner !== undefined || v.corner !== undefined) continue;
+    u.corner = v.corner = i;
+    return ok;
+  }
+  return fail('Pick an empty corner with two walls.');
 }
 
 // Grow the floor on one side of a straight wall, retaining both end caps.
 // The editor calls this on its working copy so the complete edit is one undo.
-export function alcove(a:Blueprint,p:XY,q:XY,level:number,palette?:Scheme){
- const {x,z,w,d}=rect(p,q)
- const extension=roomShape(w,d,palette)
- const keys=new Set(a.walls.map(edge))
- const joins=new Set(extension.walls.map(t=>edge({...t,level,x:t.x+x,z:t.z+z})).filter(k=>keys.has(k)))
- if(!joins.size||a.openings.some(o=>joins.has(edge(o)))||a.walls.some(w=>joins.has(edge(w))&&w.corner!==undefined))
- return fail('Pick an empty stretch of wall.')
- const result=joinPlan(a,extension,{x,z},level,false)
- if(!result.ok)return result
- a.walls=a.walls.filter(w=>!joins.has(edge(w)))
- return ok
+export function alcove(a: Blueprint, p: XY, q: XY, level: number, palette?: Scheme) {
+  const { x, z, w, d } = rect(p, q);
+  const extension = roomShape(w, d, palette);
+  const keys = new Set(a.walls.map(edge));
+  const joins = new Set(
+    extension.walls.map((t) => edge({ ...t, level, x: t.x + x, z: t.z + z })).filter((k) => keys.has(k)),
+  );
+  if (
+    !joins.size ||
+    a.openings.some((o) => joins.has(edge(o))) ||
+    a.walls.some((w) => joins.has(edge(w)) && w.corner !== undefined)
+  )
+    return fail('Pick an empty stretch of wall.');
+  const result = joinPlan(a, extension, { x, z }, level, false);
+  if (!result.ok) return result;
+  a.walls = a.walls.filter((w) => !joins.has(edge(w)));
+  return ok;
 }

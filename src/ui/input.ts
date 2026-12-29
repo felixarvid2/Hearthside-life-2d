@@ -267,6 +267,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
   };
 
   // ---- pointer events ----
+  let cameraDrag:{id:number;x:number}|null=null
   on(canvas, 'pointerdown', (e) => {
     if (!active()) return;
     const p = local(e);
@@ -274,15 +275,26 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
     if (e.pointerType === 'mouse' && e.button > 2) return;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer may already be gone */ }
     canvas.focus({ preventScroll: true });
+    if(e.pointerType==='mouse'&&e.button===2&&api.settings().alternateCamera){
+      cameraDrag={id:e.pointerId,x:p.x}
+      sh.closeContextMenu()
+      return
+    }
     run(machine.down({ id: e.pointerId, x: p.x, y: p.y, t: e.timeStamp, kind: kindOf(e), button: e.button }));
   });
   on(canvas, 'pointermove', (e) => {
     if (!active()) return;
     const p = local(e);
     shiftHeld = e.shiftKey;
+    if(cameraDrag?.id===e.pointerId){
+      const dx=p.x-cameraDrag.x
+      if(Math.abs(dx)>=65){api.view.rotate(dx>0?1:-1);cameraDrag.x=p.x}
+      return
+    }
     run(machine.move({ id: e.pointerId, x: p.x, y: p.y, t: e.timeStamp, kind: kindOf(e) }));
   });
   on(canvas, 'pointerup', (e) => {
+    if(cameraDrag?.id===e.pointerId){cameraDrag=null;return}
     const p = local(e);
     shiftHeld = e.shiftKey;
     const fx = machine.up({ id: e.pointerId, x: p.x, y: p.y, t: e.timeStamp, kind: kindOf(e), button: e.button });
@@ -290,8 +302,8 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
   });
   // a cancelled pointer ends the gesture; a drawn shape stays as a preview on touch
   const cancelled = (x: InputEffect) => x.type === 'panEnd' || x.type === 'drawEnd';
-  on(canvas, 'pointercancel', (e) => { run(machine.cancel(e.pointerId).filter(cancelled)); });
-  on(canvas, 'lostpointercapture', (e) => { run(machine.cancel(e.pointerId).filter(cancelled)); });
+  on(canvas, 'pointercancel', (e) => { if(cameraDrag?.id===e.pointerId)cameraDrag=null;run(machine.cancel(e.pointerId).filter(cancelled)); });
+  on(canvas, 'lostpointercapture', (e) => { if(cameraDrag?.id===e.pointerId)cameraDrag=null;run(machine.cancel(e.pointerId).filter(cancelled)); });
   on(canvas, 'pointerleave', (e) => {
     if (e.pointerType !== 'touch' && machine.pointerCount === 0 && api.mode() === 'build') {
       hoverKey = null; hideTip(); api.paintPreview(null); sh.paintPreviewShown(null);
@@ -303,7 +315,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
     e.preventDefault();
     const p = local(e);
     sh.closeContextMenu();
-    run(machine.wheel(e.deltaY, p.x, p.y, e.deltaMode));
+    run(machine.wheel(api.settings().alternateCamera?-e.deltaY:e.deltaY, p.x, p.y, e.deltaMode));
   }, { passive: false });
   on(canvas, 'contextmenu', (e) => { if (active()) e.preventDefault(); });
   // A world tap may open UI right under the finger; cancelling touchend stops the browser's synthetic click

@@ -380,6 +380,9 @@ export function joinCareer(ctx: SimCtx, p: Person, careerId: string): CareerComm
   p.career = {
     careerId, level: 1, performance: 0, joinedAt: ctx.now, daysWorked: 0, shift: null, effort: 'normal', pendingEvent: null,
   };
+  const merit=ctx.state.journal?.arc?.people[p.id]?.score
+  const path=[/medicine|science|software/,/education|business|journalism/,/visualArts|design|music/].findIndex(r=>r.test(careerId))
+  if(merit&&path>=0)p.career.performance=merit.degree===path+1?35:merit.diploma&&merit.bestSubject===path?15:0
   const title = careerLevelDef(ctx.content, careerId, 1)?.title ?? def.name;
   ctx.events.emit({ type: 'career', personId: p.id, what: 'joined' });
   addFeed(ctx.state, ctx.events, 'career', title.startsWith(def.name+' (') ? `${p.firstName} · ${title}` : `${p.firstName} started work as a ${title} (${def.name}).`, p.id);

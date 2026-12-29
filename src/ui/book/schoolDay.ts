@@ -112,6 +112,12 @@ export function followPupil(b: Book) {
       ),
     ),
     controls,
+    btn(t('Skolka en lektion', 'Skip one class'), () => {
+      const r = api.manage({ kind: 'arc', action: 'skip', personId: p.id });
+      notice.textContent = r.ok
+        ? t('Missar ett pass. Rektorn kan ringa hem.', 'Missing class. The principal may call home.')
+        : tr(r.reason);
+    }),
     notice,
   );
   if (peers.length) m.body.append(friend);
@@ -132,7 +138,7 @@ export function followPupil(b: Book) {
       (z.walkTo !== undefined
         ? t('På väg', 'Walking')
         : z.lesson > now
-          ? (names[z.period] || t('Lektion', 'Class')) + ' → ' + formatClock(z.lesson)
+          ? (names[z.period] || t('Skolk', 'Skipping class')) + ' → ' + formatClock(z.lesson)
           : t('Välj aktivitet', 'Choose activity'));
     const pos = pupilPosition(s, p),
       [x, y] = project(pos.x, pos.z);
@@ -154,6 +160,12 @@ export function followPupil(b: Book) {
     }
     for (const [n, [i, j]] of stations.entries()) {
       const [x, y] = project(i, j);
+      if (n === 5) {
+        g.fillStyle = ['#486e54', '#a96325', '#8a4c26', '#ac4460', '#7662a3'][z.paint || 0];
+        g.fillRect(x + 6, y - 23, 19, 25);
+        g.font = '13px sans-serif';
+        g.fillText(['🌿', '⭐', '🏀', '🎨', '🎵'][z.paint || 0], x + 16, y - 7);
+      }
       g.fillStyle = z.walkTo === n ? '#ac512f' : '#285d55';
       g.beginPath();
       g.arc(x, y - 10, 10, 0, Math.PI * 2);

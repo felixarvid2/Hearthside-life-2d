@@ -146,10 +146,39 @@ export function curvePanel(sh: Shell) {
       ),
       muted(
         t(
-          'Gångvägar och pris följer rutorna längs väggen. Sätt dörrar på raka delar.',
-          'Paths and cost follow grid edges along the wall. Place doors on straight sections.',
+          'Priset följer väggens längd. Röda rutor visar avskurna gångvägar.',
+          'Cost follows wall length. Red squares indicate unreachable paths.',
         ),
       ),
+    ),
+  );
+  const floorArea = Object.keys(lot.floors).length;
+  const specialty = select(
+    [
+      ['', t('Vanlig bostad', 'Standard')],
+      ['compact', t('Kompaktboende', 'Tiny home')],
+      ['kitchen', t('Matträdgård · mat och odling', 'Kitchen garden · food and gardening')],
+      ['studio', t('Ateljé · bild, text och gitarr', 'Studio · art, writing and guitar')],
+      ['gym', t('Träningslokal · motion', 'Gym · fitness')],
+      ['workshop', t('Verkstad · teknik och logik', 'Workshop · technology and logic')],
+    ],
+    lot.specialty || '',
+  );
+  m.body.append(
+    box(
+      heading(t('Tomtegenskap', 'Lot trait') + ' · ' + floorArea + ' m²'),
+      specialty,
+      muted(
+        t(
+          'Kompaktboende ger 20 % extra erfarenhet upp till 32 m² och 10 % upp till 64 m². Övriga specialiseringar ger 15 % i valda färdigheter. Alla plan räknas.',
+          'Tiny homes grant 20% extra experience up to 32 m² or 10% up to 64 m². Other specialities grant 15% for listed skills. All floors count.',
+        ),
+      ),
+      btn(t('Välj tomtegenskap', 'Set lot trait'), () => {
+        const result = api.manage({ kind: 'roomUse', room: 0, level, specialty: specialty.value });
+        if (result.ok) m.close();
+        else toast(tr(result.reason), 'error');
+      }),
     ),
   );
   if (rooms.length) {
@@ -169,6 +198,18 @@ export function curvePanel(sh: Shell) {
           r.tiles[0].z,
       ]),
     );
+    const ceiling = h('input', { type: 'color', value: '#ffe8ba' });
+    const showColor = () => {
+      const tile = rooms.find((r) => r.id === +study.value)?.tiles[0];
+      ceiling.value = (tile && lot.ceilings?.[[level, tile.x, tile.z].join(':')]) || '#ffe8ba';
+    };
+    study.addEventListener('change', showColor);
+    showColor();
+    const paint = (color: string) => {
+      const result = api.manage({ kind: 'roomUse', room: +study.value, level, ceiling: color });
+      if (result.ok) m.close();
+      else toast(tr(result.reason), 'error');
+    };
     m.body.append(
       box(
         heading(t('Arbetsrum', 'Study')),
@@ -184,6 +225,17 @@ export function curvePanel(sh: Shell) {
           if (r.ok) m.close();
           else toast(tr(r.reason), 'error');
         }),
+        field(t('Innertak i valt rum', 'Selected room ceiling'), ceiling),
+        muted(
+          t(
+            'Visa hela väggar med yttertaket dolt för att se färgen.',
+            'Show full walls and hide the roof to view the ceiling.',
+          ),
+        ),
+        row(
+          btn(t('Måla innertaket', 'Paint ceiling'), () => paint(ceiling.value)),
+          btn(t('Ta bort färg', 'Clear paint'), () => paint('')),
+        ),
       ),
     );
   }
@@ -244,7 +296,11 @@ export function curvePanel(sh: Shell) {
         ),
       );
   const items = Object.values(lot.objects).filter(
-    (o) => o.level === level && decorative(o.defId, api.content.objects[o.defId].category),
+    (o) =>
+      o.level === level &&
+      (decorative(o.defId, api.content.objects[o.defId].category) ||
+        (/chair|sofa|bench|stool/.test(o.defId) &&
+          api.content.objects[o.defId].slots.some((x) => x.posture === 'seated'))),
   );
   if (items.length) {
     const sel = select(
@@ -254,10 +310,13 @@ export function curvePanel(sh: Shell) {
     const edit = () => {
       const o = lot.objects[sel.value],
         d = o.trim;
+      const seat = /chair|sofa|bench|stool/.test(o.defId);
+      const angle = range(-45, 45, d?.angle || 0);
+      let pixels = d?.pixels;
       const dx = range(-45, 45, d?.dx),
         dz = range(-45, 45, d?.dz),
         lift = range(0, 120, d?.lift),
-        size = range(60, 140, d?.size ?? 100),
+        size = range(seat ? 75 : 60, seat ? 125 : 140, d?.size ?? 100),
         flip = check(t('Spegelvänd', 'Mirror'), !!d?.flip);
       const rug = o.defId.includes('rug'),
         pattern = (d?.pattern || '0'.repeat(36)).split('');
@@ -288,9 +347,10 @@ export function curvePanel(sh: Shell) {
       edits.replaceChildren(
         field('X · cm', dx),
         field('Z · cm', dz),
-        field(t('Höjd · cm', 'Height · cm'), lift),
+        field(t('Vinkel · °', 'Angle · °'), angle),
+        ...(seat ? [] : [field(t('Höjd · cm', 'Height · cm'), lift)]),
         field(t('Storlek · %', 'Size · %'), size),
-        flip.view,
+        ...(seat ? [] : [flip.view]),
         btn(
           t('Anpassa', 'Apply'),
           () => {
@@ -302,6 +362,8 @@ export function curvePanel(sh: Shell) {
               lift: +lift.value,
               size: +size.value,
               flip: flip.el.checked,
+              angle: +angle.value,
+              pixels,
               ...(rug ? { pattern: pattern.join(''), ink: ink.value } : {}),
             });
             if (r.ok) m.close();
@@ -311,10 +373,59 @@ export function curvePanel(sh: Shell) {
           true,
         ),
       );
-      if (rug) edits.prepend(field(t('Väv ett mönster', 'Weave a pattern'), ink), motif);
+      if (rug) {
+        const picker = h('input', { type: 'file', attrs: { accept: 'image/png,image/jpeg,image/webp' } });
+        picker.style.maxWidth = '100%';
+        const preview = h('canvas', { attrs: { width: 12, height: 12 } });
+        preview.style.cssText = 'width:96px;image-rendering:pixelated';
+        const paint = preview.getContext('2d')!;
+        function update() {
+          preview.hidden = !pixels;
+          if (!pixels) return;
+          for (let i = 0; i < 144; i++) {
+            paint.fillStyle = '#' + pixels.slice(i * 6, i * 6 + 6);
+            paint.fillRect(i % 12, Math.floor(i / 12), 1, 1);
+          }
+        }
+        update();
+        picker.onchange = async () => {
+          const file = picker.files?.[0];
+          if (!file) return;
+          if (file.size > 8000000 || !/^image\/(png|jpeg|webp)$/.test(file.type))
+            return toast(
+              t('Välj PNG, JPG eller WebP under 8 MB', 'Choose PNG, JPG or WebP under 8 MB'),
+              'error',
+            );
+          try {
+            const img = await createImageBitmap(file, { resizeWidth: 12, resizeHeight: 12 });
+            paint.fillStyle = '#ffedcd';
+            paint.fillRect(0, 0, 12, 12);
+            paint.drawImage(img, 0, 0, 12, 12);
+            img.close();
+            pixels = Array.from(paint.getImageData(0, 0, 12, 12).data)
+              .filter((_, j) => j % 4 !== 3)
+              .map((n) => n.toString(16).padStart(2, '0'))
+              .join('');
+            update();
+          } catch {
+            toast(t('Kunde inte läsa bilden', 'Could not read the image'), 'error');
+          }
+        };
+        edits.prepend(
+          field(t('Egen bild · 12 × 12', 'Your image · 12 × 12'), picker),
+          preview,
+          btn(t('Ta bort bild', 'Remove image'), () => {
+            pixels = undefined;
+            picker.value = '';
+            update();
+          }),
+          field(t('Väv ett mönster', 'Weave a pattern'), ink),
+          motif,
+        );
+      }
     };
     sel.onchange = edit;
     edit();
-    m.body.append(box(heading(t('Dekorationer', 'Decorations')), sel, edits));
+    m.body.append(box(heading(t('Sittmöbler och dekor', 'Seating and decor')), sel, edits));
   }
 }

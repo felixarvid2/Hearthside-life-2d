@@ -1,3 +1,5 @@
+import { DEFAULT_SETTINGS,defaultQuality } from '../../game/settings';
+import { t } from '../book/text';
 import { languagePicker } from '../language';
 // Settings: volumes, accessibility (UI scale, high contrast, reduced motion), graphics quality and shadows, hints, graphics quality and shadows, autonomy (on/off and
 // level), neighbour visits, performance overlay and tutorial. Device settings go through api.setSettings
@@ -148,11 +150,26 @@ export function openSettings(sh: Shell): void {
   });
   const helpBtn = button({ icon: 'help', label: 'Open Help', variant: 'secondary', onClick: () => { sh.sound('open'); m.close(); sh.openHelp(); } });
 
+  const alternate=toggleSwitch({label:t('Alternativ kamera','Alternate camera'),hint:t('Dra med höger musknapp i sidled för att vrida. Mittenknappen panorerar. Omvänd hjulzoom.','Drag right mouse button sideways to rotate. Middle drag pans. Reversed wheel zoom.'),value:!!cfg().alternateCamera,onChange:on=>set({alternateCamera:on})})
+  const size=segmented({label:t('Bilder i köpmeny och skapare','Shop and creator thumbnails'),value:cfg().catalogSize||'normal',options:[{id:'compact',label:t('Små','Small')},{id:'normal',label:'Normal'},{id:'large',label:t('Stora','Large')}],onChange:v=>set({catalogSize:v as GameSettings['catalogSize']})})
+  const fade=segmented({label:t('Tona undan hinder','Fade obstructions'),value:cfg().fadeSpeed||'normal',options:[{id:'slow',label:t('Långsamt','Slow')},{id:'normal',label:'Normal'},{id:'instant',label:t('Direkt','Instant')}],onChange:v=>set({fadeSpeed:v as GameSettings['fadeSpeed']})})
+  const single=h('select',{ariaLabel:t('Återställ alternativ','Reset setting')})
+  const choices:[keyof GameSettings,string][]=[
+    ['alternateCamera',t('Alternativ kamera','Alternate camera')],['catalogSize',t('Bildstorlek','Thumbnail size')],['fadeSpeed',t('Toning','Fade speed')],
+    ['masterVolume','Master volume'],['soundVolume','Sound effects'],['musicVolume','Music'],['textScale','UI scale (text size)'],['highContrast','High contrast'],['reducedMotion','Reduce motion'],['shadows','Shadows'],['weatherEffects',t('Vädereffekter','Weather effects')],['actionProgress',t('Aktiviteter','Action progress')],['hints','Hints'],['tutorial','Tutorial'],['showStats','Performance overlay'],['quality','Graphics quality']
+  ]
+  for(const [key,text] of choices)single.append(h('option',{value:key,text}))
+  const restore=button({icon:'undo',label:t('Återställ valt alternativ','Reset selected setting'),variant:'secondary',onClick:()=>{
+    const k=single.value as keyof GameSettings
+    set({[k]:k==='quality'?defaultQuality():k==='reducedMotion'?matchMedia('(prefers-reduced-motion: reduce)').matches:DEFAULT_SETTINGS[k]})
+    m.close();openSettings(sh)
+  }})
   m.body.append(
     section('Language','book', languagePicker()),
     section('Sound', 'sound', vol('Master volume', 'masterVolume').el, vol('Sound effects', 'soundVolume').el, vol('Music', 'musicVolume').el),
     section('Accessibility', 'contrast', text.el, h('p', { class: 'text-preview', text: 'The quick brown fox naps by the hearth.' }), contrast.el, reduced.el),
-    section('Display', 'sun', shadows.el, weatherEffects.el, progressPills.el),
+    section('Display', 'sun', shadows.el, weatherEffects.el, progressPills.el,size.el,fade.el,alternate.el),
+    section(t('Standardvärden','Defaults'),'undo',single,restore),
     section('Household life', 'people', autonomy.el, level.el, visitors.el, seasons.el, seasonLength.el, weather.el, townLife.el,
       sim?.unlimitedFunds ? h('p', { class: 'muted-note' }, icon('build', 18), h('span', { text: 'This world has unlimited building funds (Build Sandbox).' })) : null),
     section('Aging and family', 'family', aging.el, agingHint, customBox, endOfLife.el),

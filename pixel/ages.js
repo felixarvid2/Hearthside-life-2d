@@ -2,6 +2,7 @@
 export const stages = {
   baby: { lift: 7, shoulders: 0.65, waist: 0.8, hips: 0.7, legs: 0.7, chin: 0 },
   toddler: { lift: 5, shoulders: 0.75, waist: 0.85, hips: 0.79, legs: 0.78, chin: -1 },
+  preteen: { lift:2, shoulders:.83,waist:.82,hips:.85,legs:.87,chin:0 },
   child: { lift: 3, shoulders: 0.78, waist: 0.82, hips: 0.81, legs: 0.81, chin: -1 },
   teen: { lift: 1, shoulders: 0.85, waist: 0.8, hips: 0.87, legs: 0.9, chin: 0 },
   youngAdult: { lift: 0, shoulders: 0.98, waist: 0.88, hips: 0.95, legs: 0.94, chin: 0 },
@@ -49,7 +50,7 @@ export function infant(g, a, o, back, side, mood, frame) {
     shade = mix(skin, '#7c293c', 0.4),
     light = mix(skin, ivory, 0.42),
     blush = mix(skin, '#ed5c6e', 0.54);
-  const suit = o.layers.full?.color || o.layers.top?.color || '#6eaec7',
+  const suit = /^#[a-f0-9]{6}$/i.test(a.onesie||'')?a.onesie:o.layers.full?.color || o.layers.top?.color || '#6eaec7',
     rim = mix(suit, ink, 0.44),
     lace = mix(suit, ivory, 0.65);
   g.clearRect(0, 0, 40, 56);
@@ -70,6 +71,24 @@ export function infant(g, a, o, back, side, mood, frame) {
     box(22, 32, 2, 2, suit);
     box(20, 33, 3, 2, suit);
     box(21, 35, 1, 1, suit);
+  }
+  if(a.growthStage==='newborn'){
+    g.clearRect(0,0,40,56)
+    pad(20,29,13,16,rim)
+    oval(20,29,12,15,suit)
+    oval(20,18,14,12,lace)
+    pad(20,20,11,9,shade)
+    oval(20,20,10,8,skin)
+    if(!back){
+      box(14,20,4,1,ink);box(23,20,4,1,ink)
+      box(19,24,3,1,shade);box(13,22,4,1,blush);box(24,22,4,1,blush)
+    }
+    for(let i=0;i<8;i++){
+      box(9+i,27+i,4,2,lace)
+      box(28-i*2,27+i,4,2,ivory)
+    }
+    box(15,38,10,1,lace)
+    return
   }
   for (const i of [-1, 1]) pad(20 + i * 12, 23, 3, 3, shade);
   pad(20, 20, 13, 11, shade);
@@ -147,7 +166,11 @@ export function tailoring(g, a, o, stage, frame, back, wet) {
     cloth = o.layers.outer?.color || o.layers.full?.color || o.layers.top?.color || '#348879';
   const seam = mix(cloth, ink, 0.32),
     trim = mix(cloth, ivory, 0.65);
-  if (stage === 'child') {
+  if(stage==='child'&&a.growthStage==='preteen'){
+    for(let k=0;k<8;k++)box(back?13+k:25-k,33+k,3,2,seam)
+    box(back?22:12,40,7,5,ink);box(back?23:13,41,5,3,trim)
+    box(12,35,3,2,trim);box(25,35,3,2,trim)
+  }else if (stage === 'child') {
     for (const x of [13, 24]) {
       box(x, 37, 4, 1, trim);
       box(x, 38, 4, 1, seam);

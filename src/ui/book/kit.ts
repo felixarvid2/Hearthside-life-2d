@@ -1,3 +1,4 @@
+import {portraitAppearance} from '../../life/arc';
 import { formatClock } from '../../core/clock';
 import type { GameAPI, Result } from '../../game/api';
 import type { WorldState, Household, Person } from '../../core/types';
@@ -132,11 +133,11 @@ export function check(label: string, checked = false) {
   el.checked = checked;
   return { el, view: h('label', { class: 'hb-check' }, el, label) };
 }
-export function portrait(p: Person) {
+export function portrait(p: Person,s?:WorldState) {
   return h('img', {
     class: 'hb-face',
     attrs: {
-      src: avatar(p.appearance, currentOutfit(p), 0, false, false, false, '', p.lifeStage).toDataURL(),
+      src: avatar(s?portraitAppearance(s,p):p.appearance, currentOutfit(p), 0, false, false, false, '', p.lifeStage).toDataURL(),
       alt: '',
     },
   });

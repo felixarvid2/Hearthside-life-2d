@@ -8,6 +8,8 @@ export function storeCrop(s: WorldState, home: string, id: string, pieces: numbe
   const b = (journal.arc.homes[home] ??= { score: {}, choice: {} });
   stock.produce += pieces;
   const key = 'crop.' + id;
+  const grade = 'grade.' + id + '.' + quality;
+  b.score[grade] = (b.score[grade] || 0) + pieces;
   b.score[key] = (b.score[key] || 0) + pieces;
   b.score['quality.' + id] = (b.score['quality.' + id] || 0) + quality * pieces;
 }
@@ -25,8 +27,25 @@ export function ingredients(s: WorldState, home: string, n: number) {
     for (const id of ids) {
       const count = b.score['crop.' + id] || 0;
       if (count <= 0 || !left) continue;
-      const picked = Math.min(count, left),
-        value = ((b.score['quality.' + id] || 0) / count) * picked;
+      const picked = Math.min(count, left);
+      let value = 0,
+        needed = picked;
+      const graded = [1, 2, 3].map((q) => b.score['grade.' + id + '.' + q] || 0);
+      const ungraded = count - graded.reduce((a, x) => a + x, 0);
+      if (ungraded > 0) {
+        const used = Math.min(ungraded, needed);
+        value +=
+          (used * ((b.score['quality.' + id] || 0) - graded.reduce((a, x, k) => a + x * (k + 1), 0))) /
+          ungraded;
+        needed -= used;
+      }
+      for (const q of [1, 2, 3]) {
+        const take = Math.min(needed, graded[q - 1]);
+        if (!take) continue;
+        value += take * q;
+        needed -= take;
+        b.score['grade.' + id + '.' + q] -= take;
+      }
       if (!first) first = id;
       quality += value;
       b.score['crop.' + id] -= picked;
