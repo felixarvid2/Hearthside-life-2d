@@ -1647,7 +1647,7 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
             endLesson(c, tab);
         }
     for (const v of arc.cafes[s.activeHouseholdId] || []) {
-      const owner = members(s).find((p) => isAdult(p) && local(s, p)) || members(s).find(isAdult);
+      const owner = members(s).find((p) => p.id===v.manager&&isAdult(p)) || members(s).find((p) => isAdult(p) && local(s, p)) || members(s).find(isAdult);
       if (owner) venueTick(c, v, owner);
     }
     if (h?.score.playAt && now >= h.score.playAt) {

@@ -37,10 +37,16 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   const status = h('div', { class: 'menu-status', role: 'alert' });
   status.hidden = true;
   const limits = button({
-    label: 'Version 24 · Game status', icon: 'info', small: true, variant: 'secondary',
+    label: 'Version 30 · Game status', icon: 'info', small: true, variant: 'secondary',
     onClick: () => {
       const m = modal({ title: t('Spelstatus', 'Game status') });
       const sections = [
+        [t('Förhandsversion', 'Preview'), t(
+          'Välj Familjeboken → Livet vid torget. De 60 nya kapitlen är under utveckling. Läs om varje steg nedan.',
+          'Open Family book → Life on the square. The 60 new chapters are in development. See the checklist below.')],
+        [t('Delning', 'Sharing'), t(
+          'Du kan dela filer lokalt. För synk och en gemensam katalog behöver du en egen lagringstjänst.',
+          'You can share local files. Sync and a shared catalogue require your own storage service.')],
         [t('Bygga', 'Building'), t(
           'Sneda och böjda väggar följer rutnätet för gångvägar och rum. Källaren tar ett av fem plan. En vriden soffa behöver fortfarande sin ursprungliga golvyta.',
           'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes one of five levels. Rotated sofas still need their original floor space.')],
@@ -58,13 +64,13 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
         m.body.append(h('h3', { text: heading }), h('p', { text }));
       }
       const checklist=h('a', {
-        text: t('Alla 58 steg och vad som återstår', 'All 58 steps and outstanding work (Swedish)'),
-        attrs: { href: './STATUS-24.md' },
+        text: t('Alla 118 steg och vad som återstår', 'All 118 steps and outstanding work (Swedish)'),
+        attrs: { href: './STATUS-30.md' },
       });
       const contents=document.getElementById('release-checklist')
       if(contents)checklist.addEventListener('click',event=>{
         event.preventDefault()
-        const list=modal({title:t('Alla 58 steg','All 58 steps · Swedish'),wide:true})
+        const list=modal({title:t('Alla 118 steg','All 118 steps · Swedish'),wide:true})
         list.body.setAttribute('translate','no')
         for(const [v,done,left] of JSON.parse(contents.textContent||'[]')){
           list.body.append(h('h3',{text:v}),h('p',{text:done}),h('p',{},h('strong',{text:'Återstår · '}),left))

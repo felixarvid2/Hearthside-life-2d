@@ -1,0 +1,96 @@
+.hb .sq-tabs,
+.hb .sq-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.hb .sq-tabs .btn,
+.hb-content[data-page='square'] .btn {
+  min-width: 0;
+  white-space: normal;
+  height: auto;
+  line-height: 1.26;
+  overflow-wrap: anywhere;
+  padding: 8px 5px;
+}
+.hb .sq-switch {
+  grid-template-columns: 38px minmax(0, 1fr) 38px;
+  align-items: end;
+}
+.hb .sq-pixels,
+.hb .sq-sea {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  margin: 4px auto;
+  max-width: 280px;
+  width: 100%;
+  border: 3px solid #613532;
+  background: #a37053;
+  gap: 1px;
+}
+.hb .sq-pixels button {
+  background: #ffdfaa;
+  padding: 0;
+  aspect-ratio: 1;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hb .sq-pixels button[aria-pressed='true'] {
+  background: #423249;
+}
+.hb .sq-sea {
+  grid-template-columns: repeat(7, 1fr);
+  background: #308598;
+  box-shadow: 0 3px #8e5438;
+}
+.sq-sea span {
+  background: #51b6bc;
+  color: #a8e7d5;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-size: 19px;
+}
+.sq-sea span:nth-child(3n) {
+  background: #56c5c6;
+}
+.hb-content[data-page='square'] :is(.hb-stack, .hb-field, .hb-card, .text-input) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .hb .sq-tabs .btn {
+    font-size: 12px;
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+  }
+  .hb-content[data-page='square'] .hb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.hud .sq-junction:not([hidden]) {
+  position: absolute;
+  pointer-events: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(151px + var(--safe-b));
+  background: #ffe9bb;
+  color: #582f29;
+  width: min(220px, 74vw);
+  border: 3px solid #6b3b32;
+  padding: 7px;
+  border-radius: 6px;
+  box-shadow: 0 3px #7f4531;
+}
+@media (max-height: 500px) {
+  .hud .sq-junction:not([hidden]) {
+    left: auto;
+    right: 9px;
+    bottom: calc(83px + var(--safe-b));
+    transform: none;
+    width: 38vw;
+  }
+}

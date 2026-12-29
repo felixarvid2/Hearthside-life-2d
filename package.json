@@ -1,11 +1,12 @@
 {
   "name": "hearthside-pixel",
   "private": true,
-  "version": "24.0.1",
+  "version": "30.0.0-preview.1",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test.mjs",
+    "test:square": "node tests/square.mjs && node tests/square-service.mjs",
     "test:cafe24": "node tests/cafe24.mjs",
     "test:finish24": "node tests/finish24.mjs",
     "test:release24": "node tests/release24.mjs",

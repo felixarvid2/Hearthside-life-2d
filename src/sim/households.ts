@@ -189,7 +189,7 @@ export interface MovePreview {
 
 /** True when nobody lives at the lot. */
 export function isVacant(state: WorldState, lot: Lot): boolean {
-  return !state.journal?.coast?.lots.includes(lot.id)&&lot.kind === 'residential' && !Object.values(state.households).some((h) => h.homeLotId === lot.id);
+  return !state.journal?.square?.leases.some(a=>a.previous===lot.id)&&!state.journal?.coast?.lots.includes(lot.id)&&lot.kind === 'residential' && !Object.values(state.households).some((h) => h.homeLotId === lot.id);
 }
 
 /** The pieces of furniture in `old` that belong to the household and can leave with it (not stairs, not planted beds). */
@@ -215,6 +215,7 @@ export function movePreview(ctx: SimCtx, lotId: Id, opts: MoveOptions = {}): Mov
   const furniture = furnitureSummary(ctx, hh, oldLot, choice, opts.autoPlace === true);
   const none = (reason: string): MovePreview => ({ ok: false, reason, lotId, mode: null, cost: 0, proceeds: 0, lines: [], furniture });
   if (!lot) return none('There is no such home.');
+  if(state.journal?.square?.leases.some(a=>a.tenant===hh.id||a.owner===hh.id&&a.tenant&&a.lot===hh.homeLotId))return none('End the lease before moving.')
   if (lot.kind !== 'residential') return none('Only homes can be lived in.');
   if (lot.id === hh.homeLotId) return none('You already live here.');
   if (!isVacant(state, lot)) return none(`${lot.name} is not empty.`);

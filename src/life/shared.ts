@@ -9,6 +9,7 @@ import { dayIndex } from '../core/clock';
 import type { InteractionOption } from '../sim/types';
 
 export interface LifeContext {
+  builder?: string | null;
   build?: (command: UndoableCommand) => CommandResult;
   s: WorldState;
   db: ContentDB;

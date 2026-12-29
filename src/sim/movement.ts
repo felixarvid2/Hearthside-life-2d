@@ -1,3 +1,4 @@
+import {restricted} from '../life/square/model'
 // Walking: route planning through the NavProvider, per-tick movement at a fixed speed (diagonal steps
 // cover sqrt 2 tiles), bounded replanning when the way gets blocked, and freeing people who end up on
 // a blocked tile after a build change.
@@ -24,6 +25,8 @@ export function planRoute(ctx: SimCtx, p: Person, goals: Tile[], blocked?:Set<st
   if (!loc || goals.length === 0) return null;
   unstick(ctx, p);
   ctx.counters.routeRequests++;
+  const privateTiles=restricted(ctx.state,p,loc.lotId)
+  if(privateTiles)blocked=new Set([...(blocked||[]),...privateTiles])
   const lot=ctx.state.lots[loc.lotId]
   if(lot&&ctx.state.households[p.householdId]?.homeLotId!==lot.id){
     const doors=Object.entries(lot.openings)

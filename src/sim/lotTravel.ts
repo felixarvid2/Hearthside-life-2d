@@ -225,7 +225,26 @@ export function activateLot(ctx: SimCtx, lotId: Id, arrivals: Person[]): Activat
     return loc.kind === 'offlot' && !loc.transit && loc.lotId === lotId && (loc.place === 'home' || loc.place === 'visiting') && !keep.has(p.id);
   });
   const spots = scatterSpots(ctx, lot, present.map((p) => p.id));
-  present.forEach((p, i) => placeOnLot(ctx, p, lot, spots[i]!));
+  const leases=state.journal?.square?.leases.filter(a=>a.lot===lotId&&a.tenant)||[]
+  const used=new Set<string>()
+  present.forEach((p,i)=>{
+    const own=leases.find(a=>a.tenant===p.householdId)
+    let pos=spots[i]!
+    const tile=own?.tiles.find(k=>{
+      const [l,x,z]=k.split(':').map(Number)
+      return !used.has(k)&&ctx.nav.isWalkable(lot.id,l,x,z)
+    })
+    if(tile){
+      const [level,x,z]=tile.split(':').map(Number)
+      used.add(tile)
+      placeOnLot(ctx,p,lot,{...pos,x:x+.5,z:z+.5})
+      if(p.location.kind==='lot')p.location.level=level
+    }else{
+      const k=lot.entry.level+':'+Math.floor(pos.x)+':'+Math.floor(pos.z)
+      if(leases.some(a=>a.tiles.includes(k)))pos=entrySpots(ctx,lot,i+1)[i]||pos
+      placeOnLot(ctx,p,lot,pos)
+    }
+  })
 
   // 4. The travellers arrive at the entry.
   const entries = entrySpots(ctx, lot, arrivals.length);

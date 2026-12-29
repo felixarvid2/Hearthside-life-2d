@@ -1,3 +1,5 @@
+import {commissionPage} from './commission'
+import {square} from './square'
 import {arcPages} from './arc'
 import { familyYear,pets } from './year'
 import { shifts,shops,bank } from './enterprise'
@@ -43,7 +45,7 @@ import {coast} from './coast'
 import {kinship} from './kinship'
 import {weekPage,shopPage,campPage} from './chapters'
 const catalogue: Page[] = [
-  overview,weekPage,...arcPages,shopPage,campPage,village,viewer,cityPage,council,
+  overview,square,weekPage,...arcPages,shopPage,campPage,village,viewer,cityPage,council,
   clubhouse,station,legacy,kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
   routines,
@@ -61,7 +63,7 @@ const catalogue: Page[] = [
   heirlooms,
   history,
   generations,
-  atelier,library,
+  atelier,library,commissionPage,
   materials,
   plans,
   outdoors,
@@ -81,7 +83,7 @@ export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
   const { api } = sh;
   const s = api.state();
   const building = api.mode()==='build';
-  const pages=building?[plans,library,materials,outdoors,renovate,share]:catalogue;
+  const pages=building?[plans,commissionPage,library,materials,outdoors,renovate,share]:catalogue;
   if (!s || (!building&&api.mode() !== 'live') || !s.journal) return;
   sh.closePanels();
   sh.closeContextMenu();
@@ -240,7 +242,7 @@ export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
           ),
         );
     }
-    const keepFocus = ['quarter','clubhouse','station', 'district', 'move'].includes(page.id);
+    const keepFocus = ['square','quarter','clubhouse','station', 'district', 'move'].includes(page.id);
     per.replaceChildren(
       ...people.map((x) =>
         h(

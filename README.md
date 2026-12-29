@@ -1,8 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-**Webbutgåva 24.0.1** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
+**Webbförhandsversion 30.0.0-preview.1** · [Spelguide och omfattning för 60 nya kapitel](STATUS-30.md) · [Frivillig lagringstjänst](services/README.md)
 
-Välj **Version 24 · Spelstatus** på startskärmen för begränsningar. Exportera din befintliga värld innan du spelar och använd gärna en ny sparplats. Du kan också öppna `Hearthside-Life.html` lokalt.
+Öppna `Hearthside-Life.html` på den här grenen och välj **Familjeboken → Livet vid torget**. På startsidan finns **Version 30 · Spelstatus**. Säkerhetskopiera en äldre värld och använd en ny sparplats.
+
+**Publicerad webbutgåva 24.0.1** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 

@@ -197,7 +197,14 @@ const LEISURE: InteractionDef[] = [
  * +12..+22 fun/h. Instrument and board-game interactions use the 'computer' behaviour (sit at a chair facing the object
  * within 1.6 m, else stand at it); workouts and painting use the generic behaviour at a 'use' slot or a free side.
  */
+import {stations} from './square'
 const HOBBY: InteractionDef[] = [
+  ...stations.map(o=>def({
+    id:'practice.'+o.id,name:o.action,description:o.name,ages:['child','teen','youngAdult','adult','elder'],
+    icon:'star',kind:'object',slotKinds:['use'],behavior:'generic',posture:'standing',anims:{perform:'interact'},
+    duration:{kind:'fixed',minutes:30},needsPerHour:{fun:22,energy:-4},
+    autonomy:{enabled:false,ads:{fun:7},tags:['game','fun']},allowVisitors:true,
+  })),
   def({
     id: 'paintCanvas', name: 'Paint', description: 'Paint at the easel: creative fun that trains Painting.',
     icon: 'roller', kind: 'object', slotKinds: ['use'], behavior: 'generic', posture: 'standing',

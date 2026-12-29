@@ -124,7 +124,7 @@ export class GameCore {
         this.notify('undo');
       }
       if (!this.world?.journal) return;
-      const ctx = { s: this.world, db: this.content, sim: this.sim, events: this.events };
+      const ctx = { s: this.world, db: this.content, sim: this.sim, events: this.events, builder: this.sel };
       if (event.type === 'tick') {
         if (ctx.s.journal?.arc) moveCafePeople(ctx);
         if (!Number.isInteger(event.minutes)) return;
@@ -553,11 +553,11 @@ export class GameCore {
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
 
   manage(action: LifeCommand): Result {
-    const studio = this.mode()==='build' && ['roofEdit','fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
+    const studio = this.mode()==='build' && ['commission','roofEdit','fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
     if (!this.world || (this.mode() !== 'live'&&!studio)) return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
-      if(action.kind==='chapter'&&action.page==='shop'||['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){
+      if(action.kind==='commission'||action.kind==='chapter'&&action.page==='shop'||['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){
         this.undoStack.clear();this.notify('undo');
       }
       if(action.kind==='moveOut'||action.kind==='bequeath'){

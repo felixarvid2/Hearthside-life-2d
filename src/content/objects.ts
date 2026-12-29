@@ -1030,7 +1030,14 @@ const pianoFit = fit('piano', FP21, 2, { back: WALL_GAP });
 const treadmillFit = fit('treadmill', FP12, 2);
 const weightBenchFit = fit('weightBench', FP12, 2);
 const chessFit = fit('chessTable', FP11, 2);
+import {stations} from './square'
 const HOBBY_OBJECTS: ObjectDef[] = [
+  ...stations.map(o=>obj(diningTable,{
+    id:'square-'+o.id,name:o.name,category:'hobby',subcategory:'games',rooms:['living','study'],style:'classic',
+    description:o.action,tags:['game'],tier:'standard',price:dollars(o.price),quality:3,functional:true,
+    footprint:{w:2,d:o.depth},layer:'floor',blocksMovement:true,slots:[useFront('use',1,null,o.depth)],
+    interactions:['practice.'+o.id], stats:{fun:1,skill:1,environment:1},finishes:[woodR()],
+  })),
   obj(diningTable, {
     id:'billiard-table',name:'Billiard Table',category:'hobby',subcategory:'games',rooms:['living','study'],style:'classic',
     description:'Practise bank shots on green felt.',tags:['game','billiards'],packs:['classic-townhouse'],tier:'standard',price:dollars(650),quality:3,functional:true,

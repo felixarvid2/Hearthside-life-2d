@@ -56,7 +56,8 @@ export function exportDesign(b: Book, a: Blueprint) {
   return btn(
     t('Exportera ritning', 'Export design'),
     () => {
-      const r = designFile(b.api.content, a);
+      const include=!a.objects.some(o=>o.trim?.pixels)||window.confirm(t('Ta med egna bilder på tavlor och mattor? Avbryt för att dela utan bilder.','Include personal pictures on art and rugs? Cancel to share without images.'))
+      const r = designFile(b.api.content, include?a:{...a,objects:a.objects.map(o=>({...o,trim:o.trim?{...o.trim,pixels:undefined}:undefined}))});
       if (!r.ok) {
         b.message(tr(r.reason), true);
         return;

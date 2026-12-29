@@ -43,9 +43,9 @@ export interface AdoptionPreview {
 }
 
 /** Why this person cannot start an adoption now (the phone entry), or null. */
-export function adoptionStartProblem(ctx: Pick<SimCtx, 'state'>, p: Person): string | null {
+export function adoptionStartProblem(ctx: Pick<SimCtx, 'state'>, p: Person, neighbour=false): string | null {
   const hh = ctx.state.households[p.householdId];
-  if (!hh || !hh.isPlayable) return `${p.firstName} decides for themself.`;
+  if (!hh || (!hh.isPlayable&&!neighbour)) return `${p.firstName} decides for themself.`;
   if (!isGrownStage(p.lifeStage)) return 'Only young adults and older can adopt.';
   if (hh.memberIds.length >= MAX_HOUSEHOLD_SIZE) return `The household is full (${MAX_HOUSEHOLD_SIZE} people).`;
   return null;
@@ -55,7 +55,7 @@ export function adoptionStartProblem(ctx: Pick<SimCtx, 'state'>, p: Person): str
 export function adoptionFee(stage: AdoptStage): Cents { return ADOPTION_FEES[stage]; }
 
 /** Checks an adoption without changing anything. */
-export function adoptionPreview(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec, birth=false): AdoptionPreview {
+export function adoptionPreview(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec, birth=false,neighbour=false): AdoptionPreview {
   const adopter = ctx.state.people[adopterId];
   const none = (reason: string): AdoptionPreview => ({ ok: false, reason, fee: 0, parents: [], members: 0, maxMembers: MAX_HOUSEHOLD_SIZE });
   if (!adopter) return none('Unknown person.');
@@ -64,7 +64,7 @@ export function adoptionPreview(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec, 
   const base = { fee: !birth&&ADOPT_STAGES.includes(spec.stage) ? adoptionFee(spec.stage) : 0, members: members + 1, maxMembers: MAX_HOUSEHOLD_SIZE };
   const parents = parentsFor(ctx, adopter).map((p) => p.firstName);
   const bad = (reason: string): AdoptionPreview => ({ ...base, ok: false, reason, parents });
-  const start = adoptionStartProblem(ctx, adopter);
+  const start = adoptionStartProblem(ctx, adopter,neighbour);
   if (start) return bad(start);
   if (!ADOPT_STAGES.includes(spec.stage)) return bad('Choose a baby, toddler, child or teen.');
   if (spec.sex !== 'girl' && spec.sex !== 'boy') return bad('Choose a girl or a boy.');
@@ -120,8 +120,8 @@ function palettedDraft(ctx: SimCtx, parents: Person[], spec: AdoptionSpec, lastN
 export type AdoptResult = { ok: true; personId: Id } | { ok: false; reason: string };
 
 /** Adopts: pays the fee once, creates the person, the parent links and ties, memories and the notice. */
-export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false): AdoptResult {
-  const preview = adoptionPreview(ctx, adopterId, spec,birth);
+export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false,neighbour=false): AdoptResult {
+  const preview = adoptionPreview(ctx, adopterId, spec,birth,neighbour);
   if (!preview.ok) return { ok: false, reason: preview.reason ?? 'That adoption is not possible.' };
   const state = ctx.state;
   const adopter = state.people[adopterId]!;

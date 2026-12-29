@@ -1,5 +1,6 @@
 import type { ContentDB } from '../content/types';
 import type { WorldState } from '../core/types';
+import {slots} from './square/work'
 import { holidayOn } from './traditions';
 import { schoolClub, CLUB_MINUTES } from './clubs';
 import { dayIndex } from '../core/clock';
@@ -32,6 +33,12 @@ export interface Appointment {
 export function agenda(s: WorldState, db: ContentDB, day: number) {
   const list: Appointment[] = [];
   const home = active(s);
+  const camp=s.journal?.square?.books[home.id]
+  if(camp?.n.trip&&s.lots[camp.t.site]){
+    const offset=day-camp.n.nextCamp
+    if(offset>=0&&offset%7===0)list.push({kind:'outing',label:'⛺ '+s.lots[camp.t.site].name,start:day*1440+600,people:home.memberIds})
+    if(day===camp.n.campBack||offset>=0&&offset%7===1)list.push({kind:'return',start:day*1440+960,people:home.memberIds})
+  }
   const trip=s.journal?.coast?.trips[home.id]
   if(trip&&trip.start<(day+1)*1440&&trip.back>day*1440)list.push({kind:'outing',label:'Lindö · '+s.lots[trip.lot].name,start:Math.max(day*1440,trip.start),end:Math.min((day+1)*1440,trip.back),people:trip.people})
   for(const x of s.journal?.family?.stays||[]){
@@ -46,6 +53,13 @@ export function agenda(s: WorldState, db: ContentDB, day: number) {
 
   for (const p of members(s)) {
     const people = [p.id];
+    const record=s.journal?.square?.books[p.id]
+    for(const [j,[hour,...days]] of slots.entries()){
+      const job=db.careers[record?.t['job'+j]||'']
+      if(!job||!days.includes(day%7))continue
+      const start=day*1440+hour*60
+      list.push({kind:'shift',start,end:start+180,people,label:job.name})
+    }
     const exam=s.journal?.arc?.people[p.id]?.score.examAt
     if(exam&&Math.floor(exam/1440)===day)list.push({kind:'invite',label:'Tentamen / Exam',people,start:exam,end:exam+60})
     const work = shiftOn(db, p, day);

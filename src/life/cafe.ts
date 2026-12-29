@@ -84,6 +84,7 @@ export function customerPath(
     lot = s.lots[s.activeLotId],
     nav = c.sim.nav;
   const blocked = new Set(Object.keys(v.zones || {}).filter((k) => v.zones![k] !== 'open'));
+  for(const a of s.journal!.square.leases)if(a.lot===lot.id&&a.tenant&&a.key!==guest&&a.tenant!==s.people[guest]?.householdId)for(const k of a.tiles)blocked.add(k)
   const targets: Tile[] = [];
   const accepts = (t: { level?: number }) => floor === undefined || (t.level ?? 0) === floor;
   for (const r of cafeRooms(lot)) {

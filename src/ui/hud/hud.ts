@@ -17,6 +17,7 @@ import { WEATHER_NAMES, currentWeather } from '../../sim/weather';
 import { h, setText, toggleClass } from '../kit/dom';
 import { icon } from '../kit/icons';
 import { layout, onLayoutChange } from '../kit/layout';
+import {walkStops} from '../../life/square/town'
 import { journey, following, toggleJourney, routeModes } from '../../sim/journey';
 import { createLevelSelector } from './levelSelector';
 import { createStrip } from './strip';
@@ -135,6 +136,14 @@ export function createHud(sh: Shell): Hud {
     const st=api.state(),route=st&&journey(st)
     if(route){toggleJourney(route.event,st!);lastTrip='';updateTrip();sh.sound('toggle')}
   });
+  const junction=h('select',{class:'sq-junction text-input',ariaLabel:localText('Ändra mål','Change destination')})
+  junction.hidden=true
+  junction.addEventListener('pointerdown',e=>e.stopPropagation())
+  junction.onchange=()=>{
+    const r=api.manage({kind:'square',step:6,key:'turn',value:junction.value,personId:junction.dataset.who||''})
+    if(!r.ok)tripSub.textContent=r.reason
+    junction.selectedIndex=0
+  }
   let lastTrip = '';
 
   // ---- strip ----
@@ -193,7 +202,7 @@ export function createHud(sh: Shell): Hud {
   const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el, rail.el,match,streetNotice);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction, vitals.el, rail.el,match,streetNotice);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -336,9 +345,15 @@ export function createHud(sh: Shell): Hud {
     const st = api.state();
     const route = st && mode === 'live' && journey(st)
     const show = !!route && following(route.event)
-    const k=route ? [route.event.occurrence,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
+    const k=route ? [route.event.occurrence,route.event.data?.walk,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
     if(k===lastTrip)return
     lastTrip=k
+    junction.hidden=!(route&&show&&route.event.data?.walk===true)
+    if(route&&st&&!junction.hidden&&junction.dataset.dest!==route.event.occurrence+route.to.id){
+      junction.dataset.dest=route.event.occurrence+route.to.id
+      junction.dataset.who=route.people[0].id
+      junction.replaceChildren(h('option',{text:localText('Ändra mål','Change destination'),value:''}),...walkStops(st,route.to.id).map(l=>h('option',{text:l.name,value:l.id})))
+    }
     tripChip.hidden=!route
     el.classList.toggle('on-route',show)
     if(route){

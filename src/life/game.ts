@@ -98,7 +98,13 @@ import {discover,readEvening,eveningAction,eveningTick,type Evening,type EventAc
 import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
 import {readArc,cleanPairs,type Arc,type ArcAction} from './arc'
 import {arcAction,arcEvent} from './arcLife'
+import {type Square,type Command as SquareCommand,restore} from './square/model'
+import {commission,type DesignOrder} from './square/design'
+import {runSquare} from './square'
+import {squareEvent} from './square/events'
+import {type Place,settleFamily} from './square/studio'
 export interface Journal {
+  square:Square;
   arc:Arc;
   chapters:Chapters;
   village:Village;
@@ -141,6 +147,7 @@ import {landscape,type Landscape} from '../building/landscape'
 import {executeDesign,type RoofEdit,type Fold,type RoomUse,type WallShape,type Adjust} from '../building/curves'
 export type LifeCommand =
   | WallShape | Adjust | RoomUse | RoofEdit | Fold | Landscape
+  | DesignOrder | SquareCommand | Place
   | ArcAction
   | Choice
   | VillageAction
@@ -188,6 +195,7 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    square:restore(s,raw.square),
     arc:readArc(s,raw.arc),
     chapters:readChapters(s,raw.chapters),
     village:readVillage(s,raw.village),
@@ -250,6 +258,9 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
     case 'landscape':return landscape(c,a)
     case 'roofEdit':case 'fold':case 'curve':case 'roomUse':case 'adjust':return executeDesign(c,a);
+    case 'commission':return commission(c,a)
+    case 'square':return runSquare(c,a)
+    case 'settleFamily':return settleFamily(c,a)
     case 'arc':return arcAction(c,a);
     case 'chapter':return chapterAction(c,a);
     case 'village':return villageAction(c,a);
@@ -415,6 +426,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   homeEvent(c, e);
   chapterEvent(c,e);
   arcEvent(c,e);
+  squareEvent(c,e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
     eveningTick(c);
     villageTick(c);

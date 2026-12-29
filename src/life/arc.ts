@@ -61,6 +61,7 @@ export type Tab = {
   served: number;
 };
 export type Cafe = {
+  manager?:string;
   lot?: string;
   opens?: number;
   closes?: number;

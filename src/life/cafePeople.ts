@@ -1,3 +1,4 @@
+import {restricted} from '../life/square/model'
 import type { Person, WorldState } from '../core/types';
 import type { Tile } from '../core/nav';
 import type { Cafe, Tab, ServiceRoute } from './arc';
@@ -230,7 +231,7 @@ export function moveCafePeople(c: LifeContext) {
       continue;
     }
     if (Number.isInteger(now)) continue;
-    const blocked = new Set(occupied);
+    const blocked = new Set([...occupied,...(restricted(s,p,lot.id)||[])]);
     const v = role?.v ?? shops[active.shop ?? -1];
     for (const [k, zone] of Object.entries(v?.zones || {})) {
       if (zone === 'private' || (!active.staff && zone === 'staff')) blocked.add(k);

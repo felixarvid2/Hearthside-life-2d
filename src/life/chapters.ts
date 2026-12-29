@@ -2,6 +2,9 @@ import type { WorldState } from '../core/types';
 import type { GameEvent } from '../core/events';
 import { type LifeContext, member, fail, natural, ref } from './shared';
 import { type Choice, type Chapters, chapters, syncJobs, stop } from './chapter';
+import {campResult} from './square/events'
+import {shiftFinished} from './square/work'
+import {finishSquare} from './square'
 import {arcDone} from './arcLife'
 import { runWeek, weekTick, weekDone, validWeek } from './week';
 import { runShop, shopFinish, sale, validShop } from './workshop';
@@ -51,6 +54,9 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   job.pending.splice(job.pending.indexOf(e.actionId), 1);
   if (job.pending.length) return;
   stop(c, job);
+  if(job.key==='outing.square')return campResult(c,job)
+  if(job.key==='shift.extra')return shiftFinished(c,job)
+  if(job.key.startsWith('square.'))return finishSquare(c,job)
   if (/^(arc\.|first\.|ball$|friends$)/.test(job.key)) return arcDone(c,job)
   if (job.key.startsWith('camp')) campFinish(c, job);
   else if (['craft', 'drawer', 'folding'].includes(job.key)) shopFinish(c, job);

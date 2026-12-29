@@ -1,10 +1,11 @@
 import {picture} from './screens'
-export function petSprite(g, pet, x, y, t, days) {
+export function petSprite(g, pet, x, y, t, days, look='') {
+  const [breed,body,ears,tail,mark,clothes]=look.split(' ')
   g.save();
   g.translate(Math.round(x), Math.round(y));
   const cat = pet.species === 'cat',
     k = (cat ? 0.86 : 1) * (days < 4 ? 0.76 : 1);
-  g.scale(k, k);
+  g.scale(k*(body==='●'?1.2:1), k*(body==='▮'?1.18:1));
   const ink = '#482538',
     coat = pet.coat,
     cream = days > 56 ? '#ddd7c3' : '#ffebc5';
@@ -18,7 +19,7 @@ export function petSprite(g, pet, x, y, t, days) {
     box(x + 1, y + 1, w - 2, h - 2, c);
   };
   const step = t ? Math.round(Math.sin(t * 7)) : 0;
-  patch(-12, -12 + step, 4, 8, coat);
+  patch(-12, (tail==='↝'?-8:-12) + step, tail==='↝'?8:4, tail==='↝'?4:8, coat);
   patch(-10, -9, 5, 4, coat);
   for (const i of [-6, 3]) patch(i, -5, 5, 6 + (i > 0 ? step : -step), cream);
   patch(-8, -11, 16, 9, coat);
@@ -27,7 +28,7 @@ export function petSprite(g, pet, x, y, t, days) {
   box(6, -8, 2, 2, '#ffca41');
   g.translate(0, step);
   patch(-2, -19, 14, 12, coat);
-  if (cat)
+  if (ears?ears==='▲':cat)
     for (let i = 0; i < 5; i++) {
       box(-2, -22 + i, i + 1, 1, ink);
       box(11 - i, -22 + i, i + 1, 1, ink);
@@ -36,6 +37,10 @@ export function petSprite(g, pet, x, y, t, days) {
     patch(-5, -19, 5, 9, ink);
     patch(10, -19, 4, 8, ink);
   }
+  if(mark){patch(-7,-10,6,6,mark==='●'?ink:mark==='◆'?cream:'#cc6651')}
+  if(clothes==='🧣'){box(-1,-9,12,3,'#4acbab');box(0,-8,4,6,'#428397')}
+  if(clothes==='🎀'){patch(1,-21,5,5,'#eb8087');patch(6,-21,5,5,'#ed5665')}
+  if(breed==='Tabby'||breed==='Collie')for(let i=0;i<3;i++)box(i*3,-18,2,2,ink)
   box(4, -18, 3, 7, cream);
   box(2, -13, 8, 4, cream);
   for (const i of [1, 9]) {

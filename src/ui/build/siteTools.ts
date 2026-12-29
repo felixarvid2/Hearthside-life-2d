@@ -252,6 +252,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       heading(t('Byggateljé', 'Design studio'), 'build'),
       row(
         btn(t('Form & detaljer','Shapes & details'),()=>{m.close();curvePanel(sh)},'build',true),
+        studio(t('Inredningsuppdrag','Interior commissions'),'commission','build'),
         studio(t('Planritningar', 'Floor plans'), 'plans', 'home'),
         studio(t('Rum', 'Rooms'), 'library', 'box'),
         studio(t('Uterum', 'Outdoors'), 'outdoors', 'leaf'),

@@ -1356,6 +1356,7 @@ function draw(b: Book, i: number) {
       group.append(
         panel(
           heading(v.name, 'money'),
+          v.manager&&s.people[v.manager]&&tag(sw('Ansvarig · |Manager · ')+role(s.people[v.manager])),
           !eligible.length &&
             muted(
               sw(

@@ -57,7 +57,7 @@ let page = read('index.html')
       script.replaceAll('</script', '<\\/script') +
       '</script>',
   )
-  .replace('</body>', () => '<script type="application/json" id="release-checklist">' + JSON.stringify(read('STATUS-24.md').split('\n').filter(row=>/^\| \d+\.\d+ \|/.test(row)).map(row=>row.split('|').slice(1,4).map(cell=>cell.trim()))).replaceAll('<','\\u003c')+'</script>\n  </body>')
+  .replace('</body>', () => '<script type="application/json" id="release-checklist">' + JSON.stringify((read('STATUS-30.md')+'\n'+read('STATUS-24.md')).split('\n').filter(row=>/^\| \d+\.\d+ \|/.test(row)).map(row=>row.split('|').slice(1,4).map(cell=>cell.trim()))).replaceAll('<','\\u003c')+'</script>\n  </body>')
   .replace('</body>', () => '<!-- ' + read('pixel/OFL.txt') + ' -->\n</body>');
 fs.writeFileSync('Hearthside-Life.html', page);
 fs.mkdirSync('docs', { recursive: true });

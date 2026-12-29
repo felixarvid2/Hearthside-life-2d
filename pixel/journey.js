@@ -60,7 +60,7 @@ export function followRoad(view, s, dt, speed) {
   if (!route || !following(route.event)) return false;
   const { event, people, mode, from, to, progress, duration } = route;
   let cache = pictures.get(event);
-  if (!cache) {
+  if (!cache || cache.target!==to.id) {
     const points = [];
     if (mode !== 4 && mode !== 5 && from.map && to.map) {
       const a = from.map,
@@ -90,7 +90,7 @@ export function followRoad(view, s, dt, speed) {
           if (!points.some((k) => Math.abs(k.f - q.f) < 0.23)) points.push({ f: q.f, img: ends(view, q.o) });
       }
     }
-    cache = { a: ends(view, from), b: ends(view, to), position: progress, points };
+    cache = { target:to.id,a: ends(view, from), b: ends(view, to), position: progress, points };
     pictures.set(event, cache);
   }
   const still = view.opts.reducedMotion;

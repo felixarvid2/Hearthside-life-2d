@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ['30.0.0-preview.1','Livet vid torget','Life on the square','Öppna Familjeboken → Livet vid torget. Välj område och kapitel. Spara på en ny plats.','Open the Family book → Life on the square. Choose a topic and chapter. Use a new save slot.'],
   ['24.0.1','Kafé i flera plan','Multi-storey cafés','Välj våning i gästlistan. Följ serveringen uppför trappan och disken tillbaka. Gäster och förbipasserande lämnar plats åt varandra.','Pick a floor in the guest list. Follow service upstairs and the dishes back down. Guests and passers-by give each other room.'],
   ['24.0.0','Ett bord för två','A table for two','Följ gäster och personal i kaféet. Spela flera biljardpartier samtidigt. Forma taket under Bygg → Tak → Justera och häng upp egna bilder. Alla nio åldersfaser har egna rörelser.','Follow customers and staff around the café. Play several pool games at once. Shape roofs under Build → Roof → Adjust and hang your own pictures. All nine age groups have distinct movements.'],
   ['24.0.0-rc.2','Från skoldag till kvällspass','From school to the evening shift','Välj veckoschema i Skolliv, åk på bal och boka tentamen. Köp en lokal och kombinera biljard, servering och lektioner. Husritningar tar nu med källaren.','Plan a school week, attend prom and schedule an exam. Buy premises and combine pool, food and classes. House plans now include the cellar.'],

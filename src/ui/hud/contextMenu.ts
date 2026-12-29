@@ -1,3 +1,4 @@
+import {stations} from '../../content/square'
 import { programmes, sameScreen, screenContent } from '../../content/programmes';
 import { readToken } from '../../game/core/menu';
 import { picture } from '../../../pixel/screens';
@@ -222,6 +223,8 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     }
     if(pick.kind==='object'){
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
+      const station=stations.find(z=>def==='square-'+z.id)
+      if(station)shortcut('square',t('Livet vid torget','Life on the square'),'book',String(station.chapter))
       if(/fridge|stove/.test(def))shortcut('pantry',t('Skafferi','Pantry'),'hunger')
       if(/billiard-table|counter/.test(def))shortcut('cafe',t('Eget kafé','My café'),'money')
       if(/fridge/.test(def))shortcut('week',t('Gemensam frukost','Breakfast together'),'hunger')

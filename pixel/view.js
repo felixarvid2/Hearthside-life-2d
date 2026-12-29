@@ -1,3 +1,4 @@
+import {characterDetails,yard,stationImage} from './square'
 import {roofDraft} from '../src/building/roofDraft'
 import {summer,details,bag,bench,benchPlan} from './summer'
 import {sitting,foreground} from './seating'
@@ -142,6 +143,10 @@ export class GameView {
   furniture(id, r, finish = {}, dyes, frame=0, rails) {
     const key = id + r + ':'+frame+ (rails?rails.tiles+rails.stops+rails.alternate:'')+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
     if (this.sprites.has(key)) return this.sprites.get(key);
+    if(id.startsWith('square-')){
+      const out=stationImage(id.slice(7),r,frame,dyes)
+      this.sprites.set(key,out);return out
+    }
     if(id==='stair-landing'){
       const out=cornerStair(r,dyes)
       this.sprites.set(key,out);return out
@@ -926,8 +931,12 @@ export class GameView {
       (o.defId==='billiard-table'&&this.displayed?.journal?.arc?.cafes[this.displayed.activeHouseholdId]?.flatMap(v=>[v.match,...(v.moreMatches||[])]).find(m=>m?.table===o.id))
     const rails=evening?.rails[o.id]
     const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&(!!pair||Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id))
+    const station=o.defId.startsWith('square-')&&!this.opts.reducedMotion&&Object.values(this.displayed?.people||{}).some(p=>{
+      const a=p.queue?.[0]
+      return a?.phase==='perform'&&(a.target.objectId===o.id||a.data?.chapter==='square.bowl'&&o.defId==='square-bowling')
+    })
     const design=benchPlan(this,o)
-    const img = design?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails),
+    const img = design?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');
@@ -1164,6 +1173,9 @@ export class GameView {
         }
       }
     }
+    const books=s.journal?.square?.books, details=books?.[p.id]
+    const form=books?.[p.householdId]?.n.magic && (details?.t.form!=='mermaid'||water) ? details?.t.form : ''
+    if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock)
     if(p.lifeStage==='baby'&&extra?.choice.supervisor&&!p.carriedBy&&seat){
       const offset=this.opts.reducedMotion?0:Math.sin(this.clock*7)*2
       g.translate(0,-2);g.rotate(.26)
@@ -1175,6 +1187,7 @@ export class GameView {
       }
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
     else pose(g,fig,m,outfit,seat,lying,water,back)
+    if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
     g.restore();
     if(act?.phase==='perform'&&act.data.chapter==='arc.friend'){
       const y0=y-14+(this.opts.reducedMotion?0:Math.round(Math.sin(this.clock*4)*3)),x0=u+21
@@ -1416,7 +1429,7 @@ export class GameView {
     this.following=mode==='live'&&!this.menu&&!this.grid&&!this.isolated&&!!s.schedule&&followRoad(this,s,dt,speed)
     if(this.following)return
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
-    const island=!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
+    const island=s.journal?.square?.books.town?.t.harbour===lot.id||!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
     if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
     g.drawImage(this.bg, -1024, -700);
     if(lot.basement&&(this.level===0||this.level===4)){
@@ -1486,6 +1499,7 @@ export class GameView {
         add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
       }else add(depth, () => this.object(o));
     }
+    if(mode==='live')yard(this,s,lot,add)
     const carriedPlates=new Set((s.journal?.arc?.cafes[s.activeHouseholdId]||[]).flatMap(shop=>Object.values(shop.routes||{}).map(r=>r.plate)))
     for (const it of Object.values(s.items)) {
       if(carriedPlates.has(it.id))continue
@@ -1608,7 +1622,7 @@ export class GameView {
         const energized = pet.last > s.clock.minutes;
         const dx = (i % 2 ? -1 : 1) * (25 + Math.sin(t + i) * (energized ? 15 : 4)),
           dy = 14 + Math.floor(i / 2) * 15 - (energized ? Math.abs(Math.sin(t * 5)) * 5 : 0);
-        add(y + dy, () => petSprite(g, pet, x + dx, y + dy, t, Math.floor(s.clock.minutes / 1440) - pet.day));
+        add(y + dy, () => petSprite(g, pet, x + dx, y + dy, t, Math.floor(s.clock.minutes / 1440) - pet.day,s.journal?.square?.books[home.id]?.t["pet"+i]));
       });
       if (story.partyUntil > s.clock.minutes) {
         const [x, y] = this.project(lot.entry.x, lot.entry.z);

@@ -61,7 +61,7 @@ import type { PersonPlace } from './places';
 import { reconcileStrays, runLightWorld } from './townlife';
 import { ensureWeather, meltSnowCover, updateWeatherMoods } from './weather';
 import { updateSnowmen } from './snowman';
-import { ageUp, dailyAging } from './aging';
+import { ageUp, dailyAging, passAway, passAwayProblem } from './aging';
 import { adopt, adoptionPreview } from './adoption';
 import type { AdoptionPreview, AdoptionSpec, AdoptResult } from './adoption';
 import { floorTime,settleBaby,updateCare } from './care';
@@ -586,6 +586,22 @@ export class Simulation {
 
   adoptionPreview(adopterId: Id, spec: AdoptionSpec): AdoptionPreview { return adoptionPreview(this.ctx(), adopterId, spec); }
 
+  neighbourChild(p:Person,birth:boolean){
+    const c=this.ctx()
+    const prefs=c.state.journal?.square.books[p.householdId]?.n
+    if(!prefs?.[birth?'birth':'adopt']||p.householdId===c.state.activeHouseholdId)return false
+    return adopt(c,p.id,birth?{stage:'baby',firstName:'Mio',sex:'boy'}:{stage:'child',sex:'girl',firstName:'Isa'},birth,true).ok
+  }
+  retireNeighbour(p:Person){
+    const c=this.ctx()
+    return p.lifeStage==='elder'&&p.householdId!==c.state.activeHouseholdId&&c.state.journal?.square.books[p.householdId]?.n.retire&&quitCareer(c,p).ok
+  }
+  accident(p:Person){
+    const c=this.ctx()
+    if(passAwayProblem(c,p))return false
+    passAway(c,p)
+    return true
+  }
   welcomeBaby(id:Id,firstName:string,sex:'boy'|'girl') {return adopt(this.ctx(),id,{stage:'baby',firstName,sex},true)}
   adopt(adopterId: Id, spec: AdoptionSpec): AdoptResult { return adopt(this.ctx(), adopterId, spec); }
 
