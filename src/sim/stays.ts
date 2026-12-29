@@ -7,6 +7,13 @@ import { schoolDayOn } from './school';
 export function syncGuests(ctx: SimCtx) {
   const { state: s, now } = ctx,
     f = s.journal?.family;
+  const host=s.households[s.activeHouseholdId],tenant=s.journal?.evening?.legacy.flats[host.id]
+  if(tenant&&host.homeLotId===s.activeLotId){
+    const who=s.people[tenant.payer],lot=s.lots[s.activeLotId]
+    if(who?.isNpc&&who.location.kind==='offlot'&&who.location.place==='home'&&!who.location.transit){
+      placeOnLot(ctx,who,lot,entrySpots(ctx,lot,1)[0]!)
+    }
+  }
   if (!f?.stays.length) return;
   for (const x of [...f.stays]) {
     if (now < x.start) continue;

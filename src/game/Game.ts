@@ -171,7 +171,7 @@ export class Game implements GameAPI {
         if (r.ticks > 0) this.gameView.onTicks();
       });
     }
-    this.crashGuard.run('render', () => { this.gameView.render(this.core.mode(), dt); });
+    this.crashGuard.run('render', () => { this.gameView.render(this.core.mode(), dt, this.core.speed()); });
     const ms = performance.now() - t0;
     if (dt > 0) this.fps += (1 / dt - this.fps) * 0.1;
     this.frameMs += (ms - this.frameMs) * 0.1;

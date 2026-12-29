@@ -97,6 +97,7 @@ export function interactionCheck(ctx: SimCtx, p: Person, a: ActionInstance, igno
     if (a.target.kind !== 'object') return 'Pick an object.';
     const ref = targetObject(ctx, p, a);
     if (!ref) return 'It is gone.';
+    if(['runTrain','playBilliards'].includes(def.id)&&ctx.state.journal?.evening?.pairs.some(game=>game.table===ref.obj.id))return 'Reserved for a club.'
     if (!offeredInteractionIds(ref.def).includes(def.id)) return `Can't do that with the ${objectName(ctx, ref.def.id)}.`;
     if (isBroken(ref.obj) && !BROKEN_OK_BEHAVIORS.has(def.behavior ?? 'generic')) return 'Broken';
     if (needsPower(ref.def) && powerIsOff(ctx.state, powerHouseholdOf(ctx, p))) return 'Power is off';
@@ -814,6 +815,14 @@ function buildRegistry(): Record<string, Behavior> {
     homework: homeworkBehavior,
     ageUp: ageUpBehavior,
     openAdopt: openAdoptBehavior,
+    playTogether: {
+      ...goHereBehavior,
+      step(ctx,p,a){
+        const walk=goHereBehavior.step(ctx,p,a),task=primaryStep(ctx,p,a)
+        if(typeof walk==='string'||typeof task==='string')return 'Check the meeting point.'
+        return {...task,goal:walk.goal}
+      }
+    },
     bakeryStep: {
       ...goHereBehavior,
       step(ctx,p,a){
@@ -825,7 +834,8 @@ function buildRegistry(): Record<string, Behavior> {
         const x=ctx.state.journal?.trades[p.householdId]?.shops[Number(a.data.branch)], b=x?.branch
         if(!b||!x||x.type!==3||b.phase!==a.data.phase||b.lot!==ctx.state.activeLotId||!ctx.state.lots[b.lot]?.objects[b.station[b.phase]])return
         if(b.phase===0){
-          if(!transact(ctx.state,ctx.events,p.householdId,-1800,'family',x.name).ok)return
+          if(b.cash!==undefined){if(b.cash<18)return;b.cash-=18}
+          else if(!transact(ctx.state,ctx.events,p.householdId,-1800,'family',x.name).ok)return
           x.net-=18;b.till-=18;b.total-=18
         }
         if(++b.phase===4){

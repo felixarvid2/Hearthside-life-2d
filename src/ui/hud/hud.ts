@@ -179,8 +179,11 @@ export function createHud(sh: Shell): Hud {
   const bottomBar = h('nav', { class: 'hud-bottom hud-box', ariaLabel: 'Modes and camera' });
   const cluster = h('div', { class: 'camera-cluster' });
   const rail=actionRail(sh);
+  const scoreText=h('span',{})
+  const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
+  match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el, rail.el);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip, vitals.el, rail.el,match);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -253,6 +256,12 @@ export function createHud(sh: Shell): Hud {
     const st = api.state();
     if (!st) return;
     vitals.refresh();rail.refresh();
+    const pair=st.journal?.evening.pairs.find(r=>r.kind==='pool'&&r.lot===st.activeLotId&&r.suspended===undefined)
+    match.hidden=api.mode()!=='live'||!pair
+    if(pair){
+      match.dataset.table=pair.table
+      setText(scoreText,pair.score.join(' – ')+' · '+(st.people[pair.players[pair.turn]]?.firstName||'')+(!pair.auto&&pair.start&&pair.next<=st.clock.minutes?' ◎':''))
+    }
     const m = st.clock.minutes;
     const portrait = !!portraitLayout;
     const ck = `${Math.floor(m)}|${portrait}`;

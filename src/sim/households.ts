@@ -107,6 +107,7 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   if (!built.ok) return { ok: false, reason: built.reason };
   if (built.built) ctx.nav.invalidate(homeLot.id);
 
+  for(const game of state.journal?.evening?.pairs||[])if(game.kind==='pool'&&!game.end&&game.lot===state.activeLotId&&game.suspended===undefined)game.suspended=ctx.now
   // 1. The household that was played stops: members on lots go home (off-lot), their orders end.
   for (const id of old.memberIds) {
     const p = state.people[id];

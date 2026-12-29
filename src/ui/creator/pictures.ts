@@ -43,7 +43,7 @@ export function pictures<T extends { id: string; name: string }>(
   b.fn(() => {
     const p = ctx.session.current,
       outfit = p.outfits.outfits.everyday[0];
-    const key = JSON.stringify([p.appearance, outfit]);
+    const key = JSON.stringify([p.appearance, outfit,p.lifeStage]);
     caption.textContent = options.find((item) => item.id === selected())?.name || '';
     for (const { btn, c, item } of tiles) {
       btn.setAttribute('aria-checked', String(selected() === item.id));
@@ -53,9 +53,9 @@ export function pictures<T extends { id: string; name: string }>(
       const g = c.getContext('2d')!;
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, 40, 40);
-      const fig = avatar(a, { ...outfit, accessories: [] });
+      const fig = avatar(a, { ...outfit, accessories: [] },0,false,false,false,'',p.lifeStage);
       if (mode === 'body') g.drawImage(fig, 0, 7, 40, 46, 3, 0, 34, 40);
-      else if (mode === 'eyes') g.drawImage(fig, 10, 14, 24, 16, 0, 7, 40, 26);
+      else if (mode === 'eyes') g.drawImage(fig, 10, 14+({baby:7,toddler:5,child:3,teen:1,elder:1,adult:0,youngAdult:0}[p.lifeStage]||0), 24, 16, 0, 7, 40, 26);
       else g.drawImage(fig, 0, 0);
     }
     if (images.look10?.naturalWidth) rendered = key;

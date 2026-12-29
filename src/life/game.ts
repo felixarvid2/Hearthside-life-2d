@@ -91,8 +91,10 @@ import { natural, fail, type LifeContext } from './shared';
 import { routineCommand, routineTick, routineValid, type Routine, type RoutineCommand } from './routines';
 
 import {familyAction,familyFrom,familyTick,type Family,type FamilyAction} from './kinship'
+import {discover,readEvening,eveningAction,eveningTick,type Evening,type EventAction} from './evening'
 import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
 export interface Journal {
+  evening:Evening;
   coast:Coast;
   family:Family;
   city: City;
@@ -128,6 +130,7 @@ export interface Journal {
 }
 import {detail,type FinishAction} from './atelier'
 export type LifeCommand =
+  | EventAction
   | FinishAction
   | CoastAction
   | FamilyAction
@@ -171,6 +174,7 @@ export function entries<T>(v: T[] | undefined, validate: (item: T) => boolean, m
 export function prepareJournal(s: WorldState, db: ContentDB) {
   const raw: Partial<Journal> = s.journal ?? {};
   s.journal = {
+    evening:readEvening(s,raw.evening),
     coast:coastFrom(s,raw.coast),
     family:familyFrom(s,raw.family),
     city: cityFrom(s, raw.city),
@@ -226,6 +230,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
+    case 'evening':return eveningAction(c,a);
     case 'detail':return detail(c,a);
     case 'coast':return coastAction(c,a);
     case 'kinship':return familyAction(c,a);
@@ -323,6 +328,10 @@ export function observe(c: LifeContext, e: GameEvent) {
     cityTick(c);
     tradeTick(c);
   }
+  if(e.type==='action.finished'&&e.result==='done'){
+    const hobby=({playBilliards:'pool',runTrain:'rail',bakeryStep:'bread'} as Record<string,string>)[e.interactionId]
+    if(hobby)discover(c.s,e.personId,hobby)
+  }
   yearEvent(c, e);
   quarterEvent(c, e);
 
@@ -344,6 +353,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   outingEvent(c, e);
   homeEvent(c, e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
+    eveningTick(c);
     coastTick(c);
     familyTick(c);
     routineTick(c);

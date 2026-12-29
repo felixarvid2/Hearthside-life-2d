@@ -1,6 +1,8 @@
 # Hearthside Life · Från 9.0.0 till 12.0.0
 
-**Förslag i 30 steg.** [Fortsätt till 13.0.0](PLAN-12-13.md) · [Spela 9.0.0 på webben](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0-web) · [Spelguide](SPELGUIDE.md) · [Tidigare versioner](ROADMAP.md)
+Den här planen beskriver de ursprungliga målen. [Spelguiden för 13.0.0](SPELGUIDE.md) visar vad som går att spela i den gemensamma webbutgåvan och vilka delar som är förenklade.
+
+**Förslag i 30 steg.** [Fortsätt till 13.0.0](PLAN-12-13.md) · [Spela 13.0.0 på webben](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0) · [Spelguide](SPELGUIDE.md) · [Tidigare versioner](ROADMAP.md)
 
 I 9.0.0 kan familjen köpa en tågbana och ett biljardbord, bo i två hem, driva företag och åka till Lindö. Nästa steg är att låta personerna göra mer **tillsammans i spelvyn**. Varje rad nedan är ett spelbart förslag. Datumen är öppna.
 

@@ -1,6 +1,7 @@
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
-import { petSprite, activity } from './companions.js';
+import {motion,pose,petPlay,tableFrame,clubStand} from './motion'
+import { petSprite } from './companions.js';
 import { dressingRoom } from './studio.js';
 import models from './models.json';
 import { avatar, canvas, clamp, images, loadImages, Portraits, tone, rgb } from './figures';
@@ -35,7 +36,7 @@ export function surfaceThumbnail(d, p) {
     }
   return c.toDataURL();
 }
-const actors = { baby: 0.46, toddler: 0.58, child: 0.76, teen: 0.92, youngAdult: 1, adult: 1, elder: 0.96 };
+const actors = { baby: 0.55, toddler: 0.65, child: 0.78, teen: 0.92, youngAdult: 1, adult: 1, elder: 0.96 };
 const special = { 'stair-straight-basic': 'stair-oak-closed', 'sun-lounger': 'chair-deck' };
 export class GameView {
   displayed = null;
@@ -129,15 +130,15 @@ export class GameView {
     this.atlas = g.getImageData(0, 0, c.width, c.height).data;
     this.loaded = true;
   }
-  furniture(id, r, finish = {}, dyes, frame=0) {
-    const key = id + r + ':'+frame+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
+  furniture(id, r, finish = {}, dyes, frame=0, rails) {
+    const key = id + r + ':'+frame+ (rails?rails.tiles+rails.stops+rails.alternate:'')+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
     if (this.sprites.has(key)) return this.sprites.get(key);
     if(id==='stair-landing'){
       const out=cornerStair(r,dyes)
       this.sprites.set(key,out);return out
     }
     if(id==='model-railway'||id==='billiard-table'){
-      const out=gameTable(id==='model-railway',r,frame,dyes)
+      const out=gameTable(id==='model-railway',r,frame,dyes,rails)
       this.sprites.set(key,out);return out
     }
     const custom = images['prop-' + id];
@@ -798,6 +799,22 @@ export class GameView {
       base(0, 24, [height - 5, height - 3], '#914d3b');
       const door = opening && !opening.defId.includes('window');
       if (opening) {
+        const signboard=this.displayed?.journal?.evening?.legacy.signs[opening.id]
+        if(signboard&&!door){
+          const board=signboard,margin=Math.round((24-board.width)/2),top=height-10
+          base(margin,24-margin,[top-board.height,top],'#734431')
+          base(margin+1,23-margin,[top-board.height+1,top-1],'#88cfd3')
+          base(10,12,[top-board.height+1,top-1],'#ffeec7')
+          if(board.name){
+            const ctx=this.ctx
+            ctx.save();ctx.translate(a+12,b+6*sign-top-6);ctx.transform(1,.5*sign,0,1,0,0)
+            ctx.font='bold 8px monospace';ctx.textAlign='center'
+            const lit=this.displayed.clock.minutes%1440>=1020
+            ctx.fillStyle=lit?'#ffe786':'#713635';ctx.fillRect(-21,-7,42,12)
+            ctx.fillStyle=lit?'#7b3731':'#fff4bc';ctx.fillText(board.name,0,2,40);ctx.restore()
+          }
+          return
+        }
         const low = door ? 0 : Math.floor(height * (opening.trim===1?.49:opening.trim===2||opening.trim===3?.18:.38)),
           hi = height - 9;
         base(1, 23, [low, hi], '#6c3835');
@@ -867,8 +884,11 @@ export class GameView {
     const support = this.lot.objects[o.supportId];
     const lift = support ? this.content.objects[support.defId]?.height || 0.7 : 0;
     const [x, y] = this.project(o.x + w / 2, o.z + d / 2, lift);
-    const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id)
-    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,playing?Math.floor(this.clock*9)%32:0),
+    const evening=this.displayed?.journal?.evening
+    const pair=evening?.pairs.find(r=>r.table===o.id&&r.start&&r.suspended===undefined)
+    const rails=evening?.rails[o.id]
+    const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&(!!pair||Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id))
+    const img = this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       this.tile(o.x + 0.08, o.z + 0.08, w - 0.05, d - 0.05, '#672f2d42');
@@ -943,14 +963,16 @@ export class GameView {
     let dir = t.facing + (this.r * Math.PI) / 2,
       back = !water && Math.sin(dir) + Math.cos(dir) < -0.1;
     const id = act?.phase === 'perform' ? act.interactionId : p.anim.id;
+    const m=motion(this,p,s,id,act,moving,lying,water)
+    walk=m.walking
     const sleep = /sleep|nap/i.test(id);
     const sprint = moving && (/run|jog/i.test(id + p.walkStyle) || p.needs.bladder < 15);
     const emotion = computeMood(this.content, p).value;
-    const mood = sleep
+    const mood = sleep||m.blink||m.yawn
       ? 'sleep'
       : emotion < -18 || Math.min(...Object.values(p.needs)) < 16
         ? 'sad'
-        : /laugh|hug|play|joke/i.test(id) || emotion > 60
+        : m.dance||m.cheer||/laugh|hug|joke/i.test(id) || emotion > 60
           ? 'joy'
           : '';
     let outfit = wet
@@ -984,10 +1006,20 @@ export class GameView {
     if (this.opts.shadows && !seat && !lying)
       this.oval(u, y, 11 * size, 4 * size, water ? '#267c9d88' : '#56273769');
     if (lying) y -= 12;
+    if(p.carriedBy) y-=19+m.beat
+    if(m.climb)y-=Math.round(9*(act.data.stage==='enter'?1-act.elapsed/(act.duration||1):act.elapsed/(act.duration||1)))
     if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5);
     const g = this.ctx;
     g.save();
-    g.translate(u, y - walk * (sprint ? 2 : 1));
+    const partner=m.pair&&s.people[m.pair.players.find(id=>id!==p.id)]?.location
+    let dx=0,dy=0
+    if(partner&&['dance','hug','read'].includes(m.pair.kind)){
+      const [a,b]=this.project(partner.x,partner.z,partner.rise||0)
+      const close=m.reach?.32:.14
+      dx=(a-u)*close;dy=(b-v)*close
+      if(m.dance&&!m.still){dx+=Math.sign(a-u)*Math.sin(m.t*4)*3;dy+=Math.sign(a-u)*Math.cos(m.t*4)*2}
+    }
+    g.translate(u+Math.round(dx)+(p.carriedBy?8:0), y+Math.round(dy)-m.lift);
     g.scale((Math.sin(dir) < Math.cos(dir) ? -1 : 1) * size, size);
     if (water) {
       g.beginPath();
@@ -996,12 +1028,9 @@ export class GameView {
     }
     if (lying) g.rotate(-1.06);
     else if (sprint) g.rotate(0.13);
+    else if (p.lifeStage==='elder'&&!seat&&!water)g.rotate(.085);
     else if (mood === 'sad') g.rotate(-0.05);
-    if (seat) {
-      g.drawImage(fig, 0, 0, 40, 42, -20, -52, 40, 42);
-      g.drawImage(fig, 12, 42, 16, 10, -6, -10, 16, 7);
-    } else g.drawImage(fig, -20, lying ? -33 : water ? -40 : -50);
-    if (!back && !water) activity(g, id, this.opts.reducedMotion ? 0 : this.clock, p);
+    pose(g,fig,m,outfit,seat,lying,water,back)
     g.restore();
     if (water) {
       this.oval(u, y + 2, 15, 3, '#048fac88');
@@ -1013,6 +1042,9 @@ export class GameView {
       for (let j = 0; j < 5; j++)
         this.box(u + Math.cos(j * 2.7) * 12, y - ((this.clock * 10 + 7 * j) % 16), 2, 2, '#deffff');
     const head = y - (lying ? 20 : water ? 40 : 51) * size;
+    if(m.pair?.kind==='pool'&&m.pair.players[m.pair.turn]===p.id){
+      this.box(u+10,head-12,9,9,'#43283b');this.box(u+12,head-10,5,5,'#8fec78')
+    }
     if (this.selected === p.id || (this.menu && p.id === this.menuPerson)) {
       const h = head - 8 + Math.round(Math.sin(this.clock * 3) * 1.5);
       this.poly(
@@ -1178,8 +1210,8 @@ export class GameView {
         ),
       );
   }
-  render(mode, dt) {
-    this.clock += dt;
+  render(mode, dt, speed=1) {
+    if(!this.opts.reducedMotion)this.clock += dt * (mode==='live'?[0,1,1.35,1.8][speed]:1);
     if (!this.loaded) return;
     this.resize();
     if (mode === 'creator' && this.creatorScene.person) {
@@ -1252,11 +1284,37 @@ export class GameView {
         this.visible.set(it.id, [x, y - 6]);
       });
     }
+    if (!this.level && s.journal?.evening) {
+      const { clubs, legacy } = s.journal.evening;
+      const club = clubs[s.activeHouseholdId];
+      if (club?.lot === lot.id && (club.until > s.clock.minutes || club.trophies.length || (club.show && club.entries.length))) {
+        const [x, y] = this.project(lot.entry.x, lot.entry.z);
+        add(y, () => clubStand(g, x - 24, y, club, legacy.projects));
+      }
+    }
     // Customers follow the public path to the counter, queuing a tile apart.
     for(const [hid,t] of Object.entries(s.journal?.trades||{})){
       for(const shop of t.shops){
         const b=shop.branch
         if(!b?.arrival||b.lot!==lot.id||!b.path.length||b.closed)continue
+        if(b.customers){
+          for(const guest of b.customers){
+            const person=s.people[guest.id],walk=guest.walk
+            if(!person||person.location.kind==='lot'||!walk.length)continue
+            const time=s.clock.minutes
+            const progress=Math.min(1,(time-guest.at+10)/10,(guest.end-time)/10)
+            if(progress<0)continue
+            const n=progress*(walk.length-1),lo=walk[Math.floor(n)],hi=walk[Math.ceil(n)]
+            if(!lo||!hi||lo.level!==this.level)continue
+            const [x,y]=this.project(lo.x+.5+(hi.x-lo.x)*(n%1),lo.z+.5+(hi.z-lo.z)*(n%1))
+            add(y,()=>{
+              const fig=avatar(person.appearance,currentOutfit(person),this.opts.reducedMotion||progress===1?0:[0,1,0,2][Math.floor(this.clock*9)%4],guest.paid,false,false,guest.paid?'joy':'',person.lifeStage)
+              this.oval(x,y,10,4,'#35293255');g.drawImage(fig,x-20,y-50)
+              if(guest.paid){this.box(x+5,y-14,10,12,'#784736');this.box(x+6,y-13,8,10,'#edbb73');this.box(x+8,y-16,4,2,'#633937')}
+            })
+          }
+          continue
+        }
         const guests=Object.values(s.people).filter(p=>p.householdId!==hid&&p.location.kind!=='lot'&&p.lifeStage==='adult'&&p.location.place!=='work')
         const elapsed=s.clock.minutes-b.arrival
         const count=Math.min(guests.length,shop.stock,shop.ad>Math.floor(s.clock.minutes/1440)?4:2)
@@ -1267,7 +1325,7 @@ export class GameView {
           const idx=Math.max(0,progress*(end-i)),a=b.path[Math.floor(idx)],z=b.path[Math.ceil(idx)]
           if(!a||!z||a.level!==this.level)continue
           const f=idx%1,[x,y]=this.project(a.x+.5+f*(z.x-a.x),a.z+.5+f*(z.z-a.z))
-          add(y,()=>{const fig=avatar(p.appearance,currentOutfit(p),this.opts.reducedMotion||progress===1?0:Math.sin(this.clock*9),t<0,false,false,'',p.lifeStage)
+          add(y,()=>{const fig=avatar(p.appearance,currentOutfit(p),this.opts.reducedMotion||progress===1?0:[0,1,0,2][Math.floor(this.clock*9)%4],t<0,false,false,'',p.lifeStage)
             this.oval(x,y,10,4,'#35293255');g.drawImage(fig,x-20,y-50)
           })
         }
@@ -1282,6 +1340,9 @@ export class GameView {
         const pos = owner?.kind === 'lot' && owner.lotId === lot.id && !owner.level ? owner : lot.entry;
         const [x, y] = this.project(pos.x, pos.z);
         const t = this.opts.reducedMotion ? 0 : this.clock * (pet.trait === 'playful' ? 1.5 : 1);
+        if(pet.playing>s.clock.minutes&&!this.opts.reducedMotion){
+          add(y+14,()=>petPlay(g,pet,x+8,y+13,t,Math.floor(s.clock.minutes/1440)-pet.day));return
+        }
         const energized = pet.last > s.clock.minutes;
         const dx = (i % 2 ? -1 : 1) * (25 + Math.sin(t + i) * (energized ? 15 : 4)),
           dy = 14 + Math.floor(i / 2) * 15 - (energized ? Math.abs(Math.sin(t * 5)) * 5 : 0);
@@ -1315,7 +1376,11 @@ export class GameView {
         pos.z += k * (prev.z - t.z);
       }
       this.poses.set(p.id, pos);
-      const shift = pos.posture === 'seated' || pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
+      if(prev&&!this.opts.reducedMotion&&speed){
+        const angle=prev.facing-t.facing
+        pos.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.exp(-14*dt)
+      }
+      const shift = p.carriedBy?46:pos.posture === 'seated' || pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
       add(this.project(pos.x, pos.z)[1] + shift, () => this.person(p, pos, s));
     }
     queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());

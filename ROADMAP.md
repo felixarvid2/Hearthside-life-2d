@@ -1,10 +1,12 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[9.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[13.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
 
-## Plan för 9.1.0–13.0.0
+## 13.0.0 · Liv i varje rörelse
 
-Planen omfattar 40 föreslagna uppdateringar med fyra milstolpar.
+De fyra temana släpptes tillsammans i en webbutgåva. I familjeboken finns nu Klubbhuset, Stationshuset och Arv och drömmar. I spelvyn har personerna fått nya rörelser och sju åldersanpassade utseenden. [Spelguiden](SPELGUIDE.md#nytt-i-1300) beskriver hur funktionerna fungerar och vilka delar som är förenklade.
+
+### Ursprunglig plan i 40 steg
 
 - [9.1.0–12.0.0](PLAN-9-12.md) omfattar **Klubbkväll**, **Stationshuset** och **Hemma igen**.
 - [12.1.0–13.0.0 · Liv i varje rörelse](PLAN-12-13.md) ger familjen fler animationer i vardagen, på jobbet och under fritiden. Avsluta med en familjefest i stationshuset.

@@ -1,3 +1,4 @@
+import {stages,infant,tailoring} from './ages'
 import { head } from './heads.js';
 // PixelForge indexed hair, garments and skin are remapped to actual Hearthside swatches.
 export const images = {};
@@ -197,6 +198,7 @@ export function avatar(
     }
     if (!frame) paint(20, 46, 1, 4, '#402638');
   }
+  const age=stages[stage]||stages.adult
   const shape = a.body;
   const cut = a.frame === 'b' ? -1 : 1;
   const breadth = (shape.build || 0) * 0.16 + (shape.muscle || 0) * 0.06;
@@ -209,19 +211,28 @@ export function avatar(
     [41, 45, (shape.hips || 0) - cut * 0.6],
     [45, 53, shape.legs],
   ]) {
-    const half = Math.round(20 * (1 + breadth + 0.09 * (delta || 0)) * (profile ? 0.79 : 1));
+    const ratio=top===31?age.shoulders:top===36?age.waist:top===41?age.hips:age.legs
+    const half = Math.round(20 * ratio * (1 + breadth + 0.09 * (delta || 0)) * (profile ? 0.79 : 1));
     ctx.drawImage(c, 0, top, 40, bottom - top, 20 - half, top, half * 2, bottom - top);
   }
   g.clearRect(0, 31, 40, 25);
-  const lift = { baby: 7, toddler: 5, child: 3, teen: 1, elder: 1 }[stage] || 0;
+  const lift = age.lift;
   g.imageSmoothingEnabled = false;
   g.drawImage(body, 0, 31, 40, 22, 0, 31, 40, 22 - lift);
+  tailoring(g,a,o,stage,frame,back,wet)
   const hat = o.accessories.find((ac) => /hat|fedora|cap|beret|beanie/.test(ac.accessoryId));
-  head(g, a, back, profile, hat, mood, stage);
+  if(stage==='baby') infant(g,a,o,back,profile,mood,frame)
+  else {
+    g.save()
+    if(stage==='elder')g.translate(back?0:1,1)
+    head(g, a, back, profile, hat, mood, stages[stage]?stage:'adult');
+    g.restore()
+  }
   for (const ac of o.accessories) {
+    if(stage==='baby')break
     const k = ac.accessoryId;
     if (!back && /glass|shade|spectacle/.test(k)) {
-      const y = 21 - Math.round(a.face.params.eyeHeight || 0);
+      const y = (stage==='elder'?23:stage==='child'||stage==='toddler'?20:21) - Math.round(a.face.params.eyeHeight || 0);
       for (let x of profile ? [24] : [14, 24]) {
         const round = k.includes('round'),
           cut = round ? 1 : 0;

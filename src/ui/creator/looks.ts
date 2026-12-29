@@ -49,7 +49,7 @@ export function showLooks(ctx: CreatorContext) {
   const figure = (look: Look) =>
     avatar(
       { ...person.appearance, hair: { ...person.appearance.hair, ...look.hair } },
-      look.outfit,
+      look.outfit,0,false,false,false,'',person.lifeStage,
     ).toDataURL();
   const refresh = () => {
     preview.src = figure(draft());

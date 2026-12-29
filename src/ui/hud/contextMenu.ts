@@ -1,3 +1,5 @@
+import {openBook} from '../book/book'
+import {t} from '../book/text'
 // Context menu for Live mode: api.options(person, pick) grouped, disabled entries with their reason, anchored
 // near the target with api.view.anchorOf(pick) and kept inside the visible area. Closes on outside tap
 // (taps on the canvas are consumed by the input layer), Esc, or after choosing an entry.
@@ -165,6 +167,13 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         ...sections);
       fold.open = false;
       body = [fold];
+    }
+    if(pick.kind==='object'){
+      const state=api.state(),id=pick.objectId,def=state?.lots[state.activeLotId].objects[id]?.defId
+      if(def==='billiard-table'||def==='model-railway'){
+        const train=def==='model-railway'
+        body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'clubhouse',id)}},icon(train?'train':'billiards',20), t(train?'Bygg tågbana':'Spela tillsammans',train?'Edit railway':'Play together')))
+      }
     }
     el.replaceChildren(
       h('div', { class: 'ctx-head' }, h('div', { class: 'ctx-title' }, h('span', { class: 'ctx-target', text: title }), actor && !(pick.kind === 'person' && pick.personId === personId) ? h('span', { class: 'ctx-actor', text: `as ${actor.firstName}` }) : null), closeBtn),

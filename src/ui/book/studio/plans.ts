@@ -1,4 +1,4 @@
-import {bakery,kitchen} from '../../../life/atelier'
+import {bakery,kitchen,stationHouse} from '../../../life/atelier'
 import { exportDesign, shareLink } from './files';
 import { patio, pond, ladder, gardenPiece, poolGarden, type Deck } from '../../../life/studio/garden';
 import { exteriorOf } from '../../../content/exterior';
@@ -9,7 +9,7 @@ import type { TileSide } from '../../../world/walls';
 import type { Result } from '../../../game/api';
 import { type Blueprint, type Design, type XY, copy, costs, levels } from '../../../life/studio/model';
 import {
-  chamfer,changeOpening,
+  alcove,chamfer,changeOpening,
   drawRoom,
   emptyPlan,
   erasePiece,
@@ -52,7 +52,7 @@ import { estimate, place, removeDesign, stash } from './library';
 // are written to the player's world and shared across homes.
 const pads = new WeakMap<WorldState, Blueprint>();
 type Mode =
-  | 'kitchen'
+  | 'alcove' | 'kitchen'
   | 'garden'
   | 'patio'
   | 'pool'
@@ -104,6 +104,7 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
   const tools = select(
     [
       ['room', t('Rita rum', 'Draw room')],
+      ['alcove',t('Flytta ut väggdel','Extend wall segment')],
       ['chamfer',t('Snedvägg i hörn','Diagonal corner')],
       ['porch',t('Veranda','Porch')],
       ['attic',t('Vind','Attic')],
@@ -395,6 +396,9 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     const next = copy(a);
     let r: Result;
     switch (mode) {
+      case 'alcove':
+        if(!start){start=p;draw();return}
+        r=alcove(next,start,p,level,scheme());break
       case 'kitchen':r=kitchen(db,next,p,level);break
       case 'chamfer':
         r=chamfer(next,p,level);break
@@ -608,6 +612,18 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
     if(mode==='chamfer')hint.textContent=t('Tryck på en hörnruta med två hela väggar. Tryck igen för rakt hörn.','Tap a corner tile with two solid walls. Tap again to straighten.')
     if(mode==='porch'||mode==='attic')hint.textContent=t('Tryck på två hörn. Välj ett övre plan för vind.','Pick opposite corners. Attics go on upper floors.')
     const m = board(a.width, a.depth, action, t('Ritbord', 'Drawing grid'));
+    if(mode==='alcove'){
+      hint.textContent=t('Dra över lediga rutor utanför en vägg utan fönster eller dörr.','Drag over free tiles outside a wall without doors or windows.')
+      const tile=(e:PointerEvent)=>{const r=m.el.getBoundingClientRect();return {x:Math.floor((e.clientX-r.left)*a.width/r.width),z:Math.floor((e.clientY-r.top)*a.depth/r.height)}}
+      m.el.style.touchAction='none'
+      let from:XY|undefined
+      m.el.onpointerdown=e=>{from=tile(e);m.el.setPointerCapture(e.pointerId)}
+      m.el.onpointerup=e=>{
+        const to=tile(e)
+        if(!from||to.x===from.x&&to.z===from.z)return
+        start=from;action(to);from=undefined
+      }
+    }
     m.clear();
     if (level > 0) {
       m.g.globalAlpha = 0.3;
@@ -685,6 +701,10 @@ export function pad(b: Book, source?: Blueprint, outside = false) {
       if(a.cells.length&&!await confirmDialog({title:t('Öppna exemplet?','Load the example?'),text:t('Den osparade ritningen ersätts.','The unsaved drawing will be replaced.'),confirm:t('Visa exemplet','Open example')}))return
       name.value=t('Bageriet på hörnet','Corner bakery');level=0;push(bakery(db,name.value))
     },'pot'),
+    !outside&&btn(t('Stationshuset','Station House'),async()=>{
+      if(a.cells.length&&!await confirmDialog({title:t('Öppna exemplet?','Load the example?'),text:t('Den osparade ritningen ersätts.','The unsaved drawing will be replaced.'),confirm:t('Visa exemplet','Open example')}))return
+      name.value=t('Stationshuset','Station House');level=0;push(stationHouse(db,name.value))
+    },'train'),
     examplePool,
   );
   tool();

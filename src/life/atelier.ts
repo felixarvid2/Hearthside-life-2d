@@ -13,7 +13,7 @@ export type FinishAction = {
   id: string;
   n: number;
   guest?: string;
-  dormer?: boolean;
+  dormer?: boolean;attic?:boolean; width?:number;
 };
 export function clearance(r: Roof) {
   let good = 0;
@@ -23,7 +23,7 @@ export function clearance(r: Roof) {
     for (let j = 0; j < length; j++)
       if (
         Math.min(i + 0.5, width - i - 0.5) * Math.tan((r.pitch * Math.PI) / 180) >= 1.8 ||
-        (r.dormer && Math.abs(j + 0.5 - length / 2) <= 1 && i >= width / 2)
+        (r.dormer && Math.abs(j + 0.5 - length / 2) <= (r.dormerWidth||2)/2 && i >= width / 2)
       )
         good++;
   return good;
@@ -46,8 +46,8 @@ export function detail(c: LifeContext, a: FinishAction) {
     if (!r) return no;
     const def = exteriorOf(c.db).roofStyles[r.styleId];
     if (!def || a.n < def.pitchMin || a.n > def.pitchMax) return no;
-    prev = { pitch: r.pitch, dormer: r.dormer };
-    next = { pitch: a.n, dormer: !!a.dormer };
+    prev = { pitch: r.pitch, dormer: r.dormer,attic:r.attic,dormerWidth:r.dormerWidth };
+    next = { pitch: a.n, dormer: !!a.dormer,attic:!!a.attic,dormerWidth:Math.min(6,Math.max(1,a.width||2)) };
   } else {
     if (!o || a.n < 0 || a.n > 3) return no;
     if (a.part === 'key') {
@@ -106,4 +106,19 @@ export function bakery(db: ContentDB, name: string) {
   furnish(db, a, { x: 3, z: 6 }, 1, 'sofa-tweed', 0);
   cover(db, a, { x: 1, z: 1 }, { x: 10, z: 8 }, 1, 'gable', 'cedar-shake', 35);
   return a;
+}
+
+export function stationHouse(db:ContentDB,name:string){
+ const a=bakery(db,name)
+ drawRoom(a,{x:11,z:1},{x:14,z:4},0)
+ drawRoom(a,{x:11,z:5},{x:14,z:8},0)
+ furnish(db,a,{x:12,z:2},0,'billiard-table',0)
+ furnish(db,a,{x:12,z:6},0,'model-railway',0)
+ furnish(db,a,{x:14,z:1},0,'counter-basic',1)
+ furnish(db,a,{x:14,z:5},0,'counter-basic',1)
+ changeOpening(a,{x:13,z:8},0,'s','window-sash')
+ changeOpening(a,{x:14,z:3},0,'e','door-glazed')
+ changeOpening(a,{x:14,z:7},0,'e','door-glazed')
+ cover(db,a,{x:11,z:1},{x:14,z:8},0,'gable','cedar-shake',28)
+ return a
 }

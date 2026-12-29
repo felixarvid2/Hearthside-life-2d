@@ -148,6 +148,7 @@ export const shops: Page = {
     });
     const kind = select(sectors.map(([sv, en], i) => [String(i), t(sv, en)]));
     return box(
+      btn(t('Kassor och pass','Tills and shifts'),()=>b.go('station'),'money'),
       panel(
         row(
           tag(
@@ -183,7 +184,7 @@ export const shops: Page = {
         );
         const lot = b.s.lots[b.s.activeLotId],
           site = details?.lot && b.s.lots[details.lot];
-        const choices = Object.values(lot.objects).filter((o) =>
+        const choices = Object.values(lot.objects).filter((o) => shop.type===12?o.defId==='billiard-table':
           ['tables', 'kitchen', 'hobby', 'outdoor', 'study'].includes(
             b.api.content.objects[o.defId]?.category,
           ),
@@ -217,7 +218,7 @@ export const shops: Page = {
             );
             return [
               row(
-                field(label, obj),
+                field(shop.type===12?t("Biljardbord","Billiard table"):label, obj),
                 btn(t('Koppla', 'Link') + (details?.station[k] ? ' ✓' : ''), () => {
                   if (act('station', k, obj.value))
                     document.getElementById('stations-' + i)?.setAttribute('open', '');
@@ -265,7 +266,7 @@ export const shops: Page = {
                               'Kontrollera båten',
                               '',
                               'Städa stugan',
-                              'Återbruka material',
+                              'Återbruka material','Slå in modellen','Putsa bordet',
                             ][shop.type],
                             'Extra service',
                           ) + ' · 5',

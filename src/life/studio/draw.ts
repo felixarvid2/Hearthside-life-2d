@@ -267,3 +267,18 @@ export function chamfer(a:Blueprint,p:XY,level:number){
  }
  return fail('Pick an empty corner with two walls.')
 }
+
+// Grow the floor on one side of a straight wall, retaining both end caps.
+// The editor calls this on its working copy so the complete edit is one undo.
+export function alcove(a:Blueprint,p:XY,q:XY,level:number,palette?:Scheme){
+ const {x,z,w,d}=rect(p,q)
+ const extension=roomShape(w,d,palette)
+ const keys=new Set(a.walls.map(edge))
+ const joins=new Set(extension.walls.map(t=>edge({...t,level,x:t.x+x,z:t.z+z})).filter(k=>keys.has(k)))
+ if(!joins.size||a.openings.some(o=>joins.has(edge(o)))||a.walls.some(w=>joins.has(edge(w))&&w.corner!==undefined))
+ return fail('Pick an empty stretch of wall.')
+ const result=joinPlan(a,extension,{x,z},level,false)
+ if(!result.ok)return result
+ a.walls=a.walls.filter(w=>!joins.has(edge(w)))
+ return ok
+}

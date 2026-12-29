@@ -325,7 +325,8 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
   if(a.action==='hours'&&competing(t,x,x.branch?.manager||'',!x.evening))return fail('Manager already booked for this shift.')
   if(x.branch?.closed&&['order','serve'].includes(a.action))return fail('Closed. Check opening hours.')
   const expense = (n: number) => {
-    if (!pay(-n, x.name)) return false;
+    if(x.branch?.cash!==undefined){if(x.branch.cash<n)return false;x.branch.cash-=n}
+    else if (!pay(-n, x.name)) return false;
     settled(x,-n,day);
     return true;
   };
@@ -383,7 +384,7 @@ export function tradeAction(c: LifeContext, a: TradeAction) {
       x.stock -= x.order;
       x.sales += x.order;
       settled(x,x.order*x.price,day);
-      pay(x.order * x.price, x.name);
+      if(x.branch?.cash!==undefined)x.branch.cash+=x.order*x.price;else pay(x.order * x.price, x.name);
       x.stars = Math.min(5, x.stars + 1);
       x.history.unshift('★'.repeat(x.stars) + ' · ' + x.order + ' × ' + x.price);
       x.history = x.history.slice(0, 7);

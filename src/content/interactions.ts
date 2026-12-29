@@ -424,6 +424,10 @@ const SELF: InteractionDef[] = [
     autonomy: { enabled: false, ads: {}, tags: ['work'] },
   }),
   def({
+    id:'playTogether',ages:['child','teen','youngAdult','adult','elder'],name:'Together',description:'Meet and play together.',icon:'social',kind:'tile',behavior:'playTogether',posture:'standing',
+    anims:{perform:'interact'},duration:{kind:'fixed',minutes:160},autonomy:{enabled:false,ads:{},tags:['fun']},allowVisitors:true,
+  }),
+  def({
     id:'bakeryStep',name:'Bakery shift',description:'Work at the next bakery station.',
     icon:'pot',kind:'tile',behavior:'bakeryStep',posture:'standing',
     anims:{perform:'cook'},duration:{kind:'fixed',minutes:20},

@@ -97,6 +97,7 @@ export function processSchedule(ctx: SimCtx): void {
 }
 
 function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
+  if(typeof e.data?.curfew==='number' && ctx.now>=e.data.curfew)return;
   const invited = typeof e.data?.invitedBy === 'string';
   if (!invited && !ctx.state.settings.visitors) return;
   if (p.location.kind !== 'offlot' || p.location.transit) return;
@@ -118,7 +119,7 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   const eventId = typeof e.data?.eventId === 'string' ? e.data.eventId : null;
   let leaveAt = eventId ? guestArrived(ctx, p, eventId) : null;
   if (leaveAt === null) {
-    leaveAt = ctx.now + ctx.rng.int(VISIT_MIN_MINUTES, VISIT_MAX_MINUTES);
+    leaveAt = typeof e.data?.curfew==="number"?e.data.curfew:ctx.now + ctx.rng.int(VISIT_MIN_MINUTES, VISIT_MAX_MINUTES);
     const type = e.data?.first === true ? 'welcomeWagon' : e.data?.reconcile === true ? 'reconciliation' : invited ? 'visit' : 'dropIn';
     startAmbientEvent(ctx, type, p, leaveAt);
     addFeed(ctx.state, ctx.events, 'social', invited ? `${p.firstName} came over.` : `${p.firstName} dropped by.`, p.id);
@@ -202,6 +203,7 @@ export function ensureDepartures(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const loc = lotLoc(p);
     if (!loc || ctx.state.households[p.householdId]?.homeLotId === loc.lotId) continue;
+    if(ctx.state.journal?.evening?.legacy.flats[ctx.state.activeHouseholdId]?.payer===p.id)continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
     if (!p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;
     if (p.queue.some((a) => a.interactionId === 'leaveLot')) continue;

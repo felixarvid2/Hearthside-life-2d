@@ -1,6 +1,44 @@
-# Hearthside Life 9.0.0
+# Hearthside Life 13.0.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Nytt i 13.0.0
+
+Börja med **Nytt spel → Familjen Berg** eller fortsätt på en egen sparfil. Öppna den gröna familjeboken och tryck på **Sidor**. Klockan står still medan du läser. Stäng boken för att låta personerna gå till en aktivitet eller för att låta tid gå mellan arbetspassen.
+
+### Se samma person i sju åldrar
+
+Välj **Arv och drömmar** och tryck på ett porträtt. **Genom livet** visar bebis, småbarn, barn, tonåring, ung vuxen, vuxen och äldre. Den gröna rutan visar personens ålder i spelet. Byt mellan **Framifrån**, **Sida** och **Bakifrån**. Du kan jämföra utseendena även om åldrande är avstängt. Det ändrar ingenting i sparfilen.
+
+![Samma person genom livet](screenshots/ages-liv.png)
+
+### En kväll i Klubbhuset
+
+1. Köp ett biljardbord eller en tågbana och lämna plats runt bordet. Välj **Klubbhuset** och en ledig person på samma tomt. För **Dansa**, **Kram** och **Läs saga** räcker det att båda är där.
+2. Välj **Spela till 3**. Avmarkera **Automatiska slag** för att sikta själv. När spelarna är framme öppnar poängrutan siktet. Dra på duken eller ändra **Sikte** och **Styrka**. Välj **Vallstöt** om du vill och tryck på **Stöt**.
+3. Välj tågbanan och tryck på rutorna för att byta spår. Prova **Ångra** och **Lägg om växel**. Placera en station, spara en sluten bana och välj **Kör ihop** för att göra en leverans.
+4. Rita klubbmärket, välj medlemmar och veckodag och tryck på **Spara klubb här**. Veckoträffen börjar 17:00 när du spelar med det hushållet på plats. **Öppen kväll** varar i tre timmar. Besökare kan rösta på bidrag. Använd **Lämna tillbaka** innan du säljer eller ger bort en utlånad modell.
+5. Lotta fyra eller åtta medlemmar i **Kvartersmästerskap**. Spela paret som står först. Det går att flytta en match eller ge en närvarande spelare segern när motståndaren saknas.
+
+### Bo och arbeta i Stationshuset
+
+Öppna **Ritningar → Stationshuset** för att börja med en möblerad ritning. Kontrollera budgeten innan du köper huset. Under **Stationshuset → Lokaler och gångvägar** kan du tilldela rum för bostad, gemensam hall och företag. Välj en möbel vid **Provgå till** för att jämföra vägen från entrén för kunder och familj. Ett kryss visar att vägen är blockerad.
+
+Starta en **Hobbybutik** eller **Biljardhall** i **Familjeföretag**. Välj företaget under **Stationshuset**. Här går det att sätta in pengar i företagets kassa, utse personal, fördela andelar och betala ut vinst. Prova att beställa fika till hallen från ett bageri i samma familj.
+
+### Låt nästa generation ta över
+
+- I **Arv och drömmar** väljer du dröm och mentor. Öva med mentorn på plats och gör ett prov. I **Min verkstad** väljer du en bordsyta, namn och färg. Skissa, bygg och måla med 45 spelminuter mellan stegen.
+- Under **Familjeråd** kan familjen lägga pengar och arbetstid på ett gemensamt förslag. **Rum och överlåtelse** låter dig bestämma hyra, gå igenom varje överlåtelseförslag och godkänna eller avböja det.
+- Rikta kameran mot huset och välj **Spara vinkel** och **Ta foto**. Efter renoveringen kan du använda **Återställ vinkel** och ta en ny bild på samma plats.
+
+### Så fungerar den här webbutgåvan
+
+De fyra temana delar en utgåva. Stationshuset och släktträffen går att ordna i den egna världen. Några moment i de ursprungliga planerna är förenklade.
+
+- Biljarden räknar poäng utifrån sikte, styrka och färdighet. Kulornas rörelse är en kort animation. Två tågbord kan dela en leverans, men tåget kör ett eget varv på varje bana.
+- Klubbens utställning och pokaler visas på ett gemensamt ställ vid entrén. Bemanning, lärlingspass, delägande och överlåtelser sköts via familjeboken. En delägare kan få utdelning. Separata rösträttsavtal ingår inte.
+- Vissa uppgifter avgörs genom val och väntetid. Flera gester delar korta animationer, till exempel vid servering. Att dra ut en stol och att lämna över en sak exakt hand till hand har inga egna rörelsesekvenser.
 
 ## Från bageriet till bryggan
 
@@ -103,7 +141,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

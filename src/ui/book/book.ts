@@ -34,12 +34,14 @@ import { h, icon, portrait, t, time, dayName, tr, type Page, type Book } from '.
 import { routines } from './routines';
 import './book.css';
 
+import {clubhouse} from './clubhouse'
+import {station,legacy} from './station'
 import {atelier} from './atelier'
 import {coast} from './coast'
 import {kinship} from './kinship'
 const pages: Page[] = [
   overview,cityPage,council,
-  kinship,coast,familyYear,pets,shifts,shops,bank,
+  clubhouse,station,legacy,kinship,coast,familyYear,pets,shifts,shops,bank,
   calendar,
   routines,
   homeLife,
@@ -72,7 +74,7 @@ const groups = {
   homes: () => t('Hem', 'Homes'),
   studio: () => t('Byggateljé', 'Design studio'),
 };
-export function openBook(sh: Shell, initial?: string) {
+export function openBook(sh: Shell, initial?: string, initialFocus?:string) {
   const { api } = sh;
   const s = api.state();
   if (!s || api.mode() !== 'live' || !s.journal) return;
@@ -110,7 +112,7 @@ export function openBook(sh: Shell, initial?: string) {
   top.prepend(toggle);
   m.body.append(sidebar, body);
   m.body.after(info);
-  let focus: string | undefined;
+  let focus: string | undefined=initialFocus;
   let pageId = initial ?? (s.journal.pinnedDistrict ? 'quarter' : pages[0]!.id);
   let personId = api.selected();
   function message(text: string, error = false) {
@@ -230,7 +232,7 @@ export function openBook(sh: Shell, initial?: string) {
           ),
         );
     }
-    const keepFocus = ['quarter', 'district', 'move'].includes(page.id);
+    const keepFocus = ['quarter','clubhouse','station', 'district', 'move'].includes(page.id);
     per.replaceChildren(
       ...people.map((x) =>
         h(

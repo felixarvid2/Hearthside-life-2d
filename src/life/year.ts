@@ -26,6 +26,7 @@ export type YearAction = {
   index?: number;
 };
 export type Pet = {
+  playing?:number
   species: 'cat' | 'dog';
   owner: string;
   coat: string;
@@ -242,6 +243,7 @@ export function yearAction(c: LifeContext, a: YearAction) {
       pet.owner = p.id;
       pet.bond = Math.min(100, pet.bond + (pet.trait === 'playful' && a.action === 'play' ? 12 : 6));
       pet.last = now + 60;
+      pet.playing=a.action==='play'?now+30:0;
       fun(12 + pet.skill);
       if (pet.skill === 10 && a.action === 'train')
         log(s, p, pet.name + ' lärde sig alla trick', pet.name + ' mastered every trick');

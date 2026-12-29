@@ -1,5 +1,6 @@
 // Paint directly into the same 2:1 pixel grid as the lot. Frames share their hit mask and thumbnail.
-export function gameTable(train, rotation, frame, dyes) {
+import { railPath } from '../src/life/evening';
+export function gameTable(train, rotation, frame, dyes, layout) {
   const w = 82,
     h = 62,
     c = document.createElement('canvas');
@@ -37,17 +38,37 @@ export function gameTable(train, rotation, frame, dyes) {
   layer(20, 8, 18, ink);
   layer(19, 7, 18, dyes?.detail || (train ? '#96c864' : '#238761'));
   if (train) {
-    const rail = (t) => point(Math.cos(t) * 16, Math.sin(t) * 5, 19);
+    const path = layout ? railPath(layout.tiles, layout.alternate) : [];
+    const rail = (t) => {
+      if (!path.length) return point(Math.cos(t) * 16, Math.sin(t) * 5, 19);
+      const n = (t / (Math.PI * 2)) * path.length,
+        i = path[Math.floor(n) % path.length],
+        j = path[Math.ceil(n) % path.length];
+      const x = (i % 6) + ((j % 6) - (i % 6)) * (n % 1),
+        z = Math.floor(i / 6) + (Math.floor(j / 6) - Math.floor(i / 6)) * (n % 1);
+      return point(x * 6 - 15, z * 5 - 5, 19);
+    };
     for (let i = 0; i < 120; i++) {
       const [x, y] = rail((i * Math.PI) / 60);
       dot(x, y, ink, 2, 2);
       dot(x, y, i % 4 ? '#ceb08a' : '#745344');
     }
-    for (const a of [-6, 5]) {
-      const [x, y] = point(a, 0, 20);
-      dot(x - 1, y - 4, '#714532', 2, 5);
-      for (let k = 0; k < 4; k++) dot(x - 3 + k, y - 4 - k * 2, k % 2 ? '#1e644c' : '#32834a', 7 - 2 * k, 2);
-    }
+    if (layout)
+      for (let i = 0; i < 18; i++) {
+        const n = +layout.stops[i];
+        if (!n) continue;
+        const [x, y] = point((i % 6) * 6 - 15, Math.floor(i / 6) * 5 - 5, 20);
+        dot(x - 3, y - 5, n === 3 ? '#1a6257' : '#613739', 7, 6);
+        dot(x - 2, y - 4, n === 2 ? '#211e36' : '#ffe6a7', 5, 4);
+        dot(x - 4, y - 6, n === 1 ? '#e45b44' : '#7b7465', 9, 2);
+      }
+    if (!layout)
+      for (const a of [-6, 5]) {
+        const [x, y] = point(a, 0, 20);
+        dot(x - 1, y - 4, '#714532', 2, 5);
+        for (let k = 0; k < 4; k++)
+          dot(x - 3 + k, y - 4 - k * 2, k % 2 ? '#1e644c' : '#32834a', 7 - 2 * k, 2);
+      }
     const cars = ['#ffe063', '#459fde', '#e94434'].map((col, i) => [
       ...rail((frame / 32) * 2 * Math.PI + i * 0.52),
       col,

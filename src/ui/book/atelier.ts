@@ -120,24 +120,26 @@ export const atelier: Page = {
           attrs: { min: def.pitchMin, max: def.pitchMax, step: 1 },
         }),
         dormer = check(t('Takkupa', 'Dormer'), r.dormer);
+      const attic=check(t('Begränsa gångytan','Limit headroom'),r.attic)
+      const width=h('input',{type:'range',attrs:{min:1,max:6},value:String(r.dormerWidth||2)})
       const label = tag('');
       const update = () =>
         (label.textContent =
           angle.value +
           '° · ' +
-          clearance({ ...r, pitch: +angle.value, dormer: dormer.el.checked }) +
+          clearance({ ...r,dormerWidth:+width.value,pitch: +angle.value, dormer: dormer.el.checked }) +
           ' m² ' +
           t('med 1,8 m höjd', 'at 1.8 m height'));
-      angle.oninput = dormer.el.onchange = update;
+      width.oninput=angle.oninput = dormer.el.onchange = update;
       update();
       out.append(
         panel(
           heading(t('Vind', 'Attic') + ' · ' + (r.level + 1), 'roof'),
-          row(angle, label),
+          row(angle, label),row(field(t('Kupans bredd','Dormer width'),width),r.level>0&&attic.view),
           row(
             dormer.view,
             btn(t('Ändra tak', 'Set roof'), () =>
-              b.run({ kind: 'detail', part: 'roof', id: r.id, n: +angle.value, dormer: dormer.el.checked }),
+              b.run({ kind: 'detail', part: 'roof', id: r.id, n: +angle.value, dormer: dormer.el.checked,width:+width.value,attic:attic.el.checked }),
             ),
           ),
         ),

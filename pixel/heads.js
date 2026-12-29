@@ -1,28 +1,14 @@
-// Pixel clusters are drawn on the same 40 x 56 grid as the Forge garments.
-function mix(a, b, r) {
-  const n = parseInt(a.slice(1), 16),
-    m = parseInt(b.slice(1), 16);
-  return (
-    '#' +
-    [16, 8, 0]
-      .map((k) =>
-        Math.round(((n >> k) & 255) * (1 - r) + ((m >> k) & 255) * r)
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')
-  );
-}
+import {stages,mix} from './ages'
 export function head(g, a, back, side, hat, mood, stage) {
   const { hair, skin, face: f } = a,
     p = f.params,
     id = hair.styleId;
   const ink = '#392336',
-    base = hair.color,
+    base = stage==='elder'?mix(hair.color,'#e1e2db',.68):hair.color,
     edge = mix(base, '#241326', 0.74),
     shade = mix(base, '#391d37', 0.4),
     light = mix(base, '#ffd9a3', 0.24),
-    shine = hair.highlight || mix(base, '#ffeab8', 0.44);
+    shine = stage==='elder'?'#fffae5':hair.highlight || mix(base, '#ffeab8', 0.44);
   const box = (x, y, w, h, c) => {
     g.fillStyle = c;
     g.fillRect(Math.round(x), Math.round(y), w, h);
@@ -66,6 +52,7 @@ export function head(g, a, back, side, hat, mood, stage) {
     box(x - 2, y + n * 3 - 2, 5, 2, '#ee9860');
     box(x - 1, y + n * 3 - 2, 2, 1, '#ffec92');
   }
+  const tiny=stage==='toddler',kid=stage==='child',teen=stage==='teen',young=stage==='youngAdult',grown=stage==='adult',old=stage==='elder'
   const both = (fn) => {
     fn(1);
     if (!side) fn(-1);
@@ -119,7 +106,7 @@ export function head(g, a, back, side, hat, mood, stage) {
   const vol = /afro-coily|curly-top|pompadour/.test(id);
   const buzz = /buzz|fade-crop|man-bun/.test(id);
   const top = buzz ? 11 : vol ? 6 : 9;
-  const radius = buzz ? 11 : 13;
+  const radius = (buzz?11:13)+(tiny||kid?1:teen?-1:0);
   const rear = () => {
     switch (id) {
       case 'long-straight':
@@ -177,26 +164,31 @@ export function head(g, a, back, side, hat, mood, stage) {
     const ear = side ? 16 : 10;
     oval(ear, 25, 2 + Math.round(p.earSize), 3, rim);
     oval(ear, 25, 1 + Math.round(p.earSize), 2, shadow);
-    const chin = 31 + Math.round((p.faceLength || 0) + (p.chin || 0));
+    const chin = 31 + stages[stage].chin + Math.round((p.faceLength || 0) + (p.chin || 0));
     for (let y = 15; y <= chin; y++) {
       const h = chin - y;
       const w =
         Math.min(11, [5, 8, 9, 10][h] ?? (y < 18 ? 8 : 10)) +
+        (tiny?(h<4?3:2):kid?(h<4?2:1):teen?(h<4?-2:-1):young?(h<3?-1:0):grown?(h<3?1:0):old?(h<4?1:-1):0)+
         Math.round(p.faceWidth + (h < 3 ? p.jawWidth * 2 : h < 6 ? p.cheeks * 1.6 : p.cheekbones));
       const x = side ? 17 : 21 - w,
-        end = Math.min(32, 21 + w);
+        end = Math.min(kid||tiny?34:32, 21 + w);
       box(x, y, end - x + 1, 1, h === 0 ? rim : shadow);
       if (h) box(x + 1, y, end - x - 1, 1, h === 1 ? shadow : skin);
     }
     const ex = side ? 29 : 22,
-      ey = 22 - Math.round(p.eyeHeight);
+      ey = (old?23:tiny||kid?21:22) - Math.round(p.eyeHeight);
     const nose = side ? 31 : 23;
-    box(nose, 25 + Math.round(p.noseLength), Math.max(1, 2 + Math.round(p.noseWidth)), 1, shadow);
+    box(nose, 25 + Math.round(p.noseLength), tiny||kid?1:Math.max(1, 2 + Math.round(p.noseWidth)), old?2:1, shadow);
     if (p.noseBridge > 0.3 || side) box(nose, 24, 1, 2, mix(skin, '#ffe4bb', 0.5));
     for (const d of side ? [1] : [-1, 1]) {
-      const x = side ? 27 : ex + d * (5 + Math.round(p.eyeSpacing * 1.6));
+      const x = side ? 27 : ex + d * ((tiny||kid?6:old?4:5) + Math.round(p.eyeSpacing * 1.6));
       const cheek = side ? 24 : x + d;
-      box(cheek - 1, 26, 3, 1, blush);
+      if(tiny||kid)oval(cheek,26,tiny?3:2,1,mix(skin,'#ff7461',.48))
+      else box(cheek-1,26,3,1,blush)
+      if(kid||teen){box(cheek-1,26,1,1,shadow);box(cheek+1,27,1,1,shadow)}
+      if(grown){box(cheek+d,25,2,1,shadow);box(cheek-d,27,1,1,shadow)}
+      if(young)box(cheek,25,2,1,mix(skin,'#ffe6c8',.38))
       if (f.freckles > 0.18) {
         box(cheek - 1, 26, 1, 1, rim);
         box(cheek + 1, 27, 1, 1, rim);
@@ -204,7 +196,7 @@ export function head(g, a, back, side, hat, mood, stage) {
       }
       const b = f.browStyle,
         by = ey - 2 - Math.round(p.browHeight);
-      const size = b === 'thin' || b === 'natural' ? 1 : 2;
+      const size = tiny||kid?1:old?2:b === 'thin' || b === 'natural' ? 1 : 2;
       for (let j = -size; j <= size; j++) {
         const arch =
           b === 'soft-arch'
@@ -221,21 +213,27 @@ export function head(g, a, back, side, hat, mood, stage) {
           Math.min(ey - 2, by + arch - Math.round(j * p.browTilt * 0.7)),
           1,
           b === 'thick' || (b === 'bushy' && j % 2) ? 2 : 1,
-          f.browColor,
+          old?mix(f.browColor,'#bfc4be',.55):tiny?mix(f.browColor,skin,.42):f.browColor,
         );
       }
-      const h = 4 + Math.round(p.eyeSize * 1.6) + (stage === 'baby' ? 1 : 0);
+      const h=Math.max(2,Math.min(5,(tiny||kid?5:old?2:grown?3:4)+Math.round(p.eyeSize*1.6)))
       if (stage === 'elder') {
         box(x + d * 2, 25, 2, 1, shadow);
-        box(x + d * 3, 24, 1, 1, shadow);
+        box(x + d * 3, 23, 1, 1, shadow);
+        box(x-1,26,3,1,shadow);box(x+d*2,27,1,2,shadow)
+        box(x-2,19,4,1,mix(skin,rim,.3))
+        box(x+2*d,29,1,1,rim)
       }
       if (mood === 'sleep' || mood === 'joy') {
         box(x - 1, ey + 2, 3, 1, ink);
         box(x + d * 2, ey + (mood === 'sleep' ? 1 : 3), 1, 1, ink);
       } else {
+        if(tiny||kid){oval(x,ey+2,2,2,ink);box(x-1,ey+3,3,1,f.eyeColor)}
+        if(teen){box(x-2,ey,4,1,ink);box(x+2*d,ey-1,1,1,ink)}
+        if(young)box(x+2*d,ey,1,1,ink)
         box(x - 1, ey, 2, h, ink);
         box(x - 1, ey + h - 2, 2, 1, mix(f.eyeColor, ink, 0.28));
-        box(x - 1, ey, 1, 1, '#fff6dc');
+        box(x - 1, ey, tiny||kid?2:1, tiny?2:1, '#fff6dc');
         if (Math.abs(p.eyeTilt) > 0.23 || p.eyeSize > 0.3)
           box(x + (d > 0 ? 1 : -2), ey - Math.round(p.eyeTilt), 1, 1, ink);
       }
@@ -248,7 +246,7 @@ export function head(g, a, back, side, hat, mood, stage) {
       mw = 2 + Math.round(p.mouthWidth),
       mx = ex - (mw >> 1),
       my = Math.min(28, chin - 2);
-    const beard = hair.facialHairId;
+    const beard = !tiny&&!kid&&!teen&&hair.facialHairId;
     if (beard) {
       if (beard === 'stubble') {
         for (let i = -6; i < 7; i += 2) box(ex + i, my + 2 - Math.abs(i) / 4, 1, 1, shade);
@@ -270,6 +268,8 @@ export function head(g, a, back, side, hat, mood, stage) {
     if (mood !== 'sleep') {
       for (const k of [mx - 1, mx + mw]) box(k, my + (mood === 'sad' ? 1 : -1), 1, 1, lip);
     }
+    if((kid||tiny)&&mood!=='sleep'){box(mx-1,my,4,2,ink);box(mx,my,tiny?1:2,1,'#fff2dc')}
+    if(old){box(mx-2,my,1,2,shadow);box(mx+mw+1,my,1,2,shadow);box(mx,31,2,1,shadow)}
     if (side) tuft(12, 19, 5, 8, false);
   }
   // Each cut has its own outline, part and fringe.
@@ -399,6 +399,23 @@ export function head(g, a, back, side, hat, mood, stage) {
     if (id === 'bob-bangs') for (let x = 10; x < 33; x += 4) box(x, 21, 1, 10, base);
     if (id === 'braids-twin') box(20, 12, 1, 16, shade);
     if (!hat) tail();
+  }
+  if(!hat&&tiny){
+    tuft(16,top,4,3);tuft(19,top-2,3,2)
+    if(!back){box(9,17,5,2,'#ee875e');box(10,17,2,1,'#ffe9a7')}
+  }else if(!hat&&kid){
+    tuft(23,top-1,3,2);box(25,top-3,3,1,edge)
+    if(!back){box(11,17,2,2,base);box(12,18,1,2,shade)}
+  }else if(!hat&&teen&&!back&&!buzz){
+    tuft(14,top,5,4);tuft(18,top-2,4,3);tuft(12,top+4,4,3)
+    box(9,top+10,1,3,shade)
+    box(9,25,2,2,'#ffd472')
+    for(let i=0;i<5;i++){box(11+i,15+i,2,3,shade);box(11+i,15+i,1,2,light)}
+  }else if(young&&!hat&&!buzz&&!/braid|afro|bun|pigtail|ponytail|curly|locs/.test(id)){
+    tuft(24,top,6,3);tuft(18,top-1,4,3)
+    if(!back){tuft(29,14,4,4);box(30,18,2,4,base);box(30,18,1,3,light)}
+  }else if(old){
+    both(d=>{const x=20-10*d;box(x,17,2,6,'#d7d4cb');box(x+d,17,1,5,shine);box(x-d,19,1,3,shade)})
   }
   if (hat) {
     g.clearRect(0, 0, 40, 6);

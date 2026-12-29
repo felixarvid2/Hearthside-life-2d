@@ -2,15 +2,30 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 9.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0)** · [Spelguide](SPELGUIDE.md) · [Plan för 9.0–13.0](ROADMAP.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 13.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0)** · [Spelguide](SPELGUIDE.md) · [Plan för 9.0–13.0](ROADMAP.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
-## Nytt i 9.0.0
+## Nytt i 13.0.0
+
+Öppna **Gröna boken → Sidor → Arv och drömmar** och välj en person. Under **Genom livet** kan du se samma person i sju åldrar framifrån, från sidan och bakifrån. Bebisen sitter i en liten sparkdräkt. Ansiktsform, blick, kinder, hår, klädsnitt och hållning förändras under livet.
+
+![Lo i sju åldrar från bebis till äldre](screenshots/ages-lo.png)
+
+![Liv i sju åldrar från bebis till äldre](screenshots/ages-liv.png)
+
+- **Klubbhuset** låter två personer spela biljard, köra tåg, dansa, kramas och läsa saga. Bygg en bana, rita klubbmärket, ställ ut en modell och ordna ett mästerskap.
+- **Stationshuset** har en ny ritning med bostad och butikslokaler. Kontrollera gångvägar och tilldela rum. Med hobbybutiken och biljardhallen finns nu 13 branscher.
+- **Arv och drömmar** samlar verkstad, mentorer, delat boende, familjeråd, överlåtelser och foton ur spelvyn.
+- **Liv i varje rörelse** ger familjen nya rörelser i köket, vid sängen, i vattnet, på jobbet och under klubbkvällen.
+
+[Prova funktionerna och läs om begränsningarna](SPELGUIDE.md#nytt-i-1300) · [Åldrar på mobil](screenshots/ages-mobile.png)
+
+## Från 9.0.0
 
 - Aktivitetskön syns som ikoner till vänster. Tryck på en ikon för att avbryta just den aktiviteten.
 - Sök efter **Tågbana** eller **Biljardbord** i köpläget. Båda går att använda från barnåldern.
-- Planera en skolvecka i två hem, bygg ett bageri med bostad och driv flera verksamheter i samma familj. Det finns elva branscher.
+- Planera en skolvecka i två hem, bygg ett bageri med bostad och driv flera verksamheter i samma familj. Då fanns elva branscher.
 - Boka färjan till Lindö. Dela ett torp med släkten, bygg en brygga, fiska och spara midsommarbilden i albumet.
 
 [Se ikonkön på mobil](screenshots/action-queue.png) · [Kom igång med 9.0.0](SPELGUIDE.md#från-bageriet-till-bryggan) · [Plan och avgränsningar](PLAN-6-9.md)
@@ -51,7 +66,7 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-**9.0.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
+**13.0.0 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 
@@ -130,11 +145,15 @@ npm run test:rhythm
 npm run test:year
 npm run test:trade
 npm run test:city
+npm run test:expansion
+npm run test:evening
+npm run build
+python tests/ages.py
+python tests/clubhouse.py
 python tests/time24.py
 python tests/jobs.py
 python tests/studio.py
 python tests/town.py
-npm run build
 ```
 
 Bygget skapar Hearthside-Life.html och en identisk kopia i docs/index.html. GitHub Pages publicerar rotmappen på grenen `gh-pages`. När spelet uppdateras behöver innehållet i docs, inklusive .nojekyll, läggas i roten på den grenen. För att köra via en lokal webbserver kan du använda `python -m http.server 8000 --bind 127.0.0.1` och öppna http://127.0.0.1:8000/Hearthside-Life.html. Testerna täcker köp av badkar, ångra och gör om, bad, dusch, simning, avbrott, återställning av kläder samt export och import. För varje jobb kontrolleras även anställning, ett arbetspass på första nivån, hemkomst, lön och uppsägning.
