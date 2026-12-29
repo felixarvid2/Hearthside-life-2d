@@ -1,7 +1,7 @@
-// Cache only this game's shell. Saves stay in IndexedDB and never leave the device.
+// Cache only this game's shell. Save sharing is handled explicitly by the game and is never cached here.
 const base = self.registration.scope;
 const prefix = 'hearthside-pixel:' + base + ':';
-const name = prefix + 'c02c1a2c7f1c7f8ba091';
+const name = prefix + 'ea4b4347cef3033ba081';
 const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'].map(
   (f) => base + f,
 );
