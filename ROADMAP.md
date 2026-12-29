@@ -2,6 +2,10 @@
 
 Den spelbara utgåvan är **[13.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=13.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
 
+## Förslag för 13.1.0–14.0.0 · Ett år till
+
+[Plan för tio nya animationsuppdateringar](PLAN-13-14.md). Först får händer och möbler mötas i spelvyn. Sedan får alla sju åldrar egna rörelser, från bebisens första grepp till en hälsning vid dörren. På födelsedagskalaset i 14.0.0 samlas familjen kring tårtan och en hemgjord present.
+
 ## 13.0.0 · Liv i varje rörelse
 
 De fyra temana släpptes tillsammans i en webbutgåva. I familjeboken finns nu Klubbhuset, Stationshuset och Arv och drömmar. I spelvyn har personerna fått nya rörelser och sju åldersanpassade utseenden. [Spelguiden](SPELGUIDE.md#nytt-i-1300) beskriver hur funktionerna fungerar och vilka delar som är förenklade.
