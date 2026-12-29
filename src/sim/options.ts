@@ -245,7 +245,8 @@ function selfOptions(ctx: SimCtx, p: Person): InteractionOption[] {
     if (beh === 'openAdopt') { out.push({ ...option(ctx, p, def.id, def.name, def.icon, 'self', self), section: 'phone' }); continue; }
     if (beh === 'leaveLot' || def.id === 'leaveLot') continue;
     if (venueRestriction(ctx, p, def)) continue; // a jog is offered in the park only
-    if (beh === 'goToWork' && !p.career) continue;
+    if (beh === 'goToWork' && (!p.career || ctx.content.careers[p.career.careerId]?.freelance)) continue;
+    if (beh === 'commission' && !p.career?.project) continue;
     if (beh === 'invite') {
       // The phone lists the neighbours and everybody the caller has met; the townspeople of the generated neighbourhood
       // (Milestone 7) are strangers until the first hello at a venue or at their door.

@@ -11,6 +11,7 @@
 // pay, promotion, quitting) follows the same path. A part-time job ends when the teenager becomes a young adult.
 
 import type { CareerDef, CareerLevelDef, ContentDB } from '../content/types';
+import { finishStation } from './workday';
 import { researchScience } from '../content/skillEffects';
 import { TICK_MINUTES, atDayMinute, dayIndex, formatClock, weekday, DAY_NAMES } from '../core/clock';
 import { isGrownStage } from '../core/lifeStages';
@@ -66,7 +67,7 @@ export function shiftOn(content: ContentDB, p: Person, day: number): ShiftWindow
   if (!cs || day < 0) return null;
   const career = content.careers[cs.careerId];
   const level = careerLevelDef(content, cs.careerId, cs.level);
-  if (!career || !level) return null;
+  if (!career || career.freelance || !level) return null;
   if (!level.days.includes(weekday(atDayMinute(day, 0)))) return null;
   const start = atDayMinute(day, level.start);
   const end = level.end > level.start ? atDayMinute(day, level.end) : atDayMinute(day + 1, level.end);
@@ -151,13 +152,14 @@ function missDeadline(w: ShiftWindow): GameMinutes {
 export function updateCareers(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const cs = p.career;
-    if (!cs || p.isNpc || !ctx.content.careers[cs.careerId]) continue;
+    if (!cs || p.isNpc || !ctx.content.careers[cs.careerId] || ctx.content.careers[cs.careerId].freelance) continue;
     // Not on the active lot: in transit, or on the way somewhere (Milestone 7) - the shift clock still runs only at work.
     if (cs.shift?.status === 'atWork') {
       const w = shiftWindowOf(ctx.content, p, cs.shift.occurrence);
       if (!w) { cs.shift.status = 'done'; returnHome(ctx, p); continue; }
       const from = Math.max(ctx.now - TICK_MINUTES, w.start), to = Math.min(ctx.now, w.end);
       if (to > from) cs.shift.workedMinutes += to - from;
+      if (cs.site && w.career.active) finishStation(ctx, p, w);
       if (ctx.now >= w.end) endShift(ctx, p, w);
       continue;
     }
@@ -206,6 +208,7 @@ export function startShift(ctx: SimCtx, p: Person, keepActionId: string): void {
   const cs = p.career;
   const w = commutableShift(ctx, p);
   if (!cs || !w) return;
+  delete cs.site;
   const late = Math.max(0, ctx.now - w.start);
   cs.shift = { occurrence: w.occurrence, status: 'atWork', workedMinutes: 0, lateMinutes: late };
   markProcessed(ctx.state, `commute:${p.id}:${w.day}`);
@@ -304,18 +307,18 @@ function endShift(ctx: SimCtx, p: Person, w: ShiftWindow): void {
   // Hard work is tiring; slacking off leaves a little more energy for the evening.
   if (effort === 'hard') p.needs.energy = clamp(p.needs.energy - 8, 0, 100);
   else if (effort === 'slack') p.needs.energy = clamp(p.needs.energy + 4, 0, 100);
-  checkPromotion(ctx, p, w);
+  checkPromotion(ctx, p, w.career);
   returnHome(ctx, p);
   addFeed(ctx.state, ctx.events, 'money', `${p.firstName} came home from work and earned $${(pay / 100).toFixed(2)}.`, p.id);
   checkAspiration(ctx, p);
 }
 
-function checkPromotion(ctx: SimCtx, p: Person, w: ShiftWindow): void {
+export function checkPromotion(ctx: SimCtx, p: Person, career: CareerDef): void {
   const cs = p.career;
   if (!cs) return;
   const next = careerLevelDef(ctx.content, cs.careerId, cs.level + 1);
   const cur = careerLevelDef(ctx.content, cs.careerId, cs.level);
-  if (!next || !cur || next.level <= cs.level) { checkDemotion(ctx, p, w.career); return; }
+  if (!next || !cur || next.level <= cs.level) { checkDemotion(ctx, p, career); return; }
   const skillsOk = Object.entries(cur.promotion.skills).every(([s, lvl]) => (p.skills[s]?.level ?? 0) >= lvl);
   const daysOk = cs.daysWorked >= (cur.promotion.days ?? 0);
   const relationshipOk = !cur.promotion.relationship || hasCareerRelationship(ctx.state, p, cur.promotion.relationship.minFriendship);
@@ -328,7 +331,7 @@ function checkPromotion(ctx: SimCtx, p: Person, w: ShiftWindow): void {
     addMemory(ctx.state, p, { kind: 'promotion', importance: 3, text: `Promoted to ${next.title}` });
     return;
   }
-  checkDemotion(ctx, p, w.career);
+  checkDemotion(ctx, p, career);
 }
 
 /** True when the person has a mutual friendship outside the household at or above `minFriendship`. */
@@ -375,7 +378,7 @@ export function joinCareer(ctx: SimCtx, p: Person, careerId: string): CareerComm
   };
   const title = careerLevelDef(ctx.content, careerId, 1)?.title ?? def.name;
   ctx.events.emit({ type: 'career', personId: p.id, what: 'joined' });
-  addFeed(ctx.state, ctx.events, 'career', `${p.firstName} started work as a ${title} (${def.name}).`, p.id);
+  addFeed(ctx.state, ctx.events, 'career', title.startsWith(def.name+' (') ? `${p.firstName} · ${title}` : `${p.firstName} started work as a ${title} (${def.name}).`, p.id);
   addMoodlet(ctx.content, p, 'newJob', ctx.now, 'career');
   return { ok: true };
 }
@@ -386,7 +389,7 @@ export function quitCareer(ctx: SimCtx, p: Person): CareerCommandResult {
   if (!cs) return { ok: false, reason: `${p.firstName} does not have a job.` };
   const atWork = p.location.kind === 'offlot' && p.location.place === 'work';
   if (cs.shift && cs.shift.status !== 'done' && cs.shift.status !== 'missed') markProcessed(ctx.state, cs.shift.occurrence);
-  for (const a of [...p.queue]) if (a.interactionId === 'goToWork') requestCancel(ctx, p, a.id);
+  for (const a of [...p.queue]) if (a.interactionId === 'goToWork' || a.interactionId === 'freelanceWork') requestCancel(ctx, p, a.id);
   const def = ctx.content.careers[cs.careerId];
   p.career = null;
   ctx.events.emit({ type: 'career', personId: p.id, what: 'quit' });

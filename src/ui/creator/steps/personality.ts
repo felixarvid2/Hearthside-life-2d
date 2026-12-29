@@ -1,6 +1,8 @@
 // Personality step: exactly three traits as cards grouped by category (opposites disabled with the reason),
 // aspiration cards with their stages, likes/dislikes chips by group and the starting job.
 
+import { careersForStage } from '../../../sim/careers';
+import { filters } from '../../hud/jobBoard';
 import { MAX_DISLIKES, MAX_LIKES, TRAITS_PER_ADULT } from '../../../characters/creator';
 import { ADULT_STAGES } from '../../../core/relations';
 import type { AspirationDef, CareerDef, TraitCategory } from '../../../content/types';
@@ -30,6 +32,7 @@ function days(list: readonly number[]): string {
 /** "Starts as Dishwasher, $14/hour, Mon-Fri 10:00-16:00". */
 export function careerSummary(c: CareerDef): string {
   const l = c.levels[0];
+  if (c.freelance) return 'Freelance · Work from home';
   if (!l) return c.description;
   return `Starts as ${l.title}, ${money(l.hourlyWage)}/hour, ${days(l.days)} ${clock(l.start)}-${clock(l.end)}`;
 }
@@ -43,7 +46,7 @@ function stagesBox(a: AspirationDef | undefined): HTMLElement {
 }
 
 export const personalityStep: StepDef = {
-  key: (ctx) => `${ctx.session.currentIndex}`,
+  key: (ctx) => `${ctx.session.currentIndex}:${ctx.session.current.lifeStage}`,
   build(ctx) {
     const s = () => ctx.session;
     const p = () => ctx.session.current;
@@ -152,7 +155,7 @@ export const personalityStep: StepDef = {
     });
 
     // ---- job
-    const careers = Object.values(content.careers ?? {}).filter((c) => c.status === 'ready' && !c.partTime);
+    const careers = careersForStage(content,p().lifeStage);
     const jobGrid = h('div', { class: 'cr-card-grid', role: 'radiogroup', ariaLabel: 'Starting job' });
     const noJob = card({ title: 'No job', desc: 'Free to look for work later, or not at all.', icon: 'home', onClick: () => ctx.report(s().setCareer(null)) });
     jobGrid.appendChild(noJob.el);
@@ -171,7 +174,7 @@ export const personalityStep: StepDef = {
       section('Aspiration', aspirations.length > 0 ? aspGrid : hint('No aspirations are available yet.'), aspAdultHint, stageHost),
       section('Likes and dislikes', prefs.length > 0 ? modeRow : null, prefs.length > 0 ? prefWrap : hint('No preferences are available yet.'),
         hint(`Up to ${MAX_LIKES} likes and ${MAX_DISLIKES} dislikes. Marking something moves it from the other list.`)),
-      section('Starting job', jobGrid),
+      careers.length>0 && section('Starting job', filters(jobCards.map(({c,cd})=>({job:c,el:cd.el})),p().careerId), jobGrid),
       h('div', { class: 'cr-actions' }, smallButton('Reset personality', 'undo', () => ctx.report(s().resetCategory('personality')))),
     );
     return { el, sync: () => b.sync() };

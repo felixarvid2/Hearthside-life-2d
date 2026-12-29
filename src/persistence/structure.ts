@@ -122,6 +122,15 @@ function checkPerson(id: string, v: unknown, households: Obj, lots: Obj, errors:
   expect(errors, isRecord(p.skills), `${path}.skills`, 'must be an object');
   expect(errors, isRecord(p.cooldowns), `${path}.cooldowns`, 'must be an object');
   expect(errors, p.aspiration === null || (isRecord(p.aspiration) && isStr((p.aspiration as Obj).aspirationId)), `${path}.aspiration`, 'must be null or an aspiration state');
+  if (isRecord(p.career)) {
+    const {project,site} = p.career;
+    const index = (n: unknown, min:number, max:number) => isInt(n) && Number(n)>=min && Number(n)<=max;
+    if (project!==undefined) expect(errors, isRecord(project) && index(project.brief,0,2) && index(project.step,0,3+Number(project.brief)) && isNum(project.started), path+'.career.project','invalid commission');
+    if (site!==undefined) expect(errors, isRecord(site) && index(site.station,0,3) && index(site.previous,-1,3)
+      && isNum(site.start) && isNum(site.until) && isBool(site.careful) && isInt(site.bonus) && Array.isArray(site.done)
+      && site.done.every(n=>index(n,0,3)) && new Set(site.done).size===site.done.length && (!site.until || !site.done.includes(site.station)),
+      path+'.career.site','invalid workstation');
+  }
   expect(errors, p.career === null || (isRecord(p.career) && isStr((p.career as Obj).careerId)), `${path}.career`, 'must be null or a career state');
   if (Array.isArray(p.moodlets)) p.moodlets.forEach((m, i) => expect(errors, isRecord(m) && isStr((m as Obj).id), `${path}.moodlets[${i}]`, 'must be a moodlet with an id'));
   if (isRecord(p.skills)) {

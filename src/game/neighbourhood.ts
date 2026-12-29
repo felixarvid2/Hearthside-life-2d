@@ -117,7 +117,7 @@ function generate(state: WorldState, content: ContentDB): NeighbourhoodState {
   const taken = new Set<string>(Object.values(state.people).map((p) => p.firstName));
   const takenSurnames = new Set<string>(Object.values(state.people).map((p) => p.lastName));
   const careerIds = Object.values(content.careers)
-    .filter((c) => c.status === 'ready' && c.levels.length > 0 && !c.partTime) // part-time jobs are for teenagers
+    .filter((c) => c.status === 'ready' && c.levels.length > 0 && !c.partTime && !c.freelance) // part-time jobs are for teenagers
     .map((c) => c.id).sort();
   const households: Array<{ id: Id; memberIds: Id[] }> = [];
   const npcHouseholdIds: Id[] = [];

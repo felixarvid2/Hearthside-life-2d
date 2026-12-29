@@ -65,13 +65,16 @@ export function workCommand(c: LifeContext, a: WorkCommand) {
   const level = job && careerLevelDef(c.db, job.careerId, job.level);
   if (!job || !level) return fail('Find a job first.');
   if (old && !old.claimed && achieved(old)) return fail('Collect your bonus first.');
-  const hours = ((level.end - level.start + 1440) % 1440) / 60;
+  const free = c.db.careers[job.careerId]?.freelance;
+  const hours = free ? 2 : ((level.end - level.start + 1440) % 1440) / 60;
   const target =
     a.goal === 'earn'
       ? Math.max(1, Math.round(level.hourlyWage * hours * 1.5))
       : a.goal === 'balance'
         ? 180
-        : Math.min(3, level.days.length);
+        : free
+          ? 3
+          : Math.min(3, level.days.length);
   const x: WorkWeek = {
     personId: p.id,
     job: job.careerId,
@@ -129,6 +132,10 @@ export function workEvent(c: LifeContext, e: GameEvent) {
     } else {
       const loc = p.location;
       if (loc.kind === 'offlot' && loc.place === 'work') w.minutes++;
+      if (p.queue[0]?.interactionId === 'freelanceWork' && p.queue[0].phase === 'perform') {
+        w.minutes++;
+        continue;
+      }
       if (loc.kind === 'lot' && free(p)) {
         const together = members(s).some(
           (x) =>

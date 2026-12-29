@@ -2,11 +2,19 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 6.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.0.0)** · [Spelguide](SPELGUIDE.md) · [Versionsplan](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 6.1.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.0)** · [Spelguide](SPELGUIDE.md) · [Versionsplan](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
-## Nytt i 6.0.0
+## Nytt i 6.1.0
+
+**53 nya yrken ger 70 totalt.** Öppna den gröna boken och välj **Sidor → Följ med → Karriär**. Sök på yrkets namn eller välj en kategori. I karaktärsskaparen hittar du samma val under personlighet.
+
+[Alla nya yrken och hur de spelas](SPELGUIDE.md#jobb-i-610)
+
+![Ett arbetspass på bageriet i mobilvy](screenshots/workplace.png)
+
+## Från 6.0.0
 
 - **Nytt spel → Skapa ett hushåll** öppnar provrummet. Tryck på figuren eller välj en ikon. Prova alla 28 frisyrerna i samma färg.
 - **Nytt spel → Grunda en stad** låter dig välja familj, landskap och spelläge. Tryck på ett plustecken på kartan för att bygga.
@@ -14,7 +22,7 @@ En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/He
 
 ![Provrummet med frisyrval](screenshots/studio.png)
 
-Arbete, studier, företagskunder och flera familjeaktiviteter spelas genom familjeboken. Källaren och lägenheterna laddas som egna platser. Sneda hörn använder rutnätets två väggkanter för gångvägar. Landskapsverktyget målar stadskartan. [Spelguiden](SPELGUIDE.md) förklarar hur allt fungerar.
+I familjeboken kan du följa skolgång och arbete, ta emot kunder och planera familjeaktiviteter. Källaren och lägenheterna laddas som egna platser. Sneda hörn använder rutnätets två väggkanter för gångvägar. Landskapsverktyget målar stadskartan. [Spelguiden](SPELGUIDE.md) förklarar hur allt fungerar.
 
 ## Familjens kvarter från 3.0.0
 
@@ -32,11 +40,11 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 På webben öppnar du **Offline** i huvudmenyn. Vänta tills spelet bekräftar att kopian är sparad. Där finns även anvisningar för att installera från webbläsaren och länkar till separata paket.
 
-| Plattform | Hämta version 6.0.0 | Så körs spelet |
+| Plattform | Hämta version 6.1.0 | Så körs spelet |
 | --- | --- | --- |
-| Android | [APK](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.0.0.apk) | Kräver Android 8 eller senare med uppdaterad Android System WebView. Installation från Chrome fungerar också. |
-| Windows 64-bit | [Installationsfil](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.0.0-windows-x64.exe) | Installeras för ditt konto och använder din webbläsare. Filen är osignerad och Windows kan varna för okänd utgivare. |
-| Debian och Ubuntu | [Debianpaket](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.0.0-linux.deb) | Öppna via programmenyn i datorns webbläsare. |
+| Android | [APK](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.1.0.apk) | Kräver Android 8 eller senare med uppdaterad Android System WebView. Installation från Chrome fungerar också. |
+| Windows 64-bit | [Installationsfil](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.1.0-windows-x64.exe) | Installeras för ditt konto och använder din webbläsare. Filen är osignerad och Windows kan varna för okänd utgivare. |
+| Debian och Ubuntu | [Debianpaket](https://felixarvid2.github.io/Hearthside-life-2d/downloads/Hearthside-Life-6.1.0-linux.deb) | Öppna via programmenyn i datorns webbläsare. |
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare, enhet eller app, eller avinstallerar.** [Kontrollsummor för paketen och exempelfilerna](docs/downloads/SHA256SUMS) · [Bygg Android-paketet](platform/android/README.md) · [Bygg datorpaketen](platform/desktop/README.md)
 
@@ -89,10 +97,12 @@ Välj **Spela direkt i webbläsaren** ovan eller ladda ner Hearthside-Life.html 
 
 ## Jobb och karriärer
 
-Klicka på den valda personens porträtt och välj **Career**. En arbetslös person kan välja **Take job**. Den som redan är anställd behöver lämna sitt nuvarande jobb först. Arbetspass sker utanför tomten. Du kan välja arbetsinsats och följa lön, schema, prestation och befordringskrav.
+Välj **Karriär** i personpanelen. Om personen redan har ett jobb behöver du först säga upp dig. Vuxna kan välja heltidsjobb, aktiva jobb och frilansuppdrag. Tonåringar har en egen lista med deltidsjobb. Alla vuxenyrken har tio nivåer och tonårsjobben har tre.
 
-- **13 vuxenkarriärer med tio nivåer var** omfattar matlagning, journalistik, mjukvaruutveckling, medicin, musik, näringsliv, trädgårdsanläggning, utbildning, bildkonst, vetenskap, idrott, design och arkitektur samt hotell och service.
-- **Fyra tonårsjobb med tre nivåer var** finns på kaféet, i matbutiken, på badet och hos hundrastningsföretaget. Passen ligger efter skolan eller på helgen.
+- **33 heltidsyrken** med schema, lön, befordringar och valfria uppgifter i familjeboken.
+- **11 aktiva yrken** med varsin arbetsplats. Tryck på porträttet under passet och välj **Till arbetsplatsen**.
+- **18 deltidsyrken** för tonåringar, efter skolan eller på helgen.
+- **8 frilansyrken** med tre uppdragsstorlekar per yrke. Arbeta hemma i halvtimmespass och välj **Leverera och få betalt**.
 
 ## Spara
 
@@ -112,6 +122,7 @@ npm run test:neighbourhood
 npm run test:year
 npm run test:trade
 npm run test:city
+python tests/jobs.py
 python tests/studio.py
 python tests/town.py
 npm run build
@@ -130,7 +141,7 @@ python tests/neighbourhood.py
 python tests/offline.py
 python tests/save_recovery.py
 python tests/devices.py
-python tests/android_files.py docs/downloads/Hearthside-Life-6.0.0.apk
+python tests/android_files.py docs/downloads/Hearthside-Life-6.1.0.apk
 ```
 
 Kvarterstestet bygger från en tom karta i svensk mobilvy och importerar båda filtyperna i separata engelska profiler. Androidtestet kör spelfilen ur APK:n i Chromium med en simulerad filväljare. Det kontrollerar också avbrott och misslyckade skrivningar. För att prova den riktiga systemdialogen behöver du en Android-enhet.

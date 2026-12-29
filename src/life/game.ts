@@ -124,6 +124,7 @@ export interface Journal {
 }
 export type LifeCommand =
   | CityAction
+  | import('../sim/workday').WorkAction
   | TradeAction
   | YearAction
   | SettleCommand
@@ -217,6 +218,8 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
     case 'city':
       return cityAction(c, a);
+    case 'workday':
+      return c.sim.workday(a);
     case 'trade':
       return tradeAction(c, a);
     case 'year':

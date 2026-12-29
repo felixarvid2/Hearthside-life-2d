@@ -72,8 +72,11 @@ console.log('PASS export and import');
 // Exercise the actual shift scheduler in a fresh household for each career.
 const db = c.exports.content();
 const jobs = Object.values(db.careers);
-assert.equal(jobs.filter((job) => !job.partTime).length, 13);
-assert.equal(jobs.filter((job) => job.partTime).length, 4);
+assert.equal(jobs.length, 70);
+assert.equal(jobs.filter((job) => !job.partTime && !job.active && !job.freelance).length,33);
+assert.equal(jobs.filter((job) => job.active).length,11);
+assert.equal(jobs.filter((job) => job.freelance).length,8);
+assert.equal(jobs.filter((job) => job.partTime).length, 18);
 for (const job of jobs) {
   assert.equal(job.levels.length, job.partTime ? 3 : 10, job.name);
   const game = new c.exports.GameCore({ content: db, saves: null });
@@ -84,6 +87,31 @@ for (const job of jobs) {
   worker.career = null;
   worker.lifeStage = job.partTime ? 'teen' : 'adult';
   const first = job.levels[0];
+  if (job.freelance) {
+    ok(game.joinCareer(worker.id, job.id));
+    const gig = (action,index) => game.manage({kind:'workday',personId:worker.id,action,index});
+    assert.equal(first.days.length,0);
+    for(let i=0;i<3;i++){
+      ok(gig('accept',i));
+      assert(!gig('deliver').ok && !gig('accept',0).ok);
+      for(let n=0;n<3+i;n++){
+        ok(gig('work'));
+        assert(!gig('work').ok);
+        game.advanceTicks(4*34);
+        assert.equal(worker.career.project.step,n+1,job.name);
+        assert.equal(worker.location.kind,'lot');
+      }
+      ok(gig('deliver'));
+      assert(!gig('deliver').ok);
+    }
+    const wages=world.households[worker.householdId].ledger.filter(e=>e.kind==='wage' && e.occurrence?.startsWith('gig:'));
+    assert.equal(wages.length,3);
+    assert.equal(worker.career.daysWorked,3);
+    assert(!worker.career.shift);
+    console.log('PASS',job.name,'three commissions from home');
+    continue;
+  }
+  if(job.partTime)assert(job.levels.every(l=>l.days.every(d=>d>=5||l.start>=16*60)));
   const day = first.days[0];
   world.clock.minutes = day * 1440 + first.start - 50;
   const events = [];
@@ -93,11 +121,26 @@ for (const job of jobs) {
   ok(game.joinCareer(worker.id, job.id));
   game.advanceTicks(4 * 60);
   const task = {kind:'trade',personId:worker.id,action:'task',choice:1};
-  ok(game.manage(task));
-  assert.equal(game.manage(task).ok,false,'Tasks require time');
-  game.advanceTicks(4 * 20);
-  ok(game.manage(task));
-  game.advanceTicks(4 * (first.end - first.start - 29));
+  if(job.active){
+    assert(!game.manage(task).ok);
+    const station = (index,careful=false)=>game.manage({kind:'workday',personId:worker.id,action:'station',index,careful});
+    for(const i of [2,0,3,1]){
+      ok(station(i,i===0));
+      assert(!station(i).ok);
+      game.advanceTicks(4*(i===0?65:35));
+      assert(!station(i).ok);
+    }
+    assert.deepEqual(worker.career.site.done,[2,0,3,1]);
+    assert(worker.career.site.bonus>0);
+    game.advanceTicks(4*(first.end-first.start-179));
+    assert(!station(0).ok);
+  } else {
+    ok(game.manage(task));
+    assert.equal(game.manage(task).ok,false,'Tasks require time');
+    game.advanceTicks(4 * 20);
+    ok(game.manage(task));
+    game.advanceTicks(4 * (first.end - first.start - 29));
+  }
   assert(events.includes('leftForWork'), job.name + ' failed to commute');
   assert(events.includes('returned'), job.name + ' did not return');
   const wages = world.households[worker.householdId].ledger.filter((e) => e.kind === 'wage');
@@ -1276,4 +1319,79 @@ function grownFamily() {
   c.exports.collectPersonRefs(refs, cdb, { ...person, queue }, 'child');
   assert.deepEqual(refs.result().filter((r) => r.kind === 'interaction').map((r) => r.id), ['testMissing']);
   console.log('PASS school and travel actions survive loading while unknown actions are still reported');
+}
+
+{
+  const {game,p,hh,dad,s} = fresh();
+  p.career=null;
+  assert(!game.joinCareer(dad,'babysit').ok);
+  ok(game.joinCareer(dad,'vet'));
+  const action={kind:'workday',personId:dad,action:'station',index:0,careful:true};
+  assert(!game.manage(action).ok);
+  s.clock.minutes=490;
+  game.advanceTicks(4*55);
+  ok(game.manage(action));
+  game.advanceTicks(40);
+  ok(await game.importWorld(game.exportWorld()));
+  assert(!game.manage(action).ok);
+  game.advanceTicks(4*55);
+  const completed=game.state().people[dad].career.site;
+  assert.deepEqual(completed.done,[0]);
+  assert.equal(completed.bonus,Math.round(db.careers.vet.levels[0].hourlyWage*1.4));
+  ok(await game.importWorld(game.exportWorld()));
+  assert(!game.manage(action).ok);
+  game.advanceTicks(4*402);
+  assert(!game.manage({...action,index:1}).ok);
+  game.advanceTicks(80);
+  const ledger=game.state().households[hh.id].ledger;
+  assert.equal(ledger.filter(x=>x.occurrence?.startsWith('station:')).length,1);
+  assert.equal(ledger.filter(x=>x.occurrence?.startsWith('pay:'+dad+':')).length,1);
+  console.log('PASS vet shift reload mid-task, urgent bonus once, overtime rejected and one wage');
+}
+{
+  const {game,p,dad,hh} = fresh();
+  p.career=null;
+  ok(game.joinCareer(dad,'coder'));
+  const action=(action,index=0)=>game.manage({kind:'workday',personId:dad,action,index});
+  assert(!action('accept',-1).ok);
+  assert(!action('accept',3).ok);
+  ok(action('accept',1));
+  ok(action('abandon'));
+  assert(!action('work').ok);
+  ok(game.manage({kind:'workGoal',personId:dad,goal:'shifts'}));
+  for(let n=0;n<4;n++){
+    ok(action('accept'));
+    for(let i=0;i<3;i++){
+      ok(action('work'));
+      game.advanceTicks(40);
+      if(!n)ok(await game.importWorld(game.exportWorld()));
+      game.advanceTicks(100);
+      assert.equal(game.state().people[dad].career.project.step,i+1);
+    }
+    ok(action('deliver'));
+    ok(await game.importWorld(game.exportWorld()));
+    assert(!action('deliver').ok);
+  }
+  assert.equal(game.state().people[dad].career.level,2);
+  assert.equal(game.state().journal.work[0].shifts,4);
+  ok(game.manage({kind:'workReward',personId:dad}));
+  assert.equal(game.state().households[hh.id].ledger.filter(x=>x.occurrence?.startsWith('gig:')).length,4);
+  console.log('PASS four freelance commissions, mid-action saves, weekly goal and promotion');
+}
+{
+ const {game,dad} = fresh();
+ const {personId:id}=game.adopt(dad,{stage:'teen',sex:'girl',firstName:'Rut'});
+ assert(!game.joinCareer(id,'coder').ok && !game.joinCareer(id,'vet').ok);
+ ok(game.joinCareer(id,'babysit'));
+ game.advanceTicks(4*740);
+ const teen=game.state().people[id];
+ assert.equal(teen.school.attended,1);
+ assert.equal(teen.career.daysWorked,1);
+ const draft=new c.exports.CreatorSession(db,{draft:structuredClone(berg)});
+ ok(draft.setLifeStage('teen'));
+ assert(!draft.setCareer('vet').ok);
+ ok(draft.setCareer('tutor'));
+ ok(draft.setLifeStage('youngAdult'));
+ assert.equal(draft.current.careerId,null);
+ console.log('PASS teenager creator, school attendance, babysitting pay and age checks');
 }

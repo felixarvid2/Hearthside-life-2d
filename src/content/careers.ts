@@ -14,6 +14,7 @@
 // of the list: three levels, lower pay, and shifts that start after school ends or fall on a weekend.
 
 import type { CareerDef, CareerLevelDef } from './types';
+import { newJobs } from './jobs';
 import { dollars } from '../core/money';
 
 const WEEKDAYS = [0, 1, 2, 3, 4];
@@ -377,4 +378,5 @@ export const CAREERS: CareerDef[] = [
     ],
     status: 'ready',
   },
+  ...newJobs,
 ];

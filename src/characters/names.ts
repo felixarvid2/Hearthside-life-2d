@@ -386,7 +386,7 @@ export function randomizePersonality(rng: Rng, content: ContentDB, p: PersonDraf
   const aspirations = readyDefs(content.aspirations);
   // Aspirations are for adults only (children and teens choose one when they grow up).
   p.aspirationId = adult && aspirations.length > 0 ? rng.pick(aspirations).id : null;
-  const careers = readyDefs(content.careers).filter((c) => !c.partTime); // part-time jobs are for teenagers
+  const careers = readyDefs(content.careers).filter((c) => !c.partTime && !c.freelance); // part-time jobs are for teenagers
   p.careerId = adult && careers.length > 0 && rng.chance(opts.careerChance ?? 0.5) ? rng.pick(careers).id : null;
   const prefs = rng.shuffle([...(content.preferences ?? [])]);
   const nl = Math.min(prefs.length, rng.int(2, 3));

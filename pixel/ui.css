@@ -1353,3 +1353,54 @@ body.is-portrait .cr .cr-panel[data-height='half'] {
 .cr .cr-subtabs > .tab .icon-wrap {
   display: inline-flex;
 }
+
+/* Career browser and playable shifts */
+.job-controls,.job-tools {display:grid;gap:8px;min-width:0;margin:6px 0 12px}
+.job-controls input{min-width:0;width:100%}
+.job-controls small:empty{display:none}
+.job-filters,.job-row {display:flex;align-items:center;gap:6px;justify-content:space-between}
+.job-filters{flex-wrap:wrap}
+.job-filters button,.job-scene button:not(.btn) {
+ border:2px solid #88452d;border-radius:6px;background:#ffe9bb;color:#53283a;
+ padding:6px 8px;min-height:40px;font-size:14px;font-weight:700;line-height:1.15;
+ box-shadow:inset 0 2px #fff3cc,0 2px #78412e;cursor:pointer;touch-action:manipulation;
+}
+.job-filters button,.job-modes button{flex:1}
+.job-filters button{font-size:13px;padding:4px;white-space:nowrap}
+.job-filters button[aria-pressed=true],.job-scene button[aria-pressed=true]:not(.btn),.job-scene button.busy:not(.btn) {
+ background:#227469;color:#fff4d1;border-color:#264046;box-shadow:inset 0 2px #489987,0 2px #422339;
+}
+.job-listing[hidden],.cr-card-grid [hidden]{display:none!important}
+.job-listing .career-choice-main{min-width:min(160px,100%);overflow-wrap:anywhere}
+.job-listing b{font-size:13px;color:#226759}
+.job-listing .career-choice-name{font-size:16px}
+.job-tools{background:#ffdf9c;border:2px solid #ae6036;border-radius:8px;padding:10px;font-size:15px;overflow-wrap:anywhere}
+.job-tools p,.job-scene p{margin:0}
+.job-contract{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid #d09157}
+.job-contract small{display:block;color:#734034;padding-top:2px}
+.job-contract button{flex:none}
+.job-scene.modal {width:min(630px,100%);background:#fff0c8}
+.job-scene .modal-body{padding:10px 12px;display:flex;flex-direction:column;gap:9px;min-width:0;font-size:15px}
+.job-scene .modal-body>*{flex:none}
+.job-scene .modal-header{background:var(--shop);color:#fff3ce}
+.job-scene .modal-header h2{color:#fff3ce;text-shadow:1px 2px #4e2538}
+.job-scene .modal-footer{justify-content:space-between;gap:6px;padding:9px}
+.job-scene .modal-footer button:not(.btn){padding:4px 8px;font-size:13px;min-width:36px}
+.job-room{position:relative;width:min(100%,65vh);align-self:center;isolation:isolate;border:3px solid #773c34;border-radius:8px;overflow:hidden}
+.job-room canvas{width:100%;display:block;image-rendering:pixelated}
+.job-scene .job-pin:not(.btn){position:absolute;transform:translate(-50%,-50%);min-width:36px;min-height:34px;border-radius:16px;padding:4px;box-shadow:0 2px #552737}
+.job-scene .job-pin:before{content:'';position:absolute;inset:-8px}
+.job-scene button.priority:not(.btn){background:#ffc54e;border-color:#9c4c28}
+.job-scene button.finished:not(.btn){background:#c9e6bb;color:#255941;border-color:#4b815b}
+.job-scene button:disabled:not(.btn){cursor:default}
+.job-alert,.job-status{text-align:center;font-size:14px;line-height:1.25}
+.job-alert{font-weight:bold;color:#834224}
+.job-tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.job-scene .job-station:not(.btn){text-align:left;display:flex;gap:6px;align-items:center;overflow-wrap:anywhere}
+.job-station b{border-radius:4px;padding:4px 6px;background:#572f3b;color:#ffefba}
+@media (max-width:420px) {
+ .job-scene .modal-body{font-size:14px;padding:8px}
+ .job-scene .job-modes button:not(.btn),.job-scene .job-station:not(.btn){font-size:13px;padding:5px}
+ .job-scene .modal-footer button:not(.btn){font-size:12px;padding:3px;min-width:31px}
+ .job-row{gap:4px}
+}

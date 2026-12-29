@@ -1,3 +1,4 @@
+import { workday, type WorkAction } from './workday';
 // The Simulation: one fixed tick advances the whole world (docs/ARCHITECTURE.md "Simulation flow per tick").
 // All outcomes depend only on WorldState (including its rng), so the same seed gives the same world no
 // matter how ticks are batched or whether the state was saved and loaded in between. Runtime caches
@@ -363,6 +364,15 @@ export class Simulation {
   // ---------------------------------------------------------------------------------------------
   // Careers and bills (Milestone 6)
   // ---------------------------------------------------------------------------------------------
+
+  workday(action: WorkAction) {
+    if (action.action === 'work') {
+      const p=this.getState().people[action.personId];
+      if (!p || p.householdId!==this.getState().activeHouseholdId || p.queue.some(x=>x.interactionId==='freelanceWork')) return {ok:false as const,reason:'Finish your current task.'};
+      return this.queue(p.id,{interactionId:'freelanceWork',target:{kind:'self'}});
+    }
+    return workday(this.ctx(),action);
+  }
 
   /** Takes a job for a member of the playable household. */
   joinCareer(personId: Id, careerId: string): { ok: boolean; reason?: string } {

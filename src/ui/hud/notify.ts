@@ -72,7 +72,7 @@ export function eventToToast(e: GameEvent, ctx: NotifyContext): ToastCandidate |
         case 'demoted': return { text: `${first(e.personId)} was demoted${title ? ` to ${title}` : ''}.`, kind: 'warning', sound: 'error', source: 'event', category: 'career', personId: e.personId, keys: ['demot'], priority: 5 };
         case 'missed': return { text: `${first(e.personId)} missed work.`, kind: 'warning', sound: 'error', source: 'event', category: 'career', personId: e.personId, keys: ['miss'], priority: 5 };
         case 'late': return { text: `${first(e.personId)} is late for work.`, kind: 'warning', sound: 'notify', source: 'event', category: 'career', personId: e.personId, keys: ['late'], priority: 4 };
-        case 'leftForWork': return { text: `${first(e.personId)} left for work.`, kind: 'info', sound: 'notify', source: 'event', category: 'career', personId: e.personId, keys: ['work'], priority: 2 };
+        case 'leftForWork': return { text: p?.career && ctx.content.careers[p.career.careerId]?.active ? `${first(e.personId)} · Tap portrait to join shift` : `${first(e.personId)} left for work.`, kind: 'info', sound: 'notify', source: 'event', category: 'career', personId: e.personId, keys: ['work'], priority: 2 };
         case 'returned': return { text: `${first(e.personId)} is back from work.`, kind: 'info', sound: 'notify', source: 'event', category: 'career', personId: e.personId, keys: ['work', 'home'], priority: 2 };
         case 'paid': return e.amount ? { text: `${first(e.personId)} earned ${formatMoney(e.amount)}.`, kind: 'success', sound: 'money', source: 'event', category: 'career', personId: e.personId, keys: ['earn', 'pay', 'paid'], priority: 3 } : null;
         default: return null;

@@ -1,9 +1,11 @@
+import { newTasks, workplaces } from '../content/jobs';
 import { skillLevelFor } from '../sim/skills';
 import type { WorldState, Person } from '../core/types';
 import { member, active, fail, ok, natural, ref, type LifeContext } from './shared';
 import { transact } from '../core/state';
 import { log } from './year';
 export const assignments: Record<string, string[]> = {
+  ...newTasks,
   school: [
     'Lektion|Lesson',
     'Rast med klassen|Class recess',
@@ -168,7 +170,7 @@ export function shift(p: Person) {
   const l = p.location;
   if (l.kind !== 'offlot') return;
   const job = l.place === 'school' ? 'school' : l.place === 'work' ? p.career?.careerId : null;
-  if (job && assignments[job]) return { key: job + ':' + l.since, job, steps: assignments[job] };
+  if (job && !workplaces[job] && assignments[job]) return { key: job + ':' + l.since, job, steps: assignments[job] };
 }
 export function tradeTick(c: LifeContext) {
   const { s } = c,

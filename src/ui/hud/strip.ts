@@ -58,6 +58,12 @@ export function createStrip(sh: Shell): Strip {
         const st = api.state();
         const person = st?.people[p.id];
         if (!person) return;
+        if (person.career?.shift?.status === 'atWork' && api.content.careers[person.career.careerId]?.active) {
+          if (api.selected()!==p.id) api.select(p.id);
+          sh.closePanels();
+          sh.showAwayCard(p.id,btn);
+          return;
+        }
         if (api.selected() === p.id) {
           sh.hideAwayCard();
           if (sh.isPanelOpen('person')) { sh.closePanels(); sh.sound('close'); }

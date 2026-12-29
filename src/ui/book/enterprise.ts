@@ -1,3 +1,4 @@
+import { careerTools } from '../hud/jobBoard';
 import {
   type Book,
   type Page,
@@ -6,6 +7,7 @@ import {
   btn,
   row,
   t,
+  tr,
   heading,
   line,
   tag,
@@ -40,53 +42,68 @@ export const shifts: Page = {
     path.disabled = !!course;
     const stage = job && job.key === track?.key ? track.step : 0;
     const lesson = job?.steps[stage]?.split('|');
+    const career = p.career && b.api.content.careers[p.career.careerId];
     return box(
-      panel(
-        heading(
-          job
-            ? job.job === 'school'
-              ? t('Skola', 'School')
-              : b.api.content.careers[job.job].name
-            : t('Arbete och skola', 'Work and school'),
-        ),
-        job
-          ? box(
-              ...job.steps.map((name, i) =>
-                line(
-                  (i < stage ? '✓ ' : i === stage ? '➤ ' : '○ ') +
-                    name.split('|')[document.documentElement.lang === 'sv' ? 0 : 1],
-                ),
-              ),
-              lesson && (!track || track.last <= b.now)
-                ? row(
-                    btn(t(lesson[0], lesson[1]), () => run(b, 'task'), 'star', true),
-                    btn(
-                      job.job === 'school'
-                        ? t('Med klassen', 'With class')
-                        : t('Med kollega', 'With colleague'),
-                      () => run(b, 'task', 1),
-                    ),
-                    btn(
-                      job.job === 'school'
-                        ? t('Fråga läraren', 'Ask teacher')
-                        : t('Fråga chefen', 'Ask manager'),
-                      () => run(b, 'task', 2),
-                    ),
-                  )
-                : muted(
-                    lesson
-                      ? t('Nästa uppgift om ', 'Next task in ') + Math.ceil(track!.last - b.now) + ' min'
-                      : t('Klart för idag', 'Finished for today'),
-                  ),
-            )
-          : line(
-              t(
-                'Öppna sidan när personen är på jobbet eller i skolan. Annars sköts passet automatiskt.',
-                'Open this page at work or school to participate. Otherwise the shift runs automatically.',
-              ),
+      career && (career.freelance || career.active)
+        ? panel(
+            heading(tr(career.name)),
+            careerTools(b.sh, p, b.close, b.refresh),
+            btn(t('Karriär', 'Career'), () => {
+              b.close();
+              b.sh.openPanel('person', { personId: p.id, tab: 'career' });
+            }),
+          )
+        : panel(
+            heading(
+              job
+                ? job.job === 'school'
+                  ? t('Skola', 'School')
+                  : tr(b.api.content.careers[job.job].name)
+                : t('Arbete och skola', 'Work and school'),
             ),
-        tag(t('Samarbete ', 'Teamwork ') + (track?.rapport || 0)),
-      ),
+            job
+              ? box(
+                  ...job.steps.map((name, i) =>
+                    line(
+                      (i < stage ? '✓ ' : i === stage ? '➤ ' : '○ ') +
+                        name.split('|')[document.documentElement.lang === 'sv' ? 0 : 1],
+                    ),
+                  ),
+                  lesson && (!track || track.last <= b.now)
+                    ? row(
+                        btn(t(lesson[0], lesson[1]), () => run(b, 'task'), 'star', true),
+                        btn(
+                          job.job === 'school'
+                            ? t('Med klassen', 'With class')
+                            : t('Med kollega', 'With colleague'),
+                          () => run(b, 'task', 1),
+                        ),
+                        btn(
+                          job.job === 'school'
+                            ? t('Fråga läraren', 'Ask teacher')
+                            : t('Fråga chefen', 'Ask manager'),
+                          () => run(b, 'task', 2),
+                        ),
+                      )
+                    : muted(
+                        lesson
+                          ? t('Nästa uppgift om ', 'Next task in ') + Math.ceil(track!.last - b.now) + ' min'
+                          : t('Klart för idag', 'Finished for today'),
+                      ),
+                )
+              : line(
+                  t(
+                    'Öppna sidan när personen är på jobbet eller i skolan. Annars sköts passet automatiskt.',
+                    'Open this page at work or school to participate. Otherwise the shift runs automatically.',
+                  ),
+                ),
+            !job &&
+              btn(t('Karriär', 'Career'), () => {
+                b.close();
+                b.sh.openPanel('person', { personId: p.id, tab: 'career' });
+              }),
+            tag(t('Samarbete ', 'Teamwork ') + (track?.rapport || 0)),
+          ),
       panel(
         heading(p.lifeStage === 'teen' ? t('Gymnasium', 'High school') : t('Högskola', 'College')),
         path,

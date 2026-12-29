@@ -1,6 +1,38 @@
-# Hearthside Life 6.0.0
+# Hearthside Life 6.1.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Jobb i 6.1.0
+
+Öppna **gröna boken → Sidor → Följ med → Karriär** eller välj **Karriär** i personpanelen. Välj den som ska jobba. Du kan ha ett yrke per person. Om personen har ett jobb, vänta gärna tills passet är slut eller leverera pågående uppdrag innan du säger upp dig.
+
+### 11 aktiva yrken
+
+Bagare, veterinär, frisör, keramiker, skräddare, möbelsnickare, trädgårdsmästare, ljudtekniker, personlig tränare, kriminalutredare och astronom.
+
+1. Välj **Aktiva**. Ta ett jobb och låt klockan gå till nästa pass. Personen går till jobbet automatiskt.
+2. Tryck på porträttet och välj **Till arbetsplatsen**. Du kan också gå via **Följ med**. Arbetsplatsen öppnas i en egen spelvy och tar ingen tomt i staden.
+3. Välj tempo och tryck på en station eller uppgiften under bilden. Personen går dit och arbetar i 35 eller 65 spelminuter. Noggrant arbete ger mer erfarenhet och högre bonus. Om du startar en uppgift med klockan pausad börjar den gå.
+4. Stjärnan visar vad som brådskar. Gör den uppgiften under de första 90 minuterna för en extra bonus. På bageriet kan det vara en bröllopstårta eller bröd till skolan. Alla fyra stationer ger tillsammans ytterligare en timlön.
+5. Växla tillbaka till hushållet när du vill. En påbörjad uppgift fortsätter. Du kan komma tillbaka under samma pass. Grundlönen betalas när passet är slut, även om du låter personen sköta hela dagen själv.
+
+### 8 frilansyrken
+
+Bloggare, frilansfotograf, frilansprogrammerare, illustratör, översättare, videoredigerare, kompositör och virtuell assistent.
+
+Välj **Frilans** och ta ett jobb. När personen är hemma kan du välja mellan tre uppdrag med olika arvoden. Öppna **Karriär** eller **Följ med** för varje steg. Ett uppdrag tar 90, 120 eller 150 spelminuter, uppdelat i halvtimmar. Till exempel sätter fotografen ljuset, fotograferar och redigerar bilderna. Du kan göra annat mellan stegen. Du behöver inte köpa utrustning.
+
+Tryck på **Leverera och få betalt** efter sista steget. Leveranser ökar prestationen och räknas mot veckomålen. Högre yrkesnivå ger högre arvode. Frilansare har inga fasta arbetstider.
+
+### 20 nya heltidsyrken
+
+Lokförare, jurist, byggingenjör, rörmokare, elektriker, arkivarie, pilot, brevbärare, reseledare, skogsvaktare, redovisningsekonom, marinbiolog, radiopratare, fastighetsmäklare, meteorolog, brandman, museiintendent, rekryterare, lastbilschaufför och skolkurator.
+
+### 14 nya deltidsjobb
+
+Barnvakt, biovärd, tidningsbud, glassförsäljare, läxhjälpare, stallhjälp, bowlingvärd, pizzabud, blomsterbiträde, biltvättare, biblioteksassistent, ungdomsdomare, diskare och gräsklippare.
+
+Tonåringar kan välja jobb i karaktärsskaparen eller under **Skola och jobb**. Passen börjar efter skoldagens slut eller ligger på helgen. Deltidsjobbet avslutas när personen blir ung vuxen.
 
 ## Provrummet
 
@@ -12,7 +44,7 @@ Välj **Nytt spel → Skapa ett hushåll**. Tryck på håret och öppna **Hårf�
 
 - **Husdjur** låter en vuxen adoptera en katt eller hund. Lek, träna eller ta en promenad. Djuret behöver vila en timme mellan aktiviteterna.
 - **Familjeåret** samlar bilder och händelser. Planera ett barn med en ung vuxen eller vuxen hemma. Barnet kommer efter tre speldagar om familjen har plats. Föräldern får tre dagars ledighet. Välj ett par för en dejt och gifta personer för en bröllopsfest.
-- **Följ med** blir aktivt under skol- och arbetstid. Välj vem du vill följa. Varje uppgift har 20 minuters väntetid. Under tiden kan du spela med andra familjemedlemmar. Skolgång och arbete fortsätter automatiskt.
+- **Följ med** blir aktivt under skol- och arbetstid. Välj vem du vill följa. För vanliga heltidsjobb, deltidsjobb och skola har uppgifterna 20 minuters väntetid. Under tiden kan du spela med andra familjemedlemmar. Skolgång och arbete fortsätter automatiskt.
 - **Familjeföretag** kostar 200 att öppna. Börja med tre varor, sätt ett pris, ta en beställning och leverera. Byt meny när lagret är tomt. Personal säljer ur lagret och kostar 22 per person och dag. Öppna personalrutan för att överlåta företaget till någon i hushållet från tonåren och uppåt.
 - **Bank och hyra** låter dig spara och låna. En hyresandel ger dagliga intäkter. Den ändrar inte vem som får bo på tomten.
 
@@ -24,7 +56,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=6.1.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

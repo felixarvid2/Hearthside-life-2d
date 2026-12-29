@@ -2,6 +2,7 @@
 // computer, reading, outfits) and the behavior registry. Cooking, travel and social behaviors live in
 // cooking.ts, travel.ts and social.ts.
 
+import { projectCheck, workOnProject } from './workday';
 import { offeredInteractionIds } from '../content/capabilities';
 import { BOOK_MAX_LEVEL, creativityPay, photoSaleMult, researchPaperMult } from '../content/skillEffects';
 import { fishPortionValue, fishSpecies, resolveCatch } from '../content/fishing';
@@ -779,6 +780,11 @@ let registry: Record<string, Behavior> | null = null;
 function buildRegistry(): Record<string, Behavior> {
   return {
     generic: genericBehavior,
+    commission: {
+      ...genericBehavior,
+      check: (ctx,p,a) => interactionCheck(ctx,p,a) ?? projectCheck(ctx,p),
+      apply: workOnProject,
+    },
     jogLoop: jogLoopBehavior,
     outdoor: outdoorBehavior,
     buildSnowman: buildSnowmanBehavior,

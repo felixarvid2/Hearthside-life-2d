@@ -54,7 +54,7 @@ function giveJob(ctx: SimCtx, p: Person, careerId: string): void {
  */
 export function changeJob(ctx: SimCtx, p: Person): JobChange | null {
   const state = ctx.state;
-  const careers = careersForStage(ctx.content, p.lifeStage);
+  const careers = careersForStage(ctx.content, p.lifeStage).filter(x=>!x.freelance);
   if (careers.length === 0) return null;
   const hh = state.households[p.householdId];
   const others = hh ? hh.memberIds.filter((id) => id !== p.id && !!state.people[id]?.career).length : 0;

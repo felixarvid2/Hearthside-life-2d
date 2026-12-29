@@ -148,6 +148,11 @@ function paramIssues(params: Record<string, number>, defs: readonly ParamDef[], 
   }
 }
 
+function jobFits(content: ContentDB, stage: LifeStage, id: string) {
+  const job = content.careers[id];
+  return job && (job.partTime ? stage==='teen' : ADULT_STAGES.includes(stage));
+}
+
 /** Every problem of one person (identity, appearance assets, outfits, personality). */
 export function memberIssues(p: PersonDraft, index: number, content: ContentDB, opts: ValidateOptions = {}): CreatorIssue[] {
   const out: CreatorIssue[] = [];
@@ -202,7 +207,7 @@ export function memberIssues(p: PersonDraft, index: number, content: ContentDB, 
   if (p.aspirationId && !inRegistry(content.aspirations, p.aspirationId)) personality('The aspiration is not available.');
   if (p.aspirationId && !adult) personality('Only adults can have an aspiration.');
   if (p.careerId && !inRegistry(content.careers, p.careerId)) personality('The job is not available.');
-  if (p.careerId && !adult) personality('Only adults can have a job.');
+  if (p.careerId && !jobFits(content,p.lifeStage,p.careerId)) personality('That job is not available at this age.');
   const prefs = content.preferences ?? [];
   const prefName = (id: string) => prefs.find((x) => x.id === id)?.name ?? id;
   if (prefs.length > 0) {
@@ -640,7 +645,8 @@ export class CreatorSession {
       p.lifeStage = stage;
       // a stored modular look drops what the new stage may not wear (facial hair on a child, a gown on a toddler)
       if (this.modularDef && p.appearance.modular) p.appearance.modular = resolveLook(p.appearance.modular, this.modularDef, stage).look;
-      if (!ADULT_STAGES.includes(stage)) { p.careerId = null; p.aspirationId = null; }
+      if (!ADULT_STAGES.includes(stage)) p.aspirationId = null;
+      if (p.careerId && !jobFits(this.content,stage,p.careerId)) p.careerId=null;
     });
   }
   setBio(v: string): CreatorResult { return this.mutateMember('Bio', (p) => { p.bio = cleanText(v, BIO_MAX_LENGTH); }, 'bio'); }
@@ -1139,7 +1145,7 @@ export class CreatorSession {
   setCareer(id: string | null): CreatorResult {
     if (id !== null && this.content.careers[id]?.status !== 'ready') return fail('That job is not available.');
     return this.mutateMember('Job', (p) => {
-      if (id !== null && !ADULT_STAGES.includes(p.lifeStage)) return 'Only adults can have a job.';
+      if (id !== null && !jobFits(this.content,p.lifeStage,id)) return 'That job is not available at this age.';
       p.careerId = id;
     });
   }

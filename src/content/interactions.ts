@@ -437,6 +437,13 @@ const SELF: InteractionDef[] = [
     autonomy: { enabled: true, ads: { fun: 18 }, tags: ['active', 'dance', 'fun'] }, allowVisitors: true,
   }),
   def({
+    id: 'freelanceWork', name: 'Work on commission', description: 'Complete one stage of a commission at home.',
+    icon: 'briefcase', kind: 'self', behavior: 'commission', posture: 'standing',
+    ages: ['youngAdult','adult','elder'], venues:['home'], anims: { perform: 'phone' },
+    duration: {kind:'fixed',minutes:30}, needsPerHour:{energy:-5,fun:-3},
+    autonomy: {enabled:false,ads:{},tags:['work']},
+  }),
+  def({
     id: 'jogInPlace', name: 'Jog in Place', description: 'A quick cardio session that trains Fitness but costs energy and hygiene.',
     icon: 'energy', kind: 'self', behavior: 'generic', posture: 'standing',
     anims: { perform: 'jog' },

@@ -568,7 +568,18 @@ export interface Moodlet {
 
 export interface SkillState { level: number; xp: number }
 
+export interface StationShift {
+  done: number[];
+  station: number;
+  previous: number;
+  start: number;
+  until: number;
+  careful: boolean;
+  bonus: number;
+}
 export interface CareerState {
+  project?: { brief: number; step: number; started: number };
+  site?: StationShift;
   careerId: string;
   level: number; // 1..10
   performance: number; // -100..100

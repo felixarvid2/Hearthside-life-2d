@@ -57,7 +57,24 @@ export function activity(g, id, t, p) {
     box(x - 1, y - 1, 5, 5, ink);
     box(x, y, 3, 3, skin);
   };
-  if (/read|book|homework/i.test(id)) {
+  if (id === 'freelanceWork') {
+    const job = p.career?.careerId;
+    if (job === 'photo' && p.career.project?.step===1) {
+      box(-7,-22,14,9,ink);
+      box(-5,-24,5,3,ink);
+      box(2,-21,4,2,beat===2?'#fffbd0':'#b2dae6');
+      box(-3,-20,6,6,'#95c5ce');
+      box(-2,-19,4,4,'#254257');
+      hand(-9,-17); hand(6,-16);
+    } else {
+      box(-9,-9,21,3,ink);
+      box(-8,-10,19,2,'#b4d9d4');
+      hand(-6,-13+beat);hand(4,-13-beat);
+      box(-5,-18,18,11,ink);
+      box(-4,-17,16,9,job==='illustrator'?'#d97168':'#6193ac');
+      box(2,-14,4,3,'#fff5bd');
+    }
+  } else if (/read|book|homework/i.test(id)) {
     box(-8, -16, 16, 10, '#784543');
     box(-7, -15, 14, 8, '#f9d782');
     box(0, -15, 1, 8, '#ab6852');

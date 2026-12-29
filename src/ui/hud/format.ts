@@ -257,7 +257,7 @@ export function promotionRequirements(db: ContentDB, person: Person, career: Car
   if (career.level >= def.levels.length) return [];
   const reqs: PromotionReq[] = [{ text: `Performance ${lvl.promotion.performance} or higher (now ${Math.round(career.performance)})`, met: career.performance >= lvl.promotion.performance }];
   const days = lvl.promotion.days ?? 0;
-  if (days > 0) reqs.push({ text: `Work ${days} days in this career (now ${career.daysWorked})`, met: career.daysWorked >= days });
+  if (days > 0) reqs.push({ text: def.freelance ? `Complete ${days} projects (now ${career.daysWorked})` : `Work ${days} days in this career (now ${career.daysWorked})`, met: career.daysWorked >= days });
   for (const [skillId, level] of Object.entries(lvl.promotion.skills)) {
     const have = person.skills[skillId]?.level ?? 0;
     reqs.push({ text: `${db.skills[skillId]?.name ?? humanize(skillId)} level ${level} (now ${have})`, met: have >= level });

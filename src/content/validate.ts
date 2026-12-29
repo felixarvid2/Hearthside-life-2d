@@ -527,8 +527,8 @@ export function validateContent(db: ContentDB, opts: { models?: Record<string, M
       if (!isCents(l.hourlyWage) || l.hourlyWage <= 0) err(`${lw}: hourlyWage must be positive integer cents`);
       const prev = c.levels[i - 1];
       if (prev && l.hourlyWage < prev.hourlyWage) warn(`${lw}: pays less than the level below`);
-      if (l.days.length === 0 || l.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6) || new Set(l.days).size !== l.days.length) err(`${lw}: bad days`);
-      if (!(l.start >= 0 && l.end <= 1440 && l.end > l.start)) err(`${lw}: shift must start and end on the same day`);
+      if (c.freelance ? l.days.length !== 0 : l.days.length === 0 || l.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6) || new Set(l.days).size !== l.days.length) err(`${lw}: bad days`);
+      if (c.freelance ? l.start !== 0 || l.end !== 0 : !(l.start >= 0 && l.end <= 1440 && l.end > l.start)) err(`${lw}: shift must start and end on the same day`);
       if (!(l.promotion.performance >= -100 && l.promotion.performance <= 100)) err(`${lw}: promotion performance must be -100..100`);
       for (const [sk, lv] of Object.entries(l.promotion.skills)) if (!db.skills[sk] || !(lv >= 1 && lv <= 10)) err(`${lw}: bad promotion skill '${sk}'`);
       for (const p of l.perks ?? []) if (blank(p)) err(`${lw}: blank perk`);

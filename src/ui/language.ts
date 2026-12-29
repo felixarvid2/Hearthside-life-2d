@@ -1,8 +1,9 @@
 // UI text only. Keep the simulation, identifiers and exported saves locale-independent.
+import { jobText } from '../content/jobs';
 import catalogue from './sv.json';
 import overrides from './sv-edited.json';
 
-const strings: Record<string, string> = { ...catalogue, ...overrides };
+const strings: Record<string, string> = { ...catalogue, ...overrides, ...jobText };
 const key = 'hearthside-pixel.language';
 type Locale = 'en' | 'sv';
 let locale: Locale = 'en';

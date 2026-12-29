@@ -3,6 +3,13 @@ import { version } from '../../package.json';
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
   [
+    '6.1.0',
+    'På jobbet',
+    'At work',
+    'Välj bland 70 yrken. Följ med till elva arbetsplatser, ta uppdrag hemifrån eller jobba extra efter skolan.',
+    'Choose from 70 jobs. Join eleven workplaces, take commissions from home or work after school.',
+  ],
+  [
     '6.0.0',
     'Stadshistoria',
     'Town story',

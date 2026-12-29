@@ -1,4 +1,4 @@
-"""Open a real 0.2.1 slot in 3.0 using one browser profile and an unchanged origin.
+"""Open an older slot in the latest build using one browser profile and an unchanged origin.
 
 python tests/upgrade.py [path/to/old/Hearthside-Life.html]
 With no path the 0.2.1 build is read from the local Git tag.
@@ -7,6 +7,7 @@ With no path the 0.2.1 build is read from the local Git tag.
 from pathlib import Path
 from shutil import which
 import subprocess
+import re
 import sys
 
 from playwright.sync_api import expect, sync_playwright
@@ -43,14 +44,17 @@ with sync_playwright() as pw:
         }""")
 
     p = launch(old)
-    assert '0.2.1' in p.title()
+    version = re.search(r'\d+\.\d+\.\d+', p.title()).group()
+    if len(sys.argv) == 1:
+        assert version == '0.2.1'
+    assert old != new
     p.get_by_role("button", name="Nytt spel", exact=True).tap()
     p.get_by_text("Familjen Berg", exact=True).tap()
     p.wait_for_function("hearthside.game.mode()==='live'")
     before = snapshot(p)
     p.locator(".vitals-toggle").tap()
     expect(p.locator(".vitals-bars")).to_be_visible()
-    assert p.evaluate("hearthside.game.saveTo('slot-1', 'Berg 0.2.1')")["ok"]
+    assert p.evaluate("hearthside.game.saveTo('slot-1', 'Berg original')")["ok"]
     p.close()
 
     p = launch(new)
@@ -62,14 +66,14 @@ with sync_playwright() as pw:
     expect(p.locator(".hb-content")).to_be_visible()
     assert p.evaluate("hearthside.game.state().journal.districts.length") == 0
     p.keyboard.press("Escape")
-    assert p.evaluate("hearthside.game.saveTo('slot-2', 'Berg 3.0')")["ok"]
+    assert p.evaluate("hearthside.game.saveTo('slot-2', 'Berg new')")["ok"]
     p.close()
 
     p = launch(new)
     p.get_by_role("button", name="Ladda spel", exact=True).tap()
-    for title in ["Berg 0.2.1", "Berg 3.0"]:
+    for title in ["Berg original", "Berg new"]:
         expect(p.locator(".slot-name", has_text=title).first).to_be_visible()
     assert not errors, errors
     browser.close()
 
-print("PASS 0.2.1 IndexedDB upgrade, both slots, outfits, career, money, furniture, needs pin and journal")
+print(f"PASS {version} IndexedDB upgrade, both slots, outfits, career, money, furniture, needs pin and journal")

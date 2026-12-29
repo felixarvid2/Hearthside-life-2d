@@ -516,6 +516,8 @@ export interface CareerDef {
   levels: CareerLevelDef[];
   /** Milestone 8 gap: a part-time job for teenagers (three levels, evenings and weekends around school). */
   partTime?: boolean;
+  active?: boolean;
+  freelance?: boolean;
   status: ContentStatus;
 }
 

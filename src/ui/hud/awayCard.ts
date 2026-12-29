@@ -1,3 +1,5 @@
+import { openWorkplace } from './workplace';
+import { t } from '../book/text';
 // "Where is X" card (Milestone 7): tapping a household member who is not on the active lot cannot centre the camera on
 // them, so a small card says where they are and offers "Go to <place>" (opens the neighbourhood map on that place) and
 // "Details" (the person panel). Not modal: any tap elsewhere, Esc, or a change of lot closes it.
@@ -51,7 +53,8 @@ export function createAwayCard(sh: Shell): AwayCard {
       h('div', { class: 'away-head' }, icon(awayIconName(info.kind), 22),
         h('div', { class: 'away-text' }, h('strong', { text: `${p.firstName} ${p.lastName}`.trim() }), h('span', { class: 'away-where', text: info.text }), info.when ? h('span', { class: 'away-when', text: info.when }) : null),
         close),
-      h('div', { class: 'away-actions' }, ...(goTo ? [goTo] : []), details));
+      h('div', { class: 'away-actions' }, ...(goTo ? [goTo] : []),p.career?.shift?.status==='atWork' && api.content.careers[p.career.careerId]?.active ?
+        button({label:t('Till arbetsplatsen','Enter workplace'),variant:'primary',small:true,onClick:()=>openWorkplace(sh,p)}) : null, details));
     el.hidden = false;
     place(anchor);
   };
