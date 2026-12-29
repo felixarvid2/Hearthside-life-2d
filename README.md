@@ -1,6 +1,6 @@
 # Hearthside Life · Pixel Edition
 
-**Webbutgåva 24.0.0** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
+**Webbutgåva 24.0.1** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
 
 Välj **Version 24 · Spelstatus** på startskärmen för begränsningar. Exportera din befintliga värld innan du spelar och använd gärna en ny sparplats. Du kan också öppna `Hearthside-Life.html` lokalt.
 
@@ -9,6 +9,12 @@ En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/He
 **[Spela det lokala webbbygget](Hearthside-Life.html)** · [Spela på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/) · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## 24.0.1 · Kafé i flera plan
+
+Välj **Familjeboken → Eget kafé → Rum och våningar** för att märka rum som kundrum, personalrum eller privata. Lämna en öppen väg från entrén till trappan. I gästlistan kan du välja **Automatiskt** eller en bestämd våning för nästa gäst. Tryck på **Visa gäst** eller **Visa personal** för att flytta kameran till personen.
+
+Gäster, personal och förbipasserande väntar eller tar en annan väg när de möts. Den som går i en trappa får plats att kliva av. Servering, disk och biljard fungerar på flera plan, även i en utgrävd källare. Besöken pausas om du lämnar tomten.
 
 ## 24.0.0 · Familjeliv, skola och eget kafé
 

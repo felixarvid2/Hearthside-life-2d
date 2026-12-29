@@ -48,14 +48,14 @@ import {
   openNow,
   subjects as lessonSkills,
   onShift,
-  publicVenue,
+  publicVenue,cafeRooms,
   roomCode,
   meets,
 } from '../../life/cafe';
 import { emotion, both, insights } from '../../life/arcLife';
 import { isAdult, mutualRomance } from '../../core/relations';
 import { commitmentOf } from '../../sim/relationships';
-import { computeRooms } from '../../world/rooms';
+
 import { trade } from '../../life/enterprise';
 import { recipes } from '../../life/home';
 import { year } from '../../life/year';
@@ -1339,6 +1339,19 @@ function draw(b: Book, i: number) {
       const guest = select(personOptions(eligible)),
         hire = select(personOptions(others.filter(isAdult)));
       const ready = publicVenue(s, v);
+      const rooms=cafeRooms(lot).filter(r=>!r.outdoor)
+      const floorName=(level:number)=>lot.basement&&level===4?sw('Källare B1|Basement B1'):sw('Våning |Floor ')+(level+1)
+      const floors=Array.from(new Set([0,...rooms.map(r=>r.level),...Object.values(lot.objects).filter(o=>o.defId==='billiard-table').map(o=>o.level)])).sort((a,b)=>a-b)
+      const destination=select([['',sw('Automatiskt|Automatic')],...floors.map(level=>[String(level),floorName(level)] as const)])
+      function locate(id:string,staff=false){
+        const loc=s.people[id]?.location
+        if(loc?.kind!=='lot'||loc.lotId!==lot.id)return
+        return btn(sw(staff?'Visa personal · |Show staff · ':'Visa gäst · |Show guest · ')+floorName(loc.level),()=>{
+          b.close()
+          b.api.view.setLevel?.(loc.level)
+          b.api.view.focusPerson(id)
+        },'person')
+      }
       const menu = equipment.map((label, k) => check(sw(label), !v.menu?.length || v.menu.includes(k)));
       group.append(
         panel(
@@ -1403,12 +1416,12 @@ function draw(b: Book, i: number) {
         [
           ['', sw('Ingen vara|No item')],
           ...Object.values(lot.objects)
-            .filter((o) => !o.level && !o.supportId && b.api.content.objects[o.defId])
+            .filter((o) => !o.supportId && !b.api.content.objects[o.defId]?.stair && b.api.content.objects[o.defId])
             .map(
               (o) =>
                 [
                   o.id,
-                  tr(b.api.content.objects[o.defId].name) +
+                  floorName(o.level)+' · '+tr(b.api.content.objects[o.defId].name) +
                     ' · ' +
                     o.x +
                     ', ' +
@@ -1454,13 +1467,12 @@ function draw(b: Book, i: number) {
       };
       group.append(
         panel(
-          heading(sw('Rum på bottenplan|Ground floor')),
+          heading(sw('Rum och våningar|Rooms and floors')),
           grid(
-            ...computeRooms(lot, 0)
-              .filter((r) => !r.outdoor)
+            ...rooms
               .map((r) =>
                 act(
-                  '#' +
+                  floorName(r.level)+' · #' +
                     r.id +
                     ' · ' +
                     r.tiles.length +
@@ -1482,20 +1494,21 @@ function draw(b: Book, i: number) {
       group.append(
         panel(
           heading(sw('Gästlistan|Guest list')),
+          floors.length>1&&field(sw('Våning för nya gäster|Floor for new guests'),destination),
           ...others
             .filter((u) => meets(v, u) && arc.people[u.id]?.score['review.price.' + home.id + '.' + n] >= 3)
             .map((u) =>
               act(
                 sw('Bjud tillbaka |Invite back ') + u.firstName + sw(' med sällskap| with company'),
                 'biz.return',
-                { n, other: u.id },
+                { n, other: u.id,value:destination.value },
               ),
             ),
           guest.options.length
             ? field(sw('Ny gäst|New guest'), guest)
             : muted(sw('Inga lediga grannar i målgruppen.|No available neighbours match the audience.')),
           row(
-            btn(sw('Checka in|Check in'), () => run('biz.in', { n, other: guest.value }), 'person', true),
+            btn(sw('Checka in|Check in'), () => run('biz.in', { n, other: guest.value,value:destination.value }), 'person', true),
             btn(sw('Baka|Bake'), () => b.go('pantry')),
           ),
           muted(
@@ -1509,6 +1522,8 @@ function draw(b: Book, i: number) {
         group.append(
           panel(
             heading(role(s.people[tab.guest])),
+            floors.length>1&&tab.paused===undefined&&locate(tab.guest),
+            floors.length>1&&tab.walk?.length&&tag(sw('Mål · |Destination · ')+floorName(tab.walk.at(-1)?.level??0)),
             tag(sw(tab.paused!==undefined?'Pausad|Paused':!arrived(s.people[tab.guest],tab.walk)?'På väg|On the way':s.people[tab.guest].anim.id==='eat'?'Äter|Eating':s.people[tab.guest].cafeVisit?.seatObj?'Vid bordet|Seated':'På plats|Arrived')),
             tab.table &&
               lot.objects[tab.table] &&
@@ -1591,6 +1606,7 @@ function draw(b: Book, i: number) {
                           : 'Ledig|Off duty',
                     ),
                 ),
+                floors.length>1&&locate(u.id,true),
                 grid(position, shift),
                 backup,
                 btn(sw('Spara pass|Save shift'), () =>

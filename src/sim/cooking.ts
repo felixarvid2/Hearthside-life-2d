@@ -328,7 +328,7 @@ function itemOf(ctx: SimCtx, a: ActionInstance): WorldItem | undefined {
 export function tableAtSeat(ctx: SimCtx, lotId: Id, level: number, slot: { x: number; z: number; facing: number }): ObjRef | null {
   const f = facingDir(slot.facing);
   const fx = slot.x + f.x * 0.75, fz = slot.z + f.z * 0.75;
-  return lotObjects(ctx, lotId, level).find((r) => isTable(r.def) && insideFootprint(r, fx, fz)) ?? null;
+  return lotObjects(ctx, lotId, level).find((r) => r.obj.level === level && isTable(r.def) && insideFootprint(r, fx, fz)) ?? null;
 }
 
 /** True when the seat's front point lies on a table. */
@@ -438,7 +438,7 @@ export const eatMealBehavior: Behavior = {
     a.route = [];
     const dining: UseCandidate[] = [], spare: UseCandidate[] = [];
     for (const seat of seatCandidates(ctx, p, () => true)) {
-      if (seat.slot && seatAtTable(ctx, loc.lotId, loc.level, seat.slot)) dining.push(seat);
+      if (seat.slot && seatAtTable(ctx, loc.lotId, seat.slot.level ?? 0, seat.slot)) dining.push(seat);
       else spare.push(seat);
     }
     const opts = { plan: true, what: 'chair' };

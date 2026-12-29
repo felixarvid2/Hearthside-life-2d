@@ -101,6 +101,7 @@ function checkPerson(id: string, v: unknown, households: Obj, lots: Obj, errors:
   if(p.cafeVisit!==undefined){
     const visit=p.cafeVisit
     expect(errors,isRecord(visit)&&isStr(visit.owner)&&isStr(visit.lot)&&
+      (visit.crossing===undefined||Array.isArray(visit.crossing)&&visit.crossing.length<=64&&visit.crossing.every(t=>isRecord(t)&&isInt(t.x)&&isInt(t.z)&&isInt(t.level)&&t.level>=0&&t.level<=4&&(t.rise===undefined||isNum(t.rise)&&t.rise>=0&&t.rise<=3)))&&
       (visit.waiting===undefined||isNum(visit.waiting))&&
       (visit.seatObj===undefined?visit.seatSlot===undefined&&visit.approach===undefined:
         isStr(visit.seatObj)&&isStr(visit.seatSlot)&&isRecord(visit.approach)&&

@@ -1,0 +1,81 @@
+import type { WorldState, Person } from '../core/types';
+import type { Tile } from '../core/nav';
+import { tileKey } from '../core/ids';
+
+// Object slots and waypoints are in metres, nav nodes in whole tiles.
+// Untagged saved café destinations predate upper floors and mean ground.
+export const cell = (p: Tile, level = 0) => tileKey(p.level ?? level, Math.floor(p.x), Math.floor(p.z));
+export const floorNode = (t: Tile, level = 0): Tile => ({
+  x: Math.floor(t.x),
+  z: Math.floor(t.z),
+  level: t.level ?? level,
+  ...(t.rise ? { rise: t.rise } : {}),
+});
+export const sameCell = (a: Tile, b?: Tile) => !!b && cell(a) === cell(b);
+
+type Frame = { tick: number; lot: string; claims: Map<string, string> };
+const frames = new WeakMap<WorldState, Frame>();
+function frame(s: WorldState, lot: string) {
+  let f = frames.get(s);
+  if (!f || f.tick !== s.clock.ticks || f.lot !== lot) {
+    f = { tick: s.clock.ticks, lot, claims: new Map() };
+    frames.set(s, f);
+  }
+  return f;
+}
+export function cafeTraffic(s: WorldState, lot: string) {
+  return lot === s.activeLotId && Object.values(s.people).some((u) => u.cafeVisit?.lot === lot);
+}
+export function occupiedTiles(s: WorldState, lot: string, except?: string) {
+  const blocked = new Set<string>();
+  for (const p of Object.values(s.people)) {
+    const loc = p.location;
+    if (p.id === except || loc.kind !== 'lot' || loc.lotId !== lot || p.carriedBy) continue;
+    blocked.add(cell(loc));
+    // A staircase is a single lane. Keep the exit clear until the last tread.
+    if (p.cafeVisit?.crossing) for (const step of p.cafeVisit.crossing) blocked.add(cell(step));
+    const route = p.queue[0]?.route;
+    if (!route?.length || loc.posture !== 'walking') continue;
+    if (loc.rise) {
+      for (const step of route) {
+        blocked.add(cell(step, loc.level));
+        if (!step.rise) break;
+      }
+    } else if (Math.abs((loc.x % 1) - 0.5) > 0.00001 || Math.abs((loc.z % 1) - 0.5) > 0.00001)
+      blocked.add(cell(route[0], loc.level));
+  }
+  for (const [k, id] of frame(s, lot).claims) if (id !== except) blocked.add(k);
+  return blocked;
+}
+function diagonal(a: Tile, b: Tile) {
+  return a.level === b.level && a.x !== b.x && a.z !== b.z
+    ? 'cross:' + cell({ x: Math.min(a.x, b.x), z: Math.min(a.z, b.z), level: a.level })
+    : '';
+}
+export function claimStep(
+  s: WorldState,
+  p: Person,
+  to: Tile,
+  blocked: Set<string>,
+  crossing: readonly Tile[] = [],
+) {
+  const loc = p.location;
+  if (loc.kind !== 'lot') return false;
+  const from = floorNode(loc),
+    next = floorNode(to, loc.level),
+    edge = diagonal(from, next);
+  if (blocked.has(cell(next)) || blocked.has(edge) || crossing.some((t) => blocked.has(cell(t, loc.level))))
+    return false;
+  const claims = frame(s, loc.lotId).claims;
+  claims.set(cell(from), p.id);
+  claims.set(cell(next), p.id);
+  if (edge) claims.set(edge, p.id);
+  return true;
+}
+// Include the landing even when it is on another level. A cellar hatch has
+// no intermediate cells and is handled as an ordinary cross-level stride.
+export function stairRun(path: readonly Tile[]) {
+  if (!path[0]?.rise) return [];
+  const end = path.findIndex((t) => !t.rise);
+  return path.slice(0, end < 0 ? path.length : end + 1);
+}

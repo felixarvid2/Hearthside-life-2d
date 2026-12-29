@@ -1,3 +1,4 @@
+import {entrySpots} from './places'
 // Visitors and the world schedule. Neighbours live off-lot at home. On day 0 at 17:00 the first
 // neighbour visits (occurrence `visit:<personId>:0`, when settings.visitors) and introduces themself;
 // later random drop-ins happen at most once every two days; phoneInvite schedules a visit in 60 minutes.
@@ -112,7 +113,7 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   // Someone at work cannot come to an event (they are simply missed); an ordinary visit waits until they are free.
   if (p.location.place === 'work'||p.location.place==='school') { if (typeof e.data?.eventId !== 'string') deferVisit(ctx, e); return; }
   if (ctx.state.households[p.householdId]?.homeLotId === lot.id) return;
-  const x = lot.entry.x + 0.5, z = lot.entry.z + 0.5;
+  const {x,z}=entrySpots(ctx,lot,1)[0]!;
   p.location = { kind: 'lot', lotId: lot.id, level: lot.entry.level, x, z, posture: 'standing', facing: facingTo(x, z, lot.width / 2, lot.depth / 2) };
   p.queue = [];
   setAnim(p, 'idle', ctx.now);

@@ -1486,7 +1486,9 @@ export class GameView {
         add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
       }else add(depth, () => this.object(o));
     }
+    const carriedPlates=new Set((s.journal?.arc?.cafes[s.activeHouseholdId]||[]).flatMap(shop=>Object.values(shop.routes||{}).map(r=>r.plate)))
     for (const it of Object.values(s.items)) {
+      if(carriedPlates.has(it.id))continue
       const t = it.position;
       if (it.stored || it.lotId !== lot.id || t.level !== this.level) continue;
       const [x, y] = this.project(t.x, t.z, t.onObjectId ? 0.86 : 0);
@@ -1509,20 +1511,21 @@ export class GameView {
         add(y, () => clubStand(g, x - 24, y, club, legacy.projects));
       }
     }
-    if(!this.level&&mode==='live'&&s.journal?.arc){
+    if(mode==='live'&&s.journal?.arc){
       for(const shop of s.journal.arc.cafes[s.activeHouseholdId]||[]){
       if(lot.id!==(shop.lot||s.households[s.activeHouseholdId]?.homeLotId))continue
       const staff=Object.entries(shop.routes||{}).map(([guest,r])=>({guest,walk:r.path,start:r.start,job:r.job}))
       for(const tab of [...shop.tabs,...staff]){
         const person=s.people[tab.guest],loc=person?.location
-        if(tab.paused!==undefined||!person?.cafeVisit||loc.kind!=='lot'||loc.lotId!==lot.id||loc.level)continue
+        if(tab.paused!==undefined||!person?.cafeVisit||loc.kind!=='lot'||loc.lotId!==lot.id||loc.level!==this.level)continue
         const walking=loc.posture==='walking'
-        const [gx,gy]=this.project(loc.x,loc.z)
+        const [gx,gy]=this.project(loc.x,loc.z,loc.rise||0)
         add(gy+48,()=>{
           if(tab.job!==undefined){
             this.box(gx-7,gy-19,14,12,['#4d958c','#ffd882','#85b6d2','#b25164','#999'][tab.job])
             this.box(gx-6,gy-18,12,2,'#fffada')
             if(tab.job===1){this.box(gx-9,gy-53,18,8,'#fffdf2');this.oval(gx,gy-53,12,5,'#fffdf2')}
+            if(tab.job===2&&shop.routes[tab.guest]?.plate)for(let i=0;i<3;i++)this.oval(gx+10,gy-14-2*i,8,2,i===2?'#fffbd9':'#c6c7c9')
             if(tab.job===0){this.oval(gx+10,gy-16,9,3,'#fff4d8');this.box(gx+6,gy-20,7,4,'#c97939')}
             return
           }

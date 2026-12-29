@@ -48,8 +48,8 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
           'Nio åldersfaser har egna rörelser. Alla animationer passar ännu inte varje kroppslängd. I skolan styr du eleven mellan fasta aktiviteter.',
           'Nine age groups have distinct movements. Animations may not line up at every height. At school you direct pupils between preset activities.')],
         [t('Kafé', 'Café'), t(
-          'Gäster tar en ledig stol eller spelar biljard vid flera bord. Håll entrén fri. Besök pausas om vägen blockeras eller du lämnar tomten.',
-          'Guests take free seats and play pool at multiple tables. Keep the entrance clear. Visits pause if routes are blocked or you leave the lot.')],
+          'Välj våning i gästlistan. Håll entrén och trapporna fria. Besök pausas om vägen blockeras eller du lämnar tomten.',
+          'Choose a floor in the guest list. Keep the entrance and stairs clear. Visits pause if routes are blocked or you leave the lot.')],
         [t('Sparade spel', 'Saved games'), t(
           'Exportera gärna din gamla värld innan du byter version. Spara sedan på en ny plats.',
           'Export your old world before updating, then use a new save slot.')],

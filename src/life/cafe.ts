@@ -8,8 +8,12 @@ import { note } from './shared';
 import { ingredients } from './produce';
 import { freshness } from './arc';
 import type { WorldState, Person } from '../core/types';
-import { tileKey } from '../core/ids';
-import { computeRooms, roomAt, type Room } from '../world/rooms';
+
+import type { Tile } from '../core/nav';
+import type { Lot } from '../core/types';
+import { stairLinks } from '../world/levels';
+import { cell, floorNode, sameCell } from '../sim/cafeTraffic';
+import { computeRooms, type Room } from '../world/rooms';
 import { transact } from '../core/state';
 import { isAdult } from '../core/relations';
 import { applyRelDelta, peekRel } from '../sim/relationships';
@@ -45,129 +49,115 @@ export function meets(v: Cafe, p: Person) {
     (v.audience === 'all' || (v.audience === 'adult' && isAdult(p)) || p.lifeStage === v.audience)
   );
 }
+// Unenclosed upper storeys and dug cellars have usable floor even when
+// the room detector marks the surrounding void as outdoors.
+export function cafeRooms(lot: Lot) {
+  return Array.from({ length: lot.levels }, (_, level) =>
+    computeRooms(lot, level).flatMap((r) => {
+      if (!level || !r.outdoor) return [r];
+      const tiles = r.tiles.filter((t) => lot.floors[cell(t, level)]);
+      return tiles.length ? [{ ...r, tiles, outdoor: false }] : [];
+    }),
+  ).flat();
+}
 export function publicVenue(s: WorldState, v: Cafe) {
   const lot = s.lots[s.activeLotId];
-  const rooms = computeRooms(lot, 0);
-  const open = (r?: Room) => !!r && (!v.rooms[roomCode(r)] || v.rooms[roomCode(r)] === 'open');
   if (poolRoom(v))
     return Object.values(lot.objects).some(
-      (o) => o.defId === 'billiard-table' && o.level === 0 && open(roomAt(rooms, o.x, o.z)),
+      (o) => o.defId === 'billiard-table' && (!v.zones?.[cell(o)] || v.zones[cell(o)] === 'open'),
     );
-  return rooms.some((r) => !r.outdoor && open(r));
+  return cafeRooms(lot).some((r) => !r.outdoor && (!v.rooms[roomCode(r)] || v.rooms[roomCode(r)] === 'open'));
+}
+function landings(c: LifeContext) {
+  const lot = c.s.lots[c.s.activeLotId];
+  return new Set(stairLinks(lot, c.db).flatMap((l) => [cell(l.foot, l.level), cell(l.head, l.level + 1)]));
 }
 export function customerPath(
   c: LifeContext,
   v: Cafe,
   omit?: Tab,
-  from?: { x: number; z: number },
+  from?: Tile,
   guest = omit?.guest || '',
+  floor = omit?.floor,
 ) {
   const { s } = c,
     lot = s.lots[s.activeLotId],
-    rooms = computeRooms(lot, 0);
-  const blocked = new Set<string>(Object.keys(v.zones || {}).filter((k) => v.zones![k] !== 'open'));
-  const targets: { x: number; z: number }[] = [];
-  const tables = Object.values(lot.objects).filter((o) => o.level === 0 && o.defId === 'billiard-table');
-  for (const r of rooms) {
+    nav = c.sim.nav;
+  const blocked = new Set(Object.keys(v.zones || {}).filter((k) => v.zones![k] !== 'open'));
+  const targets: Tile[] = [];
+  const accepts = (t: { level?: number }) => floor === undefined || (t.level ?? 0) === floor;
+  for (const r of cafeRooms(lot)) {
     const closed = ['private', 'staff'].includes(v.rooms[roomCode(r)]);
     for (const t of r.tiles) {
-      if (closed) blocked.add(tileKey(0, t.x, t.z));
-      else if (!r.outdoor && !poolRoom(v)) targets.push(t);
+      if (closed) blocked.add(cell(t, r.level));
+      else if (!r.outdoor && accepts(r)) targets.push({ ...t, level: r.level });
     }
   }
-  if (poolRoom(v))
-    for (const o of tables) {
-      if (blocked.has(tileKey(0, o.x, o.z))) continue;
-      targets.push(...c.sim.nav.standTilesNear(lot.id, o.id));
+  if (blocked.has(cell(lot.entry))) return;
+  const busy = landings(c);
+  busy.add(cell(lot.entry));
+  for (const shop of s.journal!.arc.cafes[s.activeHouseholdId] || []) {
+    if ((shop.lot || active(s).homeLotId) !== lot.id) continue;
+    for (const t of shop.tabs) {
+      const d = t.walk?.at(-1);
+      if (t !== omit && t.paused === undefined && d) busy.add(cell(d));
     }
-  if (blocked.has(tileKey(0, lot.entry.x, lot.entry.z))) return;
-  const busy = new Set(
-    (s.journal!.arc.cafes[s.activeHouseholdId] || []).flatMap((shop) =>
-      shop.tabs
-        .filter((t) => t !== omit && t.paused === undefined)
-        .map((t) => {
-          const dest = t.walk?.at(-1);
-          return dest?.x + ',' + dest?.z;
-        }),
-    ),
-  );
-  const goals = targets.filter(
-    (t) =>
-      (t.x !== lot.entry.x || t.z !== lot.entry.z) &&
-      !Object.values(s.people).some(
-        (u) =>
-          u.id !== guest &&
-          u.location.kind === 'lot' &&
-          u.location.lotId === lot.id &&
-          !u.location.level &&
-          Math.floor(u.location.x) === t.x &&
-          Math.floor(u.location.z) === t.z,
-      ) &&
-      !busy.has(t.x + ',' + t.z) &&
-      !blocked.has(tileKey(0, t.x, t.z)) &&
-      c.sim.nav.isWalkable(lot.id, 0, t.x, t.z),
-  );
-  if (!goals.length) return;
+  }
+  for (const p of Object.values(s.people)) {
+    const loc = p.location;
+    if (p.id !== guest && loc.kind === 'lot' && loc.lotId === lot.id && loc.posture !== 'walking')
+      busy.add(cell(loc));
+  }
+  const free = (t: Tile) =>
+    accepts(t) &&
+    !busy.has(cell(t)) &&
+    !blocked.has(cell(t)) &&
+    nav.isWalkable(lot.id, t.level ?? 0, t.x, t.z);
   const start =
-    from && c.sim.nav.isWalkable(lot.id, 0, from.x, from.z) && !blocked.has(tileKey(0, from.x, from.z))
+    from && nav.isWalkable(lot.id, from.level ?? 0, from.x, from.z) && !blocked.has(cell(from))
       ? from
       : lot.entry;
-  // Prefer a free place at a dining table. A café without tables can still serve at the counter.
-  const tablePlaces =
-    kitchen(v) && !poolRoom(v)
-      ? Object.values(lot.objects)
-          .filter((o) => !o.level && o.defId.startsWith('table-dining') && !blocked.has(tileKey(0, o.x, o.z)))
-          .flatMap((o) => c.sim.nav.standTilesNear(lot.id, o.id))
-          .filter((t) => goals.some((g) => g.x === t.x && g.z === t.z))
-      : [];
-  const free = (a: { x: number; z: number }) =>
-    !busy.has(a.x + ',' + a.z) && !blocked.has(tileKey(0, a.x, a.z));
-  const preferred = poolRoom(v)
-    ? tables
-        .filter((o) => !blocked.has(tileKey(0, o.x, o.z)))
-        .map((o) => {
-          const near = c.sim.nav.standTilesNear(lot.id, o.id);
-          const used = v.tabs.filter(
-            (t) =>
-              t !== omit &&
-              t.paused === undefined &&
-              near.some((k) => k.x === t.walk?.at(-1)?.x && k.z === t.walk?.at(-1)?.z),
-          ).length;
-          return { near: near.filter(free), priority: used === 1 ? 0 : used === 0 ? 1 : 2 };
-        })
-        .sort((a, b) => a.priority - b.priority)
-        .map((t) => t.near)
-    : kitchen(v)
-      ? [
-          dining(c, guest, blocked)
-            .map((d) => d.slot.approach)
-            .filter(free),
-        ]
-      : [];
-  for (const places of preferred) {
-    if (!places.length) continue;
-    const route = c.sim.nav.findPath(lot.id, 0, start, places, { blocked });
-    if (route && !route.some((t) => t.level || blocked.has(tileKey(0, t.x, t.z))))
-      return [start, ...route].map(({ x, z }) => ({ x, z }));
+  const groups: Tile[][] = [];
+  const objects = Object.values(lot.objects).filter((o) => accepts(o) && !blocked.has(cell(o)));
+  if (poolRoom(v)) {
+    const tables = objects
+      .filter((o) => o.defId === 'billiard-table')
+      .map((o) => {
+        const near = nav.standTilesNear(lot.id, o.id);
+        const count = v.tabs.filter(
+          (t) => t !== omit && t.paused === undefined && near.some((k) => sameCell(k, t.walk?.at(-1))),
+        ).length;
+        return { near, priority: count === 1 ? 0 : count === 0 ? 1 : 2 };
+      });
+    groups.push(...tables.sort((a, b) => a.priority - b.priority).map((t) => t.near));
+  } else {
+    if (kitchen(v)) {
+      groups.push(dining(c, guest, blocked).map((d) => d.slot.approach));
+      groups.push(
+        objects
+          .filter((o) => o.defId.startsWith('table-dining'))
+          .flatMap((o) => nav.standTilesNear(lot.id, o.id)),
+      );
+    }
+    groups.push(targets);
   }
-  const path =
-    (tablePlaces.length ? c.sim.nav.findPath(lot.id, 0, start, tablePlaces, { blocked }) : null) ??
-    c.sim.nav.findPath(lot.id, 0, start, goals, { blocked });
-  if (path && !path.some((t) => (t.level || 0) > 0 || blocked.has(tileKey(0, t.x, t.z))))
-    return [start, ...path].map(({ x, z }) => ({ x, z }));
+  for (const group of groups) {
+    const goals = group.filter(free).map((t) => floorNode(t));
+    if (!goals.length) continue;
+    const route = nav.findPath(lot.id, start.level ?? 0, start, goals, { blocked });
+    if (route) return [start, ...route].map((t) => floorNode(t, start.level ?? 0));
+  }
 }
 function order(c: LifeContext, v: Cafe, t: Tab) {
   const lot = c.s.lots[c.s.activeLotId],
     dest = t.walk?.at(-1);
   if (!kitchen(v) || !dest) return;
   t.table =
-    dining(c, t.guest, new Set()).find((d) => d.slot.approach.x === dest.x && d.slot.approach.z === dest.z)
-      ?.table ??
+    dining(c, t.guest, new Set()).find((d) => sameCell(d.slot.approach, dest))?.table ??
     Object.values(lot.objects).find(
       (o) =>
-        !o.level &&
         o.defId.startsWith('table-dining') &&
-        c.sim.nav.standTilesNear(lot.id, o.id).some((k) => k.x === dest.x && k.z === dest.z),
+        c.sim.nav.standTilesNear(lot.id, o.id).some((k) => sameCell(k, dest)),
     )?.id;
   if (t.requested !== undefined) return;
   const options = Array.from(
@@ -237,7 +227,7 @@ export function runStaff(c: LifeContext, v: Cafe) {
     if (!route || route.job === 4 || !arrived(employee, route.path)) continue;
     if (route.job === 3) {
       const guest = v.tabs.find((t) => t.guest === route.target && !t.welcomed && t.paused === undefined);
-      if (!guest) continue;
+      if (!guest || !arrived(s.people[guest.guest], guest.walk)) continue;
       guest.welcomed = true;
       applyRelDelta(s, id, guest.guest, { friendship: 2 + perks(v)[0] }, s.clock.minutes);
     } else if (route.job === 1) {
@@ -261,16 +251,16 @@ export function runStaff(c: LifeContext, v: Cafe) {
       freshness(h, s.clock.minutes);
       earnSkill(c, employee, 'cooking', 10);
     } else if (route.job === 2) {
-      const plate = Object.values(s.items).find(
-        (it) =>
-          it.lotId === s.activeLotId &&
-          it.kind === 'dishes' &&
-          it.recipeId === 'cafe' &&
-          !Object.values(s.people).some((u) =>
-            u.queue.some((a) => a.target.kind === 'item' && a.target.itemId === it.id),
-          ),
-      );
-      if (!plate) continue;
+      const plate = route.plate && s.items[route.plate];
+      const sink = s.lots[s.activeLotId].objects[route.target];
+      if (
+        !plate ||
+        !sink ||
+        employee.location.kind !== 'lot' ||
+        employee.location.level !== sink.level ||
+        !freePlate(s, plate)
+      )
+        continue;
       delete s.items[plate.id];
       c.events.emit({ type: 'item.changed', itemId: plate.id, lotId: plate.lotId });
     } else {
@@ -344,7 +334,7 @@ function settle(c: LifeContext, v: Cafe, t: Tab, p: Person) {
     log(s, p, guest.firstName + ' märkte prishöjningen', guest.firstName + ' noticed the higher price');
   const place = t.walk?.at(-1);
   if (place && kitchen(v) && t.servedAt !== undefined)
-    c.sim.cafeDishes(s.activeLotId, place.x, place.z, t.portions ?? t.served);
+    c.sim.cafeDishes(s.activeLotId, place.x, place.z, t.portions ?? t.served, place.level);
   v.total += net;
   v.tabs.splice(v.tabs.indexOf(t), 1);
   v.closed++;
@@ -449,11 +439,11 @@ export function cafeAction(
       : c.sim.travel([p.id], (v.lot || home.homeLotId)!);
   if (s.activeLotId !== (v.lot || home.homeLotId)) return fail('Visit this business first.');
   if (act === 'biz.zone') {
-    const r = computeRooms(s.lots[s.activeLotId], 0).find((r) => roomCode(r) === val);
+    const r = cafeRooms(s.lots[s.activeLotId]).find((r) => roomCode(r) === val);
     if (!r || v.tabs.length) return fail('Close the open tabs first.');
     v.rooms[val] = v.rooms[val] === 'private' ? 'staff' : v.rooms[val] === 'staff' ? 'open' : 'private';
     v.zones ??= {};
-    for (const t of r.tiles) v.zones[tileKey(0, t.x, t.z)] = v.rooms[val];
+    for (const t of r.tiles) v.zones[cell(t, r.level)] = v.rooms[val];
     return ok;
   }
   if (act === 'biz.menu') {
@@ -551,10 +541,17 @@ export function cafeAction(
     if (!available(s, q) || s.households[q.householdId]?.funds < v.entry * 100)
       return fail('Choose an available customer.');
     if (!publicVenue(s, v)) return fail('Check the customer room and equipment.');
-    const walk = customerPath(c, v, undefined, cafePosition(q), q.id);
+    const floor = val === '' ? undefined : Number(val);
+    if (
+      floor !== undefined &&
+      (!Number.isInteger(floor) || floor < 0 || floor >= s.lots[s.activeLotId].levels)
+    )
+      return fail('Choose a floor.');
+    const walk = customerPath(c, v, undefined, cafePosition(q), q.id, floor);
     if (!walk) return fail('No public route to the counter.');
     v.tabs.push({
       walk,
+      floor,
       guest: q.id,
       start: s.clock.minutes,
       rate: v.rate,
@@ -695,13 +692,12 @@ function business(c: LifeContext, p: Person, v: Cafe, act: string, val: string, 
     const o = site.objects[val];
     if (
       !o ||
-      o.level !== 0 ||
       v.stock ||
       !planSell(s, c.db, site.id, hh.id, val).ok ||
       c.db.objects[o.defId]?.stair ||
       o.supportId ||
       [v.match, ...(v.moreMatches || [])].some((m) => m?.table === val) ||
-      (v.zones?.[tileKey(0, o.x, o.z)] && v.zones[tileKey(0, o.x, o.z)] !== 'open')
+      (v.zones?.[cell(o)] && v.zones[cell(o)] !== 'open')
     )
       return fail('Choose a free item in public space.');
     v.forSale = val;
@@ -758,6 +754,16 @@ function business(c: LifeContext, p: Person, v: Cafe, act: string, val: string, 
     return ok;
   }
 }
+function freePlate(s: WorldState, it: import('../core/types').WorldItem) {
+  return (
+    it.lotId === s.activeLotId &&
+    it.kind === 'dishes' &&
+    it.recipeId === 'cafe' &&
+    !Object.values(s.people).some((u) =>
+      u.queue.some((a) => a.target.kind === 'item' && a.target.itemId === it.id),
+    )
+  );
+}
 function serviceRoutes(c: LifeContext, v: Cafe) {
   const { s } = c,
     l = s.lots[s.activeLotId],
@@ -779,84 +785,94 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
     const z = profile(s, u).score,
       previous = paths[id];
     const at = cafePosition(u) ?? l.entry;
-    let planned = false;
-    for (const job of z.breakUntil > now ? [4] : [z.position || 0, z.backup]) {
-      if (job === undefined) continue;
-      const tab = activeTabs.find(
-        (t) => !taken.has(job + t.guest) && (job === 3 ? !t.welcomed : !t.served && t.lesson === undefined),
-      );
-      const equipment =
-        job === 1 || job === 2
-          ? Object.values(l.objects).find(
-              (o) =>
-                !o.level &&
-                (job === 1 ? /stove|oven/ : /sink|dishwasher/).test(o.defId) &&
-                !closed.has(tileKey(0, o.x, o.z)),
-            )
-          : null;
+    if (u.cafeVisit?.crossing && previous) continue;
+    const reserved = landings(c);
+    for (const t of activeTabs) if (t.walk?.length) reserved.add(cell(t.walk.at(-1)!));
+    for (const [k, r] of Object.entries(paths))
+      if (k !== id && r.path.length) reserved.add(cell(r.path.at(-1)!));
+    for (const q of Object.values(s.people)) {
+      const loc = q.location;
+      if (q !== u && loc.kind === 'lot' && loc.lotId === l.id && loc.posture !== 'walking')
+        reserved.add(cell(loc));
+    }
+    function assign(job: number, target: string, goals: Tile[]) {
+      const open = goals
+        .map((t) => floorNode(t))
+        .filter(
+          (t) =>
+            !reserved.has(cell(t)) && !closed.has(cell(t)) && nav.isWalkable(l.id, t.level ?? 0, t.x, t.z),
+        );
+      if (!open.length) return false;
       if (
-        job === 1 &&
-        (!(s.journal!.trades[s.activeHouseholdId]?.produce >= 2) || household(s).score.pies > 2)
+        previous?.job === job &&
+        previous.target === target &&
+        open.some((t) => sameCell(t, previous.path.at(-1))) &&
+        (u.cafeVisit?.waiting || 0) < 8
       )
-        continue;
-      if (job === 2 && !Object.values(s.items).some((it) => it.lotId === l.id && it.recipeId === 'cafe'))
-        continue;
-      const dest = tab?.walk?.at(-1);
-      if (job === 4 && previous?.job === 4) {
-        planned = true;
-        break;
+        return true;
+      const path = nav.findPath(l.id, at.level ?? 0, at, open, { blocked: closed });
+      if (!path) return false;
+      paths[id] = { start: now, job, target, path: [at, ...path].map((t) => floorNode(t, at.level ?? 0)) };
+      return true;
+    }
+    let planned = false;
+    for (const job of z.breakUntil > now ? [] : [z.position || 0, z.backup]) {
+      if (job === undefined) continue;
+      if (job === 2) {
+        // Pick up this particular stack first. Washing is possible only
+        // after the worker reaches a usable station, possibly downstairs.
+        const plates = Object.values(s.items).filter(
+          (it) =>
+            freePlate(s, it) &&
+            !closed.has(cell(it.position)) &&
+            !Object.entries(paths).some(([k, r]) => k !== id && (r.plate === it.id || r.target === it.id)),
+        );
+        const held = plates.find(
+          (it) =>
+            it.id === previous?.plate ||
+            (previous?.target === it.id && arrived(u, previous.path) && sameCell(it.position, at)),
+        );
+        if (held) {
+          planned = Object.values(l.objects).some(
+            (o) =>
+              /sink|dishwasher/.test(o.defId) &&
+              !closed.has(cell(o)) &&
+              assign(job, o.id, nav.standTilesNear(l.id, o.id)),
+          );
+          if (planned) paths[id].plate = held.id;
+        } else planned = plates.some((it) => assign(job, it.id, [floorNode(it.position)]));
+      } else if (job === 1) {
+        if (!(s.journal!.trades[s.activeHouseholdId]?.produce >= 2) || household(s).score.pies > 2) continue;
+        planned = Object.values(l.objects).some(
+          (o) =>
+            /stove|oven/.test(o.defId) &&
+            !closed.has(cell(o)) &&
+            assign(job, o.id, nav.standTilesNear(l.id, o.id)),
+        );
+      } else {
+        for (const t of activeTabs) {
+          if (taken.has(job + t.guest) || (job === 3 ? t.welcomed : t.served || t.lesson !== undefined))
+            continue;
+          const d = t.walk?.at(-1);
+          if (!d) continue;
+          const near = [
+            [0, 1],
+            [1, 0],
+            [0, -1],
+            [-1, 0],
+          ]
+            .map(([x, z]) => ({ x: d.x + x, z: d.z + z, level: d.level ?? 0 }))
+            .filter((k) => nav.canStep(l.id, d.level ?? 0, d, k));
+          if (assign(job, t.guest, near)) {
+            taken.add(job + t.guest);
+            planned = true;
+            break;
+          }
+        }
       }
-      const target = job === 4 ? 'rest' : job === 1 || job === 2 ? equipment?.id : tab?.guest;
-      if (!target) continue;
-      if (previous?.job === job && previous.target === target && (u.cafeVisit?.waiting || 0) < 8) {
-        taken.add(job + target);
-        planned = true;
-        break;
-      }
-      const goals =
-        job === 4
-          ? [
-              { x: l.entry.x + 1, z: l.entry.z },
-              { x: l.entry.x - 1, z: l.entry.z },
-            ]
-          : equipment
-            ? nav.standTilesNear(l.id, equipment.id)
-            : dest
-              ? [
-                  [0, 1],
-                  [1, 0],
-                  [0, -1],
-                  [-1, 0],
-                ].map(([x, z]) => ({ x: x + dest.x, z: z + dest.z }))
-              : [];
-      const path = nav.findPath(
-        l.id,
-        0,
-        at,
-        goals
-          .filter(
-            (t) =>
-              !activeTabs.some((tab) => tab.walk?.at(-1)?.x === t.x && tab.walk.at(-1)?.z === t.z) &&
-              !Object.values(s.people).some(
-                (q) =>
-                  q.id !== id &&
-                  q.location.kind === 'lot' &&
-                  q.location.lotId === l.id &&
-                  Math.floor(q.location.x) === t.x &&
-                  Math.floor(q.location.z) === t.z,
-              ),
-          )
-          .filter((t) => nav.isWalkable(l.id, 0, t.x, t.z) && !closed.has(tileKey(0, t.x, t.z))),
-        { blocked: closed },
-      );
-      if (!path || path.some((t) => t.level || closed.has(tileKey(0, t.x, t.z)))) continue;
-      paths[id] = { start: now, job, target, path: [at, ...path].map(({ x, z }) => ({ x, z })) };
-      taken.add(job + target);
-      planned = true;
-      break;
+      if (planned) break;
     }
     if (!planned) {
-      // Keep employees on site while between orders, clear of the main entrance.
       const goals = [
         [1, 0],
         [-1, 0],
@@ -864,18 +880,8 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
         [-1, -1],
         [2, 0],
         [-2, 0],
-      ]
-        .map(([x, z]) => ({ x: x + l.entry.x, z: z + l.entry.z }))
-        .filter(
-          (t) =>
-            nav.isWalkable(l.id, 0, t.x, t.z) &&
-            !closed.has(tileKey(0, t.x, t.z)) &&
-            !Object.entries(paths).some(
-              ([k, r]) => k !== id && r.path.at(-1)?.x === t.x && r.path.at(-1)?.z === t.z,
-            ),
-        );
-      const wait = nav.findPath(l.id, 0, at, goals, { blocked: closed });
-      paths[id] = { start: now, job: 4, target: 'rest', path: [at, ...(wait || [])] };
+      ].map(([x, z]) => ({ x: x + l.entry.x, z: z + l.entry.z, level: l.entry.level }));
+      if (!assign(4, 'rest', goals)) delete paths[id];
     }
   }
 }
@@ -887,7 +893,6 @@ function billiards(c: LifeContext, v: Cafe) {
   const tables = Object.values(lot.objects).filter(
     (o) =>
       o.defId === 'billiard-table' &&
-      !o.level &&
       !s.journal?.evening.pairs.some((r) => r.table === o.id) &&
       !Object.values(s.people).some((p) =>
         p.queue.some((a) => a.target.kind === 'object' && a.target.objectId === o.id),
@@ -899,8 +904,7 @@ function billiards(c: LifeContext, v: Cafe) {
   for (const table of tables) {
     const seats = c.sim.nav.standTilesNear(lot.id, table.id);
     const pair = waiting.filter(
-      (t) =>
-        !playing.has(t.guest) && seats.some((k) => k.x === t.walk!.at(-1)!.x && k.z === t.walk!.at(-1)!.z),
+      (t) => !playing.has(t.guest) && seats.some((k) => sameCell(k, t.walk?.at(-1))),
     );
     if (pair.length < 2) continue;
     const r = previous.find(

@@ -1,3 +1,4 @@
+import {cafeTraffic,occupiedTiles,cell} from './cafeTraffic'
 // Where people are (Milestone 7): readable locations for the interface, and the two moves that every lot change is
 // built from: placing a person on the active lot and taking them off it. Detailed simulation only ever runs for people
 // on the active lot; everyone else has an off-lot location (home, work, visiting a lot, in transit) that the light
@@ -70,14 +71,15 @@ const centreFacing = (lot: Lot, x: number, z: number) => facingTo(x, z, lot.widt
  * Walkable tiles at the lot entry for arrivals: the entry tile first, then its walkable neighbours breadth-first.
  * Falls back to the entry tile itself.
  */
-export function entrySpots(ctx: Pick<SimCtx, 'nav'>, lot: Lot, count: number): Spot[] {
+export function entrySpots(ctx: Pick<SimCtx, 'nav'> & Partial<Pick<SimCtx,'state'>>, lot: Lot, count: number): Spot[] {
+  const crowded=ctx.state&&cafeTraffic(ctx.state,lot.id)?occupiedTiles(ctx.state,lot.id):null
   const start: Tile = { x: lot.entry.x, z: lot.entry.z };
   const out: Spot[] = [];
   const seen = new Set<string>([`${start.x},${start.z}`]);
   const queue: Tile[] = [start];
   for (let qi = 0; qi < queue.length && out.length < Math.max(1, count); qi++) {
     const t = queue[qi]!;
-    if (ctx.nav.isWalkable(lot.id, lot.entry.level, t.x, t.z)) out.push({ x: t.x + 0.5, z: t.z + 0.5, facing: centreFacing(lot, t.x + 0.5, t.z + 0.5) });
+    if (!crowded?.has(cell(t,lot.entry.level))&&ctx.nav.isWalkable(lot.id, lot.entry.level, t.x, t.z)) out.push({ x: t.x + 0.5, z: t.z + 0.5, facing: centreFacing(lot, t.x + 0.5, t.z + 0.5) });
     for (const [dx, dz] of [[0, -1], [-1, 0], [1, 0], [0, 1]] as const) {
       const n = { x: t.x + dx, z: t.z + dz };
       const key = `${n.x},${n.z}`;

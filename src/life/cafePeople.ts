@@ -2,16 +2,16 @@ import type { Person, WorldState } from '../core/types';
 import type { Tile } from '../core/nav';
 import type { Cafe, Tab, ServiceRoute } from './arc';
 import type { LifeContext } from './shared';
-import { tileKey } from '../core/ids';
+import { cell as key, floorNode, occupiedTiles, claimStep, stairRun } from '../sim/cafeTraffic';
+import { arriveHeight } from '../sim/stairs';
+import { facingTo } from '../core/geometry';
+import { stairLinks } from '../world/levels';
 import { setAnim } from '../sim/context';
 import { isVisitPending } from '../sim/visitors';
 import { applyRelDelta } from '../sim/relationships';
 
-const key = (t: Tile) => tileKey(0, Math.floor(t.x), Math.floor(t.z));
 export const cafePosition = (p: Person) =>
-  p?.location.kind === 'lot'
-    ? (p.cafeVisit?.approach ?? { x: Math.floor(p.location.x), z: Math.floor(p.location.z) })
-    : undefined;
+  p?.location.kind === 'lot' ? (p.cafeVisit?.approach ?? floorNode(p.location)) : undefined;
 export function available(s: WorldState, p: Person) {
   return (
     p.householdId !== s.activeHouseholdId &&
@@ -19,21 +19,26 @@ export function available(s: WorldState, p: Person) {
       ? (p.location.place === 'home' || p.location.place === 'visiting') &&
         !p.location.transit &&
         !isVisitPending(s, p.id)
-      : p.location.lotId === s.activeLotId && !p.location.level && (!!p.cafeVisit || !p.queue.length))
+      : p.location.lotId === s.activeLotId && (!!p.cafeVisit || !p.queue.length))
   );
 }
 export function arrived(p: Person, path?: Tile[]) {
   const at = cafePosition(p),
     end = path?.at(-1);
-  return !!p?.cafeVisit && !p.cafeVisit.leaving && !!at && !!end && key(at) === key(end) && !p.queue.length;
+  return (
+    !!p?.cafeVisit &&
+    !p.cafeVisit.leaving &&
+    !p.cafeVisit.crossing &&
+    !!at &&
+    !!end &&
+    key(at) === key(end) &&
+    !p.queue.length
+  );
 }
 export function dining(c: LifeContext, id: string, blocked: Set<string>) {
   const lot = c.s.lots[c.s.activeLotId];
   return Object.values(lot.objects)
-    .filter(
-      (o) =>
-        !o.level && !blocked.has(key(o)) && c.db.objects[o.defId]?.slots.some((slot) => slot.kind === 'sit'),
-    )
+    .filter((o) => !blocked.has(key(o)) && c.db.objects[o.defId]?.slots.some((slot) => slot.kind === 'sit'))
     .flatMap((o) => c.sim.nav.slotsOf(lot.id, o.id))
     .filter((slot) => slot.kind === 'sit' && !blocked.has(key(slot.approach)) && c.sim.cafeSeatFree(slot, id))
     .map((slot) => ({ slot, table: c.sim.cafeTable(lot.id, slot) }))
@@ -50,6 +55,7 @@ function socialize(c: LifeContext, v: Cafe, t: Tab, p: Person) {
       q !== t &&
       q.paused === undefined &&
       arrived(s.people[q.guest], q.walk) &&
+      (q.walk?.at(-1)?.level ?? 0) === (t.walk?.at(-1)?.level ?? 0) &&
       ((q.table && q.table === t.table) ||
         Math.hypot(q.walk!.at(-1)!.x - t.walk!.at(-1)!.x, q.walk!.at(-1)!.z - t.walk!.at(-1)!.z) <= 2),
   );
@@ -60,7 +66,7 @@ function socialize(c: LifeContext, v: Cafe, t: Tab, p: Person) {
   }
   return (Math.floor(s.clock.minutes / 2) + Number(t.guest > other.guest)) % 2 === 0;
 }
-function activity(c: LifeContext, v: Cafe, p: Person, t?: Tab, r?: ServiceRoute) {
+function activity(c: LifeContext, v: Cafe, p: Person, occupied: Set<string>, t?: Tab, r?: ServiceRoute) {
   const now = c.s.clock.minutes,
     loc = p.location;
   if (loc.kind !== 'lot') return;
@@ -69,7 +75,8 @@ function activity(c: LifeContext, v: Cafe, p: Person, t?: Tab, r?: ServiceRoute)
     const seat = dining(c, p.id, new Set()).find(
       (d) => d.table === t.table && key(d.slot.approach) === key(loc),
     )?.slot;
-    if (seat && c.sim.cafeSeat(p, seat)) Object.assign(loc, { x: seat.x, z: seat.z, facing: seat.facing });
+    if (seat && !occupied.has(key(seat)) && c.sim.cafeSeat(p, seat))
+      Object.assign(loc, { x: seat.x, z: seat.z, facing: seat.facing });
   }
   const sitting = !!visit.seatObj;
   loc.posture = sitting ? 'seated' : 'standing';
@@ -122,11 +129,9 @@ export function moveCafePeople(c: LifeContext) {
   }
   const all = Object.values(s.people);
   if (!roles.size && !all.some((p) => p.cafeVisit)) return;
-  const occupied = new Set(
-    all.flatMap((p) =>
-      p.location.kind === 'lot' && p.location.lotId === lot.id && !p.location.level ? [key(p.location)] : [],
-    ),
-  );
+  const shops = s.journal!.arc.cafes[owner] || [];
+  const stairs = stairLinks(lot, c.db);
+  const landings = new Set(stairs.flatMap((l) => [key(l.foot), key(l.head)]));
   for (const p of all) {
     const role = roles.get(p.id),
       visit = p.cafeVisit;
@@ -145,6 +150,7 @@ export function moveCafePeople(c: LifeContext) {
       continue;
     }
     if ((!role && !visit) || sim.cafeBusy(p)) continue;
+    const occupied = occupiedTiles(s, lot.id, p.id);
     if (!visit) {
       if (!available(s, p)) continue;
       if (p.location.kind === 'offlot') {
@@ -155,24 +161,24 @@ export function moveCafePeople(c: LifeContext) {
           [0, -1],
           [0, 1],
         ]
-          .map(([x, z]) => ({ x: x + lot.entry.x, z: z + lot.entry.z }))
+          .map(([x, z]) => ({ x: x + lot.entry.x, z: z + lot.entry.z, level: lot.entry.level }))
           .find(
             (a) =>
               !occupied.has(key(a)) &&
-              (key(a) === key(lot.entry) || sim.nav.canStep(lot.id, 0, lot.entry, a)) &&
+              (key(a) === key(lot.entry) || sim.nav.canStep(lot.id, lot.entry.level, lot.entry, a)) &&
               (!role?.v.zones?.[key(a)] || role.v.zones[key(a)] === 'open'),
           );
         if (!gate) continue;
         p.location = {
           kind: 'lot',
           lotId: lot.id,
-          level: 0,
+          level: gate.level,
           x: gate.x + 0.5,
           z: gate.z + 0.5,
           posture: 'standing',
           facing: 0,
         };
-        occupied.add(key(gate));
+
         c.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
       }
       p.cafeVisit = { lot: lot.id, owner };
@@ -180,6 +186,10 @@ export function moveCafePeople(c: LifeContext) {
     const loc = p.location,
       active = p.cafeVisit!;
     if (loc.kind !== 'lot') continue;
+    if (role) {
+      active.shop = shops.indexOf(role.v);
+      active.staff = !!role.r;
+    }
     active.leaving = !role;
     const path = role?.t?.walk || role?.r?.path;
     if (active.seatObj && (!role || role.v.reroute || !lot.objects[active.seatObj] || !arrived(p, path))) {
@@ -192,72 +202,97 @@ export function moveCafePeople(c: LifeContext) {
           sim.cafeSeat(p);
           delete p.cafeVisit;
           sim.sendCamperHome(p);
-          occupied.delete(key(loc));
+
           continue;
         }
         role.v.reroute = true;
         continue;
       }
-      occupied.delete(key(loc));
+
       if (at) {
         loc.x = at.x + 0.5;
         loc.z = at.z + 0.5;
       }
-      occupied.add(key(loc));
+
       sim.cafeSeat(p);
       loc.posture = 'standing';
     }
     if (role && arrived(p, path)) {
       active.waiting = 0;
-      const before = key(loc);
-      activity(c, role.v, p, role.t, role.r);
-      if (before !== key(loc)) {
-        occupied.delete(before);
-        occupied.add(key(loc));
-      }
+      activity(c, role.v, p, occupied, role.t, role.r);
       continue;
     }
-    const from = cafePosition(p)!,
+    const from = floorNode(loc),
       goal = path?.at(-1) || lot.entry;
-    if (!role && (key(from) === key(goal) || (active.waiting || 0) > 48)) {
-      occupied.delete(key(loc));
+    if (!role && !active.crossing && (key(from) === key(goal) || (active.waiting || 0) > 48)) {
       delete p.cafeVisit;
       sim.sendCamperHome(p);
       continue;
     }
     if (Number.isInteger(now)) continue;
     const blocked = new Set(occupied);
-    blocked.delete(key(from));
-    for (const [k, zone] of Object.entries(role?.v.zones || {}))
-      if (zone === 'private' || (!role?.r && zone === 'staff')) blocked.add(k);
-    // If a former guest is in a newly private room, let them walk out first.
-    let target = goal;
-    if (blocked.has(key(from)) && role) {
-      active.leaving = true;
-      blocked.clear();
-      for (const k of occupied) if (k !== key(from)) blocked.add(k);
-      if (key(from) === key(lot.entry)) continue;
-      target = lot.entry;
+    const v = role?.v ?? shops[active.shop ?? -1];
+    for (const [k, zone] of Object.entries(v?.zones || {})) {
+      if (zone === 'private' || (!active.staff && zone === 'staff')) blocked.add(k);
     }
-    const steps = blocked.has(key(target)) ? null : sim.nav.findPath(lot.id, 0, from, [target], { blocked });
-    const next = steps?.[0];
-    if (!next || steps?.some((a) => a.level || blocked.has(key(a)))) {
+    // A changed zone may enclose somebody already on the way out.
+    if (blocked.has(key(from)) && !occupied.has(key(from))) {
+      for (const k of Object.keys(v?.zones || {})) if (!occupied.has(k)) blocked.delete(k);
+    }
+    const target = floorNode(goal);
+    const steps =
+      active.crossing ??
+      (blocked.has(key(target)) ? null : sim.nav.findPath(lot.id, loc.level, from, [target], { blocked }));
+    let next = steps?.[0] ? floorNode(steps[0], loc.level) : undefined;
+    const flight = steps ? stairRun(steps) : [];
+    // If two walkers meet at a landing, give the one coming off the
+    // stairs priority. Also back out of a one-tile doorway when needed.
+    if (!next && !loc.rise && (landings.has(key(from)) || (active.waiting || 0) >= 3)) {
+      const neighbors = [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ].map(([x, z]) => ({ x: x + from.x, z: z + from.z, level: loc.level }));
+      const passing = neighbors.some((k) => occupied.has(key(k)));
+      if (landings.has(key(from)) || passing)
+        next = neighbors.find(
+          (k) => !blocked.has(key(k)) && !landings.has(key(k)) && sim.nav.canStep(lot.id, loc.level, from, k),
+        );
+    }
+    if (!next || !claimStep(s, p, next, occupied, flight)) {
       loc.posture = 'standing';
       setAnim(p, 'idle', now);
       active.waiting = (active.waiting || 0) + 1;
-      if (active.waiting > 24 && role?.t) {
+      if (active.waiting > 24 && role?.t && !loc.rise) {
         role.v.reroute = true;
         active.waiting = 0;
       }
       continue;
     }
+    if (active.crossing) {
+      active.crossing.shift();
+      if (!active.crossing.length) delete active.crossing;
+    } else if (flight.length > 1) active.crossing = flight.slice(1);
     active.waiting = 0;
-    occupied.delete(key(loc));
-    occupied.add(key(next));
-    loc.facing = Math.atan2(next.z - from.z, next.x - from.x);
+    loc.facing = facingTo(loc.x, loc.z, next.x + 0.5, next.z + 0.5);
     loc.x = next.x + 0.5;
     loc.z = next.z + 0.5;
+    arriveHeight(loc, next);
     loc.posture = 'walking';
     setAnim(p, 'walk', now);
+  }
+  for (const [id, role] of roles) {
+    const it = role.r?.plate && s.items[role.r.plate],
+      loc = s.people[id]?.location;
+    if (
+      it &&
+      loc?.kind === 'lot' &&
+      !loc.rise &&
+      it.recipeId === 'cafe' &&
+      it.kind === 'dishes' &&
+      it.lotId === loc.lotId
+    )
+      it.position = { x: loc.x, z: loc.z, level: loc.level };
   }
 }

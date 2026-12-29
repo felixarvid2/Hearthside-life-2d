@@ -1,4 +1,4 @@
-# Hearthside Life för webben · 24.0.0
+# Hearthside Life för webben · 24.0.1
 
 [Spela på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/) · [Plan till 30.0.0](PLAN-18-30.md)
 
@@ -16,6 +16,8 @@ Webbutgåvan samlar sex milstolpar efter 18.2.0. Tabellen visar både spelbara f
 
 8. Välj **Bygg → Tak → Justera** på våningen där du har ett tak. Dra nocken uppåt eller nedåt och dra hörnet i sidled för 0–80 cm takfot. Släpp för att spara. Piltangenter fungerar också. Platta tak har enbart takfot. Välj en tavla under **Form & detaljer** för att lägga in en egen bild.
 9. Låt tiden gå och följ hur nyfödda andas i filten, spädbarn sparkar och småbarn balanserar. Barn tar skutt, äldre barn håller i väskremmen, tonåringar tar upp mobilen och de vuxna rör sig i olika takt. Minskad rörelse stänger av de nya rörelsecyklerna.
+
+10. Har du flera våningar i kaféet kan du välja **Rum och våningar**. Märk rummen på varje plan och håll vägen till trappan öppen för gäster. Under **Gästlistan** väljer du en våning eller **Automatiskt** vid incheckning. **Visa gäst** och **Visa personal** flyttar kameran till rätt plan.
 
 ## Status per steg
 
@@ -97,7 +99,7 @@ Varje rad skiljer på vad man kan prova och vad som behöver byggas eller verifi
 | 22.9 | Namnge ett stånd och sälj portioner från samma lager som kaféet. | Försäljning med fysisk kö, skyltar och val mellan kunder. |
 | 23.0 | Boka vigsel. Tal, tårta och dans följer den sparade ordningen. Hembakat reserveras för festen. Regn ger paus och ett bröllopsfoto kan sparas. | Flytt inomhus vid regn, fullständigt fotoalbum och prov av hela ceremonin med gäster. |
 
-### 24.0.0 · Skola och företag
+### 24.0.1 · Skola och företag
 
 | Steg | Spelbart | Återstår |
 | --- | --- | --- |
@@ -110,12 +112,14 @@ Varje rad skiljer på vad man kan prova och vad som behöver byggas eller verifi
 | 23.7 | Kundrum, personalrum, privata ytor, inträde, timpris, paus och återinträde. Gästerna söker ny väg efter ombyggnad. Blockerad väg pausar besöket. | Dörrbiljetter för övriga personer i världen. |
 | 23.8 | Sälj ett utställt föremål till en grannes hushåll och köp in samma modell igen. Ge lektioner i nio ämnen. Avbrott räknas på faktisk tid. | Flera skyltade varor åt gången och fler kundpreferenser. |
 | 23.9 | Värd, kök, servering och disk har rutter och arbetspass. Välj en reservuppgift. Personal tar rast. Lönen delas mellan aktiva notor. Gäster väljer en rätt från dagens meny och söker en ledig plats vid matbordet. Gäster använder samma stolsplatser som familjen, äter, pratar och betalar från hushållskassan. Personal får lön. | Kontrollera sittställning för alla justerade stolar. |
-| 24.0 | Gäster spelar egna biljardpartier. Stamkunder kan reagera på priset och återkomma med sällskap. Individuella notor och betyg, tre grenar med förmånspoäng. Flera bord kan ha varsitt parti. Gäster och anställda är personer på tomten, väntar vid hinder och går till utgången. | Besöken sker på det aktiva entréplanet. Vanliga förbipasserande kan fortfarande kliva in på en upptagen ruta. |
+| 24.0 | Gäster spelar egna biljardpartier. Stamkunder kan reagera på priset och återkomma med sällskap. Individuella notor och betyg, tre grenar med förmånspoäng. Flera bord kan ha varsitt parti. Gäster använder alla plan, inklusive B1. Servering, disk och biljard följer rätt våning. Gäster, personal och förbipasserande lämnar plats i dörrar och trappor. | Besök pausas fortfarande om du lämnar själva tomten. |
 
 
 ## Kontroller och begränsningar
 
 - TypeScript-kontroll, webbbygge, 115 grundtester och projektets elva tidigare extratestsviter gick igenom under arbetet.
+- `npm run test:cafe24` provar bland annat en sparning mitt i trappan, gäster vid bord rakt över varandra, servering och disk mellan våningar, källare, biljard och möten vid dörrar och trappor.
+- `python tests/cafe24.py` provar incheckning, våningsval och knappen Visa gäst vid 360 × 694 i Chromium. Ange webbadressen som argument för att prova den publicerade versionen.
 - De 22 proven i `npm run test:finish24` omfattar bland annat två kassor, förmåner, kundköp och påfyllning, skolk, schemalagd tenta, tv-träning, köksmaskiner, kylförvaring, balresa, mattor, väggpriser, takhandtag, två bord med fyra biljardspelare, åldersrörelser och två sittande gäster under omladdning.
 - De åtta proven i `npm run test:release24` täcker källartrappa, höjdändring, skoldag, fällsäng, krypning, kafépersonal, skörd, studentboende, tentamen och en dejt i parken. `python tests/release24.py` provar statusknappen på två språk samt skolpass och källarbygge med pekskärm.
 - De 15 nya spelproven i `npm run test:arc` täcker bland annat en sparning mitt under läsning, löften, trillingar, en tonårsdejt, åldersbyte, skolpass, matlagning, två notor, avbruten undervisning, återbesök med sällskap och ett inköpt biljardbord med privat bostad. De testar även att ångra och ladda om väggar, arbetsrum och mattmönster.
@@ -126,4 +130,4 @@ Varje rad skiljer på vad man kan prova och vad som behöver byggas eller verifi
 
 ## Bygg själv
 
-GitHub-projektet innehåller källkod, tester, plan och webbutgåva. Kör `npm ci`, `npm run typecheck`, `npm test`, `npm run test:arc`, `npm run test:release24`, `npm run test:finish24` och `npm run build` i projektmappen. HTML-filen och webbplatsens filer i `docs/` byggs lokalt. Webbläsartesterna kräver även Python, Playwright och Chromium.
+GitHub-projektet innehåller källkod, tester, plan och webbutgåva. Kör `npm ci`, `npm run typecheck`, `npm test`, `npm run test:arc`, `npm run test:release24`, `npm run test:finish24`, `npm run test:cafe24` och `npm run build` i projektmappen. HTML-filen och webbplatsens filer i `docs/` byggs lokalt. Webbläsartesterna kräver även Python, Playwright och Chromium.

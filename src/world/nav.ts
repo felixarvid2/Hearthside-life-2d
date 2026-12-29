@@ -50,7 +50,8 @@ export class LotNav implements NavProvider {
       if (here.length > 0) result = findPathGrid(g, from, here, freeOn(level, g));
       if (result === null) {
         const links = this.links(lotId);
-        if (links.length > 0) result = this.crossLevels(lotId, level, from, goals, freeOn, links);
+        if (links.length > 0) result = this.crossLevels(lotId, level, from, goals, freeOn,
+          blocked?.size ? links.filter(l=>!l.cells.some(t=>blocked.has(tileKey(l.level,t.x,t.z)))) : links);
       }
     }
     this.lastRouteMs = now() - t0;

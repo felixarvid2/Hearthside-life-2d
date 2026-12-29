@@ -132,7 +132,7 @@ export class Simulation {
    return false
   }
   cafeTable(lot:string,slot:WorldSlot) {
-    return tableAtSeat(this.ctx(),lot,0,slot)?.obj.id
+    return tableAtSeat(this.ctx(),lot,slot.level??0,slot)?.obj.id
   }
   cafeSeatFree(slot:WorldSlot,id:string) {
     return this.res.isFree(slotKey(slot.objectId,slot.slotId),'cafe:'+id)
@@ -147,9 +147,9 @@ export class Simulation {
     Object.assign(visit,{seatObj:slot.objectId,seatSlot:slot.slotId,approach:slot.approach})
     return true
   }
-  cafeDishes(lot:string,x:number,z:number,n:number){
+  cafeDishes(lot:string,x:number,z:number,n:number,level=0){
     const c=this.ctx()
-    return addDirtyDishes(c,lot,0,null,x+.5,z+.5,n,'cafe',c.state.activeHouseholdId)
+    return addDirtyDishes(c,lot,level,null,x+.5,z+.5,n,'cafe',c.state.activeHouseholdId)
   }
   practice(p:Person,id:string,xp:number){addSkillXp(this.ctx(),p,id,xp)}
   classmate(p:Person,accept:(o:Person)=>boolean){return findPeer(this.ctx(),p,undefined,accept)}
@@ -324,7 +324,10 @@ export class Simulation {
         if (!RESERVING_PHASES.has(a.phase) || a.data.role === 'listen') continue;
         this.revalidateRunning(ctx, p.id, a);
       }
-      if (p.queue.length === 0) unstick(ctx, p);
+      if (p.queue.length === 0) {
+        if(p.cafeVisit)delete p.cafeVisit.crossing
+        unstick(ctx, p)
+      }
     }
     this.rebuildCaches(ctx.state);
   }

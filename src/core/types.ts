@@ -489,7 +489,7 @@ export const NEED_IDS: readonly NeedId[] = ['hunger', 'energy', 'hygiene', 'blad
 export type Needs = Record<NeedId, number>; // 0..100, 100 = fully satisfied
 
 export interface Person {
-  cafeVisit?: { lot: Id; owner: Id; seatObj?: Id; seatSlot?: string; approach?: {x:number; z:number}; waiting?: number; leaving?: boolean };
+  cafeVisit?: { lot: Id; owner: Id; seatObj?: Id; seatSlot?: string; approach?: import('./nav').Tile; crossing?: import('./nav').Tile[]; shop?:number; staff?:boolean; waiting?: number; leaving?: boolean };
   id: Id;
   householdId: Id;
   firstName: string;

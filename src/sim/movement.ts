@@ -2,6 +2,7 @@
 // cover sqrt 2 tiles), bounded replanning when the way gets blocked, and freeing people who end up on
 // a blocked tile after a build change.
 
+import { cafeTraffic, occupiedTiles, claimStep, stairRun, cell } from './cafeTraffic'
 import { TICK_MINUTES } from '../core/clock';
 import { facingTo } from '../core/geometry';
 import {buildNavGrid,isFree} from '../world/navgrid'
@@ -18,7 +19,7 @@ import { MAX_REPLANS, WALK_TILES_PER_MINUTE } from './tuning';
 const EPS = 1e-6;
 
 /** Plans a path from the person's tile to any of the goals (frees them first when standing on a blocked tile). */
-export function planRoute(ctx: SimCtx, p: Person, goals: Tile[]): Tile[] | null {
+export function planRoute(ctx: SimCtx, p: Person, goals: Tile[], blocked?:Set<string>): Tile[] | null {
   const loc = lotLoc(p);
   if (!loc || goals.length === 0) return null;
   unstick(ctx, p);
@@ -31,10 +32,10 @@ export function planRoute(ctx: SimCtx, p: Person, goals: Tile[]): Tile[] | null 
       const staff=Object.values(ctx.state.journal?.trades||{}).some(t=>t.shops.some(x=>x.branch?.lot===lot.id&&x.branch.manager===p.firstName+' '+p.lastName))
       const openings=Object.fromEntries(doors.filter(([,o])=>!o.access||o.guestKey===p.id||(o.access===1&&(visit||p.isNpc))||(o.access===3&&staff)))
       const grids=Array.from({length:lot.levels},(_,i)=>buildNavGrid({...lot,openings},ctx.content,i))
-      return findPathAll({grids,links:usableLinks(grids,stairLinks(lot,ctx.content))},{...tileOfLoc(loc),level:loc.level},goals.map(t=>({...t,level:t.level??loc.level})),l=>(x,z)=>isFree(grids[l],x,z))
+      return findPathAll({grids,links:usableLinks(grids,stairLinks(lot,ctx.content))},{...tileOfLoc(loc),level:loc.level},goals.map(t=>({...t,level:t.level??loc.level})),l=>(x,z)=>isFree(grids[l],x,z)&&!blocked?.has(cell({x,z,level:l})))
     }
   }
-  return ctx.nav.findPath(loc.lotId, loc.level, tileOfLoc(loc), goals);
+  return ctx.nav.findPath(loc.lotId, loc.level, tileOfLoc(loc), goals, {blocked});
 }
 
 /**
@@ -138,8 +139,28 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
   let budget = WALK_TILES_PER_MINUTE * TICK_MINUTES * pace;
   loc.posture = 'walking';
   setAnim(p, a.data.moveAnim === 'jog' ? 'jog' : 'walk', ctx.now);
+  const traffic = cafeTraffic(ctx.state,loc.lotId)?occupiedTiles(ctx.state,loc.lotId,p.id):null
   while (budget > EPS && a.route.length > 0) {
     const wp = a.route[0]!;
+    if(traffic&&!claimStep(ctx.state,p,wp,traffic,loc.rise?[]:stairRun(a.route))){
+      // Reroute from a floor, never from the middle of a flight. A person
+      // already on the stairs keeps the lane until they reach the landing.
+      if(!loc.rise){
+        const waits=Number(a.data.trafficWait||0)+1
+        a.data.trafficWait=waits
+        if(waits===1||waits%4===0){
+          const detour=planRoute(ctx,p,goals,traffic)
+          if(detour){
+            a.route=routeFromPath(loc,tileOfLoc(loc),detour)
+            if(!a.route.length){stopWalking(p,ctx);return 'arrived'}
+          }
+        }
+        if(waits>48)return {fail:blockedText(goal)}
+      }
+      stopWalking(p,ctx)
+      return 'moving'
+    }
+    delete a.data.trafficWait
     const d = dist(loc.x, loc.z, wp.x, wp.z);
     // stairs are slower: the same stride costs more of the tick's walking budget
     const cost = isStairStep(loc, wp) ? d * STAIR_SLOWDOWN : d;

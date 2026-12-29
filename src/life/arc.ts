@@ -1,3 +1,4 @@
+import type { Tile } from '../core/nav';
 import type { WorldState, Person } from '../core/types';
 import { stageLength } from '../core/lifeStages';
 import { familyTie, commitmentOf, peekRel } from '../sim/relationships';
@@ -20,7 +21,7 @@ export type Batch = {
   left: number;
 };
 export type RecordBook = { batches?: Batch[]; score: Record<string, number>; choice: Record<string, string> };
-export type ServiceRoute = { path: { x: number; z: number }[]; start: number; job: number; target: string };
+export type ServiceRoute = { plate?: string; path: Tile[]; start: number; job: number; target: string };
 export type Match = {
   kind: 'pool';
   table: string;
@@ -32,9 +33,10 @@ export type Match = {
   winner?: string;
 };
 export type Tab = {
-  prepaid?:number;
-  eaten?:number;
-  bites?:number;
+  floor?: number;
+  prepaid?: number;
+  eaten?: number;
+  bites?: number;
   arrival?: number;
   subject?: string;
   won?: number;
@@ -50,7 +52,7 @@ export type Tab = {
   lesson?: number;
   teacher?: string;
   wages?: number;
-  walk?: { x: number; z: number }[];
+  walk?: Tile[];
   guest: string;
   start: number;
   rate: number;
@@ -118,6 +120,11 @@ function map<T>(m: Record<string, T> | undefined, check: (x: T, k: string) => bo
   for (const [k, v] of Object.entries(m || {}).slice(0, limit)) if (ref(k) && check(v, k)) out[k] = v;
   return out;
 }
+const validNode = (k: Tile) =>
+  k &&
+  [k.x, k.z].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 64) &&
+  (k.level === undefined || (Number.isInteger(k.level) && k.level >= 0 && k.level <= 4)) &&
+  (k.rise === undefined || (Number.isFinite(k.rise) && k.rise >= 0 && k.rise <= 3));
 export function readArc(s: WorldState, x?: Arc): Arc {
   const books = (m?: Record<string, RecordBook>) =>
     Object.fromEntries(
@@ -176,17 +183,21 @@ export function readArc(s: WorldState, x?: Arc): Arc {
                   Array.isArray(r.path) &&
                   r.path.length > 0 &&
                   r.path.length <= 4096 &&
-                  r.path.every((k) => k && Number.isInteger(k.x) && Number.isInteger(k.z)),
+                  (!r.plate || ref(r.plate)) &&
+                  r.path.every(validNode),
               ))) &&
-          (!z.moreMatches || (Array.isArray(z.moreMatches) && z.moreMatches.length<=3)) &&
-          [z.match,...(z.moreMatches||[])].every(match=> !match ||
-            (ref(match.table) &&
-              Array.isArray(match.players) &&
-              match.players.length === 2 &&
-              match.players.every(ref) &&
-              Array.isArray(match.score) &&
-              match.score.length === 2 &&
-              match.score.every(Number.isSafeInteger))) &&
+          (!z.moreMatches || (Array.isArray(z.moreMatches) && z.moreMatches.length <= 3)) &&
+          [z.match, ...(z.moreMatches || [])].every(
+            (match) =>
+              !match ||
+              (ref(match.table) &&
+                Array.isArray(match.players) &&
+                match.players.length === 2 &&
+                match.players.every(ref) &&
+                Array.isArray(match.score) &&
+                match.score.length === 2 &&
+                match.score.every(Number.isSafeInteger)),
+          ) &&
           (!z.stock ||
             (ref(z.stock.defId) &&
               [z.stock.x, z.stock.z, z.stock.level, z.stock.rot].every(Number.isInteger))) &&
@@ -197,18 +208,14 @@ export function readArc(s: WorldState, x?: Arc): Arc {
           z.tabs.every(
             (t) =>
               t &&
-              [t.paused, t.away, t.lesson, t.wages,t.bites,t.eaten,t.prepaid].every(
+              (t.floor === undefined || (Number.isInteger(t.floor) && t.floor >= 0 && t.floor <= 4)) &&
+              [t.paused, t.away, t.lesson, t.wages, t.bites, t.eaten, t.prepaid].every(
                 (n) => n === undefined || (Number.isFinite(n) && n >= 0 && n < 1e10),
               ) &&
               (t.requested === undefined ||
                 (Number.isInteger(t.requested) && t.requested >= 0 && t.requested < 5)) &&
               (!t.teacher || ref(t.teacher)) &&
-              (!t.walk ||
-                (Array.isArray(t.walk) &&
-                  t.walk.length <= 4096 &&
-                  t.walk.every(
-                    (u) => u && [u.x, u.z].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 64),
-                  ))) &&
+              (!t.walk || (Array.isArray(t.walk) && t.walk.length <= 4096 && t.walk.every(validNode))) &&
               ref(t.guest) &&
               s.people[t.guest] &&
               [t.start, t.rate, t.entry, t.items, t.served].every(
