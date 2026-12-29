@@ -2,7 +2,7 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 9.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0)** · [Spelguide](SPELGUIDE.md) · [Versionsplan](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 9.0.0 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0)** · [Spelguide](SPELGUIDE.md) · [Plan för 9.0–12.0](PLAN-9-12.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
