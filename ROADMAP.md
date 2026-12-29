@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[15.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[15.1.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 15.1.0 · Hela vägen hem
+
+Kameran följer hushållet mellan tomter. En resa kan sparas och återupptas. Rörelserna från de tjugo temana i 15.0 väljs automatiskt. Kvartersprojekt resulterar i användbara föremål och schackspelarna sparar ställningen. [Spelguide](SPELGUIDE.md#nytt-i-1510)
 
 ## 15.0.0 · Kvarteret lever
 

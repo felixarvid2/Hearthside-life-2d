@@ -31,7 +31,7 @@ const files = await build({
   legalComments: 'inline',
   metafile: true,
 });
-const script = files.outputFiles.find((f) => f.path.endsWith('js')).text;
+const script = '/*! '+read('node_modules/chess.js/LICENSE')+' */\n'+files.outputFiles.find((f) => f.path.endsWith('js')).text;
 let style = files.outputFiles.find((f) => f.path.endsWith('css')).text + '\n' + read('pixel/ui.css');
 style = style
   .replaceAll('pixel.ttf', data('pixel/pixel.ttf', 'font/ttf'))

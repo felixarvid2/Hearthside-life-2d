@@ -341,7 +341,7 @@ export const village: Page = {
     const m = v.regulars;
     if (m.day === b.day && m.people.length && now % 1440 < 810)
       street.append(
-        row(tag('♟ ' + m.people.map(name).join(' + ') + ' · ' + zone(m.lot) + ' · ' + m.moves), go(m.lot)),
+        row(tag('♟ ' + m.people.map(name).join(' + ') + ' · ' + zone(m.lot) + ' · ' + m.moves + (m.lastMove?' · '+m.lastMove:'')), go(m.lot)),
       );
     const guestsHere = others.filter((q) => q.householdId !== home.id && q.location.kind === 'offlot');
     const invite = select(personOptions(guestsHere), b.focus);
@@ -435,6 +435,7 @@ export const village: Page = {
         build
           ? row(
               tag(kind.selectedOptions[0].text + ' · ' + build.step + '/5'),
+              build.step===5&&!build.object&&btn(t('Placera ut','Place project'),()=>act(b,'install')),
               build.step < 5 && btn(t('Hjälp till', 'Contribute'), () => act(b, 'contribute', {}, true)),
             )
           : row(

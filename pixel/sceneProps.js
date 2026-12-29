@@ -443,7 +443,26 @@ export function plant(g, x, y, k, col) {
     g.fillRect(x, y - h, 2, 2);
   }
 }
-export function chess(g, x, y, n) {
+export function chess(g, x, y, n, fen) {
+  if (fen) {
+    const rows = fen.split(' ')[0].split('/');
+    for (let i = 0; i < 8; i++) {
+      const rank = rows[i].replace(/[1-8]/g, (k) => '.'.repeat(+k));
+      for (let j = 0; j < 8; j++) {
+        const a = x - 12 + j * 3,
+          b = y - 8 + i * 2,
+          piece = rank[j];
+        g.fillStyle = (i + j) % 2 ? wood : paper;
+        g.fillRect(a, b, 3, 2);
+        if (piece !== '.') {
+          g.fillStyle = piece === piece.toUpperCase() ? gold : ink;
+          g.fillRect(a, b - 1, 2, 2);
+          if (piece.toLowerCase() !== 'p') g.fillRect(a, b - 3, 1, 2);
+        }
+      }
+    }
+    return;
+  }
   for (let j = 0; j < 4; j++)
     for (let k = 0; k < 6; k++) {
       g.fillStyle = (j + k) % 2 ? wood : paper;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
+      "export {journey} from './src/sim/journey';export {movePiece} from './src/life/publicSpace';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -85,7 +85,22 @@ const park = Object.values(s.lots).find((l) => l.venueType === 'park');
 assert(park);
 ok(run('school', { id: park.id, n: 1080 }));
 ok(game.travel([lo, liv], park.id));
-step(90);
+step(7);
+const underway = c.exports.journey(s);
+assert(underway && underway.progress > 0 && underway.progress < 1);
+await load();
+const reloaded = c.exports.journey(s);
+assert.equal(reloaded.progress, underway.progress);
+assert.equal(reloaded.mode, underway.mode);
+assert.equal(reloaded.from.id, underway.from.id);
+assert.equal(reloaded.to.id, park.id);
+assert.deepEqual(
+  reloaded.people.map((p) => p.id),
+  [lo, liv],
+);
+step(83);
+assert(!c.exports.journey(s));
+console.log('PASS saved trip time, passengers and both endpoints');
 assert.equal(s.activeLotId, park.id);
 ok(run('build', { n: 0 }));
 ok(run('contribute'));
@@ -113,6 +128,41 @@ step(65);
 assert.equal(v().fair.sold, 1);
 assert.equal(shop().stock, 0);
 assert.equal(s.households[hh].funds, after);
+const checked = v().regulars;
+checked.people = [lo, liv];
+checked.lot = park.id;
+checked.day = 5;
+checked.next = s.clock.minutes + 150;
+c.exports.movePiece(checked);
+const fen = checked.fen;
+assert(fen);
+await load();
+assert.equal(v().regulars.fen, fen);
+c.exports.movePiece(v().regulars);
+assert.notEqual(v().regulars.fen, fen);
+assert.equal(v().regulars.fen.split(' ')[1], 'w');
+console.log('PASS regulars resume their position after a reload');
+for (let i = 1; i < 5; i++) {
+  delete s.people[lo].cooldowns['@workday'];
+  ok(run('contribute'));
+}
+const bed = v().garden[park.id].object;
+assert.equal(s.lots[park.id].objects[bed].defId, 'planter-raised');
+await load();
+assert.equal(v().garden[park.id].object, bed);
+assert(!run('contribute').ok);
+for (const [type, def] of [
+  [1, 'bench-garden'],
+  [2, 'playground-slide'],
+]) {
+  v().garden[park.id] = { type, step: 5, next: 0 };
+  ok(run('install'));
+  const placed = v().garden[park.id].object;
+  assert.equal(s.lots[park.id].objects[placed].defId, def);
+  ok(run('install'));
+  assert.equal(v().garden[park.id].object, placed);
+}
+console.log('PASS all three projects build usable objects once');
 console.log('PASS market registration, travel, public project, curfew, single sale and stock after reload');
 game = newGame();
 ok(game.startNewGame('create', draft, 556));

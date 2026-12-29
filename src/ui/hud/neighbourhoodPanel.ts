@@ -14,6 +14,7 @@ import {
   awayFromHome, defaultTravellers, eventsAt, eventWhen, hoursLine, keepTravellers, lotActions, lotIconName, lotMarks, lotSections, lotStatus, mapSummary,
   furnitureChoices, moveSummary, peopleLine, pinPosition, tenureText, travellers, travelLine, tripView, type Traveller,
 } from './neighbourhoodModel';
+import { journey } from '../../sim/journey';
 import type { Shell } from './shell';
 
 export interface NeighbourhoodPanel {
@@ -364,6 +365,22 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
 
     area.hidden = view !== 'map';
     mapEl.replaceChildren(...info.lots.filter(l => groupOf(l.id) === area.value).map(pin));
+    const state=api.state(),route=state&&journey(state)
+    if(route&&groupOf(route.from.id)===area.value&&groupOf(route.to.id)===area.value){
+      const from=info.lots.find(l=>l.id===route.from.id),to=info.lots.find(l=>l.id===route.to.id)
+      if(from&&to){
+        const a=pinPosition(from),b=pinPosition(to)
+        for(let i=0;i<=24;i++){
+          const dot=h('span',{class:'trip-map-dot'})
+          const f=i===24?route.progress:(i+1)/25
+          dot.style.left=(a.left+(b.left-a.left)*f)+'%'
+          dot.style.top=(a.top+(b.top-a.top)*f)+'%'
+          dot.classList.toggle('covered',f<=route.progress)
+          if(i===24)dot.classList.add('present')
+          mapEl.append(dot)
+        }
+      }
+    }
     listEl.replaceChildren(...lotSections(info.lots).flatMap((s) => [h('h4', { class: 'nbm-subhead', text: s.title }), ...s.lots.map(row)]));
     renderDetail(info);
   };

@@ -1,3 +1,4 @@
+import { boardPosition, movePiece, furnish, type Build, type Meeting } from './publicSpace';
 import type { WorldState, Person, Lot } from '../core/types';
 import { active, member, fail, ok, ref, natural, note, type LifeContext } from './shared';
 import { hashString } from '../sim/context';
@@ -22,9 +23,8 @@ type Party = {
   lit: boolean;
   people: string[];
 };
-type Build = { type: number; step: number; next: number };
 type Offer = { who: string; guest: string; until: number; kind: number };
-type Meeting = { lot: string; people: string[]; next: number; moves: number; day: number };
+
 type Passage = { id: string; at: number; to: string; via: number };
 export type Village = {
   crowd: number;
@@ -44,8 +44,10 @@ export type Village = {
   road: Passage[];
   history: string[];
   last: number;
+  sky?: string;
+  clearedAt?: number;
   curfew: number;
-  poses: Record<string, { scene: number; at: number; duration: number; variant: number }>;
+  poses: Record<string, { scene: number; at: number; duration: number; variant: number; preview?: boolean }>;
 };
 export type VillageAction = {
   kind: 'village';
@@ -86,6 +88,8 @@ export function readVillage(s: WorldState, x?: Village): Village {
   for (const k of ['crowd', 'visits'] as const) if (natural(x[k]) && x[k] <= 2) v[k] = x[k];
   for (const k of ['target', 'school'] as const) if (lot(x[k])) v[k] = x[k];
   if (natural(x.curfew) && x.curfew >= 960 && x.curfew <= 1200) v.curfew = x.curfew;
+  if (typeof x.sky === 'string') v.sky = x.sky;
+  if (natural(x.clearedAt) && x.clearedAt <= s.clock.minutes) v.clearedAt = x.clearedAt;
   if (natural(x.last) && x.last <= s.clock.minutes) v.last = x.last;
   for (const k of ['quiet', 'feeders', 'flowers'] as const)
     for (const [id, n] of Object.entries(x[k] || {})) if (ref(id) && natural(n)) v[k][id] = n;
@@ -132,7 +136,12 @@ export function readVillage(s: WorldState, x?: Village): Village {
   const m = x.regulars,
     f = x.fair;
   if (m && lot(m.lot) && [m.moves, m.day, m.next].every(natural))
-    v.regulars = { ...m, people: list(m.people) };
+    v.regulars = {
+      ...m,
+      people: list(m.people),
+      fen: boardPosition(m.fen),
+      lastMove: typeof m.lastMove === 'string' ? m.lastMove.slice(0, 10) : undefined,
+    };
   if (f && lot(f.lot) && [f.day, f.sold].every(natural) && Number.isSafeInteger(f.last))
     v.fair = {
       ...f,
@@ -225,7 +234,7 @@ export function pairMoment(c: LifeContext, r: Pair) {
     f.model = '';
     f.step = 0;
   } else if (r.kind === 'reconcile') applyRelDelta(s, p.id, q.id, { friendship: 5 }, s.clock.minutes);
-  else if (r.kind === 'help') advance(s, r.lot);
+  else if (r.kind === 'help') advance(c, r.lot);
   else if (r.kind === 'study') {
     const student = [p, q].find((a) => homeworkDueDay(s, c.db, a, s.clock.minutes) !== null);
     if (student) c.sim.helpWithSchoolwork(student.id);
@@ -250,9 +259,14 @@ export function pairMoment(c: LifeContext, r: Pair) {
     }
   }
 }
-function advance(s: WorldState, id: string) {
+function advance(c: LifeContext, id: string) {
+  const { s } = c;
   const build = s.journal!.village.garden[id];
   if (!build || build.step >= 5) return;
+  if (build.step === 4 && !furnish(c, s.lots[id], build)) {
+    build.next = s.clock.minutes + 720;
+    return;
+  }
   build.step++;
   build.next = Math.ceil(s.clock.minutes) + 720;
   remember(s, s.lots[id].name + ' · ' + build.step + '/5');
@@ -308,6 +322,7 @@ export function villageAction(c: LifeContext, a: VillageAction) {
     case 'scene':
       if (n >= 100 || !here(p, l.id)) return no;
       play(s, p.id, n, side, 15);
+      v.poses[p.id].preview = true;
       return ok;
     case 'birthday': {
       if (!young(p) && !free(c, p, now, now + 100))
@@ -353,12 +368,17 @@ export function villageAction(c: LifeContext, a: VillageAction) {
       v.garden[l.id] = { type: n, step: 0, next: now + 720 };
       play(s, p.id, 90);
       return ok;
+    case 'install': {
+      const b = v.garden[l.id];
+      return b && b.step === 5 && publicPlace(l) && furnish(c, l, b) ? ok : no;
+    }
     case 'contribute': {
       const b = v.garden[l.id];
       if (!b || b.step >= 5 || !here(p, l.id) || p.cooldowns['@workday'] > now) return no;
+      if (b.step === 4 && !furnish(c, l, b)) return fail('Leave some space outside for the project.');
       p.cooldowns['@workday'] = now + 120;
       play(s, p.id, 90 + b.step, 0, 45);
-      advance(s, l.id);
+      advance(c, l.id);
       return ok;
     }
     case 'school':
@@ -419,6 +439,7 @@ export function villageAction(c: LifeContext, a: VillageAction) {
       if (o.kind === 1 && !v.loans[host.id]) v.loans[host.id] = friend.id;
       applyRelDelta(s, host.id, friend.id, { friendship: 3 }, now);
       play(s, host.id, 85 + o.kind, 1);
+      play(s, friend.id, 85 + o.kind, 0, 18);
       remember(s, host.firstName + ' + ' + friend.firstName + ' · ' + l.name);
       delete v.offers[h.id];
       return ok;
@@ -443,6 +464,9 @@ export function villageTick(c: LifeContext) {
     time = now % 1440;
   if (v.last >= now) return;
   v.last = now;
+  const sky = s.weather?.current || 'clear';
+  if ((v.sky === 'rain' || v.sky === 'snow') && sky !== 'rain' && sky !== 'snow') v.clearedAt = now;
+  v.sky = sky;
   for (const [id, x] of Object.entries(v.poses)) if (x.at + x.duration <= now) delete v.poses[id];
   for (const [hid, party] of Object.entries(v.parties)) {
     const p = s.people[party.who];
@@ -522,7 +546,7 @@ export function villageTick(c: LifeContext) {
         time <= 1080 &&
         people.some((p) => present(p) === id)
       )
-        advance(s, id);
+        advance(c, id);
     if (day % 7 === 5 && time >= 360 && time < 1320 && v.fair.day !== day) {
       const place =
         venues.find((l) => l.id === v.target) || venues.find((l) => l.venueType === 'park') || venues[0];
@@ -536,8 +560,20 @@ export function villageTick(c: LifeContext) {
         )
         .sort((a, b) => a.id.localeCompare(b.id))
         .slice(0, 2);
-      if (park && pair.length === 2)
-        v.regulars = { lot: park.id, people: pair.map((p) => p.id), next: now, moves: 0, day };
+      if (park && pair.length === 2) {
+        const people = pair.map((p) => p.id),
+          last = v.regulars;
+        const same = last.people.join() === people.join();
+        v.regulars = {
+          lot: park.id,
+          people,
+          next: now,
+          moves: same ? last.moves : 0,
+          day,
+          fen: same ? last.fen : undefined,
+          lastMove: same ? last.lastMove : undefined,
+        };
+      }
     }
   }
   const m = v.regulars;
@@ -559,7 +595,7 @@ export function villageTick(c: LifeContext) {
       m.people.length === 2 &&
       m.people.every((id) => s.people[id] && present(s.people[id]) === m.lot)
     ) {
-      m.moves++;
+      movePiece(m);
       m.next = now + 15;
     }
   }

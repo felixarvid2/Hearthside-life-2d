@@ -1,3 +1,4 @@
+import {journey} from '../../sim/journey'
 import {
   type Book,
   type Page,
@@ -162,7 +163,20 @@ function map(b: Book) {
     }
   for (let k = 16; k < main.length; k++)
     points.push({ x: -100, y: -100, id: main[k], label: s.lots[main[k]].name, district: -1, k });
-  const vehicle = city.vehicles[b.home.id] || 0;
+  const road = journey(s)
+  if(road){
+    const from = points.find(p=>p.id===road.from.id),to=points.find(p=>p.id===road.to.id)
+    if(from&&to&&from.x>=0&&to.x>=0){
+      const xy=(u:number)=>[Math.round(from.x+(to.x-from.x)*u),Math.round(from.y+(to.y-from.y)*u)]
+      for(let i=0;i<=30;i++){
+        const [x,y]=xy(i/30)
+        box(x-1,y-1,3,3,i/30<=road.progress?'#ffde53':'#704238')
+      }
+      const [x,y]=xy(road.progress)
+      diamond(x,y,6,'#65343a');diamond(x,y,4,'#ffde53')
+    }
+  }
+  const vehicle = road ? 0 : city.vehicles[b.home.id] || 0;
   if (city.garage.includes(b.home.id)) {
     const garage = points.find((p) => p.id === b.home.homeLotId);
     if (garage) {

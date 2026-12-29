@@ -2,6 +2,7 @@ import { version } from '../../package.json';
 
 export const edition = 'Pixel Edition · ' + version;
 export const releases: [string, string, string, string, string][] = [
+  ['15.1.0','Hela vägen hem','All the way home','Följ familjen från tomt till tomt, se vardagsrörelserna automatiskt och bygg med grannarna.','Follow the family between lots, see automatic gestures and build with the neighbours.'],
   ['15.0.0','Kvarteret lever','A living neighbourhood','Fira födelsedagar, träffa grannarna och ordna kvartersdag. Se rörelserna i familjeboken under Kvartersliv.','Celebrate birthdays, meet neighbours and host a street fair. Find the new animations under Neighbourhood life in the family book.'],
   ['13.0.0','Liv i varje rörelse','Life in motion','Spela tillsammans, bygg en tågbana och bjud upp till dans. Hitta Klubbhuset, Stationshuset och Arv i familjeboken.','Play together, build a railway and dance. Find Clubhouse, Station House and Legacy in the family book.'],
   [

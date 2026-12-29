@@ -101,7 +101,7 @@ export function stovesOn(ctx: SimCtx, p: Person, broken = false): ObjRef[] {
 }
 
 /** Footprint tiles of a surface object not covered by surface objects or items. */
-export function freeSurfaceTiles(ctx: SimCtx, lotId: Id, ref: ObjRef): Array<{ x: number; z: number }> {
+export function freeSurfaceTiles(ctx: Pick<SimCtx,'state'|'content'>, lotId: Id, ref: ObjRef): Array<{ x: number; z: number }> {
   const lot = ctx.state.lots[lotId];
   if (!lot || ref.def.surfaceHeight === undefined) return [];
   const used = new Set<string>();

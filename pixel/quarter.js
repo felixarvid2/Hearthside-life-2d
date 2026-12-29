@@ -41,147 +41,8 @@ const greet = [
 export function agePose(age, arrive) {
   return (arrive ? greet : waiting)[Math.max(0, ages.indexOf(age))];
 }
-const everyday = {
-  sit: [1, 2, 3, 4],
-  watchTv: [2, 3, 4],
-  playWithToys: [10, 11, 12, 13],
-  doHomework: [16, 17, 18, 19],
-  toddleAround: [12, 13],
-  babble: [10, 11],
-  carePlay: [10, 11],
-  careBirthday: [46, 47],
-  careBed: [14],
-  washDishes: [30, 31, 32, 33, 34],
-  clean: [30, 31, 34],
-  tidy: [30, 34],
-  mop: [34],
-  changeOutfit: [25, 26, 27, 28, 29],
-  editOutfits: [25, 27, 28],
-  unwrapGift: [48],
-  goToSchool: [70],
-  goToWork: [51],
-  repair: [86],
-  garden: [93, 94],
-  ageUpNow: [45, 46, 47, 49],
-  playChess: [55],
-  care: [10, 11, 14],
-  jogLoop: [51],
-  phoneChat: [23],
-  photo: [49],
-  travelTo: [80],
-  readBook: [57],
-};
-export function activityClip(view, s, m, seat, moving) {
-  const { p, id, pair, now, act, still } = m,
-    v = s.journal?.village;
-  if (!v) return;
-  const sec = still ? 0 : view.clock,
-    seed = hash(p),
-    cycle = Math.floor((sec + seed) / 3),
-    local = p.location;
-  const time = now % 1440,
-    lot = view.lot,
-    stage = ages.indexOf(p.lifeStage);
-  const make = (i, j = 0, t = (sec + seed * 0.29) / 3) => {
-    const a = clip(i, j, t, still);
-    a.paint = colors[s.journal.evening.legacy.projects[p.id]?.color] || red;
-    a.realSeat = seat;
-    return a;
-  };
-  if (p.carriedBy) {
-    const parent = s.people[p.carriedBy]?.queue[0];
-    if (parent?.interactionId === 'carePlay') return make(10 + (cycle % 2), cycle % 4);
-    return;
-  }
-  if (pair && pairs[pair.kind] !== undefined) {
-    const giver = pair.players[0] === p.id;
-    const c = make(pairs[pair.kind], giver ? 0 : 1, Math.min(0.999, (now - pair.start) / 14));
-    if (pair.kind === 'parcel' || pair.kind === 'passCup' || pair.kind === 'bread') {
-      c.prop = 'none';
-      c.relay = true;
-    }
-    return c;
-  }
-  if (pair) return;
-  const chosen = v.poses[p.id];
-  if (chosen && now < chosen.at + chosen.duration && !moving) {
-    const c = make(chosen.scene, chosen.variant);
-    if (chosen.scene >= 35 && chosen.scene <= 37)
-      c.paint = colors[s.journal.evening.legacy.projects[p.id]?.color] || red;
-    return c;
-  }
-  if (moving) {
-    if (act?.interactionId === 'goToSchool') return make(70, 0);
-    return;
-  }
-  const list = everyday[act?.interactionId] || everyday[id];
-  if (act?.phase === 'perform' && list) {
-    const ratio = Math.min(0.999, act.elapsed / Math.max(1, act.duration || 24));
-    const i = list[Math.floor(list.length * ratio)];
-    const j =
-      {
-        1: 0,
-        2: stage === 2 ? 2 : 0,
-        3: stage === 2 ? 2 : 0,
-        4: p.needs.energy < 30 ? 2 : 0,
-        15: stage === 3 ? 2 : 0,
-        17: cycle % 4 === 0 ? 3 : 0,
-        18: stage === 3 ? 2 : 0,
-        19: 0,
-        34: id === 'mop' ? 3 : 1,
-        49: 0,
-      }[i] ?? (cycle % 7 === 0 ? 2 : 0);
-    return make(i, id === 'carePlay' || id === 'careBed' ? 1 : id === 'toddleAround' ? 2 : j);
-  }
-  if (m.stove || m.strike || m.train || m.reach || m.dance || m.carrying || m.yawn) return;
-  if (act && act.source !== 'autonomy') return;
-  const party = Object.values(v.parties).find((b) => b.lot === lot.id && b.end > now && b.at <= now);
-  if (party) {
-    const n = Math.min(9, Math.floor((now - party.at) / 10)),
-      host = party.who === p.id;
-    const i = 40 + n,
-      part = host ? [0, 1, 1, 0, 2, 1, 2, 0, 0, 1][n] : [1, 0, 0, 1, 1, 0, 0, 1, 1, 2][n];
-    const c = make(i, part, (sec + (seed % 5) * 0.24) / 3);
-    if (i === 47) c.lit = !party.lit;
-    if (i >= 45 && i <= 47 && ['cake', 'light', 'table'].includes(c.prop)) c.prop = 'none';
-    if (i === 48 && !host) c.prop = 'none';
-    return c;
-  }
-  if (act && !seat) return;
-  if (marketDay(s)?.lot === lot.id) {
-    const i = time < 660 ? 95 : time < 840 ? 96 : time < 1080 ? 97 : time < 1240 ? 98 : 99;
-    return make(i, (seed + cycle) % 3 === 0 ? 0 : 1);
-  }
-  if (v.regulars.lot === lot.id && v.regulars.people.includes(p.id) && time >= 600 && time < 810)
-    return make(55, cycle % 4);
-  if (v.school === lot.id && stage >= 2 && stage <= 3 && time >= 900 && time <= v.curfew)
-    return make(70 + Math.min(4, Math.floor((time - 900) / 35)), cycle % 4);
-  if (
-    !act &&
-    !seat &&
-    stage >= 2 &&
-    view.opts.weatherEffects &&
-    cycle % 5 === 3 &&
-    isOutdoors({ state: s }, p)
-  ) {
-    const sky = s.weather?.current;
-    if (sky === 'rain') return make(62, seed % 2);
-    if (sky === 'snow') return make(63, seed % 2);
-  }
-  if (s.journal.coast.lots.includes(lot.id) && cycle % 4 === 0) return make(81 + (cycle % 3), seed % 2);
-  if (v.garden[lot.id] && p.householdId !== s.activeHouseholdId && cycle % 5 === 1)
-    return make(90 + Math.min(4, v.garden[lot.id].step), seed % 2);
-  if (lot.venueType && cycle % 3 === 0)
-    return make(
-      { park: 55, cafe: 56, library: 57, pool: 58, arts: 59, market: 77, gym: 73 }[lot.venueType] || 55,
-      (cycle + seed) % 4,
-    );
-  if (!act && !seat && p.householdId !== s.activeHouseholdId && cycle % 7 === 1)
-    return make(85 + (seed % 5), seed % 2);
-  if (stage < 2 && cycle % 2 === 0) return make(stage ? 13 : 10, (cycle + seed) % 3);
-  if (seat && stage === 2) return make(3, 2);
-  if (!seat && cycle % 5 === 0) return make(...agePose(p.lifeStage, cycle % 2 === 0));
-}
+export { activityClip } from './automatic';
+import { seatOffset, streetClip, natureClip } from './automatic';
 export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
   const { down, foot, tilt, turn, head, x, y, l, h } = c;
   const top = outfit.layers.outer || outfit.layers.top || outfit.layers.full;
@@ -287,22 +148,55 @@ export function drawSample(canvas, p, age, scene, index, sec, back = false, stil
   plant(g, 137, 68, 0.8, gold);
 }
 
-// Attach props to people after projection so both actors touch the same parcel, even around a corner.
-export function relay(view, s, p, m, u, y, size) {
-  if (!m.pair || m.pair.players[0] !== p.id || !['parcel', 'passCup', 'bread'].includes(m.pair.kind)) return;
-  const q = s.people[m.pair.players[1]],
-    l = q?.location;
-  if (l?.kind !== 'lot') return;
-  const [a, b] = view.project(l.x, l.z, l.rise || 0),
-    g = view.ctx;
-  const t = Math.max(0, Math.min(1, (s.clock.minutes - m.pair.start - 2) / 8)),
-    w = t * t * (3 - 2 * t);
-  const c = clip(pairs[m.pair.kind], 0, 0.3);
+// One shared contact point in projected space for both hands and the prop.
+// Ownership changes once in pairMoment, independently of screen position.
+function handoff(view, s, pair) {
+  const ends = pair.players.map((id) => s.people[id]?.location);
+  if (!ends.every((l) => l?.kind === 'lot' && l.lotId === pair.lot)) return;
+  const [[x, y], [a, b]] = ends.map((l) => view.project(l.x, l.z, l.rise || 0));
+  const f = Math.max(0, Math.min(1, (s.clock.minutes + (view.betweenTicks || 0) - pair.start - 2) / 8)),
+    w = f * f * (3 - 2 * f);
+  const u = x + (a - x) * (0.22 + 0.56 * w),
+    v = y + (b - y) * w - 13 - 3 * Math.sin(w * Math.PI);
+  const surface = pair.surface,
+    obj = surface && view.lot.objects[surface.id];
+  if (obj && Number.isInteger(surface.x) && Number.isInteger(surface.z)) {
+    const [tx, ty] = view.project(
+      surface.x + 0.5,
+      surface.z + 0.5,
+      view.content.objects[obj.defId].surfaceHeight || 0.7,
+    );
+    const hold = Math.min(1, 2.8 * w, 2.8 * (1 - w));
+    return [u + (tx - u) * hold, v + (ty - v) * hold];
+  }
+  return [u, v];
+}
+export function guideHands(view, s, p, m, c, x, y, scale) {
+  const pt = handoff(view, s, m.pair);
+  if (!pt) return;
+  const reach = (pt[0] - x) / scale;
+  const sign = Math.sign(reach) || 1;
+  const a = Math.max(-17, Math.min(17, reach)),
+    b = Math.max(-26, Math.min(-4, (pt[1] - y) / Math.abs(scale)));
+  if (sign > 0) {
+    c.x = a;
+    c.y = b;
+  } else {
+    c.l = a;
+    c.h = b;
+  }
+}
+export function relay(view, s, p, m) {
+  if (!m.pair || m.pair.players[0] !== p.id) return;
+  const point = handoff(view, s, m.pair);
+  if (!point) return;
+  const g = view.ctx,
+    c = clip(pairs[m.pair.kind], 0, 0.3);
   c.prop = m.pair.kind === 'parcel' ? 'gift' : m.pair.kind === 'bread' ? 'basket' : 'cup';
   g.save();
-  g.translate(r(u + (a - u) * (0.16 + 0.68 * w)), r(y + (b - y) * w - 14 * size - 3 * Math.sin(w * Math.PI)));
+  g.translate(r(point[0]), r(point[1]));
   c.l = c.h = c.x = c.y = 0;
-  propArt(g, c, colors[s.journal.evening.legacy.projects[p.id]?.color] || red);
+  propArt(g, c, colors[m.pair.paint] || red);
   g.restore();
 }
 export function seatMotion(view, o) {
@@ -312,13 +206,16 @@ export function seatMotion(view, o) {
   );
   if (!p || p.queue[0].phase !== 'perform') return [0, 0];
   const a = p.queue[0],
-    phase = Math.min(a.elapsed, (a.duration || 160) - a.elapsed);
-  const pull = Math.sin(Math.PI * Math.min(1, Math.max(0, phase) / 3));
+    elapsed = a.elapsed + (view.betweenTicks || 0),
+    phase = Math.min(elapsed, (a.duration || 160) - elapsed);
+  const pull =
+    Math.sin(Math.PI * Math.min(1, Math.max(0, phase) / Math.min(3, (a.duration || 160) * 0.22))) *
+    seatOffset(view, o);
   const [x, y] = [
-    [1, 1],
-    [-1, 1],
-    [-1, -1],
     [1, -1],
+    [-1, -1],
+    [-1, 1],
+    [1, 1],
   ][(o.rot + view.r) % 4];
   return [r(7 * x * pull), r(4 * y * pull)];
 }
@@ -391,16 +288,32 @@ export function outside(view, s, lot, add, island) {
     dark = time < 390 || time >= 1140;
   const f = marketDay(s);
   const drawAnimal = (a, b, name, u) => at(a, b, () => animal(g, name, 0, 0, u));
-  if (v.crowd && island) {
-    const flock = Math.sin(t * 0.16);
-    drawAnimal(start + flock * 2, -1.7, 'ducks', (t * 0.36) % 1);
-    drawAnimal(start + 2, -2.8, 'fish', (t * 0.22) % 1);
-  }
-  if (v.crowd && !island) {
-    const k = r(t * 2) % 12;
-    if (dark && k < 10) at(...street(start - 3, 1.1), () => animal(g, 'moth', -8, -36, (t * 0.72) % 1));
-    if (time > 840 && time < 1020 && !wet)
-      at(...street(start + 2, 4.7), () => animal(g, 'butterfly', 0, -8, (t * 0.35) % 1));
+  // The wildlife choreography belongs to objects and habitats, never a hand.
+  const nature = (row, offset, distance) =>
+    at(...street(start + offset, distance), () => {
+      const c = natureClip(row, now, view.opts.reducedMotion);
+      const x = r(c.x * 0.6 + c.foot),
+        y = r(c.y * 0.4 - 4);
+      if (c.prop === 'feet') {
+        animal(g, 'hedgehog', x, 0, 0.4);
+        return;
+      }
+      if (c.prop === 'branch') {
+        animal(g, 'squirrel', x, y - 8, c.u);
+        return;
+      }
+      c.x = c.l = x;
+      c.y = c.h = y;
+      propArt(g, c);
+    });
+  if (v.crowd) {
+    if (island || (lot.pools && Object.keys(lot.pools).length)) nature(67, -2, 2.4);
+    if (dark) nature(69, -3, 1);
+    else if (!wet) {
+      if (v.feeders[lot.id]) nature(65, -2, v.feeders[lot.id] === 1 ? 0.26 : 4.7);
+      if (v.flowers[lot.id]) nature(66, 3, 0.32);
+      if (!island) nature(68, 1, 5.2);
+    }
   }
   if (!island) {
     strip(0.02, 1.35, wet ? '#b3a797' : '#e2cb9e');
@@ -461,32 +374,13 @@ export function outside(view, s, lot, add, island) {
           const dx = view.project(...street(start + dir, 1))[0] - view.project(...street(start, 1))[0];
           g.scale(dx < 0 ? -0.87 : 0.87, 0.87);
           view.oval(0, 0, 11, 4, '#42323844');
-          g.drawImage(fig, -20, -50);
-          const c = clip(
-            bike ? 80 : time < 420 ? 50 : time < 630 ? 51 : time < 900 ? 52 : time < 1190 ? 53 : 54,
-            bike ? 0 : trip.via,
-            t / 2,
-            view.opts.reducedMotion,
-          );
-          if (!bike)
-            c.prop =
-              trip.to === 'school'
-                ? 'bag'
-                : time > 960 && time < 1190
-                  ? 'bags'
-                  : trip.via === 1
-                    ? 'news'
-                    : 'none';
+          const c = streetClip(trip, now, view.opts.reducedMotion);
           if (wet && !bike) {
             c.prop = 'umbrella';
-            c.x = 7;
-            c.y = -31;
-            c.l = 7;
-            c.h = -31;
+            c.x = c.l = 10;
+            c.y = c.h = -32;
           }
-          g.save();
-          propArt(g, c);
-          g.restore();
+          drawClip(g, fig, p, c, o, bike, false);
           const [a, b] = view.project(x, z);
           view.hits.push({
             p: { kind: 'person', personId: p.id },
@@ -537,7 +431,7 @@ export function outside(view, s, lot, add, island) {
         plant(g, 0, 0, 0.92, colors[(k + 3) % 4]);
         if (k === 1 && !dark) animal(g, 'bee', r(4 * Math.sin(t)), -16, t % 1);
       });
-  if (garden)
+  if (garden && !garden.object)
     at(...street(start + 1.6, 0.6), () => {
       for (const a of [-12, 11]) box(a, -12, 3, 13, ink);
       box(-15, -13, 31, 9, wood);
@@ -555,7 +449,7 @@ export function outside(view, s, lot, add, island) {
   if (v.regulars.lot === lot.id && time >= 600 && time < 810 && v.regulars.day === Math.floor(now / 1440))
     at(...street(start - 1, 0.55), () => {
       box(-10, -8, 20, 8, wood);
-      chess(g, 0, -9, v.regulars.moves);
+      chess(g, 0, -9, v.regulars.moves, v.regulars.fen);
     });
   const party = Object.values(v.parties).find((b) => b.lot === lot.id && b.end > now);
   if (party) {

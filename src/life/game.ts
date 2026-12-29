@@ -1,3 +1,4 @@
+import { play, villageAction, villageTick, readVillage, type Village, type VillageAction } from './village';
 import { cityTick, cityAction, cityFrom, type City, type CityAction } from './city';
 import { tradeTick, tradeAction, tradesFrom, type Trade, type TradeAction } from './enterprise';
 import { yearEvent, yearAction, yearsFrom, type Year, type YearAction } from './year';
@@ -93,7 +94,6 @@ import { routineCommand, routineTick, routineValid, type Routine, type RoutineCo
 import {familyAction,familyFrom,familyTick,type Family,type FamilyAction} from './kinship'
 import {discover,readEvening,eveningAction,eveningTick,type Evening,type EventAction} from './evening'
 import {coastFrom,coastAction,coastTick,type Coast,type CoastAction} from './coast'
-import {play,villageAction,villageTick,readVillage,type Village,type VillageAction} from './village'
 export interface Journal {
   village:Village;
   evening:Evening;
@@ -237,6 +237,7 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
     case 'village':return villageAction(c,a);
     case 'evening':{
       const result=eveningAction(c,a)
+      if(result.ok&&a.action==='gift')play(c.s,a.personId,39)
       if(result.ok&&a.action==='craft')play(c.s,a.personId,34+(c.s.journal!.evening.legacy.projects[a.personId]?.step||1),0,45)
       return result
     }
@@ -261,7 +262,11 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
           tend: [79, 0], supervise: [79, 1], station: [75, 2],
         };
         const pose = gestures[a.action];
-        if (pose) play(c.s, a.personId, ...pose);
+        if (pose) {
+          const shop=c.s.journal!.trades[c.s.activeHouseholdId]?.shops[a.index||0]
+          if((a.action==='serve'||a.action==='service')&&shop?.type===3)play(c.s,a.personId,5,0,20)
+          else play(c.s, a.personId, ...pose);
+        }
       }
       return result;
     }
@@ -354,12 +359,22 @@ export function observe(c: LifeContext, e: GameEvent) {
     tradeTick(c);
   }
   if(e.type==='action.finished'&&e.result==='done'){
-    const scene=({changeOutfit:27,doHomework:19,washDishes:34,unwrapGift:48,playWithToys:10,goToWork:51} as Record<string,number>)[e.interactionId]
+    const scene=({changeOutfit:27,editOutfits:28,doHomework:19,washDishes:34,unwrapGift:48,runTrain:38,bakeryStep:5,playBilliards:59} as Record<string,number>)[e.interactionId]
     if(scene!==undefined)play(c.s,e.personId,scene)
     const hobby=({playBilliards:'pool',runTrain:'rail',bakeryStep:'bread'} as Record<string,string>)[e.interactionId]
     if(hobby)discover(c.s,e.personId,hobby)
   }
   if(e.type==='school'&&e.what==='returned')play(c.s,e.personId,15)
+  if(e.type==='person.changed'&&(e.what==='outfit'||e.what==='appearance')&&c.s.people[e.personId]?.location.kind==='lot'&&!c.s.people[e.personId].queue.length) play(c.s,e.personId,27,0,15)
+  if(e.type==='career'&&e.what==='returned')play(c.s,e.personId,53)
+  if(e.type==='household.moved')for(const [i,id] of (c.s.households[e.householdId]?.memberIds||[]).entries())play(c.s,id,9,i%4,24)
+  if(e.type==='travel'&&e.what==='arrived')for(const id of e.personIds) play(c.s,id,c.s.journal?.coast.lots.includes(e.lotId)?84:22)
+  if(e.type==='social'&&/apolog|greet|introduc|meet/i.test(e.socialId)){
+    const scene=/apolog/i.test(e.socialId)?89:88
+    play(c.s,e.actorId,scene,0)
+    play(c.s,e.targetId,scene,e.accepted?1:3)
+  }
+  if(e.type==='care.given'&&e.interactionId==='careBed')play(c.s,e.childId,14)
   yearEvent(c, e);
   quarterEvent(c, e);
 

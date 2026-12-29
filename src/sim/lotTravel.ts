@@ -14,6 +14,7 @@
 // Because a lot's state is part of the world state, "saving" the left lot and "loading" the new one are the same
 // object: a round trip leaves both lots exactly as they were (only the people on them change).
 
+import { transport } from './journey'
 import { minuteOfDay } from '../core/clock';
 import { addFeed, isProcessed } from '../core/state';
 import type { Id, Lot, Person, ScheduledEvent, WorldState } from '../core/types';
@@ -123,7 +124,14 @@ export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allow
       ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
     }
   }
-  state.schedule.push({ occurrence, at: arriveAt, kind: 'travelArrive', data: { lotId, personIds: ids.join(','), fromLotId: state.activeLotId } });
+  const origin = from ?? state.lots[state.activeLotId];
+  state.schedule.push({
+    occurrence, at: arriveAt, kind: 'travelArrive',
+    data: {
+      lotId, personIds: ids.join(','), fromLotId: origin.id, start: ctx.now,
+      mode: transport(state, origin, lot), bikes: !!state.journal?.coast.trips[state.activeHouseholdId]?.bikes,
+    },
+  });
   addFeed(state, ctx.events, 'info', `${names(people)} set off for ${lot.name} (about ${minutes} minutes).`, people[0]!.id);
   ctx.events.emit({ type: 'travel', what: 'departed', personIds: ids, lotId });
   return { ok: true, minutes, arriveAt, occurrence };

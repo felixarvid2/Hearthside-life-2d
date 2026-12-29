@@ -1,6 +1,29 @@
-# Hearthside Life 15.0.0
+# Hearthside Life 15.1.0
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.0.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Nytt i 15.1.0
+
+### Följ en resa
+
+1. Öppna kartan, välj en annan tomt och vilka som ska följa med. Starta resan och låt tiden gå.
+2. Kameran följer gruppen automatiskt. Rutan visar start, mål, färdsätt och ankomsttid. Den gröna linjen visar hur långt ni har kommit.
+3. Tryck på rutan för att **Visa tomt**. Välj **Följ resan** för att återvända. Du kan pausa, ändra hastighet och spara under färden. Efter ankomst öppnas den nya tomten.
+4. Öppna **Gröna boken → Sidor → Stadskarta → Välj färdsätt** för att gå, åka buss, cykla eller ta bilen. Boka färjan för att följa en överfart till Lindö och tillbaka.
+
+Vägen mellan tomterna är en illustrerad resevy med bilder av era faktiska tomter. Den går att följa från avfärd till ankomst. Du styr fortfarande personerna på respektive tomt. Vanliga arbetspass och skoldagar utan en egen destination har ingen sådan resa.
+
+### Se rörelserna när de händer
+
+Alla 400 varianter har automatiska utlösare. Vissa hör till den som utför en handling, andra till den som tar emot något, till djur eller till miljön. Ålder, aktivitet, väder och situation avgör vad som syns. Vid högsta spelhastighet går korta rörelser snabbt förbi. Välj normal hastighet för att lättare se dem.
+
+Prova att låta två personer räcka över en kopp, att hjälpa ett barn med läxan eller att fira en födelsedag. Vid överlämningar delar händerna och föremålet en kontaktpunkt. Om händerna är upptagna kan en ledig bordsyta intill användas. Stolar dras ut kortare när väggar eller andra möbler är i vägen. **Kvartersliv → Rörelser** är kvar som frivillig förhandsvisning.
+
+### Återvänd till parken
+
+Schackspelarna sparar pjäsernas placering, vems tur det är och senaste draget. Följ dem till kaféet vid dåligt väder. De kan fortsätta partiet även efter en omladdning.
+
+När ett kvartersprojekt når fem steg placeras en odlingslåda, en bänk eller en rutschkana på en ledig plats. Det går att vattna, sitta eller leka där. För äldre, redan färdiga projekt väljer du **Placera ut** i **Kvartersliv → Gröna platser**. Om ytan är för trång behöver du lämna plats först.
 
 ## Nytt i 15.0.0
 
@@ -29,12 +52,6 @@ Leta efter schackspelarna i parken på förmiddagen. Vid regn eller snö kan de 
 Kvartersdagen pågår på lördagar **08:00–22:00**. Grundvalet är parken om det finns en sådan. För att byta plats inför nästa lördag, besök en offentlig tomt och välj **Kvartersdagen → Välj plats**. Du kan också ordna en extra marknad.
 
 När marknaden har fått en plats kan du trycka på en tillgänglig butik i listan. En bock visar att den är anmäld. Mellan 10:00 och 19:00 kan en anmäld butik sälja en vara per hel timme när det finns folk på plats. Försäljningen minskar lagret och ger intäkter. Varor som redan är reserverade för beställningar ligger kvar.
-
-### Hur långt har planerna kommit?
-
-Temana i [animationsplanen](PLAN-13-14.md) och [kvartersplanen](PLAN-14-15.md) ingår i en gemensam webbutgåva. De 400 varianterna delar grundrörelser. Vissa spelas automatiskt vid exempelvis läxläsning, kalas och butiksarbete. Andra kan du prova manuellt i rörelsevyn.
-
-Vissa detaljer i planerna återstår. Händer och möbler möts ungefärligt och en upptagen hand söker inte automatiskt upp en fri avställningsyta. Skolvägar och resor visas i delar vid tomterna. Schackspelarna räknar drag utan att spara en komplett brädställning. Kvartersprojekten förändrar utseende stegvis och ger inga lösa möbler att flytta i byggläget.
 
 ## Nytt i 13.0.0
 
@@ -175,7 +192,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.0.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.0) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

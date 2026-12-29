@@ -1,3 +1,4 @@
+import { freeSurfaceTiles } from '../sim/cooking';
 import { isDishStation } from '../content/capabilities';
 import { pairMoment, together } from './village';
 import type { WorldState, Person, TilePos } from '../core/types';
@@ -13,6 +14,8 @@ import { project, legacyAction, legacyTick, type Succession, readLegacy } from '
 
 export type Pair = {
   suspended?: number;
+  surface?: { x: number; z: number; id: string };
+  paint?: number;
   kind: string;
   table: string;
   lot: string;
@@ -232,6 +235,12 @@ export function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
     if (goals.length === 2) break;
   }
   if (goals.length < 2) return fail('Leave two free spaces beside the table.');
+  const handoff = ['passCup', 'bread', 'parcel'].includes(kind);
+  const occupied = [p, q].some(
+    (w) =>
+      w.queue.some((a) => a.data.carried || a.data.itemTaken) ||
+      Object.values(s.people).some((t) => t.carriedBy === w.id),
+  );
   const pair: Pair = {
     kind,
     lot: l.id,
@@ -247,6 +256,36 @@ export function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
     shot: 0,
     bank: false,
   };
+  if (handoff) {
+    // Serve on a free adjacent surface when someone has their hands full,
+    // or when passing a basket along a dining table.
+    if (kind === 'parcel') pair.paint = e.legacy.projects[p.id]?.color;
+    if (
+      occupied ||
+      kind === 'bread' ||
+      (s.weather?.current === 'rain' && !l.floors[level + ':' + x + ':' + z])
+    ) {
+      const tiles = Object.values(l.objects)
+        .flatMap((obj) => {
+          const def = db.objects[obj.defId];
+          if (
+            !def ||
+            obj.level !== level ||
+            obj.condition.broken ||
+            !['counter', 'dining', 'end', 'coffee', 'desk'].includes(def.subcategory || '')
+          )
+            return [];
+          return freeSurfaceTiles({ state: s, content: db }, l.id, { def, obj }).map((t) => ({
+            ...t,
+            id: obj.id,
+            d: Math.max(...goals.map((u) => Math.hypot(u.x - t.x, u.z - t.z))),
+          }));
+        })
+        .filter((t) => t.d <= 2.25)
+        .sort((a, b) => a.d - b.d);
+      if (tiles.length) pair.surface = { id: tiles[0].id, x: tiles[0].x, z: tiles[0].z };
+    }
+  }
   for (const [i, who] of [p, q].entries()) {
     const result = c.sim.queue(who.id, {
       interactionId: 'playTogether',

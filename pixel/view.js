@@ -1,4 +1,5 @@
-import {outside,seatMotion,activityClip,drawClip,umbrella,relay} from './quarter'
+import {followRoad} from './journey'
+import {outside,seatMotion,activityClip,drawClip,umbrella,relay,guideHands} from './quarter'
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
 import {motion,pose,petPlay,tableFrame,clubStand} from './motion'
@@ -505,6 +506,7 @@ export class GameView {
     return null;
   }
   pick(x, y, mode, cycle) {
+    if(this.following && mode==='live')return {kind:'none'}
     const u = (x - this.cx) / this.scale,
       v = (y - this.cy) / this.scale;
     const hits = this.hits
@@ -1036,6 +1038,18 @@ export class GameView {
     else if (p.lifeStage==='elder'&&!seat&&!water)g.rotate(.085);
     else if (mood === 'sad') g.rotate(-0.05);
     const scene=!water&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
+    if(scene?.relay)guideHands(this,s,p,m,scene,u+Math.round(dx),y+Math.round(dy),size*(Math.sin(dir)<Math.cos(dir)?-1:1))
+    if(scene&&act?.interactionId==='sit'&&scene.scene<=4){
+      const o=this.lot.objects[act.target.objectId]
+      if(o){
+        const [sx,sy]=seatMotion(this,o)
+        if(scene.scene===1||scene.scene===4){
+          scene.x=(sx+((Math.sin(dir)<Math.cos(dir)?-1:1)*8))*(Math.sin(dir)<Math.cos(dir)?-1:1)
+          scene.y=-17+sy
+        }
+        if(seat)g.translate(Math.round(.6*sx)*(Math.sin(dir)<Math.cos(dir)?-1:1),Math.round(.6*sy))
+      }
+    }
     if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
     else pose(g,fig,m,outfit,seat,lying,water,back)
     g.restore();
@@ -1234,6 +1248,12 @@ export class GameView {
       s = this.displayed;
     this.hits = [];
     this.visible.clear();
+    // Smooth only the fraction between ticks. Pausing freezes the displayed beat.
+    this.betweenTicks = this.lastMinute!==s.clock.minutes||this.opts.reducedMotion ? 0 :
+      Math.min(.249,(this.betweenTicks||0)+dt*([0,1,4,15][speed]||0))
+    this.lastMinute=s.clock.minutes
+    this.following=mode==='live'&&!this.menu&&!this.grid&&!this.isolated&&!!s.schedule&&followRoad(this,s,dt,speed)
+    if(this.following)return
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
     const island=!!s.journal?.coast?.lots.includes(lot.id)
     if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
@@ -1443,31 +1463,6 @@ export class GameView {
             grad.addColorStop(1, '#ffb74700');
             this.box(a - 70, b - 70, 140, 140, grad);
           }
-      }
-      const trip = s.schedule?.find((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes);
-      if (trip) {
-        const mode = s.journal?.city?.vehicles[s.activeHouseholdId] || 0;
-        if (mode) {
-          const half = Math.floor(this.aw / this.scale / 3);
-          const x = this.opts.reducedMotion ? 0 : Math.round(((this.clock * 43) % (half * 2)) - half),
-            y = Math.floor((this.ah / this.scale) * 0.27);
-          this.box(-half, y + 1, 2 * half, 3, '#714634');
-          for (let k = -half; k < half - 2; k += 9) this.box(k, y + 2, 4, 1, '#ffecaa');
-          for (const j of [-7, 6]) {
-            this.oval(x + j, y, 3, 3, '#392638');
-            this.oval(x + j, y, 1, 1, '#f7dabb');
-          }
-          if (mode === 2) {
-            this.box(x - 7, y - 5, 14, 2, '#326457');
-            this.box(x + 5, y - 10, 2, 10, '#4e433a');
-            this.box(x - 7, y - 8, 2, 8, '#4e433a');
-          } else {
-            this.box(x - 12, y - 10, 25, 9, '#432537');
-            this.box(x - 11, y - 9, 23, 7, mode === 1 ? '#ffc856' : '#d24b49');
-            for (let j = 0; j < 4; j++) this.box(x - 10 + 5 * j, y - 8, 4, 4, '#afe0e0');
-            this.box(x + 9, y - 5, 3, 2, '#fffada');
-          }
-        }
       }
       const weather = s.weather?.current;
       if (this.opts.weatherEffects && ['snow', 'rain'].includes(weather)) {

@@ -17,7 +17,7 @@ import { WEATHER_NAMES, currentWeather } from '../../sim/weather';
 import { h, setText, toggleClass } from '../kit/dom';
 import { icon } from '../kit/icons';
 import { layout, onLayoutChange } from '../kit/layout';
-import { tripFromState, tripView } from './neighbourhoodModel';
+import { journey, following, toggleJourney, routeModes } from '../../sim/journey';
 import { createLevelSelector } from './levelSelector';
 import { createStrip } from './strip';
 import type { Shell } from './shell';
@@ -128,7 +128,13 @@ export function createHud(sh: Shell): Hud {
   const tripChip = h('button', { type: 'button', class: ['hud-trip', 'hud-box'], ariaLabel: 'Trip under way. Open the map' }, icon('car', 22), h('span', { class: 'trip-text' }, tripTitle, tripSub));
   tripChip.hidden = true;
   tripChip.addEventListener('pointerdown', (e) => e.stopPropagation());
-  tripChip.addEventListener('click', () => { sh.sound('open'); sh.openNeighbourhood(); });
+  tripChip.setAttribute('translate','no')
+  const track = h('span',{class:'journey-track'})
+  tripChip.append(track)
+  tripChip.addEventListener('click', () => {
+    const st=api.state(),route=st&&journey(st)
+    if(route){toggleJourney(route.event);lastTrip='';updateTrip();sh.sound('toggle')}
+  });
   let lastTrip = '';
 
   // ---- strip ----
@@ -328,15 +334,23 @@ export function createHud(sh: Shell): Hud {
 
   const updateTrip = () => {
     const st = api.state();
-    const trip = st && mode === 'live' ? tripView(tripFromState(st), st.clock.minutes, (id) => st.people[id]?.firstName ?? 'Someone') : null;
-    const k = trip ? `${trip.title}|${trip.who}|${trip.arrivesText}|${Math.floor(trip.minutesLeft / 5)}` : '';
-    if (k === lastTrip) return;
-    lastTrip = k;
-    tripChip.hidden = !trip;
-    if (trip) {
-      setText(tripTitle, trip.title);
-      setText(tripSub, `${trip.who} · arrives ${trip.arrivesText}`);
-      tripChip.setAttribute('aria-label', `${trip.title}, ${trip.who}, arrives ${trip.arrivesText}. Open the map`);
+    const route = st && mode === 'live' && journey(st)
+    const show = !!route && following(route.event)
+    const k=route ? [route.event.occurrence,show,Math.floor(route.progress*100),route.people.length,document.documentElement.lang].join('|'):''
+    if(k===lastTrip)return
+    lastTrip=k
+    tripChip.hidden=!route
+    el.classList.toggle('on-route',show)
+    if(route){
+      const [sv,en]=routeModes[route.mode].split('|')
+      const title=route.from.name+' → '+route.to.name
+      const choice=show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
+      const caption=localText(sv,en)+' · '+route.arrival+' · '+choice
+      setText(tripTitle,title)
+      setText(tripSub,caption)
+      tripChip.setAttribute('aria-label',[title,route.people.map(p=>p.firstName).join(', '),caption].join('. '))
+      tripChip.setAttribute('aria-pressed',String(show))
+      track.style.width=(100*route.progress)+'%'
     }
   };
 
