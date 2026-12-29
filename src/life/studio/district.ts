@@ -103,7 +103,8 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
     trim: o.trim,
   }));
   const roofs = Object.values(lot.roofs ?? {}).map(
-    ({ level, x0, z0, x1, z1, styleId, ridge, pitch, finish, dormer }) => ({
+    ({ level, x0, z0, x1, z1, styleId, ridge, pitch, finish, dormer,eaves }) => ({
+      eaves,
       dormer,
       level,
       x0,

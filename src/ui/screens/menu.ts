@@ -37,22 +37,22 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
   const status = h('div', { class: 'menu-status', role: 'alert' });
   status.hidden = true;
   const limits = button({
-    label: 'Test build · Known limitations', icon: 'info', small: true, variant: 'secondary',
+    label: 'Version 24 · Game status', icon: 'info', small: true, variant: 'secondary',
     onClick: () => {
-      const m = modal({ title: t('Kvar att göra', 'Known limitations') });
+      const m = modal({ title: t('Spelstatus', 'Game status') });
       const sections = [
         [t('Bygga', 'Building'), t(
           'Sneda och böjda väggar följer rutnätet för gångvägar och rum. Källaren tar ett av fem plan. En vriden soffa behöver fortfarande sin ursprungliga golvyta.',
           'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes one of five levels. Rotated sofas still need their original floor space.')],
         [t('Familjeliv och skola', 'Family and school'), t(
-          'Vissa åldrar delar rörelser. Alla animationer passar ännu inte varje kroppslängd. I skolan styr du eleven mellan fasta aktiviteter.',
-          'Some ages share movements. Animations may not line up at every height. At school you direct pupils between preset activities.')],
+          'Nio åldersfaser har egna rörelser. Alla animationer passar ännu inte varje kroppslängd. I skolan styr du eleven mellan fasta aktiviteter.',
+          'Nine age groups have distinct movements. Animations may not line up at every height. At school you direct pupils between preset activities.')],
         [t('Kafé', 'Café'), t(
-          'Ett biljardparti åt gången per verksamhet. Gästerna följer egna vägar och kan gå genom andra personer. Besöket pausas om vägen blockeras.',
-          'One pool match per business at a time. Guests follow their own paths and can pass through people. Blocked routes pause the visit.')],
+          'Gäster tar en ledig stol eller spelar biljard vid flera bord. Håll entrén fri. Besök pausas om vägen blockeras eller du lämnar tomten.',
+          'Guests take free seats and play pool at multiple tables. Keep the entrance clear. Visits pause if routes are blocked or you leave the lot.')],
         [t('Sparade spel', 'Saved games'), t(
-          'Exportera gärna din gamla värld innan du provar testversionen. Spara sedan på en ny plats.',
-          'Export your old world before trying the test build, then use a new save slot.')],
+          'Exportera gärna din gamla värld innan du byter version. Spara sedan på en ny plats.',
+          'Export your old world before updating, then use a new save slot.')],
       ];
       for (const [heading, text] of sections) {
         m.body.append(h('h3', { text: heading }), h('p', { text }));

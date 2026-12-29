@@ -325,7 +325,7 @@ function itemOf(ctx: SimCtx, a: ActionInstance): WorldItem | undefined {
 }
 
 /** The table the seat's front point lies on, if any. */
-function tableAtSeat(ctx: SimCtx, lotId: Id, level: number, slot: { x: number; z: number; facing: number }): ObjRef | null {
+export function tableAtSeat(ctx: SimCtx, lotId: Id, level: number, slot: { x: number; z: number; facing: number }): ObjRef | null {
   const f = facingDir(slot.facing);
   const fx = slot.x + f.x * 0.75, fz = slot.z + f.z * 0.75;
   return lotObjects(ctx, lotId, level).find((r) => isTable(r.def) && insideFootprint(r, fx, fz)) ?? null;

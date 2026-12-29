@@ -1,3 +1,4 @@
+import {available,arrived} from '../../life/cafePeople';
 import { fullName as role } from '../../core/state';
 import { followPupil } from './schoolDay';
 import { CROP_BY_ID } from '../../world/gardenGrowth';
@@ -1334,14 +1335,15 @@ function draw(b: Book, i: number) {
           u.householdId !== home.id &&
           !list.some((x) => x.staff.includes(u.id) || x.tabs.some((t) => t.guest === u.id)),
       );
-      const guest = select(personOptions(others.filter((u) => meets(v, u)))),
+      const eligible=others.filter(u=>meets(v,u)&&available(s,u)&&(s.households[u.householdId]?.funds??0)>=v.entry*100)
+      const guest = select(personOptions(eligible)),
         hire = select(personOptions(others.filter(isAdult)));
       const ready = publicVenue(s, v);
       const menu = equipment.map((label, k) => check(sw(label), !v.menu?.length || v.menu.includes(k)));
       group.append(
         panel(
           heading(v.name, 'money'),
-          !others.some((u) => meets(v, u)) &&
+          !eligible.length &&
             muted(
               sw(
                 'Ingen ledig granne matchar alla val. Prova att ta bort ett villkor.|No available neighbour matches all filters. Try removing a condition.',
@@ -1442,19 +1444,7 @@ function draw(b: Book, i: number) {
                 field(sw('Vara på golvet|Display item'), items),
                 btn(sw('Spara skyltning|Set display'), () => run('biz.list', { n, value: items.value })),
               ),
-          v.match &&
-            line(
-              '🎱 ' +
-                v.match.players
-                  .map(
-                    (id, j) =>
-                      (s.people[id]?.firstName || '') +
-                      ' ' +
-                      v.match!.score[j] +
-                      (v.match?.winner === id ? ' ★' : ''),
-                  )
-                  .join(' – '),
-            ),
+          ...[v.match,...(v.moreMatches||[])].map(m=>m&&line('🎱 '+m.players.map((id,j)=>(s.people[id]?.firstName||'')+' '+m.score[j]+(m.winner===id?' ★':'')).join(' – '))),
         ),
       );
       const access: Record<string, string> = {
@@ -1519,6 +1509,7 @@ function draw(b: Book, i: number) {
         group.append(
           panel(
             heading(role(s.people[tab.guest])),
+            tag(sw(tab.paused!==undefined?'Pausad|Paused':!arrived(s.people[tab.guest],tab.walk)?'På väg|On the way':s.people[tab.guest].anim.id==='eat'?'Äter|Eating':s.people[tab.guest].cafeVisit?.seatObj?'Vid bordet|Seated':'På plats|Arrived')),
             tab.table &&
               lot.objects[tab.table] &&
               tag(sw('Bord |Table ') + lot.objects[tab.table].x + ', ' + lot.objects[tab.table].z),

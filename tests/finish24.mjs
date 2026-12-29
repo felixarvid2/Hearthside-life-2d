@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {fullName} from './src/core/state';export {linePlan} from './src/building/curves';export {rotatePlan} from './src/life/studio/draw';export {drawRoom,emptyPlan} from './src/life/studio/draw';export {propose} from './src/life/studio/build';export {upperFloor,captureHouse} from './src/life/studio/district';export {levelProblems} from './src/world/levels';export {validatePlacement} from './src/world/placement';export {applyRelDelta} from './src/sim/relationships';export {computeRooms} from './src/world/rooms';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
+      "export {defaultRoofSpec} from './src/building/exteriorPlans';export {gait} from './pixel/ageMotion.js';export {fullName} from './src/core/state';export {linePlan} from './src/building/curves';export {rotatePlan} from './src/life/studio/draw';export {drawRoom,emptyPlan} from './src/life/studio/draw';export {propose} from './src/life/studio/build';export {upperFloor,captureHouse} from './src/life/studio/district';export {levelProblems} from './src/world/levels';export {validatePlacement} from './src/world/placement';export {applyRelDelta} from './src/sim/relationships';export {computeRooms} from './src/world/rooms';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -102,9 +102,13 @@ assert(!biz('in', { other: guest.id }).ok);
 console.log('PASS customer purchase, inventory transfer, restock after reload, closing time');
 
 ok(biz('hours', { value: '0,24,0' }));
-const extra = Object.values(s.people).find(
+const workers = Object.values(s.people).filter(
   (u) => u.householdId !== hh && ![host.id, guest.id].includes(u.id) && u.lifeStage === 'adult',
 );
+const busy = workers.find((u) => u.location.place === 'work');
+assert(busy && !biz('in', { other: busy.id }).ok);
+const extra = workers.find((u) => ['home', 'visiting'].includes(u.location.place));
+assert(extra);
 for (const u of [guest, extra]) ok(biz('in', { other: u.id }));
 step(9);
 assert.equal(
@@ -405,3 +409,106 @@ assert.equal(styled.appearance.face.eyeColor, '#112287');
 assert.equal(styled.appearance.face.rightEye, '#ff87a2');
 assert(styled.appearance.wristband && styled.appearance.bodyHair && styled.appearance.ostomy);
 console.log('PASS name order, nickname, different eyes, socks and medical accessories after reload');
+
+await reset();
+game.setMode('build');
+game.setBuildTool({ kind: 'roof', shape: 'auto', spec: c.exports.defaultRoofSpec('gable', db) });
+ok(game.buildApply({ from: { x: 0, z: 0 } }));
+const roof = Object.values(lot().roofs)[0];
+const edit = { kind: 'roofEdit', id: roof.id, pitch: 40, eaves: 35 };
+assert(!game.manage({ ...edit, eaves: 81 }).ok);
+ok(game.manage(edit));
+assert.equal(lot().roofs[roof.id].pitch, 40);
+game.undo();
+assert.equal(lot().roofs[roof.id].pitch, roof.pitch);
+game.redo();
+const housePlan = c.exports.captureHouse(lot(), db, 'Gables');
+assert(housePlan.roofs.some((r) => r.eaves === 35));
+game.setMode('live');
+await load();
+assert.equal(lot().roofs[roof.id].eaves, 35);
+console.log('PASS roof pitch, eaves, undo, blueprint and reload');
+
+await reset();
+ok(biz('new', { value: 'Bageriet' }));
+ok(use('groceries'));
+ok(use('bake'));
+step(55);
+const diners = [guest.id, host.id];
+for (const id of diners) {
+  s.people[id].needs.hunger = 39;
+  ok(biz('in', { other: id }));
+  ok(biz('serve', { other: id }));
+}
+const balance = s.households[guest.householdId].funds;
+for (let i = 0; i < 36; i++) {
+  game.advanceTicks(1);
+  const coords = diners
+    .map((id) => s.people[id].location)
+    .filter((l) => l.kind === 'lot')
+    .map((l) => Math.floor(l.x) + ',' + Math.floor(l.z));
+  assert.equal(new Set(coords).size, coords.length);
+  if (i === 6) await load();
+}
+for (const id of diners) assert(s.people[id].cafeVisit?.seatObj, JSON.stringify(s.people[id].cafeVisit));
+assert.notEqual(s.people[guest.id].cafeVisit.seatObj, s.people[host.id].cafeVisit.seatObj);
+await load();
+step(13);
+for (const id of diners) {
+  assert(s.people[id].needs.hunger > 65);
+  assert.equal(cafe().tabs.find((t) => t.guest === id).eaten, 1);
+  ok(biz('out', { other: id }));
+}
+assert(s.households[guest.householdId].funds < balance);
+step(25);
+for (const id of diners) {
+  assert(!s.people[id].cafeVisit);
+  assert.equal(s.people[id].location.kind, 'offlot');
+}
+console.log(
+  'PASS two real guests, collision checks, shared table, eating, bills and departures across reload',
+);
+
+await reset();
+for (const x0 of [1, 19]) {
+  game.setMode('buy');
+  ok(game.startPlacement('billiard-table'));
+  outer: for (let z = 1; z < 21; z++)
+    for (let x = x0; x < x0 + 3; x++) {
+      game.placementTile(x, z);
+      if (game.placement()?.ok) break outer;
+    }
+  ok(game.confirmPlacement());
+  game.setMode('live');
+}
+ok(biz('new', { value: 'Dubbelstöten' }));
+ok(biz('settings', { value: 'pool,all,1,1' }));
+const players = Object.values(s.people)
+  .filter(
+    (u) =>
+      u.householdId !== hh &&
+      u.lifeStage === 'adult' &&
+      u.location.place === 'home' &&
+      s.households[u.householdId]?.funds >= 100 &&
+      !s.schedule.some((e) => e.kind === 'visitArrive' && e.personId === u.id),
+  )
+  .slice(0, 4);
+assert.equal(players.length, 4);
+for (const u of players) ok(biz('in', { other: u.id }));
+step(20);
+await load();
+step(100);
+const matches = [cafe().match, ...(cafe().moreMatches || [])];
+assert.equal(matches.length, 2, JSON.stringify(cafe()));
+assert.equal(new Set(matches.flatMap((m) => m.players)).size, 4);
+assert.equal(cafe().wins, 2);
+assert(matches.every((m) => m.winner));
+console.log('PASS four customers play two separate pool matches through reload');
+
+const cycles = ['toddler', 'child', 'preteen', 'teen', 'youngAdult', 'adult', 'elder'].map((age) => {
+  const walk = (t) => c.exports.gait(age, t, true, false, false, false);
+  assert.equal(c.exports.gait(age, 1, true, false, false, true).lift, 0);
+  return JSON.stringify(Array.from({ length: 16 }, (_, i) => walk(i / 15)));
+});
+assert.equal(new Set(cycles).size, 7);
+console.log('PASS distinct gait and reduced motion for each walking age');

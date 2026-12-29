@@ -1,3 +1,4 @@
+import { gait, ageHands, littleOne } from './ageMotion';
 // Discrete pixel poses. The simulation owns positions, turns and time. No gameplay mutations here.
 import { activity, petSprite } from './companions';
 const ink = '#4c2b36',
@@ -16,7 +17,7 @@ export function tableFrame(view, pair, now) {
   if (strokes.get(pair)?.shot !== pair.shot) strokes.set(pair, { shot: pair.shot, at: view.clock });
   return Math.min(31, Math.floor((view.clock - strokes.get(pair).at) * 20));
 }
-export function motion(view, p, s, id, act, moving, lying, water) {
+export function motion(view, p, s, id, act, moving, lying, water, age = p.lifeStage) {
   const e = s.journal?.evening,
     now = s.clock.minutes,
     still = view.opts.reducedMotion;
@@ -35,12 +36,15 @@ export function motion(view, p, s, id, act, moving, lying, water) {
   const t = still ? 0 : clock + (dance ? 0 : sy);
   const party = club && !moving && !act && !lying && !water;
   const talk =
-    act?.phase === 'perform' &&
-    (/talk|chat|greet|joke|social|compliment|laugh|story|apolog/i.test(id) || act.data.social);
+    (p.cafeVisit && /talk/i.test(id)) ||
+    (act?.phase === 'perform' &&
+      (/talk|chat|greet|joke|social|compliment|laugh|story|apolog/i.test(id) || act.data.social));
   const rhythm = still ? 0 : Math.sin(t * 5);
   const sprint = p.lifeStage === 'child' || p.needs.bladder < 15 || p.walkStyle === 'fast';
   const tired = p.needs.energy < 30;
-  const walking = moving && !still ? [0, 1, 0, 2][Math.floor(t * (tired ? 6 : sprint ? 13 : 9)) % 4] : 0;
+  const stride = gait(age, t, moving, tired, sprint, still);
+  const walking = stride.frame;
+  const idle = !moving && !act && !p.carriedBy && !p.cafeVisit && !still && id === 'idle' && t % 12 < 1.8;
   const yawn = !moving && !act && tired && t % 7 < 1.6 && !still;
   const blink = !still && t % 4.3 < 0.13;
   const beat = round(2 * rhythm);
@@ -60,13 +64,18 @@ export function motion(view, p, s, id, act, moving, lying, water) {
   const climb = water && ['enter', 'exit'].includes(act?.data.stage);
   const stove = id === 'cookMeal' || id === 'grillFood';
   const train = pair?.kind === 'train' || id === 'runTrain';
-  const lift = round(dance ? Math.abs(sin(t * 4)) * 3 : walking ? (walking === 1 ? 2 : 1) : 0);
+  const lift = round(dance ? Math.abs(sin(t * 4)) * 3 : stride.lift);
   const lean =
     (!still && dance ? sin(t * 4) * 0.11 : 0) +
     (bow ? 0.14 : strike ? 0.28 : train ? 0.13 : tired && !moving ? 0.04 : 0);
   const nod = still ? 0 : talk ? round(sin(t * 7)) : round(0.6 * sin(t * 2.7));
   return {
     p,
+    age,
+    moving,
+    lying,
+    gait: stride,
+    idle,
     t,
     id,
     act,
@@ -127,7 +136,7 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
     (outfit.layers.outer || outfit.layers.top || outfit.layers.full)?.color || p.appearance.skin,
   );
   if (p.lifeStage === 'baby') {
-    g.drawImage(fig, -20, -50);
+    littleOne(g, fig, m, hand, back);
     return;
   }
   const side = sin(t * 4),
@@ -145,7 +154,9 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
     return;
   }
   const fold = m.bow ? 6 : seat ? 3 : 0;
+  const ageAction = !m.still && (m.moving || m.idle) && !p.carriedBy && !seat && !water;
   const special =
+    ageAction ||
     m.carrying ||
     m.dance ||
     m.reach ||
@@ -158,7 +169,7 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
     m.talk ||
     m.party ||
     id === 'bakeryStep' ||
-    /eatMeal|snack|standUp|getUp|read/i.test(id) ||
+    /eatMeal|^eat$|snack|standUp|getUp|read/i.test(id) ||
     m.pair?.kind === 'read';
   g.save();
   g.translate(0, fold);
@@ -171,21 +182,22 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
     g.drawImage(fig, 0, 41 + lift, 40, 12 - lift, -20, base + 41 + lift, 40, 12 - lift);
   }
   // Separate shoulder, head and leg poses keep shoes planted during gestures.
-  const shift = round(10 * m.lean);
+  const shift = round(10 * m.lean) + (ageAction ? m.gait.shift : 0);
   if (special && !water) g.drawImage(fig, 12, 31 + lift, 16, 10, shift - 8, -19 + lift, 16, 11);
   else g.drawImage(fig, 0, 31 + lift, 40, 11, shift - 20, base + 31 + lift, 40, 11);
   g.drawImage(fig, 0, 0, 40, 32 + lift, shift * 2 - 20, base + m.nod, 40, 32 + lift);
   const baby = p.lifeStage === 'toddler';
   if (water) {
-    if (!seat) for (const i of [-1, 1]) {
-      const v = sin(t * 5 + i * 1.57),
-        u = i * (m.climb ? 8 : 11 + 4 * v);
-      hand(i, u, m.climb ? -12 + 6 * v : -3 - Math.max(0, 7 * v));
-      if (!m.still && v > 0.25) {
-        box(u + i * 2, -6 - v * 6, 2, 2, cream);
-        box(u + i * 4, -3 - v * 5, 1, 3, '#82e5ed');
+    if (!seat)
+      for (const i of [-1, 1]) {
+        const v = sin(t * 5 + i * 1.57),
+          u = i * (m.climb ? 8 : 11 + 4 * v);
+        hand(i, u, m.climb ? -12 + 6 * v : -3 - Math.max(0, 7 * v));
+        if (!m.still && v > 0.25) {
+          box(u + i * 2, -6 - v * 6, 2, 2, cream);
+          box(u + i * 4, -3 - v * 5, 1, 3, '#82e5ed');
+        }
       }
-    }
     if (act?.data.stage === 'exit') {
       box(-10, -13, 20, 8, '#faf4e5');
       box(-9, -7, 18, 1, '#da6252');
@@ -276,13 +288,17 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
   } else if (m.yawn || /getUp|standUp/.test(id)) {
     hand(-1, -11, -23 - beat);
     hand(1, m.yawn ? 4 : 11, -24 + beat);
-  } else if (/eatMeal|snack/i.test(id)) {
+  } else if (/eatMeal|^eat$|snack/i.test(id)) {
     if (!back) activity(g, 'eat', t, p);
-    const k = round((sin(t * (baby ? 3 : 5)) + 1) * 5);
+    const pace =
+      { toddler: 3, child: 6, preteen: 5.5, teen: 5, youngAdult: 4.7, adult: 4, elder: 2.6 }[m.age] || 4;
+    const k = round((sin(t * pace) + 1) * (baby ? 3 : 5));
     hand(1, 6 - round(k / 3), -12 - k);
     box(4, -14 - k, 3, 2, cream);
     if (baby) hand(-1, -3, -12 - k);
-  } else if (m.talk || m.party) {
+    else hand(-1, m.age === 'child' ? -5 : -8, m.age === 'elder' ? -12 : -10);
+  } else if (m.talk || ageAction) ageHands(m, hand, box, line, back);
+  else if (m.party) {
     hand(1, 10 + beat, -17 + wave);
     hand(-1, -8, -11);
   } else if (!back) activity(g, id, t, p);

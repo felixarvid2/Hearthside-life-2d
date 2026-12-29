@@ -98,6 +98,14 @@ function checkPerson(id: string, v: unknown, households: Obj, lots: Obj, errors:
   const path = `people.${id}`;
   if (!expect(errors, isRecord(v), path, 'must be an object')) return;
   const p = v as Obj;
+  if(p.cafeVisit!==undefined){
+    const visit=p.cafeVisit
+    expect(errors,isRecord(visit)&&isStr(visit.owner)&&isStr(visit.lot)&&
+      (visit.waiting===undefined||isNum(visit.waiting))&&
+      (visit.seatObj===undefined?visit.seatSlot===undefined&&visit.approach===undefined:
+        isStr(visit.seatObj)&&isStr(visit.seatSlot)&&isRecord(visit.approach)&&
+        isInt(visit.approach.x)&&isInt(visit.approach.z)),path+'.cafeVisit','invalid café visit')
+  }
   expect(errors, p.id === id, `${path}.id`, `must equal its key "${id}"`);
   if (expect(errors, isStr(p.householdId) && has(households, p.householdId), `${path}.householdId`, `refers to a household that does not exist (${String(p.householdId)})`)) {
     const hh = households[p.householdId as string];
@@ -280,6 +288,7 @@ function checkExterior(path: string, lot: Obj, errors: string[], warnings: strin
       expect(errors, roof.id === id, `${rp}.id`, `must equal its key "${id}"`);
       expect(errors, isStr(roof.styleId), `${rp}.styleId`, 'must be text');
       expect(errors, roof.ridge === 'h' || roof.ridge === 'v', `${rp}.ridge`, "must be 'h' or 'v'");
+      if(roof.eaves!==undefined)expect(errors,isInt(roof.eaves)&&roof.eaves>=0&&roof.eaves<=80,`${rp}.eaves`,'must be 0–80 cm')
       expect(errors, isNum(roof.pitch), `${rp}.pitch`, 'must be a number');
       for (const k of ['level', 'x0', 'z0', 'x1', 'z1']) expect(errors, isInt(roof[k]), `${rp}.${k}`, 'must be a whole number');
       if (isInt(roof.x0) && isInt(roof.x1) && isInt(roof.z0) && isInt(roof.z1) && ((roof.x1 as number) <= (roof.x0 as number) || (roof.z1 as number) <= (roof.z0 as number))) addProblem(errors, `${rp} has an empty rectangle`);

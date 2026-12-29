@@ -173,6 +173,7 @@ function camping(ctx:SimCtx,p:Person) {
   return ch?.island===ctx.state.activeLotId&&ch.camps[ctx.state.activeHouseholdId]?.guests.some(g=>g.here&&g.people.includes(p.id))
 }
 function depart(ctx: SimCtx, p: Person): void {
+  if(p.cafeVisit)return
   if(camping(ctx,p))return
   if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return;
   if (!lotLoc(p)) return;
@@ -212,7 +213,7 @@ export function ensureDepartures(ctx: SimCtx): void {
     if(camping(ctx,p))continue
     if(ctx.state.journal?.evening?.legacy.flats[ctx.state.activeHouseholdId]?.payer===p.id)continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
-    if (!p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;
+    if (p.cafeVisit || !p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;
     if (p.queue.some((a) => a.interactionId === 'leaveLot')) continue;
     if (ctx.state.schedule.some((e) => e.kind === 'visitLeave' && e.personId === p.id)) continue;
     ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: ctx.now + 60, kind: 'visitLeave', personId: p.id });

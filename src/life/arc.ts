@@ -32,6 +32,9 @@ export type Match = {
   winner?: string;
 };
 export type Tab = {
+  prepaid?:number;
+  eaten?:number;
+  bites?:number;
   arrival?: number;
   subject?: string;
   won?: number;
@@ -70,6 +73,7 @@ export type Cafe = {
   forSale?: string;
   routes?: Record<string, ServiceRoute>;
   match?: Match;
+  moreMatches?: Match[];
   reroute?: boolean;
   zones?: Record<string, string>;
   wins?: number;
@@ -174,14 +178,15 @@ export function readArc(s: WorldState, x?: Arc): Arc {
                   r.path.length <= 4096 &&
                   r.path.every((k) => k && Number.isInteger(k.x) && Number.isInteger(k.z)),
               ))) &&
-          (!z.match ||
-            (ref(z.match.table) &&
-              Array.isArray(z.match.players) &&
-              z.match.players.length === 2 &&
-              z.match.players.every(ref) &&
-              Array.isArray(z.match.score) &&
-              z.match.score.length === 2 &&
-              z.match.score.every(Number.isSafeInteger))) &&
+          (!z.moreMatches || (Array.isArray(z.moreMatches) && z.moreMatches.length<=3)) &&
+          [z.match,...(z.moreMatches||[])].every(match=> !match ||
+            (ref(match.table) &&
+              Array.isArray(match.players) &&
+              match.players.length === 2 &&
+              match.players.every(ref) &&
+              Array.isArray(match.score) &&
+              match.score.length === 2 &&
+              match.score.every(Number.isSafeInteger))) &&
           (!z.stock ||
             (ref(z.stock.defId) &&
               [z.stock.x, z.stock.z, z.stock.level, z.stock.rot].every(Number.isInteger))) &&
@@ -192,7 +197,7 @@ export function readArc(s: WorldState, x?: Arc): Arc {
           z.tabs.every(
             (t) =>
               t &&
-              [t.paused, t.away, t.lesson, t.wages].every(
+              [t.paused, t.away, t.lesson, t.wages,t.bites,t.eaten,t.prepaid].every(
                 (n) => n === undefined || (Number.isFinite(n) && n >= 0 && n < 1e10),
               ) &&
               (t.requested === undefined ||

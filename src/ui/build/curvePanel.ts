@@ -373,7 +373,7 @@ export function curvePanel(sh: Shell) {
           true,
         ),
       );
-      if (rug) {
+      if (rug||o.defId.startsWith('picture-')) {
         const picker = h('input', { type: 'file', attrs: { accept: 'image/png,image/jpeg,image/webp' } });
         picker.style.maxWidth = '100%';
         const preview = h('canvas', { attrs: { width: 12, height: 12 } });
@@ -419,8 +419,7 @@ export function curvePanel(sh: Shell) {
             picker.value = '';
             update();
           }),
-          field(t('Väv ett mönster', 'Weave a pattern'), ink),
-          motif,
+          ...(rug?[field(t('Väv ett mönster', 'Weave a pattern'), ink),motif]:[]),
         );
       }
     };

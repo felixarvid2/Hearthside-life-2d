@@ -1,3 +1,4 @@
+import {roofHandles} from './roofHandles'
 // Build mode overlay in the UI layer: large draggable handles on the corners / ends of the shape waiting for Confirm
 // (touch targets of 48 px), and a floating tip with the measurement and money next to it. Both follow the camera
 // (api.view.worldToScreen) and the session (buildSession.ts); nothing here changes the world by itself.
@@ -98,7 +99,9 @@ export function mountBuildOverlay(opts: {
     return true;
   };
 
+  const roofs=roofHandles(api,layer,place)
   const update = () => {
+    roofs.update()
     const st = session.state();
     const inBuild = api.mode() === 'build' && !!st.tool;
     const handles = inBuild && st.pending ? session.handles() : [];
@@ -127,7 +130,7 @@ export function mountBuildOverlay(opts: {
 
   const offs = [
     session.onChange(update),
-    api.onChange((what) => { if (what === 'camera' || what === 'mode') update(); }),
+    api.onChange((what) => { if (what === 'camera'||what==='state'||what==='lot'||what==='undo'|| what === 'mode') update(); }),
   ];
   const onResize = () => update();
   window.addEventListener('resize', onResize);
@@ -140,6 +143,7 @@ export function mountBuildOverlay(opts: {
       for (const off of offs) off();
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
+      roofs.destroy();
       host.remove();
       tip.remove();
     },

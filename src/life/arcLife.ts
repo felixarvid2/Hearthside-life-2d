@@ -42,6 +42,7 @@ import {
   like,
 } from './arc';
 import { firstLove, firstDone, dates, checkAges } from './firstLove';
+import { available } from './cafePeople';
 import { venueTick, runStaff, onShift, cafeAction, earnSkill, serve, endLesson } from './cafe';
 import { spot, local, task, type Job } from './chapter';
 import { trade, tradeAction } from './enterprise';
@@ -1628,7 +1629,12 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
           }
           // Split the cost of each employee-minute exactly once across active guests.
           const open = shop.tabs.filter((t) => t.paused === undefined && now - t.start - (t.away || 0) < 480);
-          const payroll = shop.staff.filter((id) => s.people[id] && onShift(s, id)).length * 12;
+          const workers=shop.staff.filter(id=>s.people[id]&&onShift(s,id)&&available(s,s.people[id]))
+          const payroll=workers.length*12
+          if(open[0]===tab)for(const id of workers){
+            const hh=s.people[id].householdId
+            if(s.households[hh])transact(s,c.events,hh,12,'wage',shop.name)
+          }
           tab.wages =
             (tab.wages || 0) +
             Math.floor(payroll / open.length) +

@@ -15,6 +15,7 @@ import { button, cardGrid, panel, segmented, tabs, toast, type CardGrid, type Ta
 import { h, setChildren, setText, toggleClass } from '../kit/dom';
 import { icon } from '../kit/icons';
 import { BuildSession } from './buildSession';
+import {editingRoof} from './roofHandles'
 import { createExteriorTools, type ExteriorId } from './exteriorTools';
 import { createRoomEditTools } from './roomEditTools';
 import { createStructureTools, type StructureId } from './structureTools';
@@ -629,7 +630,7 @@ export function mountBuildMode(root: HTMLElement, api: GameAPI, sessionIn?: Buil
     session.onChange(() => {
       if (!visible) return;
       // the tool ended (Esc in the world): back to the Paint tab
-      if (!api.buildTool() && section !== 'paint') setSection('paint');
+      if (!api.buildTool() && section !== 'paint' && !editingRoof.has(api)) setSection('paint');
       structure.refresh();
       renderRoomInfo();
     }),

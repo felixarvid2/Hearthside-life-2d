@@ -423,7 +423,7 @@ function currentScore(ctx: SimCtx, p: Person, a: ActionInstance): number {
 export function runAutonomy(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const loc = lotLoc(p);
-    if (!loc || p.lifeStage === 'baby') continue;
+    if (!loc || p.cafeVisit || p.lifeStage === 'baby') continue;
     const visitor = isVisitor(ctx, p);
     // The autonomy setting governs the player's household wherever it is (also as guests or on a venue); everybody else
     // looks after themselves.

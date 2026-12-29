@@ -181,7 +181,7 @@ export function whoIsPlannedAt(state: WorldState, content: ContentDB, lotId: Id,
  */
 function engagement(ctx: SimCtx, p: Person): 'hard' | 'soft' | null {
   const loc = p.location;
-  if (loc.kind === 'offlot' && loc.transit) return 'hard';
+  if (p.cafeVisit || (loc.kind === 'offlot' && loc.transit)) return 'hard';
   if (atVenueEvent(ctx.state, p.id, ctx.now)) return 'hard';
   const sched = ctx.state.schedule;
   if (lotLoc(p)) {

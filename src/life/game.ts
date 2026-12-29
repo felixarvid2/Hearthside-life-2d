@@ -138,9 +138,9 @@ export interface Journal {
 }
 import {detail,type FinishAction} from './atelier'
 import {landscape,type Landscape} from '../building/landscape'
-import {executeDesign,type Fold,type RoomUse,type WallShape,type Adjust} from '../building/curves'
+import {executeDesign,type RoofEdit,type Fold,type RoomUse,type WallShape,type Adjust} from '../building/curves'
 export type LifeCommand =
-  | WallShape | Adjust | RoomUse | Fold | Landscape
+  | WallShape | Adjust | RoomUse | RoofEdit | Fold | Landscape
   | ArcAction
   | Choice
   | VillageAction
@@ -249,7 +249,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
     case 'landscape':return landscape(c,a)
-    case 'fold':case 'curve':case 'roomUse':case 'adjust':return executeDesign(c,a);
+    case 'roofEdit':case 'fold':case 'curve':case 'roomUse':case 'adjust':return executeDesign(c,a);
     case 'arc':return arcAction(c,a);
     case 'chapter':return chapterAction(c,a);
     case 'village':return villageAction(c,a);

@@ -87,6 +87,7 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
       level: r.level,
       ridge: r.ridge,
       pitch: r.pitch,
+      eaves:r.eaves,
       styleId: r.styleId,
       finish: { designId: r.finish.designId, paletteId: r.finish.paletteId },
     }));

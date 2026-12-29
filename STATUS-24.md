@@ -1,16 +1,21 @@
-# Hearthside Life för webben · 24.0.0-rc.2
+# Hearthside Life för webben · 24.0.0
 
-**Lokalt testbygge.** Ingen publicering görs innan hela planen och mobilproven är klara. Den publicerade versionen på [GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/) är fortfarande 24.0.0-rc.1. Versionen samlar spelbara delar av sex milstolpar efter 18.2.0. Den stabila versionen 24.0.0 återstår. Jämför varje rad med [den fullständiga planen](PLAN-18-30.md).
+[Spela på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/) · [Plan till 30.0.0](PLAN-18-30.md)
+
+Webbutgåvan samlar sex milstolpar efter 18.2.0. Tabellen visar både spelbara funktioner och vilka delar av den längre planen som fortfarande är förenklade.
 
 ## Börja spela
 
-1. Öppna filen `Hearthside-Life.html` från den lokala testversionen. Välj gärna familjen Berg. Använd en separat sparplats. Exportera din befintliga värld innan du provar en ny version. En lokal HTML-fil delar normalt inte sparplatser med GitHub Pages.
+1. Öppna spelet i webbläsaren. Välj gärna familjen Berg. Använd en separat sparplats. Exportera din befintliga värld innan du provar en ny version. En lokal HTML-fil delar normalt inte sparplatser med GitHub Pages.
 2. Öppna familjeboken och välj **Tillsammans**. Välj recept, kryssa i deltagarna och tryck på **Laga ihop**. Här går det också att återkomma varje söndag klockan 17:00.
 3. Välj **Skafferi** och köp fyra råvaror för $12 eller behåll skörden. Baka en paj. Två råvaror blir fyra portioner. Låt tiden gå tills bakningen är klar.
 4. Välj en vuxen hemma. I **Eget kafé** kan du öppna för $75. Märk privata rum innan du checkar in gäster. Börja med ett vanligt kafé. För ett biljardkafé måste ett biljardbord stå i kundytan.
 5. Checka in två gäster. Servera, stäng boken och låt klockan gå. Öppna igen, pausa ett besök och ta betalt för det andra. Vid återinträde behåller gästen sin nota. En kurs kostar $0,50 per undervisningsminut utöver inträde och eventuell timtaxa.
 6. Välj en elev och öppna **Skolliv**. Lär känna en klasskamrat, bjud hem personen och välj fördjupning. Under skoltid kan du välja **Styr eleven i skolan** och trycka på ett pass. Lektionerna går också automatiskt.
 7. Testa **Bygg → Ritningar → Form & detaljer**. Röda fält visar golvrutor utan väg från entrén. Tryck på två hörn för en ny vägg. Välj en matta för att väva ett eget mönster. För en källare väljer du två hörn under ett befintligt golv på entréplanet och trycker på **Gräv källare**. Använd våningspilarna för att byta mellan B1 och entrén.
+
+8. Välj **Bygg → Tak → Justera** på våningen där du har ett tak. Dra nocken uppåt eller nedåt och dra hörnet i sidled för 0–80 cm takfot. Släpp för att spara. Piltangenter fungerar också. Platta tak har enbart takfot. Välj en tavla under **Form & detaljer** för att lägga in en egen bild.
+9. Låt tiden gå och följ hur nyfödda andas i filten, spädbarn sparkar och småbarn balanserar. Barn tar skutt, äldre barn håller i väskremmen, tonåringar tar upp mobilen och de vuxna rör sig i olika takt. Minskad rörelse stänger av de nya rörelsecyklerna.
 
 ## Status per steg
 
@@ -35,12 +40,12 @@ Varje rad skiljer på vad man kan prova och vad som behöver byggas eller verifi
 | --- | --- | --- |
 | 19.1 | Finjustera dekorationer och sittmöbler i centimeter, vrid 45° och kontrollera åtkomst. | Gångvägar och möbelns reserverade golvyta följer grundplaceringen. |
 | 19.2 | Skala sittmöbler mellan 75 och 125 procent. Sittpunkterna följer justeringen. Spegelvänd och lyft dekorationer. | Skalning av övriga bruksmöbler och prov av alla sitsar med olika kroppslängder. |
-| 19.3 | Måla innertaket separat i valt rum. Rita ett mattmönster eller importera en bild som 12 × 12 färgrutor. Takfärg och matta följer med ritningen. | Bildmaterial för andra föremål än mattor. |
+| 19.3 | Måla innertaket separat i valt rum. Rita ett mattmönster eller importera en bild som 12 × 12 färgrutor. Takfärg, mattor och egna bilder på tre tavlor följer med ritningen. | Bildmaterial för andra möbeltyper. |
 | 19.4 | Rita en sned vägg i båda riktningarna. Priset följer sträckan, dörrar och fönster följer den ritade väggen. | Rum och gångvägar följer fortfarande rutor vid linjens skärningar. |
 | 19.5 | Ställ in väggens böjning, se pris och ångra. Kurvan följer med vid rotation av ritningen. | Kontinuerlig kollision och ljus efter kurvan. |
 | 19.6 | Höj eller sänk valda rutor i steg om 30 cm och jämna till dem igen. | Utdragbara trappor och fullständiga halvplan med egen våningslogik. |
 | 19.7 | Gräv, flytta trappan, gå ner, spara och gå upp. Källaren följer med husritningar och roteras med huset. | Källaren tar det femte planet. Äldre fristående källare ligger kvar på egna tomter. |
-| 19.8 | Välj kopia av stomme eller möblerad våning ovanför en trappa. Trappöppningen lämnas fri. Spara även ett plan som enplanshus. Välj hastighet på toning av skymmande väggar och höga föremål. | Takhandtag direkt i spelvärlden och provning av fler trappmodeller. |
+| 19.8 | Välj kopia av stomme eller möblerad våning ovanför en trappa. Trappöppningen lämnas fri. Spara även ett plan som enplanshus. Välj hastighet på toning av skymmande väggar och höga föremål. Dra i takets nock och takfot direkt i spelvärlden, ångra och spara i ritning. | Fler trappmodeller. Takfot påverkar utseendet, inte den bärande ytan. |
 | 19.9 | Visa yta och rumsantal. Fäll ihop en enkelsäng och fäll ut den när golvytan är fri. Kompaktboende ger 20 % extra erfarenhet upp till 32 m² och 10 % upp till 64 m². | Prova ytgränser vid ombyggnad av möblerade hus. |
 | 20.0 | Välj arbetsrum eller tomtegenskap för studier, skapande, hantverk, matlagning eller träning. Byt musstyrning och återställ enskilda alternativ i Inställningar. | Provboende med flytt mellan tomter där flera egenskaper förändras samtidigt. |
 
@@ -70,7 +75,7 @@ Varje rad skiljer på vad man kan prova och vad som behöver byggas eller verifi
 | 21.4 | Bjud in ett småbarn med en vuxen för gemensam lek. Fantasi och tänkande ger fördelar i konst och logik vid födelsedagen. | Fler lekar och prov av sena ankomster. |
 | 21.5 | Vuxna kan stärka fem värderingar. Problem efter skolan ger tidsbegränsade val med extra effekt för snabba svar. | Fler dilemman kopplade till vardagshändelser. |
 | 21.6 | Läs, lek eller rita efter ett löfte, även vid släktbesök. Barnets tillit påverkas av vad som händer inom sex timmar. | Fler gemensamma beslut mellan olika släktingar. |
-| 21.7 | Äldre barn får eget utseende och projekt. Fyra utvecklingsområden ger förmåner när barn blir tonåringar. Fantasivännen kan bli bästa vän efter upprepade lekar. | Äldre barn delar fortfarande skolålder med barn. Separata röster och fler egna rörelser återstår. |
+| 21.7 | Äldre barn får eget utseende och projekt. Fyra utvecklingsområden ger förmåner när barn blir tonåringar. Fantasivännen kan bli bästa vän efter upprepade lekar. | Äldre barn delar fortfarande skolålder med barn. Egna rörelser finns för alla nio åldersfaser. Separata röster återstår. |
 | 21.8 | Privat förälskelse mellan jämnåriga tonåringar. Gemensamma drag och intressen påverkar svaret. Vänskapen är separat. | Fler reaktioner på olika kombinationer av intressen. |
 | 21.9 | Lappar, promenad, film vid tv, fika, fråga chans och uppbrott med separata svar. Åldersbyte kontrolleras. | Kontroll av kontaktpunkter för alla längder vid handhållning, kram, puss och dans. |
 | 22.0 | Res till balsalen ensam, med en vän eller som par. Spara porträtt. Efterfesten påverkar orken nästa skoldag. | Prova större sällskap från flera hushåll och sena avhopp. |
@@ -104,21 +109,21 @@ Varje rad skiljer på vad man kan prova och vad som behöver byggas eller verifi
 | 23.6 | Köp lokal, välj öppettider och kombinera kafé, biljard, kurs och försäljning. Filtrera efter ålder, egenskaper och färdigheter. Separata kassor med överföring. | Fler verksamhetskombinationer och intressen utan färdighetskrav. |
 | 23.7 | Kundrum, personalrum, privata ytor, inträde, timpris, paus och återinträde. Gästerna söker ny väg efter ombyggnad. Blockerad väg pausar besöket. | Dörrbiljetter för övriga personer i världen. |
 | 23.8 | Sälj ett utställt föremål till en grannes hushåll och köp in samma modell igen. Ge lektioner i nio ämnen. Avbrott räknas på faktisk tid. | Flera skyltade varor åt gången och fler kundpreferenser. |
-| 23.9 | Värd, kök, servering och disk har rutter och arbetspass. Välj en reservuppgift. Personal tar rast. Lönen delas mellan aktiva notor. Gäster väljer en rätt från dagens meny och söker en ledig plats vid matbordet. | Exakt sittställning och fler prov av överlämning under ett pass återstår. |
-| 24.0 | Gäster spelar egna biljardpartier. Stamkunder kan reagera på priset och återkomma med sällskap. Individuella notor och betyg, tre grenar med förmånspoäng. | Ett parti i taget per verksamhet. Gäster och anställda följer beräknade vägar och kan passera genom varandra. Fullständig simulering tillsammans med övriga invånare återstår. |
+| 23.9 | Värd, kök, servering och disk har rutter och arbetspass. Välj en reservuppgift. Personal tar rast. Lönen delas mellan aktiva notor. Gäster väljer en rätt från dagens meny och söker en ledig plats vid matbordet. Gäster använder samma stolsplatser som familjen, äter, pratar och betalar från hushållskassan. Personal får lön. | Kontrollera sittställning för alla justerade stolar. |
+| 24.0 | Gäster spelar egna biljardpartier. Stamkunder kan reagera på priset och återkomma med sällskap. Individuella notor och betyg, tre grenar med förmånspoäng. Flera bord kan ha varsitt parti. Gäster och anställda är personer på tomten, väntar vid hinder och går till utgången. | Besöken sker på det aktiva entréplanet. Vanliga förbipasserande kan fortfarande kliva in på en upptagen ruta. |
 
 
 ## Kontroller och begränsningar
 
 - TypeScript-kontroll, webbbygge, 115 grundtester och projektets elva tidigare extratestsviter gick igenom under arbetet.
-- De 18 proven i `npm run test:finish24` omfattar bland annat två kassor, förmåner, kundköp och påfyllning, skolk, schemalagd tenta, tv-träning, köksmaskiner, kylförvaring, balresa, mattor och väggpriser.
+- De 22 proven i `npm run test:finish24` omfattar bland annat två kassor, förmåner, kundköp och påfyllning, skolk, schemalagd tenta, tv-träning, köksmaskiner, kylförvaring, balresa, mattor, väggpriser, takhandtag, två bord med fyra biljardspelare, åldersrörelser och två sittande gäster under omladdning.
 - De åtta proven i `npm run test:release24` täcker källartrappa, höjdändring, skoldag, fällsäng, krypning, kafépersonal, skörd, studentboende, tentamen och en dejt i parken. `python tests/release24.py` provar statusknappen på två språk samt skolpass och källarbygge med pekskärm.
 - De 15 nya spelproven i `npm run test:arc` täcker bland annat en sparning mitt under läsning, löften, trillingar, en tonårsdejt, åldersbyte, skolpass, matlagning, två notor, avbruten undervisning, återbesök med sällskap och ett inköpt biljardbord med privat bostad. De testar även att ångra och ladda om väggar, arbetsrum och mattmönster.
 - `python tests/arc.py` provar familjeboken i Chromium vid 360 × 694, kafé, sparhistorik, våningskopia och val av arbetsrum. Provet kördes med världar från både 18.2.0 och 24.0.0-rc.1 samt återställning av bara huset. Lägg respektive äldre HTML-fil bredvid projektmappen för att upprepa importproven. `python tests/plots.py` provar byggflöden med pekskärm och mus.
-- `python tests/controls24.py` provar alternativ kamera, val av bildstorlek och återställning av ett enda alternativ. `python tests/offline.py` kan också köras med sökvägen till den tidigare Pages-mappen som argument. Då kontrolleras att det nya spelet har cachats och att pengar, personer och möbler är kvar efter en omstart utan nät.
+- `python tests/roof24.py` provar de båda takhandtagen. `python tests/controls24.py` provar alternativ kamera, val av bildstorlek och återställning av ett enda alternativ. `python tests/offline.py` kan också köras med sökvägen till den tidigare Pages-mappen som argument. Då kontrolleras att det nya spelet har cachats och att pengar, personer och möbler är kvar efter en omstart utan nät.
 - Mobilproven använder emulering. Samsung Internet och Vivaldi på fysisk Android-telefon återstår. Inga nya installationspaket har skapats.
 - Ett öppet kafébesök pausas efter åtta aktiva timmar eller när du lämnar verksamhetens tomt. Vid ombyggnad söker gästerna en ny väg. Kontrollera pausade notor innan du stänger. Spara alltid en kopia av en äldre värld separat.
 
 ## Bygg själv
 
-Källkodspaketet innehåller webbprojektet, tester, plan och testversion. Kör `npm ci`, `npm run typecheck`, `npm test`, `npm run test:arc`, `npm run test:release24`, `npm run test:finish24` och `npm run build` i projektmappen. HTML-filen och webbplatsens filer i `docs/` byggs lokalt. Webbläsartesterna kräver även Python, Playwright och Chromium.
+GitHub-projektet innehåller källkod, tester, plan och webbutgåva. Kör `npm ci`, `npm run typecheck`, `npm test`, `npm run test:arc`, `npm run test:release24`, `npm run test:finish24` och `npm run build` i projektmappen. HTML-filen och webbplatsens filer i `docs/` byggs lokalt. Webbläsartesterna kräver även Python, Playwright och Chromium.

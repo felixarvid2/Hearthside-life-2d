@@ -9,6 +9,9 @@ import type { ContentDB } from '../content/types';
 import type { UndoableCommand } from '../core/commands';
 import type { LifeContext } from '../life/shared';
 import { fail, ok } from '../life/shared';
+import { exteriorOf } from '../content/exterior';
+import { newLevelProblems } from '../world/levels';
+export type RoofEdit = { kind: 'roofEdit'; id: string; pitch: number; eaves: number };
 export type Fold = { kind: 'fold'; id: string };
 export type RoomUse = { kind: 'roomUse'; level: number; room: number; ceiling?: string; specialty?: string };
 export type WallShape = { kind: 'curve'; level: number; ends: number[]; bend: number };
@@ -100,7 +103,7 @@ export function linePlan(s: WorldState, db: ContentDB, a: WallShape) {
   const plan = planBuild(s, db, lot.id, s.activeHouseholdId, req);
   return { plan, req, path, keys: [...keys] };
 }
-export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | Fold) {
+export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | Fold | RoofEdit) {
   const s = c.s,
     lot = s.lots[s.activeLotId];
   if (
@@ -112,6 +115,39 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
     )
   )
     return fail('Choose your home or building site.');
+  if (a.kind === 'roofEdit') {
+    const old = lot.roofs?.[a.id];
+    const style = old && exteriorOf(c.db).roofStyles[old.styleId];
+    if (
+      !old ||
+      !style ||
+      !Number.isInteger(a.pitch) ||
+      a.pitch < style.pitchMin ||
+      a.pitch > style.pitchMax ||
+      !Number.isInteger(a.eaves) ||
+      a.eaves < 0 ||
+      a.eaves > 80
+    )
+      return fail('Invalid roof dimensions.');
+    const next = { ...old, pitch: a.pitch, eaves: a.eaves };
+    const issue =
+      old.attic && newLevelProblems(lot, { ...lot, roofs: { ...lot.roofs, [old.id]: next } }, c.db)[0];
+    if (issue) return fail(issue.text);
+    const apply: UndoableCommand['apply'] = (ctx) => {
+      lot.roofs![old.id] = next;
+      emit(ctx, lot.id, 'roofs');
+      return ok;
+    };
+    return c.build({
+      label: 'Edit roof',
+      apply,
+      reapply: apply,
+      revert(ctx) {
+        lot.roofs![old.id] = old;
+        emit(ctx, lot.id, 'roofs');
+      },
+    });
+  }
   if (a.kind === 'fold') {
     const o = lot.objects[a.id];
     if (!o || !(o.defId === 'bed-single-pine' || (o.foldedBed && o.defId === 'cupboard-bedside')))
@@ -251,8 +287,8 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
   if (chair && (a.flip || a.lift || a.size < 75 || a.size > 125)) return fail('Keep seats on the floor.');
   if (!Number.isInteger(a.angle ?? 0) || Math.abs(a.angle ?? 0) > 45)
     return fail('Choose an angle within 45 degrees.');
-  if (a.pixels !== undefined && (!o.defId.includes('rug') || !/^([a-f0-9]{6}){144}$/i.test(a.pixels)))
-    return fail('Choose a rug pattern.');
+  if (a.pixels !== undefined && (!/rug|^picture-/.test(o.defId) || !/^([a-f0-9]{6}){144}$/i.test(a.pixels)))
+    return fail('Choose a rug or a picture.');
   if (a.pattern !== undefined && (!/^[01]{36}$/.test(a.pattern) || !/^#[0-9a-f]{6}$/i.test(a.ink || '')))
     return fail('Invalid pattern.');
   const before = o.trim;

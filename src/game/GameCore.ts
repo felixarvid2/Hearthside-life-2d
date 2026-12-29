@@ -1,3 +1,4 @@
+import { moveCafePeople } from '../life/cafePeople';
 // GameCore: the pure half of the game (no three.js, no DOM, no localStorage; runs in Node tests). It owns the
 // authoritative WorldState, the simulation, navigation, the build/buy undo stack, saves and autosave, and the
 // tool logic of Buy and Build mode with TILE inputs. Game.ts combines it with GameView (rendering, camera,
@@ -122,8 +123,13 @@ export class GameCore {
         this.undoStack.clear();
         this.notify('undo');
       }
-      if (!this.world?.journal || (event.type === 'tick' && !Number.isInteger(event.minutes))) return;
-      observe({s:this.world,db:this.content,sim:this.sim,events:this.events},event);
+      if (!this.world?.journal) return;
+      const ctx = { s: this.world, db: this.content, sim: this.sim, events: this.events };
+      if (event.type === 'tick') {
+        if (ctx.s.journal?.arc) moveCafePeople(ctx);
+        if (!Number.isInteger(event.minutes)) return;
+      }
+      observe(ctx, event);
     });
     this.buildTools = new BuildTools({
       content: o.content,
@@ -547,7 +553,7 @@ export class GameCore {
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
 
   manage(action: LifeCommand): Result {
-    const studio = this.mode()==='build' && ['fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
+    const studio = this.mode()==='build' && ['roofEdit','fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
     if (!this.world || (this.mode() !== 'live'&&!studio)) return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {

@@ -1,16 +1,18 @@
 # Hearthside Life · Pixel Edition
 
-**Lokalt webbbygge 24.0.0-rc.2** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
+**Webbutgåva 24.0.0** · [Spelguide och status för 58 steg](STATUS-24.md) · [Plan till 30.0.0](PLAN-18-30.md)
 
-Det här är en lokal testversion. Pages har kvar 24.0.0-rc.1. Välj **Testversion · Kvar att göra** på startskärmen för begränsningar. Exportera din befintliga värld innan du spelar och använd gärna en ny sparplats. Du kan också öppna `Hearthside-Life.html` lokalt.
+Välj **Version 24 · Spelstatus** på startskärmen för begränsningar. Exportera din befintliga värld innan du spelar och använd gärna en ny sparplats. Du kan också öppna `Hearthside-Life.html` lokalt.
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela det lokala webbbygget](Hearthside-Life.html)** · [Tidigare version på Pages](https://felixarvid2.github.io/Hearthside-life-2d/) · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md)
+**[Spela det lokala webbbygget](Hearthside-Life.html)** · [Spela på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/) · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
 
-## 24.0.0-rc.2 · Familjeliv, skola och eget kafé
+## 24.0.0 · Familjeliv, skola och eget kafé
+
+I kaféet går gästerna till sina platser, äter, pratar och spelar biljard vid flera bord. Under **Bygg → Tak → Justera** ändrar du lutning och takfot. Under **Form & detaljer** kan du importera egna bilder till tavlor och mattor. Figurerna har egna rörelser från nyfödd till äldre.
 
 Prova **Tillsammans** i familjeboken. Dela på matlagningen, följ barnens uppväxt och låt tonåringar utforska en första förälskelse. Under **Skolliv** kan du följa eleven under skoldagen. Öppna ett kafé hemma, använd din egen skörd och lägg schema för kök, servering och disk.
 

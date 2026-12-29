@@ -1,3 +1,5 @@
+import {editingRoof} from './roofHandles'
+import {t} from '../book/text'
 // Build mode exterior tools (Milestone 9): the Roof, Fence and Garden sections of the Build panel. Like structureTools.ts each section only
 // chooses the BuildTool and its options; pointer handling, previews, Confirm / Cancel and the footer live in buildSession.ts and
 // structureTools.ts (the footer is generic over every build tool). Roofs show while the Roof tab is open, whatever the wall mode is.
@@ -32,7 +34,7 @@ export interface ExteriorTools {
   refresh(): void;
 }
 
-type RoofMode = 'rect' | 'auto' | 'remove';
+type RoofMode = 'rect' | 'auto' | 'edit' | 'remove';
 type FenceMode = 'run' | 'gate' | 'remove';
 type GardenMode = 'tile' | 'area' | 'remove';
 type PoolMode = 'draw' | 'remove' | 'ladder';
@@ -80,6 +82,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
   function toolFor(id: ExteriorId): BuildTool | null {
     switch (id) {
       case 'roof':
+        if(st.roofMode==='edit')return null
         if (st.roofMode === 'remove') return { kind: 'eraseRoof' };
         return { kind: 'roof', shape: st.roofMode === 'auto' ? 'auto' : 'rect', spec: roofSpec() };
       case 'fence':
@@ -103,7 +106,10 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
 
   function choose(): void {
     if (!st.active) return;
+    if(st.active==='roof'&&st.roofMode==='edit')editingRoof.add(api)
+    else editingRoof.delete(api)
     session.setTool(toolFor(st.active));
+    api.view.setRoofEdit?.(st.active==='roof')
     // the whole-house roof has no pointer: preview it at once so Confirm is ready
     if (st.active === 'roof' && st.roofMode === 'auto') session.aim({ x: 0, z: 0 });
     render();
@@ -112,9 +118,9 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
   // ---- Roof ----
 
   const roofMode = segmented<RoofMode>({
-    label: 'Roof tool',
+    label: t('Takverktyg','Roof tool'),
     value: st.roofMode,
-    options: [{ id: 'rect', label: 'Draw (drag)', icon: 'roof' }, { id: 'auto', label: 'Auto roof', icon: 'home' }, { id: 'remove', label: 'Remove', icon: 'trash' }],
+    options: [{ id: 'rect', label: t('Rita','Draw'), icon: 'roof' }, {id:'edit', label:t('Justera','Adjust'),icon:'roof'}, { id: 'auto', label: t('Autotak','Auto roof'), icon: 'home' }, { id: 'remove', label: 'Remove', icon: 'trash' }],
     onChange: (v) => { st.roofMode = v; api.sound('tap'); choose(); },
   });
   roofMode.el.classList.add('bb-seg-tight');
@@ -143,9 +149,13 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
   let finishGrid: CardGrid<RoofFinishDef> | null = null;
 
   function renderRoof(): void {
-    const remove = st.roofMode === 'remove';
+    const remove = st.roofMode === 'remove'||st.roofMode==='edit';
     for (const n of [styleHost, pitchField, ridge.el, finishHost, palField]) n.hidden = remove;
     roofMode.set(st.roofMode);
+    if(st.roofMode==='edit'){
+      setText(roofNote,t('Dra ↕ vid nocken för lutning och ↔ i hörnet för takfot. Släpp för att spara. Välj våningen med taket.','Drag ↕ at the ridge for pitch and ↔ at a corner for eaves. Release to save. Select the floor with the roof.'))
+      return
+    }
     if (remove) { setText(roofNote, touch() ? 'Tap a roof, then confirm to take it off. Roofs are refunded like walls.' : 'Click a roof to take it off. Roofs are refunded like walls.'); return; }
     const fin = ex().roofFinishes[st.finish] ?? finishes()[0]!;
     const pal = fin.palettes.find((p) => p.id === palOf(fin)) ?? fin.palettes[0]!;
@@ -393,6 +403,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
       choose();
     },
     leave() {
+      editingRoof.delete(api)
       st.active = null;
       api.view.setRoofEdit?.(false);
     },

@@ -1,4 +1,7 @@
 import { programmes, sameScreen } from '../content/programmes';
+import { tableAtSeat } from './cooking';
+import { slotKey, personKey } from './reservations';
+import type { WorldSlot } from '../core/nav';
 import { syncGuests } from './stays';
 import { workday, type WorkAction } from './workday';
 // The Simulation: one fixed tick advances the whole world (docs/ARCHITECTURE.md "Simulation flow per tick").
@@ -127,6 +130,22 @@ export class Simulation {
    if(floorTime(ctx,p))return true
    if(p.lifeStage==='baby'&&!p.carriedBy)settleBaby(ctx,p)
    return false
+  }
+  cafeTable(lot:string,slot:WorldSlot) {
+    return tableAtSeat(this.ctx(),lot,0,slot)?.obj.id
+  }
+  cafeSeatFree(slot:WorldSlot,id:string) {
+    return this.res.isFree(slotKey(slot.objectId,slot.slotId),'cafe:'+id)
+  }
+  cafeBusy(p:Person){return p.queue.length>0 || !this.res.isFree(personKey(p.id))}
+  cafeSeat(p:Person,slot?:WorldSlot) {
+    const visit=p.cafeVisit
+    if(!visit)return false
+    this.res.release('cafe:'+p.id)
+    delete visit.seatObj;delete visit.seatSlot;delete visit.approach
+    if(!slot || !this.res.acquire('cafe:'+p.id,[slotKey(slot.objectId,slot.slotId)],()=>0))return false
+    Object.assign(visit,{seatObj:slot.objectId,seatSlot:slot.slotId,approach:slot.approach})
+    return true
   }
   cafeDishes(lot:string,x:number,z:number,n:number){
     const c=this.ctx()
@@ -358,6 +377,9 @@ export class Simulation {
         if (p.queue.length > 0) abortQueue(ctx, p, null);
         continue;
       }
+      const visit=p.cafeVisit
+      if(visit?.seatObj && visit.seatSlot)
+        this.res.acquire('cafe:'+p.id,[slotKey(visit.seatObj,visit.seatSlot)],()=>0)
       // Only re-acquire what each action held (a pure function of its data). Actions whose target vanished
       // fail inside the next tick exactly as they would have in an uninterrupted run, so a save/load never
       // changes outcomes. Item portions are not re-checked: holders of a spoiled meal keep their claim

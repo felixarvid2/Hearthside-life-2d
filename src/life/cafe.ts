@@ -1,3 +1,4 @@
+import { arrived, available, cafePosition, dining } from './cafePeople';
 import { hashString } from '../sim/context';
 import { createLot } from '../world/lots';
 import { ensureLotBuilt } from '../world/lotBuilders';
@@ -54,7 +55,13 @@ export function publicVenue(s: WorldState, v: Cafe) {
     );
   return rooms.some((r) => !r.outdoor && open(r));
 }
-export function customerPath(c: LifeContext, v: Cafe, omit?: Tab, from?: { x: number; z: number }) {
+export function customerPath(
+  c: LifeContext,
+  v: Cafe,
+  omit?: Tab,
+  from?: { x: number; z: number },
+  guest = omit?.guest || '',
+) {
   const { s } = c,
     lot = s.lots[s.activeLotId],
     rooms = computeRooms(lot, 0);
@@ -86,6 +93,16 @@ export function customerPath(c: LifeContext, v: Cafe, omit?: Tab, from?: { x: nu
   );
   const goals = targets.filter(
     (t) =>
+      (t.x !== lot.entry.x || t.z !== lot.entry.z) &&
+      !Object.values(s.people).some(
+        (u) =>
+          u.id !== guest &&
+          u.location.kind === 'lot' &&
+          u.location.lotId === lot.id &&
+          !u.location.level &&
+          Math.floor(u.location.x) === t.x &&
+          Math.floor(u.location.z) === t.z,
+      ) &&
       !busy.has(t.x + ',' + t.z) &&
       !blocked.has(tileKey(0, t.x, t.z)) &&
       c.sim.nav.isWalkable(lot.id, 0, t.x, t.z),
@@ -103,6 +120,36 @@ export function customerPath(c: LifeContext, v: Cafe, omit?: Tab, from?: { x: nu
           .flatMap((o) => c.sim.nav.standTilesNear(lot.id, o.id))
           .filter((t) => goals.some((g) => g.x === t.x && g.z === t.z))
       : [];
+  const free = (a: { x: number; z: number }) =>
+    !busy.has(a.x + ',' + a.z) && !blocked.has(tileKey(0, a.x, a.z));
+  const preferred = poolRoom(v)
+    ? tables
+        .filter((o) => !blocked.has(tileKey(0, o.x, o.z)))
+        .map((o) => {
+          const near = c.sim.nav.standTilesNear(lot.id, o.id);
+          const used = v.tabs.filter(
+            (t) =>
+              t !== omit &&
+              t.paused === undefined &&
+              near.some((k) => k.x === t.walk?.at(-1)?.x && k.z === t.walk?.at(-1)?.z),
+          ).length;
+          return { near: near.filter(free), priority: used === 1 ? 0 : used === 0 ? 1 : 2 };
+        })
+        .sort((a, b) => a.priority - b.priority)
+        .map((t) => t.near)
+    : kitchen(v)
+      ? [
+          dining(c, guest, blocked)
+            .map((d) => d.slot.approach)
+            .filter(free),
+        ]
+      : [];
+  for (const places of preferred) {
+    if (!places.length) continue;
+    const route = c.sim.nav.findPath(lot.id, 0, start, places, { blocked });
+    if (route && !route.some((t) => t.level || blocked.has(tileKey(0, t.x, t.z))))
+      return [start, ...route].map(({ x, z }) => ({ x, z }));
+  }
   const path =
     (tablePlaces.length ? c.sim.nav.findPath(lot.id, 0, start, tablePlaces, { blocked }) : null) ??
     c.sim.nav.findPath(lot.id, 0, start, goals, { blocked });
@@ -113,12 +160,15 @@ function order(c: LifeContext, v: Cafe, t: Tab) {
   const lot = c.s.lots[c.s.activeLotId],
     dest = t.walk?.at(-1);
   if (!kitchen(v) || !dest) return;
-  t.table = Object.values(lot.objects).find(
-    (o) =>
-      !o.level &&
-      o.defId.startsWith('table-dining') &&
-      c.sim.nav.standTilesNear(lot.id, o.id).some((k) => k.x === dest.x && k.z === dest.z),
-  )?.id;
+  t.table =
+    dining(c, t.guest, new Set()).find((d) => d.slot.approach.x === dest.x && d.slot.approach.z === dest.z)
+      ?.table ??
+    Object.values(lot.objects).find(
+      (o) =>
+        !o.level &&
+        o.defId.startsWith('table-dining') &&
+        c.sim.nav.standTilesNear(lot.id, o.id).some((k) => k.x === dest.x && k.z === dest.z),
+    )?.id;
   if (t.requested !== undefined) return;
   const options = Array.from(
     new Set(
@@ -184,7 +234,7 @@ export function runStaff(c: LifeContext, v: Cafe) {
     }
     const h = household(s),
       route = v.routes?.[id];
-    if (!route || route.job === 4 || !arrived(route.path, route.start, s.clock.minutes)) continue;
+    if (!route || route.job === 4 || !arrived(employee, route.path)) continue;
     if (route.job === 3) {
       const guest = v.tabs.find((t) => t.guest === route.target && !t.welcomed && t.paused === undefined);
       if (!guest) continue;
@@ -230,7 +280,7 @@ export function runStaff(c: LifeContext, v: Cafe) {
           !t.served &&
           t.paused === undefined &&
           t.lesson === undefined &&
-          arrived(t.walk, t.arrival ?? t.start, s.clock.minutes),
+          arrived(s.people[t.guest], t.walk),
       );
       if (!t || !serve(c, v, t, employee).ok) continue;
     }
@@ -264,7 +314,12 @@ function settle(c: LifeContext, v: Cafe, t: Tab, p: Person) {
         (expensive || t.rate + t.entry > 50 ? 1 : 0),
     ),
   );
-  const gross = subtotal(t, now);
+  // Display purchases were already paid for when ownership changed hands.
+  const prepaid = t.prepaid || 0;
+  const bill = Math.max(0, subtotal(t, now) - prepaid);
+  const customer = s.households[guest.householdId];
+  const paid = customer ? Math.min(bill, Math.max(0, customer.funds)) : bill;
+  const gross = paid + prepaid;
   const wages = Math.round(t.wages || 0);
   const net = gross - wages;
   const pay = v.independent
@@ -279,8 +334,10 @@ function settle(c: LifeContext, v: Cafe, t: Tab, p: Person) {
         { allowDebt: true },
       );
   if (!pay.ok) return fail(pay.reason);
+  if (customer && paid) transact(s, c.events, customer.id, -paid, 'bill', v.name);
   if (v.independent) v.ledger = (v.ledger || 0) + net;
-  if (v.match?.players.includes(t.guest)) delete v.match;
+  if (v.match?.players.includes(t.guest)) v.match = v.moreMatches?.shift();
+  if (v.moreMatches) v.moreMatches = v.moreMatches.filter((m) => !m.players.includes(t.guest));
   history.score[key] = t.entry + t.rate;
   history.score['review.' + key] = rating;
   if (expensive)
@@ -341,7 +398,7 @@ export function serve(c: LifeContext, v: Cafe, t: Tab, p: Person, lesson = !kitc
     const premium = Math.round((batch.quality || 0) * 50);
     t.portions = (t.portions || 0) + 1;
     t.items += 800 + 400 * perks(v)[2] + premium;
-    g.needs.hunger = Math.min(100, g.needs.hunger + 30 + 10 * perks(v)[1]);
+    // Each bite fills hunger when the guest is actually at the table.
   }
   t.served++;
   t.servedAt = s.clock.minutes;
@@ -463,6 +520,7 @@ export function cafeAction(
       .filter(
         (u) =>
           u !== q &&
+          available(s, u) &&
           u.householdId !== home.id &&
           meets(v, u) &&
           !list.some((b) => b.staff.includes(u.id) || b.tabs.some((t) => t.guest === u.id)) &&
@@ -490,8 +548,10 @@ export function cafeAction(
       list.some((b) => b.tabs.some((t) => t.guest === q.id) || b.staff.includes(q.id))
     )
       return fail('Choose another customer.');
+    if (!available(s, q) || s.households[q.householdId]?.funds < v.entry * 100)
+      return fail('Choose an available customer.');
     if (!publicVenue(s, v)) return fail('Check the customer room and equipment.');
-    const walk = customerPath(c, v);
+    const walk = customerPath(c, v, undefined, cafePosition(q), q.id);
     if (!walk) return fail('No public route to the counter.');
     v.tabs.push({
       walk,
@@ -510,11 +570,13 @@ export function cafeAction(
   if (!t) return fail('Choose a customer.');
   if (act === 'biz.pause') {
     if (t.paused === undefined) {
-      if (v.match?.players.includes(t.guest)) delete v.match;
+      if (v.match?.players.includes(t.guest)) v.match = v.moreMatches?.shift();
+      if (v.moreMatches) v.moreMatches = v.moreMatches.filter((m) => !m.players.includes(t.guest));
       endLesson(c, t);
       t.paused = s.clock.minutes;
     } else {
-      const walk = customerPath(c, v);
+      if (!available(s, q)) return fail('Choose an available customer.');
+      const walk = customerPath(c, v, t, cafePosition(q));
       if (!walk) return fail('No public route to the counter.');
       t.walk = walk;
       order(c, v, t);
@@ -638,7 +700,7 @@ function business(c: LifeContext, p: Person, v: Cafe, act: string, val: string, 
       !planSell(s, c.db, site.id, hh.id, val).ok ||
       c.db.objects[o.defId]?.stair ||
       o.supportId ||
-      v.match?.table === val ||
+      [v.match, ...(v.moreMatches || [])].some((m) => m?.table === val) ||
       (v.zones?.[tileKey(0, o.x, o.z)] && v.zones[tileKey(0, o.x, o.z)] !== 'open')
     )
       return fail('Choose a free item in public space.');
@@ -665,7 +727,8 @@ function business(c: LifeContext, p: Person, v: Cafe, act: string, val: string, 
       !o ||
       t.purchased ||
       t.choice !== o.id ||
-      v.match?.table === o.id ||
+      [v.match, ...(v.moreMatches || [])].some((m) => m?.table === o.id) ||
+      Object.values(s.people).some((u) => u.cafeVisit?.seatObj === o.id) ||
       !planSell(s, c.db, site.id, hh.id, o.id).ok ||
       Object.values(s.people).some((u) =>
         u.queue.some((a) => a.target.kind === 'object' && a.target.objectId === o.id),
@@ -689,16 +752,12 @@ function business(c: LifeContext, p: Person, v: Cafe, act: string, val: string, 
     o.boughtAt = now;
     customer.inventory.push({ object: o, storedAt: now });
     t.purchased = defId;
+    t.prepaid = price;
     t.items += price;
     c.events.emit({ type: 'lot.changed', lotId: site.id, what: 'objects' });
     return ok;
   }
 }
-type Point = { x: number; z: number };
-const arrived = (path: Point[] | undefined, at: number, now: number) =>
-  !!path?.length && Math.floor((now - at) * 3) >= path.length - 1;
-const position = (path: Point[] | undefined, at: number, now: number) =>
-  path?.[Math.min(path.length - 1, Math.max(0, Math.floor((now - at) * 3)))];
 function serviceRoutes(c: LifeContext, v: Cafe) {
   const { s } = c,
     l = s.lots[s.activeLotId],
@@ -713,10 +772,13 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
   if (!activeTabs.length) return;
   for (const id of v.staff) {
     const u = s.people[id];
-    if (!u || !onShift(s, id)) continue;
+    if (!u || !onShift(s, id) || !available(s, u)) {
+      delete paths[id];
+      continue;
+    }
     const z = profile(s, u).score,
       previous = paths[id];
-    const at = previous ? (position(previous.path, previous.start, now) ?? l.entry) : l.entry;
+    const at = cafePosition(u) ?? l.entry;
     let planned = false;
     for (const job of z.breakUntil > now ? [4] : [z.position || 0, z.backup]) {
       if (job === undefined) continue;
@@ -746,14 +808,17 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
       }
       const target = job === 4 ? 'rest' : job === 1 || job === 2 ? equipment?.id : tab?.guest;
       if (!target) continue;
-      if (previous?.job === job && previous.target === target) {
+      if (previous?.job === job && previous.target === target && (u.cafeVisit?.waiting || 0) < 8) {
         taken.add(job + target);
         planned = true;
         break;
       }
       const goals =
-        job === 4 || job === 3
-          ? [l.entry]
+        job === 4
+          ? [
+              { x: l.entry.x + 1, z: l.entry.z },
+              { x: l.entry.x - 1, z: l.entry.z },
+            ]
           : equipment
             ? nav.standTilesNear(l.id, equipment.id)
             : dest
@@ -768,7 +833,20 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
         l.id,
         0,
         at,
-        goals.filter((t) => nav.isWalkable(l.id, 0, t.x, t.z) && !closed.has(tileKey(0, t.x, t.z))),
+        goals
+          .filter(
+            (t) =>
+              !activeTabs.some((tab) => tab.walk?.at(-1)?.x === t.x && tab.walk.at(-1)?.z === t.z) &&
+              !Object.values(s.people).some(
+                (q) =>
+                  q.id !== id &&
+                  q.location.kind === 'lot' &&
+                  q.location.lotId === l.id &&
+                  Math.floor(q.location.x) === t.x &&
+                  Math.floor(q.location.z) === t.z,
+              ),
+          )
+          .filter((t) => nav.isWalkable(l.id, 0, t.x, t.z) && !closed.has(tileKey(0, t.x, t.z))),
         { blocked: closed },
       );
       if (!path || path.some((t) => t.level || closed.has(tileKey(0, t.x, t.z)))) continue;
@@ -777,14 +855,35 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
       planned = true;
       break;
     }
-    if (!planned && previous) paths[id] = { start: now, job: 4, target: 'rest', path: [at] };
+    if (!planned) {
+      // Keep employees on site while between orders, clear of the main entrance.
+      const goals = [
+        [1, 0],
+        [-1, 0],
+        [1, -1],
+        [-1, -1],
+        [2, 0],
+        [-2, 0],
+      ]
+        .map(([x, z]) => ({ x: x + l.entry.x, z: z + l.entry.z }))
+        .filter(
+          (t) =>
+            nav.isWalkable(l.id, 0, t.x, t.z) &&
+            !closed.has(tileKey(0, t.x, t.z)) &&
+            !Object.entries(paths).some(
+              ([k, r]) => k !== id && r.path.at(-1)?.x === t.x && r.path.at(-1)?.z === t.z,
+            ),
+        );
+      const wait = nav.findPath(l.id, 0, at, goals, { blocked: closed });
+      paths[id] = { start: now, job: 4, target: 'rest', path: [at, ...(wait || [])] };
+    }
   }
 }
 function billiards(c: LifeContext, v: Cafe) {
   const { s } = c,
     lot = s.lots[s.activeLotId],
     now = s.clock.minutes;
-  const waiting = v.tabs.filter((t) => t.paused === undefined && arrived(t.walk, t.arrival ?? t.start, now));
+  const waiting = v.tabs.filter((t) => t.paused === undefined && arrived(s.people[t.guest], t.walk));
   const tables = Object.values(lot.objects).filter(
     (o) =>
       o.defId === 'billiard-table' &&
@@ -794,55 +893,53 @@ function billiards(c: LifeContext, v: Cafe) {
         p.queue.some((a) => a.target.kind === 'object' && a.target.objectId === o.id),
       ),
   );
-  if (
-    v.match &&
-    (!tables.some((o) => o.id === v.match!.table) ||
-      !v.match.players.every((id) => waiting.some((t) => t.guest === id)))
-  )
-    delete v.match;
-  if (!poolRoom(v) || waiting.length < 2) return;
-  if (!v.match) {
-    for (const table of tables) {
-      const seats = c.sim.nav.standTilesNear(lot.id, table.id);
-      const pair = waiting.filter((t) =>
-        seats.some((k) => k.x === t.walk!.at(-1)!.x && k.z === t.walk!.at(-1)!.z),
-      );
-      if (pair.length < 2) continue;
-      v.match = {
-        kind: 'pool',
-        players: pair.slice(0, 2).map((t) => t.guest),
-        table: table.id,
-        shot: 0,
-        next: now + 2,
-        score: [0, 0],
-        turn: 0,
-      };
-      break;
+  const previous = [v.match, ...(v.moreMatches || [])];
+  const matches: import('./arc').Match[] = [];
+  const playing = new Set<string>();
+  for (const table of tables) {
+    const seats = c.sim.nav.standTilesNear(lot.id, table.id);
+    const pair = waiting.filter(
+      (t) =>
+        !playing.has(t.guest) && seats.some((k) => k.x === t.walk!.at(-1)!.x && k.z === t.walk!.at(-1)!.z),
+    );
+    if (pair.length < 2) continue;
+    const r = previous.find(
+      (m) => m?.table === table.id && m.players.every((id) => pair.some((t) => t.guest === id)),
+    ) ?? {
+      kind: 'pool' as const,
+      players: pair.slice(0, 2).map((t) => t.guest),
+      table: table.id,
+      shot: 0,
+      next: now + 2,
+      score: [0, 0],
+      turn: 0,
+    };
+    matches.push(r);
+    r.players.forEach((id) => playing.add(id));
+    if (r.winner || now < r.next) continue;
+    const i = r.turn,
+      u = s.people[r.players[i]],
+      other = s.people[r.players[1 - i]];
+    if (!u || !other) {
+      continue;
     }
+    r.shot = now;
+    r.next = now + 4;
+    u.needs.fun = Math.min(100, u.needs.fun + 5);
+    if (hashString(u.id + now) % 10 < 5 + (u.skills.logic?.level || 1) / 2) r.score[i]++;
+    if (r.score[i] >= 3) {
+      r.winner = u.id;
+      v.wins = (v.wins || 0) + 1;
+      const t = waiting.find((t) => t.guest === u.id)!;
+      t.won = (t.won || 0) + 1;
+      earnSkill(c, u, 'logic', 12);
+      earnSkill(c, other, 'logic', 5);
+      applyRelDelta(s, u.id, other.id, { friendship: 3 }, now);
+      log(s, u, 'Vann i biljard · ' + v.name, 'Won at pool · ' + v.name);
+    } else r.turn = 1 - i;
   }
-  const r = v.match;
-  if (!r || r.winner || now < r.next) return;
-  const i = r.turn,
-    u = s.people[r.players[i]],
-    other = s.people[r.players[1 - i]];
-  if (!u || !other) {
-    delete v.match;
-    return;
-  }
-  r.shot = now;
-  r.next = now + 4;
-  u.needs.fun = Math.min(100, u.needs.fun + 5);
-  if (hashString(u.id + now) % 10 < 5 + (u.skills.logic?.level || 1) / 2) r.score[i]++;
-  if (r.score[i] >= 3) {
-    r.winner = u.id;
-    v.wins = (v.wins || 0) + 1;
-    const t = waiting.find((t) => t.guest === u.id)!;
-    t.won = (t.won || 0) + 1;
-    earnSkill(c, u, 'logic', 12);
-    earnSkill(c, other, 'logic', 5);
-    applyRelDelta(s, u.id, other.id, { friendship: 3 }, now);
-    log(s, u, 'Vann i biljard · ' + v.name, 'Won at pool · ' + v.name);
-  } else r.turn = 1 - i;
+  v.match = matches.shift();
+  v.moreMatches = matches;
 }
 export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
   const { s } = c,
@@ -856,6 +953,8 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
       (u) =>
         u.householdId !== owner.householdId &&
         meets(v, u) &&
+        available(s, u) &&
+        (s.households[u.householdId]?.funds ?? 0) >= v.entry * 100 &&
         u.location.kind === 'offlot' &&
         u.location.place === 'home' &&
         !s.journal!.arc.cafes[owner.householdId].some(
@@ -873,15 +972,24 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
   if (!v.tabs.length) {
     delete v.routes;
     delete v.match;
+    delete v.moreMatches;
     return;
   }
   if (v.reroute) {
     delete v.routes;
     delete v.match;
+    delete v.moreMatches;
   }
   for (const t of [...v.tabs]) {
     if (t.paused !== undefined) continue;
-    if (!open || (v.auto && duration(t, now) >= 90)) {
+    const person = s.people[t.guest];
+    if (!person || (!person.cafeVisit && !available(s, person))) {
+      endLesson(c, t);
+      t.paused = now;
+      continue;
+    }
+    const urgent = Math.min(person.needs.bladder, person.needs.energy) < 10;
+    if (!open || (v.auto && (duration(t, now) >= 90 || (urgent && duration(t, now) >= 10)))) {
       if (duration(t, now) >= 5) settle(c, v, t, owner);
       else {
         endLesson(c, t);
@@ -890,7 +998,7 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
       continue;
     }
     if (v.reroute) {
-      const from = position(t.walk, t.arrival ?? t.start, now);
+      const from = cafePosition(s.people[t.guest]);
       const path = publicVenue(s, v) && customerPath(c, v, t, from);
       if (!path || !customerPath(c, v, t)) {
         endLesson(c, t);
@@ -904,7 +1012,7 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
     }
     if (kitchen(v) && t.requested === undefined && household(s).score.pies > 0 && now % 5 === 0)
       order(c, v, t);
-    if (v.forSale && !t.purchased && duration(t, now) >= 5 && arrived(t.walk, t.arrival ?? t.start, now))
+    if (v.forSale && !t.purchased && duration(t, now) >= 5 && arrived(s.people[t.guest], t.walk))
       t.choice = v.forSale;
   }
   delete v.reroute;

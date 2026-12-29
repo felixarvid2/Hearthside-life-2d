@@ -326,6 +326,7 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
             r.z0 < r.z1 &&
             r.x1 <= a.width &&
             r.z1 <= a.depth &&
+            (r.eaves===undefined||Number.isInteger(r.eaves)&&r.eaves>=0&&r.eaves<=80)&&
             Number.isFinite(r.pitch) &&
             r.pitch >= style.pitchMin &&
             r.pitch <= style.pitchMax &&
