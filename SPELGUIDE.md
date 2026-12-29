@@ -1,6 +1,14 @@
-# Hearthside Life 15.1.2
+# Hearthside Life 15.1.3
 
-[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+[Spela i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.3). Sparfiler finns lokalt. Exportera din värld innan du byter webbläsare eller enhet.
+
+## Nytt i 15.1.3
+
+Tryck på tv:n och välj **Titta på TV** för att se sex program med rörlig pixelgrafik. Välj ett nytt program på samma tv för att byta direkt. Alla som tittar tillsammans ser samma program.
+
+På datorn och surfplattan kan du välja **Streama program** eller **Spela datorspel**. Spelkonsolen och arkadmaskinen har också fyra spel att välja mellan. När någon skriver, programmerar eller gör läxor ändras skärmbilden automatiskt.
+
+Vrid kameran runt soffan, skrivbordsstolen eller matbordet för att se hur ryggstöd och armstöd skymmer personen från olika håll.
 
 ## Nytt i 15.1.2
 
@@ -198,7 +206,7 @@ På stadskartan kan du också välja en tomt i listan. Landskap syns på kartan 
 
 # Din första dag i Ekbacken
 
-Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
+Välj **[Spela](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.3) → SV → Nytt spel → Familjens kvarter**. Maj, hennes dotter Alva och barnbarnet Nils börjar tillsammans. Det är måndag klockan 06.30 och kartan är tom. Klockan står still medan familjeboken är öppen.
 
 ### Börja med färdiga hus
 

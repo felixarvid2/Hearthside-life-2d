@@ -1,3 +1,4 @@
+import { programmes, sameScreen } from '../content/programmes';
 import { syncGuests } from './stays';
 import { workday, type WorkAction } from './workday';
 // The Simulation: one fixed tick advances the whole world (docs/ARCHITECTURE.md "Simulation flow per tick").
@@ -16,7 +17,7 @@ import type { ActionInstance, Id, WorldState } from '../core/types';
 import { abortQueue, endAction, failNow, requestCancel, runPerson } from './actions';
 import { checkAspiration } from './aspirations';
 import { runAutonomy } from './autonomy';
-import { behaviorFor } from './behaviors';
+import { behaviorFor, tuneScreen } from './behaviors';
 import {
   joinCareer, quitCareer, resolveCareerEvent, setCareerEffort, updateCareers,
 } from './careers';
@@ -206,6 +207,16 @@ export class Simulation {
     const source = req.source ?? 'player';
     if (source === 'player' && p.isNpc) return { ok: false, reason: `${p.firstName} decides for themself.` };
     if (!behaviorOf(ctx, req.interactionId)) return { ok: false, reason: 'That interaction is not available.' };
+    const choice = req.data?.programme;
+    if (choice !== undefined) {
+      if (typeof choice !== 'string' || !programmes(req.interactionId).some(([id]) => id === choice)) return { ok: false, reason: 'Unknown programme.' };
+      const head = p.queue[0];
+      if (head && sameScreen(head, req.interactionId, req.target)) {
+        tuneScreen(ctx, head, choice);
+        ctx.events.emit({type: 'person.changed', personId, what: 'queue'});
+        return {ok: true, actionId: head.id};
+      }
+    }
     // Milestone 12: Get Out is not queued behind the swim; it cancels the running pool action, which then climbs out.
     if (req.interactionId === 'getOutOfPool') {
       const head = p.queue[0];

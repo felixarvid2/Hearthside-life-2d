@@ -22,6 +22,7 @@ import { schoolDayOn } from './school';
 import { socialFit } from './autonomy';
 import { hasRecentMemory, knownPeople, peekRel } from './relationships';
 import { socialAcceptance } from './social';
+import { sameScreen } from '../content/programmes';
 import { QUEUE_MAX, SERVICE_MIN_WEAR } from './tuning';
 import { nearestPoolEdgeTile, poolAt, poolBesideTile } from '../world/pools';
 import type { ActionData, ActionRequest, InteractionOption } from './types';
@@ -75,7 +76,7 @@ function option(
   target: ActionInstance['target'], data?: ActionData,
 ): InteractionOption {
   const transient = !p.queue.some((x) => x.source !== 'autonomy');
-  const reason = requestReason(ctx, p, { interactionId, target, ...(data ? { data } : {}) }, transient);
+  const reason = sameScreen(p.queue[0], interactionId, target) ? null : requestReason(ctx, p, { interactionId, target, ...(data ? { data } : {}) }, transient);
   return { interactionId, label, icon, group, enabled: reason === null, ...(reason ? { reason } : {}), target, ...(data ? { data } : {}) };
 }
 

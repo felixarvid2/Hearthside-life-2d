@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-Den spelbara utgåvan är **[15.1.2](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+Den spelbara utgåvan är **[15.1.3](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.3)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
+
+## 15.1.3 · På skärmen
+
+Välj bland sex tv-program och fyra spel. Datorer och surfplattor visar också vad personen arbetar med. Ryggstöd, armstöd och badkarskanter följer kameravinkeln.
 
 ## 15.1.2 · Maten är klar
 

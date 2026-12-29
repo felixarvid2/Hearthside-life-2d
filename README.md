@@ -2,9 +2,17 @@
 
 En isometrisk webbutgåva av [Hearthside Life](https://github.com/felixarvid2/Hearthside_life/tree/06231e68e9b728bb48130959f7ae9b2caa653064) med grafik skapad med PixelForge.
 
-**[Spela 15.1.2 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.2)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
+**[Spela 15.1.3 i webbläsaren](https://felixarvid2.github.io/Hearthside-life-2d/?v=15.1.3)** · [Spelguide](SPELGUIDE.md) · [Animationer 13.1–14.0](PLAN-13-14.md) · [Kvarteret lever 14.1–15.0](PLAN-14-15.md) · [Animationer i 13.0](PLAN-12-13.md) · [Tidigare versioner](ROADMAP.md) · [Hämta HTML-filen](https://github.com/felixarvid2/Hearthside-life-2d/raw/refs/heads/main/Hearthside-Life.html)
 
 ![Hearthside Life med isometrisk vy över starthuset och poolen](screenshots/menu.png)
+
+## Nytt i 15.1.3
+
+Tryck på tv:n och välj **Titta på TV** för att se sex program med rörlig pixelgrafik. Välj ett nytt program på samma tv för att byta direkt. Alla som tittar tillsammans ser samma program.
+
+På datorn och surfplattan kan du välja **Streama program** eller **Spela datorspel**. Spelkonsolen och arkadmaskinen har också fyra spel att välja mellan. När någon skriver, programmerar eller gör läxor ändras skärmbilden automatiskt.
+
+Vrid kameran runt soffan, skrivbordsstolen eller matbordet för att se hur ryggstöd och armstöd skymmer personen från olika håll.
 
 ## Nytt i 15.1.2
 
@@ -90,7 +98,7 @@ Vill du prova flytt och familjeliv direkt? [Hämta Sommarängen med familjen Ek]
 
 ### Spela offline
 
-**15.1.2 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
+**15.1.3 släpps enbart på webben.** Öppna **Offline** i huvudmenyn och vänta tills webbläsaren bekräftar att kopian är sparad. Där får du också hjälp att lägga till spelet på hemskärmen.
 
 Sparplatser är lokala. **Exportera världen innan du byter webbläsare eller enhet.**
 

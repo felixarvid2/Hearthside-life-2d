@@ -404,7 +404,12 @@ export class Game implements GameAPI {
     if (level !== null && level !== this.gameView.getActiveLevel() && this.core.mode() === 'live') this.setLevel(level);
   }
   options(personId: Id, pick: PickResult): MenuOption[] { return this.core.options(personId, pick); }
-  queue(personId: Id, option: MenuOption): Result { return this.core.queue(personId, option); }
+  queue(personId: Id, option: MenuOption): Result {
+    const result = this.core.queue(personId, option);
+    // A successful choice ends the cycle through overlapping targets (e.g. TV, stand, wall).
+    if (result.ok) this.gameView.pickKey = undefined;
+    return result;
+  }
   goTo(personId: Id, tile: Tile): Result { return this.core.goTo(personId, tile); }
   cancel(personId: Id, actionId: Id): void { this.core.cancel(personId, actionId); }
   reorder(personId: Id, actionId: Id, toIndex: number): void { this.core.reorder(personId, actionId, toIndex); }

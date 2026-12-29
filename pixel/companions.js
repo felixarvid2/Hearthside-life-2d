@@ -1,3 +1,4 @@
+import {picture} from './screens'
 export function petSprite(g, pet, x, y, t, days) {
   g.save();
   g.translate(Math.round(x), Math.round(y));
@@ -71,8 +72,8 @@ export function activity(g, id, t, p) {
       box(-8,-10,19,2,'#b4d9d4');
       hand(-6,-13+beat);hand(4,-13-beat);
       box(-5,-18,18,11,ink);
-      box(-4,-17,16,9,job==='illustrator'?'#d97168':'#6193ac');
-      box(2,-14,4,3,'#fff5bd');
+      const page = {illustrator:'art',photo:'art',coder:'code',translator:'book',blog:'article',composer:'mix',editor:'edit',assistant:'jobs'}[job] || 'research';
+      g.drawImage(picture(page, Math.floor(t * 6)), -4, -17, 16, 9);
     }
   } else if (/read|book|homework/i.test(id)) {
     box(-8, -16, 16, 10, '#784543');

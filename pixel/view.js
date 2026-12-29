@@ -1,3 +1,5 @@
+import {sitting,foreground} from './seating'
+import {broadcasts,drawScreen} from './screens'
 import {followRoad} from './journey'
 import {outside,seatMotion,activityClip,drawClip,umbrella,relay,guideHands} from './quarter'
 import { computeMood } from '../src/sim/mood';
@@ -901,6 +903,8 @@ export class GameView {
     if (ghost) g.globalAlpha = 0.73;
     if (o.id === this.highlight || ghost) g.filter = 'brightness(1.2)';
     g.drawImage(img.c, X, Y);
+    const channel=!ghost && this.onAir?.get(o.id)
+    if(channel)drawScreen(g,def,(o.rot+this.r)%4,x,y,channel.content,this.opts.reducedMotion?0:Math.floor(this.clock*6))
     g.restore();
     if (ghost) return;
     if (o.defId === 'plant-potted') {
@@ -950,8 +954,8 @@ export class GameView {
     });
     this.visible.set(o.id, [x, Y]);
   }
-  person(p, t, s) {
-    const [u, v] = this.project(t.x, t.z, t.rise || 0);
+  person(p, t, s, chair) {
+    let [u, v] = this.project(t.x, t.z, t.rise || 0);
     let y = v,
       act = p.queue[0],
       moving = t.posture === 'walking' || act?.phase === 'route',
@@ -964,7 +968,7 @@ export class GameView {
     const seat = t.posture === 'seated',
       lying = t.posture === 'lying';
     let dir = t.facing + (this.r * Math.PI) / 2,
-      back = !water && Math.sin(dir) + Math.cos(dir) < -0.1;
+      back = (!water || !!chair) && Math.sin(dir) + Math.cos(dir) < -0.1;
     const id = act?.phase === 'perform' ? act.interactionId : p.anim.id;
     const m=motion(this,p,s,id,act,moving,lying,water)
     walk=m.walking
@@ -1008,10 +1012,15 @@ export class GameView {
     const size = actors[p.lifeStage] || 1;
     if (this.opts.shadows && !seat && !lying)
       this.oval(u, y, 11 * size, 4 * size, water ? '#267c9d88' : '#56273769');
+    if (chair) {
+      // The folded sprite's hips are seven pixels above its local origin.
+      u+=chair.dx
+      y+=chair.dy+Math.round(7*size-chair.slot.height*30)
+    }
     if (lying) y -= 12;
     if(p.carriedBy) y-=19+m.beat
     if(m.climb)y-=Math.round(9*(act.data.stage==='enter'?1-act.elapsed/(act.duration||1):act.elapsed/(act.duration||1)))
-    if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5);
+    if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5) - (chair ? 10 : 0);
     const g = this.ctx;
     g.save();
     const partner=m.pair&&s.people[m.pair.players.find(id=>id!==p.id)]?.location
@@ -1047,7 +1056,6 @@ export class GameView {
           scene.x=(sx+((Math.sin(dir)<Math.cos(dir)?-1:1)*8))*(Math.sin(dir)<Math.cos(dir)?-1:1)
           scene.y=-17+sy
         }
-        if(seat)g.translate(Math.round(.6*sx)*(Math.sin(dir)<Math.cos(dir)?-1:1),Math.round(.6*sy))
       }
     }
     if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
@@ -1061,9 +1069,10 @@ export class GameView {
         this.box(u + j * 7 - 3, y + 1 + Math.sin(this.clock * 4 + j) * 2, 6, 1, '#e3fffa');
       for (let j of [-1, 1]) this.box(u + j * 14 - 3, y - 2, 6, 1, '#b3ffff');
     }
-    if (wet)
+    if (wet && !chair)
       for (let j = 0; j < 5; j++)
         this.box(u + Math.cos(j * 2.7) * 12, y - ((this.clock * 10 + 7 * j) % 16), 2, 2, '#deffff');
+    if(chair)foreground(this,chair)
     const head = y - (lying ? 20 : water ? 40 : 51) * size;
     if(m.pair?.kind==='pool'&&m.pair.players[m.pair.turn]===p.id){
       this.box(u+10,head-12,9,9,'#43283b');this.box(u+12,head-10,5,5,'#8fec78')
@@ -1248,6 +1257,7 @@ export class GameView {
       s = this.displayed;
     this.hits = [];
     this.visible.clear();
+    this.onAir=broadcasts(s,lot)
     // Smooth only the fraction between ticks. Pausing freezes the displayed beat.
     this.betweenTicks = this.lastMinute!==s.clock.minutes||this.opts.reducedMotion ? 0 :
       Math.min(.249,(this.betweenTicks||0)+dt*([0,1,4,15][speed]||0))
@@ -1400,18 +1410,21 @@ export class GameView {
       if (!this.menuPerson) this.menuPerson = p.id;
       const prev = this.poses.get(p.id);
       let pos = { ...t };
-      if (prev && !this.opts.reducedMotion && Math.hypot(prev.x - t.x, prev.z - t.z) < 1.9) {
+      const chair=sitting(this,p,pos)
+      if (prev && !chair && !this.opts.reducedMotion && Math.hypot(prev.x - t.x, prev.z - t.z) < 1.9) {
         const k = Math.exp(-18 * dt);
         pos.x += k * (prev.x - t.x);
         pos.z += k * (prev.z - t.z);
       }
       this.poses.set(p.id, pos);
-      if(prev&&!this.opts.reducedMotion&&speed){
+      if(prev&&!chair&&!this.opts.reducedMotion&&speed){
         const angle=prev.facing-t.facing
         pos.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.exp(-14*dt)
       }
-      const shift = p.carriedBy?46:pos.posture === 'seated' || pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
-      add(this.project(pos.x, pos.z)[1] + shift, () => this.person(p, pos, s));
+      const shift = p.carriedBy?46:pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
+      const depth=this.project(pos.x,pos.z)[1]
+      // Draw after this seat, but let a nearer desk, table or screen cover the lap.
+      add(chair?Math.max(chair.depth+0.1,depth+1):depth+shift, () => this.person(p,pos,s,chair));
     }
     queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
     if ((this.roofs && this.walls === 'up') || this.roofEdit)

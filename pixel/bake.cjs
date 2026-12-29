@@ -2,8 +2,7 @@
 // Material and lighting are independent bytes so the game can change finishes.
 const fs = require('node:fs'),
   path = require('node:path');
-const src = process.argv[2];
-const db = require('./catalog.cjs').content();
+
 const data = {},
   buffers = [];
 function read(file) {
@@ -62,7 +61,7 @@ function read(file) {
     ]),
   };
 }
-function bake(tris, def, r) {
+function bake(tris, def, r, foreground) {
   const {
       offset: [ox, oy, oz],
       yaw,
@@ -140,15 +139,59 @@ function bake(tris, def, r) {
       }
     }
   }
-  buffers.push(pix);
+  if (foreground) {
+    // At a given projected row b, depth = x+z+0.8*y and b = 12*(x+z)-30*y.
+    // Recover the visible surface's ground position and height, then split the
+    // furniture at each occupied slot. A backrest may cover one sitter but not another.
+    for (const slot of def.slots.filter(s => s.posture === 'seated')) {
+      const u = slot.pos[0] - w/2, v = slot.pos[1] - d/2;
+      const center = [u+v,v-u,-u-v,u-v][r];
+      const behind = Math.cos(slot.facing+r*Math.PI/2) + Math.sin(slot.facing+r*Math.PI/2) < -0.1;
+      const runs = [];
+      for (let j=0; j<H; j++) {
+        let start = -1;
+        for (let i=0; i<=W; i++) {
+          const b = y0+j+0.5;
+          const ground = (dep[j*W+i]+0.8*b/30)/1.32;
+          const height = (12*ground-b)/30;
+          const front = i<W && ground>center+0.07 && (behind || height>slot.height+0.035);
+          if (front && start<0) start=i;
+          if (!front && start>=0) {
+            runs.push(start,j,i-start);
+            start=-1;
+          }
+        }
+      }
+      (foreground[slot.id] ??= [])[r] = runs;
+    }
+  } else buffers.push(pix);
   return [x0, y0, W, H];
 }
-for (const def of Object.values(db.objects)) {
-  const file = path.join(src, def.model.asset + '.glb');
-  if (!fs.existsSync(file)) continue;
-  const { tris, mats } = read(file);
-  data[def.id] = { mats, frames: [0, 1, 2, 3].map((r) => bake(tris, def, r)) };
+// The web build needs only scanlines from the original mesh, no 3D runtime.
+exports.seatLayers = function(db) {
+  const layers = {}, atlas = require('./models.json');
+  for (const def of Object.values(db.objects)) {
+    if (!def.slots.some(s => s.posture === 'seated') || !atlas[def.id]) continue;
+    const {tris} = read(path.join(__dirname, 'furniture', def.model.asset+'.glb'));
+    const entry = layers[def.id] = {};
+    for(let r=0; r<4; r++) {
+      const frame = bake(tris, def, r, entry);
+      if (frame.some((n,i) => n !== atlas[def.id].frames[r][i])) throw Error('Rebake '+def.id);
+    }
+  }
+  return layers;
+};
+
+if (require.main === module) {
+  const src = process.argv[2];
+  const db = require('./catalog.cjs').content();
+  for (const def of Object.values(db.objects)) {
+    const file = path.join(src, def.model.asset + '.glb');
+    if (!fs.existsSync(file)) continue;
+    const { tris, mats } = read(file);
+    data[def.id] = { mats, frames: [0, 1, 2, 3].map((r) => bake(tris, def, r)) };
+  }
+  console.log('Models', Object.keys(data).length, 'of', Object.keys(db.objects).length);
+  fs.writeFileSync('geometry.json', JSON.stringify(data));
+  fs.writeFileSync('geometry.bin', Buffer.concat(buffers));
 }
-console.log('Models', Object.keys(data).length, 'of', Object.keys(db.objects).length);
-fs.writeFileSync('geometry.json', JSON.stringify(data));
-fs.writeFileSync('geometry.bin', Buffer.concat(buffers));

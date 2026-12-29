@@ -98,6 +98,11 @@ export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
     rect(g, a - 2, d - 2, 5, 5, ink);
     rect(g, a - 1, d - 1, 3, 3, skin);
   }
+  // The reader's hands and book are in front of their torso.
+  if (back && seat && c.scene === 57) {
+    g.restore();
+    return;
+  }
   if (!back || !baby) {
     arm(-1, l, h);
     arm(1, x, y);

@@ -188,6 +188,7 @@ export const SCREEN_MODE_BY_INTERACTION: Readonly<Record<string, ScreenMode>> = 
   callRepairperson: 'web',
   // Television.
   watchTv: 'tv',
+  streamVideo: 'tv',
 };
 
 /** The picture mode for an interaction; unknown computer/TV use shows the generic desktop. */
@@ -202,6 +203,7 @@ export function screenModeFor(interactionId: string): ScreenMode {
  */
 export const SCREEN_INTERACTIONS: readonly string[] = [
   'watchTv',
+  'streamVideo',
   'playComputerGames',
   'practiceProgramming',
   'programGig',

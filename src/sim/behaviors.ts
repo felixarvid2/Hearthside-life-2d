@@ -3,6 +3,7 @@
 // cooking.ts, travel.ts and social.ts.
 
 import { projectCheck, workOnProject } from './workday';
+import { sameScreen, screenContent } from '../content/programmes';
 import { offeredInteractionIds } from '../content/capabilities';
 import { BOOK_MAX_LEVEL, creativityPay, photoSaleMult, researchPaperMult } from '../content/skillEffects';
 import { fishPortionValue, fishSpecies, resolveCatch } from '../content/fishing';
@@ -326,16 +327,43 @@ const sleepBehavior: Behavior = {
   },
 };
 
+// The seat must face the device, and the device must show its front to the seat.
+function facesScreen(ref: ObjRef, radius: number, minDot: number) {
+  const panel = { ...objectCenter(ref), facing: ref.obj.rot * Math.PI / 2 };
+  return (s: { x: number; z: number; facing: number }) =>
+    dist(s.x, s.z, panel.x, panel.z) <= radius && seatFaces(s, panel, minDot) && seatFaces(panel, s, 0.1);
+}
+
+export function tuneScreen(ctx: SimCtx, head: ActionInstance, choice: string) {
+  head.data.programme = choice;
+  if (head.phase === 'perform') shareProgramme(ctx, head);
+}
+
+function shareProgramme(ctx: SimCtx, a: ActionInstance) {
+  // An autonomous viewer joins the current show. An explicit choice changes it for everyone.
+  for (const other of Object.values(ctx.state.people)) {
+    const active = other.queue[0];
+    if (active?.phase !== 'perform' || !sameScreen(active, a.interactionId, a.target)) continue;
+    if (typeof a.data.programme === 'string') active.data.programme = a.data.programme;
+    else a.data.programme = screenContent(active) ?? 'news';
+  }
+}
+
 /** Seats a TV can be watched from: within 5 m and facing it. */
 function tvSeats(ctx: SimCtx, p: Person, tv: ObjRef): UseCandidate[] {
-  const c = objectCenter(tv);
-  return seatCandidates(ctx, p, (s) => dist(s.x, s.z, c.x, c.z) <= TV_SEAT_RADIUS && seatFaces(s, c));
+  return seatCandidates(ctx, p, facesScreen(tv, TV_SEAT_RADIUS, 0.5));
 }
 
 /** Chairs in front of a computer. */
 function computerSeats(ctx: SimCtx, p: Person, pc: ObjRef): UseCandidate[] {
-  const c = objectCenter(pc);
-  return seatCandidates(ctx, p, (s) => dist(s.x, s.z, c.x, c.z) <= 1.6 && seatFaces(s, c, 0.3));
+  if (pc.def.interactions.includes('watchTv')) return tvSeats(ctx, p, pc);
+  if (pc.def.id === 'arcade-cabinet') return [];
+  if (!pc.def.tags.includes('computer')) {
+    // Homework can also be done on either side of a dining table.
+    const center = objectCenter(pc);
+    return seatCandidates(ctx, p, s => dist(s.x, s.z, center.x, center.z) <= 1.6 && seatFaces(s, center, 0.3));
+  }
+  return seatCandidates(ctx, p, facesScreen(pc, 1.6, 0.3));
 }
 
 /**
@@ -382,7 +410,11 @@ const watchTvBehavior: Behavior = {
     }
     return primaryStep(ctx, p, a);
   },
-  begin: chargeCost,
+  begin(ctx, p, a) {
+    const error = chargeCost(ctx, p, a);
+    if (!error) shareProgramme(ctx, a);
+    return error;
+  },
   interruptible: true,
 };
 

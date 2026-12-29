@@ -47,6 +47,7 @@ export function capabilityInteractions(d: Capable): string[] {
 /** Every interaction id an object offers: its own list plus the tag capabilities. */
 export function offeredInteractionIds(d: Capable & { interactions: readonly string[] }): string[] {
   const out = [...d.interactions];
+  if (out.includes('playComputerGames') && !out.includes('watchTv') && out.includes('researchOnline')) out.unshift('streamVideo');
   for (const id of capabilityInteractions(d)) if (!out.includes(id)) out.push(id);
   return out;
 }

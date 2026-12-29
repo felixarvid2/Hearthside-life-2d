@@ -1469,3 +1469,16 @@ body:has(.hud.on-route) .toast{display:none}
 .trip-map-dot{position:absolute;width:6px;height:6px;transform:translate(-50%,-50%);pointer-events:none;border-radius:50%;background:#fff3ce;border:1px solid #6e402e}
 .trip-map-dot.covered{background:#ffbf40}
 .trip-map-dot.present{width:16px;height:16px;z-index:5;border:3px solid #522e31;box-shadow:0 0 0 2px #fff3ce}
+
+/* The miniature is the programme's own pixel artwork. */
+.programme-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:5px; }
+.ctx-menu .ctx-item.programme {
+  display:flex; flex-direction:column; justify-content:center; gap:5px; text-align:center;
+  padding:7px 3px; border:2px solid #ae633e; border-radius:7px; font-size:.88rem;
+  background:var(--paper-2); box-shadow:inset 0 -3px #8b432929;
+}
+.programme canvas { width:min(80px,90%); aspect-ratio:16/9; image-rendering:pixelated; box-shadow:0 0 0 2px #4e2c32; }
+.ctx-menu .programme:is(:hover,:focus-visible,[aria-checked=true]) { border-color:#227361; background:#f6cb78; color:#4b2224; }
+.ctx-menu .programme[aria-checked=true] span:before { content:'✓ '; }
+.programme-arrow { margin-left:auto; font-size:1.55rem; }
+.programmes-back { justify-content:center; }

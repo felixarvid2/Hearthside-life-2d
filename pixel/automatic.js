@@ -155,7 +155,8 @@ export function activityClip(view, s, m, seat, moving) {
     const list = solo[action];
     if (list) {
       if (action === 'sit' || action === 'watchTv') {
-        const o = lot.objects[act.target?.objectId];
+        if(!seat)return
+        const o = lot.objects[act.data?.seatObj || act.target?.objectId];
         const k = seatOffset(view, o);
         const f = Math.min(3, (act.duration || 24) * 0.22);
         if (elapsed < f) return play([0, 1, 2], elapsed / f, 0, k < 1);

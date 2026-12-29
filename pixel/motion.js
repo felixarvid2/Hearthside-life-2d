@@ -164,7 +164,7 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
   g.translate(0, fold);
   const base = water ? -40 : -50;
   const lift = { child: 3, teen: 1, toddler: 5, baby: 7, elder: 1 }[p.lifeStage] || 0;
-  if (seat || m.bow) {
+  if (!water && (seat || m.bow)) {
     g.drawImage(fig, 11, 41, 17, 10, -5, -11, 17, 7);
     box(6, -6, 5, 3, '#453243');
   } else if (!water) {
@@ -177,7 +177,7 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
   g.drawImage(fig, 0, 0, 40, 32 + lift, shift * 2 - 20, base + m.nod, 40, 32 + lift);
   const baby = p.lifeStage === 'toddler';
   if (water) {
-    for (const i of [-1, 1]) {
+    if (!seat) for (const i of [-1, 1]) {
       const v = sin(t * 5 + i * 1.57),
         u = i * (m.climb ? 8 : 11 + 4 * v);
       hand(i, u, m.climb ? -12 + 6 * v : -3 - Math.max(0, 7 * v));
@@ -271,13 +271,13 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
       hand(1, 12 + d, -10);
     }
   } else if (m.pair?.kind === 'read' || /read|book/i.test(id)) {
-    activity(g, 'read', t, p);
+    if (!back) activity(g, 'read', t, p);
     box(1 + wave, -16, 2, 8, cream);
   } else if (m.yawn || /getUp|standUp/.test(id)) {
     hand(-1, -11, -23 - beat);
     hand(1, m.yawn ? 4 : 11, -24 + beat);
   } else if (/eatMeal|snack/i.test(id)) {
-    activity(g, 'eat', t, p);
+    if (!back) activity(g, 'eat', t, p);
     const k = round((sin(t * (baby ? 3 : 5)) + 1) * 5);
     hand(1, 6 - round(k / 3), -12 - k);
     box(4, -14 - k, 3, 2, cream);

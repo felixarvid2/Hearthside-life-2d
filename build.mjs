@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
+import bake from './pixel/bake.cjs';
 import { icon } from './platform/web/icons.mjs';
 const read = (f) => fs.readFileSync(f, 'utf8');
 const data = (file, mime) => 'data:' + mime + ';base64,' + fs.readFileSync(file).toString('base64');
@@ -18,6 +19,12 @@ for (const name of fs
 images.atlas = data('pixel/models.png', 'image/png');
 for (const name of fs.readdirSync('pixel/audio'))
   sounds[name.split('.')[0]] = data('pixel/audio/' + name, 'audio/ogg');
+const catalog = await build({
+  entryPoints: ['src/content/index.ts'], bundle: true, platform: 'node', format: 'cjs', write: false,
+});
+const mod = {};
+Function('module', catalog.outputFiles[0].text)(mod);
+const seats = bake.seatLayers(mod.exports.content());
 const files = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -43,6 +50,7 @@ let page = read('index.html')
     () =>
       '<script>const ART=' +
       JSON.stringify(images) +
+      ',SEAT_LAYERS=' + JSON.stringify(seats) +
       ',SFX=' +
       JSON.stringify(sounds) +
       ';\n' +

@@ -1,3 +1,4 @@
+import { programmes } from '../../content/programmes';
 import type { Shell } from './shell';
 import { h } from '../kit/dom';
 import { icon, ICON_NAMES } from '../kit/icons';
@@ -17,7 +18,7 @@ const symbols: [RegExp, string][] = [
   [/chat|talk|greet/i, 'social'],
   [/clean|mop/i, 'sparkle'],
   [/outfit/i, 'shirt'],
-  [/tv|computer/i, 'screen'],
+  [/tv|computer|streamVideo/i, 'screen'],
 ];
 export function actionRail(sh: Shell) {
   const { api } = sh;
@@ -38,14 +39,15 @@ export function actionRail(sh: Shell) {
     const sig =
       document.documentElement.lang +
       p.id +
-      p.queue.map((x) => x.id + ':' + x.interactionId + ':' + !!x.cancelRequested).join('/');
+      p.queue.map((x) => x.id + ':' + x.interactionId + ':' + x.data.programme + ':' + !!x.cancelRequested).join('/');
     if (key !== sig) {
       key = sig;
       const current = el.firstElementChild?.getAttribute('data-key');
       el.replaceChildren(
         ...p.queue.map((a, i) => {
           const id = a.interactionId,
-            name = tr(interactionName(api.content, id));
+            show = programmes(id).find(([key]) => key === a.data.programme),
+            name = show ? t(show[1], show[2]) : tr(interactionName(api.content, id));
           const glyph = a.data.duet ? (a.data.duet==='pool'?'billiards':a.data.duet==='train'?'train':a.data.duet==='read'?'book':'social') : symbols.find(([r]) => r.test(id))?.[1] || interactionIcon(api.content, id);
           const b = h(
             'button',

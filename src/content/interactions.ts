@@ -129,7 +129,14 @@ const LEISURE: InteractionDef[] = [
     autonomy: { enabled: true, ads: { fun: 24 }, tags: ['tv', 'fun'] }, allowVisitors: true,
   }),
   def({
-    id: 'playComputerGames', venues: ['home'], name: 'Play Computer Games', description: 'Play games at the computer, seated at a chair in front of the desk when there is one.',
+    id: 'streamVideo', name: 'Stream a Show', description: 'Choose a programme to watch on this screen.',
+    icon: 'screen', kind: 'object', slotKinds: ['use'], behavior: 'computer', posture: 'seated',
+    anims: { perform: 'watchTv' }, duration: { kind: 'fixed', minutes: 60 },
+    needsPerHour: { fun: 24 }, moodletOnComplete: 'entertained',
+    autonomy: { enabled: false, ads: {}, tags: ['computer', 'fun'] },
+  }),
+  def({
+    id: 'playComputerGames', name: 'Play Computer Games', description: 'Play games at the computer, seated at a chair in front of the desk when there is one.',
     icon: 'fun', kind: 'object', slotKinds: ['use'], behavior: 'computer', posture: 'seated',
     anims: { perform: 'computer' },
     duration: { kind: 'fixed', minutes: 60 }, needsPerHour: { fun: 28, energy: -2 }, moodletOnComplete: 'gamingHigh',

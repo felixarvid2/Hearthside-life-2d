@@ -1,3 +1,6 @@
+import { programmes, sameScreen, screenContent } from '../../content/programmes';
+import { readToken } from '../../game/core/menu';
+import { picture } from '../../../pixel/screens';
 import {openBook} from '../book/book'
 import {t} from '../book/text'
 // Context menu for Live mode: api.options(person, pick) grouped, disabled entries with their reason, anchored
@@ -128,6 +131,32 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const compact = layout().compact;
     // Compact menu where nothing can be done: one line with the commonest reason instead of a wall of locked entries.
     const allOff = compact && options.every((o) => !o.enabled);
+    const browse = (o: MenuOption) => {
+      const token = readToken(o.token, o.interactionId);
+      if (!token) return;
+      const game = o.interactionId === 'playComputerGames';
+      const heading = game ? t('Välj spel', 'Choose game') : t('Välj program', 'Choose show');
+      const grid = h('div', { class: 'programme-grid', attrs: { translate: 'no' } });
+      const head = actor?.queue[0];
+      const active = head && sameScreen(head, o.interactionId, token.target) && screenContent(head);
+      for (const [id, sv, en] of programmes(o.interactionId)) {
+        const label = t(sv, en);
+        const thumb = h('canvas', {attrs: {width: 32, height: 18, 'aria-hidden': 'true'}});
+        thumb.getContext('2d')!.drawImage(picture(id, 4), 0, 0);
+        const button = h('button', { type:'button', class: 'ctx-item programme', role: 'menuitemradio',
+          attrs: {'aria-checked': active === id ? 'true' : 'false'}, dataset: {programme: id},
+          onClick: () => choose(personId, {...o, token: {...token, data: {...token.data, programme: id}}}) },
+          thumb, h('span', {text: label}));
+        grid.append(button);
+      }
+      const back = h('button', {type:'button', class:'ctx-item programmes-back', role:'menuitem',
+        onClick: () => open(personId, pick, at)}, '‹ ', t('Tillbaka','Back'));
+      el.replaceChildren(h('div', {class:'ctx-head'}, h('div', {class:'ctx-title',text:heading}), closeBtn),
+        h('div', {class:'ctx-body'},grid,back));
+      el.setAttribute('aria-label',heading);
+      reposition();
+      (grid.querySelector<HTMLButtonElement>('[aria-checked=true]') ?? grid.querySelector('button'))?.focus({preventScroll:true});
+    };
     const itemButton = (o: MenuOption): HTMLButtonElement => {
       const b = h('button', { type: 'button', class: ['ctx-item', o.hint && 'has-hint'], role: 'menuitem', disabled: !o.enabled },
         h('span', { class: 'ctx-icon' }, icon(o.icon || 'info', 20)),
@@ -137,7 +166,16 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       if (!o.enabled) b.setAttribute('aria-label', `${o.label}, unavailable: ${o.reason ?? 'not possible right now'}`);
       // Ignore the synthetic click a touch tap on the world can fire on the menu that just opened under the
       // finger ("ghost click"): only clicks that began inside the menu, or keyboard activation, count.
-      b.addEventListener('click', (e) => { if (e.detail !== 0 && !armed) return; choose(personId, o); });
+      const media = programmes(o.interactionId).length > 0;
+      if (media) {
+        b.dataset.media = o.interactionId;
+        b.append(h('span', {class:'programme-arrow',attrs:{'aria-hidden':'true'}},'›'));
+      }
+      b.addEventListener('click', (e) => {
+        if (e.detail !== 0 && !armed) return;
+        if (media) browse(o);
+        else choose(personId, o);
+      });
       return b;
     };
     for (const { g, items } of groups) {
