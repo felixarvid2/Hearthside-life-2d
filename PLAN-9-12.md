@@ -1,6 +1,6 @@
 # Hearthside Life · Från 9.0.0 till 12.0.0
 
-**Förslag i 30 steg.** [Spela 9.0.0 på webben](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0-web) · [Spelguide](SPELGUIDE.md) · [Tidigare versioner](ROADMAP.md)
+**Förslag i 30 steg.** [Fortsätt till 13.0.0](PLAN-12-13.md) · [Spela 9.0.0 på webben](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0-web) · [Spelguide](SPELGUIDE.md) · [Tidigare versioner](ROADMAP.md)
 
 I 9.0.0 kan familjen köpa en tågbana och ett biljardbord, bo i två hem, driva företag och åka till Lindö. Nästa steg är att låta personerna göra mer **tillsammans i spelvyn**. Varje rad nedan är ett spelbart förslag. Datumen är öppna.
 
@@ -68,6 +68,10 @@ Här ska familjens val märkas i huset, på arbetsplatsen och i relationerna må
 | **12.0.0** | **Hemma igen** | **Spela en släktträff med tre generationer. Lämna över stationen, bygg om ett rum för den som flyttar in och öppna klubben på nytt. Kör den ärvda tågbanan och ta om det första familjefotot.** |
 
 **Speltest för 12.0.0** Låt två syskon i skilda hushåll få olika delar av stationen. Låt det ena tacka nej och ändra fördelningen. Spara före överlåtelsen, genomför den, exportera och öppna på en annan enhet. Varje föremål ska ha en ägare, andelarna ska summera till 100 procent per företag och minnena ska ligga kvar. Fortsätt spela med valfritt hushåll.
+
+## Fortsättning till 13.0.0
+
+[Liv i varje rörelse](PLAN-12-13.md) lägger till tio steg med fokus på animationer, från de första stegen i trappan till en fest med tre generationer i stationshuset.
 
 ## Genom hela planen
 

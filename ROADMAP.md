@@ -2,9 +2,12 @@
 
 Den spelbara utgåvan är **[9.0.0](https://felixarvid2.github.io/Hearthside-life-2d/?v=9.0.0)**. [Spelguiden](SPELGUIDE.md) visar hur du kommer igång.
 
-## Plan för 9.1.0–12.0.0
+## Plan för 9.1.0–13.0.0
 
-[Se alla 30 förslag med speltester](PLAN-9-12.md). De tre milstolparna är **Klubbkväll** i 10.0.0, **Stationshuset** i 11.0.0 och **Hemma igen** i 12.0.0.
+Planen omfattar 40 föreslagna uppdateringar med fyra milstolpar.
+
+- [9.1.0–12.0.0](PLAN-9-12.md) omfattar **Klubbkväll**, **Stationshuset** och **Hemma igen**.
+- [12.1.0–13.0.0 · Liv i varje rörelse](PLAN-12-13.md) ger familjen fler animationer i vardagen, på jobbet och under fritiden. Avsluta med en familjefest i stationshuset.
 
 ## 9.0.0 · Från bageriet till bryggan
 
