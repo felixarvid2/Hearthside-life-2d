@@ -193,7 +193,8 @@ export function comfort(s: WorldState, db: ContentDB, p: Person) {
   const dressed = hasWinterOutfit(p, db),
     swim = p.outfits.current.category === 'swim';
   const coat = (b.n.warm ? 4 : 0) + (dressed ? 7 : 0);
-  const actual = temp + coat - (swim ? 6 : 0) + (p.anim.id === 'sleep' ? 3 : 0);
+  const air = temp + coat - (swim ? 6 : 0) + (p.anim.id === 'sleep' ? 3 : 0);
+  const actual = s.journal!.square.books[p.householdId]?.n.magic&&b.n.hearthUntil>s.clock.minutes?Math.max(air,15):air;
   const extreme = actual < 5 || actual > 34;
   const rate = extreme ? 3 : actual < 11 || actual > 30 ? 1 : -3;
   b.n.exposure = clamp((b.n.exposure || 0) + rate);

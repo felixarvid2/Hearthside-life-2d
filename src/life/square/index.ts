@@ -48,7 +48,7 @@ export function spread(
   else if (step < 30) farmPage(v);
   else if (step < 42) leisurePage(v);
   else if (step < 50) studioPage(v, end, startedAt);
-  else legacyPage(v);
+  else legacyPage(v,end,startedAt);
   if(step===7)festivalCommands(v,end,startedAt);
   workplace(v);
   if (step === 15||step===32) studioPage(v);
@@ -159,6 +159,10 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       c.s.journal!.chapters.jobs.some((j) => j.lot === page.lot.id && j.key === 'square.' + a.key && (a.key!=='bowl'||j.station===action.station))
     )
       return fail('Already in use.');
+    if(a.step===54&&a.key==='harvest'){
+      const plant=page.lot.objects[value]
+      action.goal={x:plant.x,z:plant.z,level:plant.level}
+    }
     const guest=participant(page,a.key)
     if(guest&&!local(s,guest)){
       return request(c,p,{guest,code:'square.'+a.key,step:a.step,minutes:action.minutes,

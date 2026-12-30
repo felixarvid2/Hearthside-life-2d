@@ -1,3 +1,5 @@
+import { otherNeeds } from '../../sim/heritage';
+import { t } from '../book/text';
 import { NEED_IDS } from '../../core/types';
 import { h, setText } from '../kit/dom';
 import { icon } from '../kit/icons';
@@ -68,6 +70,13 @@ export function createVitals(sh: Shell) {
     );
     return { id, bar, value };
   });
+  const magicMeters=['power','form'].map(id=>{
+    const bar=h('i'),label=h('span'),value=h('span')
+    const row=h('span',{class:'vital',dataset:{need:id}},label,h('span',{class:'vital-track'},bar),value)
+    row.hidden=true
+    grid.append(row)
+    return {bar,label,value,row}
+  })
   const label = icon("list",18);
   const rest = h('span', { class: 'vitals-next' });
   const progress = h('i');
@@ -96,9 +105,13 @@ export function createVitals(sh: Shell) {
       el.classList.toggle('folded', !expanded);
       needs.hidden = actions.hidden = !expanded;
     }
+    const scores=api.state()?.journal?.square?.books
+    const u=scores?.[p.householdId]?.n.magic&&scores[p.id]?.t.form?scores[p.id]:undefined
+    const secondary=otherNeeds(u)
+    const power=u?.n.power??100
     toggle.classList.toggle(
       'urgent',
-      bars.some((b) => p.needs[b.id] < 20),
+      bars.some((b) => p.needs[b.id] < 20) || power<20 || (secondary?.[2]??100)<20,
     );
     if (!expanded) return;
     setText(name, p.firstName);
@@ -109,6 +122,16 @@ export function createVitals(sh: Shell) {
       setText(value, String(n));
       bar.style.width = n + '%';
       bar.dataset.tone = n < 20 ? 'critical' : n < 45 ? 'low' : 'good';
+    }
+    for(const [i,{bar,label,value,row}] of magicMeters.entries()){
+      const item=i?secondary:u?['Kraft','Power',power] as const:undefined
+      if(row.hidden!==!item)row.hidden=!item
+      if(!item)continue
+      setText(label,t(item[0],item[1]))
+      const n=Math.round(item[2])
+      if(value.textContent===String(n))continue
+      setText(value,String(n));bar.style.width=n+'%'
+      bar.dataset.tone=n<20?'critical':n<45?'low':'good'
     }
     const [current, ...upcoming] = p.queue;
     const sig = p.queue.map((a) => a.interactionId).join('|') + '/' + p.queue.length;

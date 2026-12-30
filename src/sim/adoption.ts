@@ -4,6 +4,7 @@
 // looks come from the parents' palette (skin, hair and eye colours), the rest is a seeded random person of that stage.
 // Households hold at most MAX_HOUSEHOLD_SIZE people. Birth uses the same family-linking logic without an adoption fee.
 
+import {inheritForms} from './heritage'
 import { browFor, NAME_MAX_LENGTH, PRONOUN_PRESETS, randomPersonDraft } from '../characters/names';
 import { mixHex, shadeHex } from '../characters/outfits';
 import { isGrownStage } from '../core/lifeStages';
@@ -160,6 +161,7 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false
     if (spot) placeOnLot(ctx, child, lot, spot);
   }
   for (const par of parents) linkParent(state, child.id, par.id);
+  if(birth)inheritForms(state,child,parents)
   for (const other of hh.memberIds) {
     if (other === child.id) continue;
     const o = state.people[other];

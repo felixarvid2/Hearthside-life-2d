@@ -13,18 +13,10 @@ import { fail } from '../shared';
 import { household, profile } from '../arc';
 import { year } from '../year';
 import { recipes } from '../home';
-export const forms = ['ghost', 'vampire', 'wolf', 'witch', 'plant', 'fairy', 'mermaid', 'alien'];
-export const formNames = [
-  'Spöke|Ghost',
-  'Vampyr|Vampire',
-  'Varulv|Werewolf',
-  'Häxa|Witch',
-  'Växtfolk|Plant',
-  'Älva|Fairy',
-  'Sjöjungfru|Mermaid',
-  'Utomjording|Alien',
-];
-export function legacyPage(v: View) {
+import {forms,formNames,changeForm} from '../../sim/heritage'
+import {showForms,nightCircle,waterLife,greenhouse} from './forms'
+export {forms,formNames} from '../../sim/heritage'
+export function legacyPage(v: View,end=false,startedAt?:number) {
   const {
     step,
     s,
@@ -340,11 +332,10 @@ export function legacyPage(v: View) {
     return;
   }
   show(t.form ? formNames[forms.indexOf(t.form)] || '–' : '☀', '✦ ' + (n.power ?? 100) + '%');
+  showForms(v)
   if (t.form)
     act('human', 'Människa|Human', () => {
-      delete t.form;
-      delete t.spirit;
-      delete n.changed;
+      changeForm(u,'');
     });
   for (const i of [[], [0], [], [1, 2], [3, 4], [5, 6], [], [7], []][step - 50] || []) {
     if (t.form !== forms[i])
@@ -353,12 +344,10 @@ export function legacyPage(v: View) {
         formNames[i],
         44,
         () => {
-          t.form = forms[i];
-          delete t.spirit;
-          n.power = 100;
-          n.changed = 1;
+          if(i===4)n.rareSeed--
+          changeForm(u,forms[i]);
         },
-        { why: i === 4 && !n.brew ? '⚗' : '' },
+        { why: i === 4 && !n.rareSeed ? 'Skörda välskötta blad eller skaffa ett sällsynt frö|Harvest healthy leaves or obtain a rare seed' : '' },
       );
   }
   if (t.form) {
@@ -373,14 +362,18 @@ export function legacyPage(v: View) {
       'Havsbad|Sea bath',
       'Stjärnljus|Starlight',
     ][i];
-    if (name)
+    if (name && i!==6)
       work('charge', name, [69, 6, 88, 17, 60, 66, 58, 69][i], () => {
-        n.power = clamp(n.power + 40);
+        n.power = clamp((n.power??100) + 40);
+        if(i===1)n.thirst=100
+        if(i===2)n.instinct=100
+        if(i===5)n.dew=100
+        if(i===4)n.nourish=100
         train('lore');
       });
     if (i === 2)
       act('wolf', 'Byt form|Change form', () => {
-        n.changed = +!n.changed;
+        n.changed = +!n.changed; delete n.autoHowl
       });
     if (i >= 0)
       work(
@@ -397,7 +390,7 @@ export function legacyPage(v: View) {
         ][i],
         44,
         () => {
-          n.power -= 20;
+          n.power = (n.power??100)-20;
           train('lore');
           if (i === 0) h.n.haunt = 0;
           if (i === 1) p.needs.energy = 100;
@@ -409,127 +402,10 @@ export function legacyPage(v: View) {
         { why: n.power < 20 ? '✦ 20' : '' },
       );
   }
-  if (step === 53 && (t.form === 'wolf' || t.form === 'vampire')) {
-    const pack = Object.values(s.people).filter(
-      (q) => q !== p && x.books[q.householdId]?.n.magic && x.books[q.id]?.t.form === t.form && isAdult(q),
-    );
-    show('☾ ' + (t.clan || '–') + ' · ' + pack.map((q) => q.firstName).join(', '));
-    if (adult) {
-      act(
-        'clan',
-        'Bilda en krets|Form a circle',
-        (_, val) => {
-          t.clan = val;
-        },
-        { input: 'Namn|Name' },
-      );
-      if (t.clan)
-        act(
-          'join',
-          'Bjud in en likasinnad|Invite a kindred spirit',
-          (_, id) => {
-            book(x, id).t.clan = t.clan;
-            bond(s, p, s.people[id], 8);
-          },
-          { options: people(pack.filter((q) => x.books[q.id].t.clan !== t.clan)) },
-        );
-      const night = local.filter((q) => q !== p && isAdult(q) && t.clan && x.books[q.id]?.t.clan === t.clan);
-      if (night.length)
-        work(
-          'moon',
-          'Månmöte|Moon gathering',
-          69,
-          () => {
-            for (const q of [...night, p]) {
-              book(x, q.id).n.power = 100;
-              q.needs.social = 100;
-            }
-            train('lore');
-          },
-          { group: night, why: now % 1440 >= 360 && now % 1440 < 1200 ? '20:00–06:00' : '' },
-        );
-      act(
-        'shade',
-        n.shade ? '☀' : 'Skaffa solskydd|Buy sun protection',
-        () => {
-          n.shade = +!n.shade;
-        },
-        { cost: n.shade ? 0 : 15 },
-      );
-    }
-  }
-  if (step === 55 && t.form === 'mermaid')
-    work(
-      'reef',
-      'Simma i månsken|Moonlight swim',
-      58,
-      () => {
-        n.power = 100;
-        p.needs.hygiene = 100;
-        train('lore');
-      },
-      {
-        why:
-          lot.venueType !== 'pool' && !Object.keys(lot.pools || {}).length && lot.id !== v.town.t.site2
-            ? '🏊'
-            : '',
-      },
-    );
-  if (step===51||step===52)otherSide(v)
-  if (step === 54) {
-    const plants = Object.values(lot.objects).filter((o) => o.garden?.crop && o.garden.growth >= 1);
-    if (plants.length)
-      work(
-        'harvest',
-        'Plocka blad|Gather leaves',
-        66,
-        (_, id) => {
-          const g = lot.objects[id].garden!;
-          g.growth -= 1;
-          add(u, 'leaves', g.water > 0.5 && g.weeds < 0.25 ? 3 : 1);
-        },
-        { options: plants.map((o) => [o.id, o.garden!.crop + ' · ' + o.x + ',' + o.z]) },
-      );
-    show('🍃 ' + (n.leaves || 0) + ' · ⚗ ' + (n.elixirs || 0));
-    if (n.elixirs)
-      act(
-        'potion',
-        'Ge elixir|Give elixir',
-        (_, id) => {
-          const a = book(x, id);
-          a.n.power = 100;
-          a.n.exposure = 0;
-          a.n.grief = 0;
-          n.elixirs--;
-          s.people[id].needs.energy = clamp(s.people[id].needs.energy + 20);
-        },
-        { options: people(local) },
-      );
-
-    work(
-      'brew',
-      'Brygg elixir|Brew elixir',
-      5,
-      () => {
-        train('brew');
-        if (n.leaves) n.leaves--;
-        add(u, 'elixirs', n.brew >= 4 ? 2 : 1);
-        n.exposure = 0;
-        add(h, 'med');
-      },
-      { cost: n.leaves ? 0 : 8 },
-    );
-    if (n.brew >= 2)
-      act(
-        'familiar',
-        'Följeslagare|Familiar',
-        (_, id) => {
-          t.familiar = id;
-        },
-        { input: 'Namn|Name' },
-      );
-    if (t.familiar) show('✧ ' + t.familiar);
-  }
+  if(step===53)nightCircle(v,end,startedAt);
+  if(step===55)waterLife(v);
+  if(step===51||step===52)otherSide(v)
+  if(step===54)greenhouse(v)
   if (step === 56) {
     mystery(v);
     if (lot.id !== v.town.t.harbour) return;

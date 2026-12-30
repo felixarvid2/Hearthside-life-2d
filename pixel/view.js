@@ -1353,7 +1353,7 @@ export class GameView {
     const books=s.journal?.square?.books, details=books?.[p.id]
     const form=books?.[p.householdId]?.n.magic && (details?.t.form!=='mermaid'||water) ? details?.t.form : ''
     const tattoos=details?.t.ink&&!sleep?inkPainter(g,details,p,outfit,back,wet,Math.sin(dir)<Math.cos(dir)):null
-    if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock)
+    if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,false,m,seat,water,back,scene)
     if(p.lifeStage==='baby'&&extra?.choice.supervisor&&!p.carriedBy&&seat){
       const offset=this.opts.reducedMotion?0:Math.sin(this.clock*7)*2
       g.translate(0,-2);g.rotate(.26)
@@ -1378,7 +1378,7 @@ export class GameView {
        snowKit(g,slope,scene,m.still?0:this.clock,true)
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back,tattoos)
     else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back,tattoos)
-    if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
+    if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true,m,seat,water,back,scene)
     if(details?.t.polish&&!sleep&&!water&&!back&&/^#[a-f0-9]{6}$/i.test(details.t.polish)){
        for(const side of [-1,1]){
           const a=scene?(side<0?scene.l:scene.x):side*8

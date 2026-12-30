@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {magicalLook} from './forms'
 import {drawRuin,artifact} from './ruins'
 import {pools} from './baths'
 import {ridge} from './ridge'
@@ -21,39 +22,17 @@ function brush(g) {
   };
   return { r, patch };
 }
-export function characterDetails(g, b, form, t, front = false) {
+export function characterDetails(g, b, form, t, front=false, m,seat,water,back,c) {
   const { r, patch } = brush(g),
     pulse = Math.round(Math.sin(t * 5) * 1.5);
+  if(form&&m)magicalLook(g,b,form,t,front,m,seat,water,back,c)
   if (!front) {
     if (form === 'ghost') {
       g.globalAlpha *= 0.56;
       g.filter = 'brightness(1.45)';
       g.translate(0, pulse - 2);
     }
-    if (form === 'fairy')
-      for (const side of [-1, 1]) {
-        const dx = side * (11 + pulse);
-        patch(dx - 5, -25 + pulse, 11, 13, '#86e4e6');
-        patch(dx - 5, -14, 9, 7, '#c6f5ea');
-        r(dx - 2, -22 + pulse, 3, 7, cream);
-      }
-    if (form === 'vampire') {
-      patch(-11, -18, 22, 17, '#572038');
-      r(-8, -16, 16, 13, '#9b2743');
-    }
-    if (form === 'wolf' && b.n.changed)
-      for (const side of [-1, 1])
-        for (let i = 0; i < 8; i++) r(side * 8 - i / 2, -40 + i, i + 1, 1, i < 3 ? edge : '#975840');
     return;
-  }
-  if (form === 'plant' || form === 'witch') {
-    patch(-4, -38, 8, 5, '#588c40');
-    patch(1, -41, 7, 6, '#93ce60');
-    if (form === 'witch') {
-      patch(-14, -35, 28, 5, '#634586');
-      for (let i = 0; i < 10; i++) r(-i, -45 + i, 2 * i, 1, '#563768');
-      r(-6, -36, 13, 2, '#efaf50');
-    }
   }
   if (form && b.t.familiar) {
     const x = 18 + Math.round(Math.sin(t * 2) * 4),
@@ -65,16 +44,6 @@ export function characterDetails(g, b, form, t, front = false) {
     r(x + 2, y + 3, 2, 2, '#b3ff96');
     r(x + 6, y + 4, 3, 2, edge);
     r(x + 8, y + pulse, 2, 6 - pulse, edge);
-  }
-  if (form === 'alien')
-    for (const dir of [-1, 1]) {
-      r(dir * 7, -40, 1, 7, edge);
-      patch(dir * 7 - 2, -42 + pulse, 5, 5, '#95f290');
-    }
-  if (form === 'mermaid') {
-    patch(-5, -10, 10, 9, '#409ba0');
-    patch(-1, -6 + pulse, 10, 5, '#7bd3c7');
-    r(-3, -8, 6, 1, cream);
   }
   if (b?.t.jewel) patch(-1, -16, 4, 4, '#47edea');
   if (b?.n.warm) {

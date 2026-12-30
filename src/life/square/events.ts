@@ -30,7 +30,7 @@ import { slots, wage, shiftStart } from './work';
 
 
 import { enabled, packs } from './studio';
-import { forms } from './legacy';
+import { formHour } from './forms';
 
 function neighbours(c: LifeContext, a: Household, h: Entry, day: number) {
   const { s } = c;
@@ -198,7 +198,7 @@ function hour(c: LifeContext, day: number, hour: number) {
       p.needs.fun = clamp(p.needs.fun - 4);
       log(s, p.householdId, p.firstName, '📢 ★ ' + u.n.fame);
     }
-    if (u.n.nightmare > 0 && hour === 3) {
+    if (u.n.nightmare > 0 && hour === 3 && !(h.n.magic&&u.n.dreamUntil>now)) {
       p.needs.energy = clamp(p.needs.energy - 8);
       u.n.nightmare--;
     }
@@ -209,27 +209,7 @@ function hour(c: LifeContext, day: number, hour: number) {
         if (slot[0] === hour) shiftStart(c, p, u, j, day);
         if (slot[0] + 3 === hour) wage(c, p, u, j, day);
       }
-    if (h.n.magic && forms.includes(u.t.form)) {
-      const drain =
-        u.t.form === 'vampire' && hour > 6 && hour < 19
-          ? u.n.shade
-            ? 2
-            : 7
-          : u.t.form === 'mermaid' && p.outfits.current.category === 'swim'
-            ? -10
-            : 2;
-      u.n.power = clamp((u.n.power ?? 100) - drain);
-      if (hour === 7 && u.t.familiar) {
-        add(u, 'leaves');
-        const house = s.lots[s.households[p.householdId].homeLotId || ''];
-        const bed = Object.values(house?.objects || {}).find((o) => o.garden?.crop && o.garden.water < 0.6);
-        if (bed?.garden) bed.garden.water = 1;
-      }
-      if (isAdult(p) && ['wolf', 'vampire'].includes(u.t.form) && (hour >= 20 || hour < 5) && u.n.power > 0)
-        p.needs.energy = clamp(p.needs.energy + 3);
-      if (u.t.form === 'fairy' && hour === 8) u.n.power = clamp(u.n.power + 30);
-      if (!u.n.power) p.needs.fun = clamp(p.needs.fun - 5);
-    }
+    if (h.n.magic && u.t.form) formHour(c,p,u,day,hour);
     if (u.n.recovery > now && hour === 12) p.needs.energy = clamp(p.needs.energy - 5);
     if (u.n.grief && hour === 12) p.needs.social = clamp(p.needs.social - 4);
     const risk = s.activeHouseholdId === p.householdId ? h.n.stress : !h.n.safe && h.n.risk;
@@ -357,15 +337,6 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     listen(s,c.db,p,e.interactionId);
   const h = x.books[p.householdId];
   if (!h) return;
-  if (e.type === 'person.added' && h.n.magic && p.lifeStage === 'baby') {
-    const ancestor = p.parentIds?.find((id) => x.books[id]?.t.form);
-    if (ancestor) {
-      const b = book(x, p.id);
-      b.t.form = x.books[ancestor].t.form;
-      b.t.ancestor = s.people[ancestor].firstName;
-      b.n.power = 100;
-    }
-  }
   if (e.type === 'person.changed' && e.what === 'outfit') {
     const b = book(x, p.id),
       key = p.outfits.current.category + '.' + p.outfits.current.index;

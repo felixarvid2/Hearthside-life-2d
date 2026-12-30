@@ -6,6 +6,7 @@
 // The scripted stages live in `a.data.stage`: toDeck -> enter -> swim -> exit. All positions are clamped to the
 // pool rectangle, and no stage uses normal routing inside the water (routeTick's 'here' goal returns at once).
 
+import { wetForm } from './heritage'
 import { TICK_MINUTES } from '../core/clock';
 import { facingTo } from '../core/geometry';
 import type { Tile } from '../core/nav';
@@ -114,13 +115,13 @@ function startExit(ctx: SimCtx, p: Person, a: ActionInstance): void {
 }
 
 /** Petting the person's location inside the water on a lap path as the action advances. */
-function advanceLap(p: Person, a: ActionInstance, pool: Pool): void {
+function advanceLap(p: Person, a: ActionInstance, pool: Pool, pace=1): void {
   const loc = lotLoc(p);
   if (!loc) return;
   const path = poolLapPath(pool);
   if (path.length === 0) return;
   const n = path.length;
-  let pos = (typeof a.data.lapPos === 'number' ? a.data.lapPos : 0) + SWIM_TILES_PER_MINUTE * TICK_MINUTES;
+  let pos = (typeof a.data.lapPos === 'number' ? a.data.lapPos : 0) + SWIM_TILES_PER_MINUTE * TICK_MINUTES * pace;
   if (!Number.isFinite(pos)) pos = 0;
   pos = ((pos % n) + n) % n;
   const i = Math.floor(pos), f = pos - i;
@@ -261,7 +262,7 @@ export const poolSwimBehavior: Behavior = {
         }
       } else {
         const pool = poolFor(ctx, p, a);
-        if (pool) advanceLap(p, a, pool);
+        if (pool) advanceLap(p, a, pool, wetForm(ctx.state,p)?1.32:1);
       }
     } else if (stage === 'exit') {
       exitStep(p, a);
@@ -275,9 +276,19 @@ export const poolSwimBehavior: Behavior = {
     if (stage === 'swim') { a.data.stage = 'exit'; return true; }
     return false;
   },
-  apply(_ctx, _p, a) {
+  apply(ctx, p, a) {
     // A cancelled swim gives no completion bonus; the time already spent still counted through the rates.
     if (a.data.result === 'cancelled') return;
+    const u=wetForm(ctx.state,p);
+    if(u){
+      u.n.tide=100
+      u.n.power=Math.min(100,(u.n.power??100)+(a.data.moonBath?100:24));
+      if(a.data.moonBath){
+        p.needs.hygiene=100
+        u.n.lore=(u.n.lore||0)+1;
+        u.n.moonBaths=(u.n.moonBaths||0)+1;
+      }
+    }
   },
   cancelGraceful(ctx, p, a) {
     if (a.phase !== 'perform') return false;
