@@ -53,6 +53,7 @@ export type Passage = {
   stops: Stop[];
   purpose:
     | 'journey'
+    | 'animal'
     | 'school'
     | 'paddle'
     | 'sailing'

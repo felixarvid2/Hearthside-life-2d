@@ -16,12 +16,96 @@ import {
   portrait,
   grid,
 } from './kit';
-import { coats, type YearAction } from '../../life/year';
+import { petSprite } from '../../../pixel/companions.js';
+import { companion } from '../../sim/animals/body';
+import { formatClock } from '../../core/clock';
+import { type Pet, coats, type YearAction } from '../../life/year';
 import { seasonDays } from '../../core/season';
 import { commitmentOf } from '../../sim/relationships';
 import { seasonFor } from '../../core/season';
 const run = (b: Book, action: YearAction['action'], choice = 0, value = '', index = 0) =>
   b.run({ kind: 'year', personId: b.p.id, action, choice, value, index });
+function petFace(b: Book, pet: Pet, index: number) {
+  const c = h('canvas', { attrs: { width: '38', height: '36', 'aria-hidden': 'true' } });
+  c.style.cssText =
+    'width:58px;image-rendering:pixelated;background:#f3d9a1;border-radius:12px;box-shadow:inset 0 -3px #be8257';
+  petSprite(
+    c.getContext('2d')!,
+    pet,
+    18,
+    31,
+    0,
+    b.day - pet.day,
+    b.s.journal?.square.books[b.home.id]?.t['pet' + index],
+  );
+  return c;
+}
+function lookingAfter(b: Book, pet: Pet, index: number) {
+  const a = companion(b.s, b.home.id, index);
+  const r = a?.bound ? b.s.passages?.[a.bound] : undefined;
+  const follow = (id: string) => {
+    b.close();
+    b.api.view.focusPerson(id);
+  };
+  const choose = (action: YearAction['action']) => {
+    if (!run(b, action, 0, '', index)) return;
+    if (action === 'walk' || action === 'turnBack') follow(r?.people[0] ?? b.p.id);
+    else b.close();
+  };
+  if (r) {
+    const outing = r.people.length === 2;
+    const heading = outing && a?.goal && b.now < (r.start + r.end) / 2;
+    return row(
+      tag(outing ? t('Promenad', 'Walk') : t('På väg', 'Travelling')),
+      line(
+        (heading ? b.s.lots[a.goal!]?.name : b.s.lots[r.to]?.name) +
+          ' · ' +
+          t('Framme ', 'Arrival ') +
+          formatClock(r.end),
+      ),
+      outing ? btn(t('Följ', 'Follow'), () => follow(r.people[0])) : undefined,
+      heading ? btn(t('Vänd hem', 'Turn back'), () => choose('turnBack')) : undefined,
+    );
+  }
+  const status: Record<string, string> = {
+    eat: t('Äter', 'Eating'),
+    play: t('Leker', 'Playing'),
+    sleep: t('Sover', 'Sleeping'),
+    follow: t('Följer efter', 'Following'),
+    rest: t('Vilar', 'Resting'),
+    agility: 'Agility',
+    train: t('Tränar', 'Training'),
+    wander: t('Utforskar', 'Exploring'),
+    exam: t('Undersöks', 'Check-up'),
+    wash: t('Tvättar sig', 'Grooming'),
+    come: t('Kommer', 'Coming'),
+  };
+  return box(
+    a
+      ? row(
+          tag(status[a.task] || t('Väntar', 'Waiting')),
+          tag(t('Mättnad ', 'Fullness ') + Math.round(a.hunger)),
+          tag(t('Energi ', 'Energy ') + Math.round(a.energy)),
+          tag(t('Humör ', 'Mood ') + Math.round(a.mood)),
+        )
+      : undefined,
+    a?.term
+      ? muted(b.s.lots[a.lotId]?.name || '')
+      : row(
+          ...(pet.last > b.now
+            ? [muted(t('Vilar i ', 'Resting for ') + Math.ceil(pet.last - b.now) + ' min')]
+            : [
+                btn(t('Lek', 'Play'), () => choose('play')),
+                btn(t('Promenera', 'Walk'), () => choose('walk')),
+                btn(t('Träna', 'Train'), () => choose('train')),
+              ]),
+          btn(t('Kalla hit', 'Call over'), () => choose('come')),
+          btn(t('Mata', 'Feed'), () => choose('eat')),
+          btn(t('Borsta', 'Brush'), () => choose('wash')),
+          btn(t('Hembesök · 25', 'Vet visit · 25'), () => choose('vet')),
+        ),
+  );
+}
 export const pets: Page = {
   id: 'pets',
   group: 'family',
@@ -55,6 +139,7 @@ export const pets: Page = {
       ...(y?.pets ?? []).map((pet, index) =>
         panel(
           row(
+            petFace(b, pet, index),
             heading(pet.name),
             tag(pet.species === 'dog' ? t('Hund', 'Dog') : t('Katt', 'Cat')),
             tag(
@@ -74,23 +159,9 @@ export const pets: Page = {
               ' · ' +
               t('Trick ', 'Tricks ') +
               pet.skill +
-              '/10',
+              (pet.skill <= 10 ? '/10' : ''),
           ),
-          pet.last > b.now
-            ? muted(t('Vilar i ', 'Resting for ') + Math.ceil(pet.last - b.now) + ' min')
-            : row(
-                ...(['play', 'walk', 'train', 'vet'] as const).map((a, i) =>
-                  btn(
-                    [
-                      t('Lek', 'Play'),
-                      t('Promenera', 'Walk'),
-                      t('Träna', 'Train'),
-                      t('Veterinär · 25', 'Vet · 25'),
-                    ][i],
-                    () => run(b, a, 0, '', index),
-                  ),
-                ),
-              ),
+          lookingAfter(b, pet, index),
         ),
       ),
       panel(

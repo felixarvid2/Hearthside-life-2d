@@ -1,3 +1,4 @@
+import {finishPet} from './year'
 import {atVenue} from './venueContext';
 import type { WorldState } from '../core/types';
 import type { GameEvent } from '../core/events';
@@ -56,6 +57,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   job.pending.splice(job.pending.indexOf(e.actionId), 1);
   if (job.pending.length) return;
   stop(c, job);
+  if(job.key.startsWith('pet.'))return finishPet(c,job)
   if(job.key==='outing.square')return campResult(c,job)
   if(job.key==='shift.extra')return shiftFinished(c,job)
   if(job.key.startsWith('square.'))return finishSquare(c,job)

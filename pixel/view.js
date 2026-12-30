@@ -19,8 +19,8 @@ import {outside,seatMotion,activityClip,drawClip,umbrella,relay,guideHands} from
 import {dayPart,phase} from '../src/life/arc'
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
-import {motion,pose,petPlay,tableFrame,clubStand} from './motion'
-import { petSprite } from './companions.js';
+import {motion,pose,tableFrame,clubStand} from './motion'
+import {localAnimals} from './animals'
 import { dressingRoom } from './studio.js';
 import models from './models.json';
 import { avatar, canvas, clamp, images, loadImages, Portraits, tone, rgb } from './figures';
@@ -1655,7 +1655,10 @@ export class GameView {
         add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
       }else add(depth, () => this.object(o));
     }
-    if(mode==='live')yard(this,s,lot,add)
+    if(mode==='live'){
+      localAnimals(this,s,lot,add)
+      yard(this,s,lot,add)
+    }
     const carriedPlates=new Set(Object.values(s.journal?.arc?.cafes||{}).flat().flatMap(shop=>Object.values(shop.routes||{}).map(r=>r.plate)))
     for (const it of Object.values(s.items)) {
       if(carriedPlates.has(it.id))continue
@@ -1728,26 +1731,6 @@ export class GameView {
     const home = s.households?.[lot.ownerHouseholdId]||s.households?.[s.activeHouseholdId];
     const story = s.journal?.years?.[home?.id];
     if (story && this.level === 0 && (lot.id === home.homeLotId||island&&s.journal.coast.festival>s.clock.minutes)) {
-      if(!island)story.pets.forEach((pet, i) => {
-        const trainer=Object.values(s.people).find(q=>q.queue[0]?.data?.chapter==='square.agility'+i)
-        const owner = (trainer||s.people[pet.owner])?.location;
-        const bed=lot.objects[s.journal?.square?.books[home.id]?.t['pet'+i+'bed']]
-        if(!trainer&&bed&&bed.level===0&&pet.playing<=s.clock.minutes&&pet.last<=s.clock.minutes){
-          const [px,py]=this.project(bed.x+.5,bed.z+.5)
-          add(py+4,()=>petSprite(g,pet,px,py,0,Math.floor(s.clock.minutes/1440)-pet.day,s.journal?.square?.books[home.id]?.t['pet'+i]))
-          return
-        }
-        const pos = owner?.kind === 'lot' && owner.lotId === lot.id && !owner.level ? owner : lot.entry;
-        const [x, y] = this.project(pos.x, pos.z);
-        const t = this.opts.reducedMotion ? 0 : this.clock * (pet.trait === 'playful' ? 1.5 : 1);
-        if(pet.playing>s.clock.minutes&&!this.opts.reducedMotion){
-          add(y+14,()=>petPlay(g,pet,x+8,y+13,t,Math.floor(s.clock.minutes/1440)-pet.day));return
-        }
-        const energized = trainer || pet.last > s.clock.minutes;
-        const dx = (i % 2 ? -1 : 1) * (25 + Math.sin(t + i) * (energized ? 15 : 4)),
-          dy = 14 + Math.floor(i / 2) * 15 - (energized ? Math.abs(Math.sin(t * 5)) * 5 : 0);
-        add(y + dy, () => petSprite(g, pet, x + dx, y + dy, t, Math.floor(s.clock.minutes / 1440) - pet.day,s.journal?.square?.books[home.id]?.t["pet"+i]));
-      });
       if (story.partyUntil > s.clock.minutes) {
         const [x, y] = this.project(lot.entry.x, lot.entry.z);
         add(y + 1, () => {

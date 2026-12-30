@@ -1,3 +1,4 @@
+import {animalTravel} from '../animals'
 import { canoe as drawCanoe } from './canoe';
 import {
   passenger,
@@ -579,9 +580,10 @@ export function traffic(f) {
   for (const trip of rides) {
     if (trip.publicRun && (now < trip.start || now > trip.end)) continue;
     if (trip.ticket && onboard.has(aboard(trip, now)?.run)) continue;
+    if(trip.purpose==='animal')animalTravel(f,trip)
     const people = (onboard.get(trip.id) ?? trip.people).map((id) => s.people[id]).filter(Boolean);
     if (!people.length && trip.helm && trip.start > now) continue;
-    if (!people.length && trip.purpose !== 'vehicle' && !trip.helm) continue;
+    if (!people.length && trip.purpose !== 'vehicle'&&trip.purpose!=='animal' && !trip.helm) continue;
     for (const p of people) present.add(p.id);
     if(trip.people.includes(f.v.selected)) (f.trails??=[]).push(()=>footprints(f,trip));
     const q = passenger(trip, now, 0);

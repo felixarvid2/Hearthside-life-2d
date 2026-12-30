@@ -1,3 +1,4 @@
+import {readyAnimal} from '../sim/animals/tasks'
 import {tileKey} from '../core/ids';
 import {atVenue} from './venueContext';
 import type { WorldState, Person, TilePos, PlacedObject } from '../core/types';
@@ -243,7 +244,7 @@ export function syncJobs(c: LifeContext) {
       continue;
     }
     if (
-      job.started === undefined &&
+      job.started === undefined &&readyAnimal(s,job)&&
       who.every((p) => p.queue[0]?.phase === 'perform' && job.pending.includes(p.queue[0].id))
     ) {
       job.started = s.clock.minutes;

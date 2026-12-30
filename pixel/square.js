@@ -1,4 +1,3 @@
-import { petSprite } from './companions';
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
 const edge = '#4e2d38',
   cream = '#fff0c8';
@@ -83,11 +82,11 @@ export function characterDetails(g, b, form, t, front = false) {
     }
   }
 }
-function animal(g, name, x, y, t, age) {
+export function animal(g, name, x, y, t, age,a,walking) {
   const { patch, r } = brush(g);
   g.save();
   g.translate(Math.round(x), Math.round(y));
-  const step = Math.round(Math.sin(t * 4)),
+  const step = walking?Math.round(Math.sin(t * 7)*2):0,
     hen = name === 'hen',
     horse = name === 'horse',
     cow = name === 'cow',
@@ -99,6 +98,7 @@ function animal(g, name, x, y, t, age) {
     for (const i of [-3, 2]) r(i, -4, 1, 5, edge);
     patch(-7, -11, 13, 9, color);
     patch(-5, -9, 7, 5, '#fee193');
+    if(!walking&&a.task==='graze')g.translate(1,Math.round((1+Math.sin(t*5))*4))
     patch(1, -15 + step, 8, 9, color);
     r(3, -16 + step, 4, 2, '#c42d33');
     r(6, -12 + step, 1, 2, edge);
@@ -115,6 +115,7 @@ function animal(g, name, x, y, t, age) {
       patch(0, -12, 6, 6, edge);
     }
     if (fluffy) for (let i = 0; i < 3; i++) r(-9 + i * 6, -20, 5, 3, cream);
+    if(!walking&&a.task==='graze')g.translate(2,Math.round((1+Math.sin(t*2))*5))
     const high = horse || name === 'llama' ? 8 : 2;
     patch(4, -17 - high, 7, 10 + high, color);
     if (horse) r(3, -25, 4, 12, edge);
@@ -259,30 +260,6 @@ export function yard(view, s, lot, add) {
         });
       }
   }
-  if (records.books.town?.t.office === lot.id) {
-    for (const id of home.memberIds) {
-      const file = records.books[id]?.t,
-        patient = file?.case19;
-      if (!patient) continue;
-      const [owner, i] = patient.split('.'),
-        pet = s.journal.years[owner]?.pets[+i];
-      if (pet && pet.name === file.patient) {
-        const [x, y] = view.project(15.7, 14.4);
-        add(y + 38, () =>
-          petSprite(
-            g,
-            pet,
-            x,
-            y - 14,
-            t,
-            Math.floor(s.clock.minutes / 1440) - pet.day,
-            records.books[owner]?.t['pet' + i],
-          ),
-        );
-        break;
-      }
-    }
-  }
   if (land?.n.green >= 55) {
     for (let i = 0; i < Math.floor((land.n.green - 50) / 2); i++) {
       const [x, y] = view.project(0.6 + ((i * 7) % (lot.width - 1)), lot.depth - 1.6 + (i % 3) * 0.35);
@@ -294,23 +271,6 @@ export function yard(view, s, lot, add) {
     }
   }
   if (!b || home.homeLotId !== lot.id) return;
-  let i = 0;
-  for (const name of ['hen', 'cow', 'llama', 'goat', 'sheep', 'horse']) {
-    if (!b.t[name]) continue;
-    for (let j = 0; j < Math.min(b.n[name], 5); j++) {
-      const slot = i++,
-        [x, y] = view.project(
-          2 + ((slot * 2) % (lot.width - 4)) + 0.24 * Math.sin(t + slot),
-          lot.depth - 2.6 + (slot % 2),
-        );
-      if (b.t['pen' + name])
-        add(y + 3, () => {
-          for (const d of [-1, 1]) patch(x + d * 16, y - 10, 4, 14, '#975233');
-          for (const line of [-7, -2]) patch(x - 16, y + line, 36, 4, '#de9250');
-        });
-      add(y, () => animal(g, name, x, y, t + slot, Math.floor(s.clock.minutes / 1440) - b.n[name + 'born']));
-    }
-  }
   const [x, y] = view.project(lot.entry.x + 1.6, lot.entry.z - 0.4);
   if (b.t.display)
     add(y, () => {

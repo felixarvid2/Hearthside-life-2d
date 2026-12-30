@@ -25,6 +25,7 @@ export const SCHEMA_VERSION = 1;
 export interface WorldState {
   passages?:Record<string,import('../world/city/itinerary').Passage>;
   post?:import('../sim/city/post').Mail[];
+  animals?:Record<Id,import('../sim/animals/body').Creature>;
   cleaners?:Record<Id,import('../sim/city/cleaners').Machine>;
   addresses?:Record<Id,import('../world/city/blocks').Parcel>;
   /** Optional for worlds predating the household book. */

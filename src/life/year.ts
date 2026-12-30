@@ -1,3 +1,5 @@
+import { task, type Job } from './chapter';
+import { companion } from '../sim/animals/body';
 import { isAdult } from '../core/relations';
 import type { WorldState, Person } from '../core/types';
 import type { GameEvent } from '../core/events';
@@ -12,7 +14,11 @@ export type YearAction = {
   action:
     | 'pet'
     | 'play'
+    | 'come'
+    | 'eat'
+    | 'wash'
     | 'walk'
+    | 'turnBack'
     | 'train'
     | 'vet'
     | 'date'
@@ -209,6 +215,7 @@ export function yearAction(c: LifeContext, a: YearAction) {
     y.love[p.id] = i;
     return ok;
   }
+  if (a.action === 'turnBack') return c.sim.walkPet(p, index, true) ? ok : fail('Already on the way home.');
   if (!atHome(s, p)) return fail('Go home first.');
   switch (a.action) {
     case 'pet': {
@@ -235,30 +242,44 @@ export function yearAction(c: LifeContext, a: YearAction) {
         health: 100,
         last: 0,
       });
+      c.sim.syncAnimals();
       log(s, p, v + ' kom hem', v + ' came home');
       break;
     }
+    case 'come':
+    case 'eat':
+    case 'wash':
     case 'play':
     case 'train':
     case 'walk':
     case 'vet': {
       const pet = y.pets[index];
       if (!pet || !natural(index) || p.lifeStage === 'baby') return fail('Select a pet.');
-      if (pet.last > now) return fail('Let your pet rest for one hour.');
-      if (a.action === 'vet') {
-        if (!pay(25, 'Veterinarian')) return fail('Not enough funds.');
-        pet.health = 100;
-      } else if (pet.health < 20) return fail('Visit the vet first.');
-      if (a.action === 'train') pet.skill = Math.min(10, pet.skill + 1);
-      if (a.action === 'walk') pet.health = Math.min(100, pet.health + 5);
-      pet.owner = p.id;
-      pet.bond = Math.min(100, pet.bond + (pet.trait === 'playful' && a.action === 'play' ? 12 : 6));
-      pet.last = now + 60;
-      pet.playing = a.action === 'play' ? now + 30 : 0;
-      fun(12 + pet.skill);
-      if (pet.skill === 10 && a.action === 'train')
-        log(s, p, pet.name + ' lärde sig alla trick', pet.name + ' mastered every trick');
-      break;
+      c.sim.syncAnimals();
+      const animal = companion(s, home.id, index);
+      if (
+        !animal ||
+        animal.bound ||
+        animal.term ||
+        s.journal!.chapters.jobs.some((j) => j.house === home.id && j.key.startsWith('pet.') && j.n === index)
+      )
+        return fail('Your pet is busy.');
+      if (pet.last > now && !['come', 'eat', 'wash', 'vet'].includes(a.action))
+        return fail('Let your pet rest for one hour.');
+      if (a.action === 'vet' && home.funds < 2500 && !s.settings.unlimitedFunds)
+        return fail('Not enough funds.');
+      if (!['vet', 'eat', 'wash', 'come'].includes(a.action) && pet.health < 20)
+        return fail('Visit the vet first.');
+      if (a.action === 'walk') {
+        if (p.queue.some((a) => a.source !== 'autonomy') || !c.sim.walkPet(p, index))
+          return fail('Choose a free walker with a clear path to the park.');
+        pet.owner = p.id;
+        return ok;
+      }
+      const activity = a.action === 'vet' ? 'exam' : a.action;
+      const minutes = { train: 17, play: 13, eat: 8, come: 2, wash: 15, exam: 25 }[activity];
+      const scene = { train: 55, play: 57, eat: 65, come: 88, wash: 93, exam: 93 }[activity];
+      return task(c, [p], 'pet.' + activity, scene, minutes, undefined, animal.id, index, 'family');
     }
     case 'date':
     case 'makeup':
@@ -349,4 +370,35 @@ export function yearAction(c: LifeContext, a: YearAction) {
       return fail('Unknown activity.');
   }
   return ok;
+}
+
+export function finishPet(c: LifeContext, j: Job) {
+  const s = c.s,
+    p = s.people[j.who[0]],
+    a = companion(s, j.house, j.n),
+    pet = year(s, j.house).pets[j.n];
+  if (!p || !a || !pet || a.id !== j.id || a.lotId !== j.lot) return;
+  const verb = j.key.slice(4);
+  if (verb === 'exam') {
+    if (!transact(s, c.events, j.house, -2500, 'family', 'Veterinarian').ok) {
+      note(c, 'Not enough funds.', p.id);
+      return;
+    }
+    pet.health = a.health = 100;
+  }
+  if (verb === 'eat') a.hunger = 100;
+  if (verb === 'wash') pet.health = a.health = Math.min(100, pet.health + 4);
+  if (verb === 'train') {
+    if (pet.skill === 9) log(s, p, pet.name + ' lärde sig alla trick', pet.name + ' mastered every trick');
+    pet.skill = Math.max(pet.skill, Math.min(10, pet.skill + 1));
+  }
+  pet.owner = p.id;
+  pet.bond = Math.min(
+    100,
+    pet.bond + (verb === 'play' && pet.trait === 'playful' ? 12 : verb === 'come' ? 1 : 6),
+  );
+  if (['play', 'train', 'exam'].includes(verb)) pet.last = s.clock.minutes + 60;
+  pet.playing = verb === 'play' ? s.clock.minutes + 20 : 0;
+  p.needs.fun = Math.min(100, p.needs.fun + Math.min(20, 7 + pet.skill));
+  p.needs.social = Math.min(100, p.needs.social + 10);
 }

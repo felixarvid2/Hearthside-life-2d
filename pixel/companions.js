@@ -1,5 +1,5 @@
 import {picture} from './screens'
-export function petSprite(g, pet, x, y, t, days, look='') {
+export function petSprite(g, pet, x, y, t, days, look='', pose={}) {
   const [breed,body,ears,tail,mark,clothes]=look.split(' ')
   g.save();
   g.translate(Math.round(x), Math.round(y));
@@ -19,14 +19,28 @@ export function petSprite(g, pet, x, y, t, days, look='') {
     box(x + 1, y + 1, w - 2, h - 2, c);
   };
   const step = t ? Math.round(Math.sin(t * 7)) : 0;
-  patch(-12, (tail==='↝'?-8:-12) + step, tail==='↝'?8:4, tail==='↝'?4:8, coat);
+  if(pose.sleep){
+    const puff=Math.round(pose.breath||0)
+    patch(-11,-9+puff,20,10-puff,coat)
+    patch(-13,-6+puff,9,7,cream)
+    patch(-6,-8+puff,9,8,coat)
+    patch(0,-11+puff,11,10,coat)
+    patch(8,-7+puff,6,6,cream)
+    patch(-2,-12+puff,5,6,cat?coat:ink)
+    box(5,-7+puff,3,1,ink);box(12,-5+puff,2,2,ink)
+    g.restore()
+    return
+  }
+  if(pose.sit)patch(-9,-7,11,8,coat)
+  const sway=pose.tail||0
+  patch(-12, (tail==='↝'?-8:-12) + step+sway, tail==='↝'?8:4, (tail==='↝'?4:8)-sway, coat);
   patch(-10, -9, 5, 4, coat);
-  for (const i of [-6, 3]) patch(i, -5, 5, 6 + (i > 0 ? step : -step), cream);
+  for (const i of [-6, 3]) patch(i, -5-(i>0?pose.paw||0:0), 5, 6 + (i > 0 ? step : -step), cream);
   patch(-8, -11, 16, 9, coat);
   patch(0, -10, 8, 7, cream);
   box(0, -9, 10, 2, '#ce4850');
   box(6, -8, 2, 2, '#ffca41');
-  g.translate(0, step);
+  g.translate(pose.face?-3:pose.eat?3:0, step+(pose.eat?7:0)+(pose.sit?-2:0));
   patch(-2, -19, 14, 12, coat);
   if (ears?ears==='▲':cat)
     for (let i = 0; i < 5; i++) {
@@ -41,9 +55,16 @@ export function petSprite(g, pet, x, y, t, days, look='') {
   if(clothes==='🧣'){box(-1,-9,12,3,'#4acbab');box(0,-8,4,6,'#428397')}
   if(clothes==='🎀'){patch(1,-21,5,5,'#eb8087');patch(6,-21,5,5,'#ed5665')}
   if(breed==='Tabby'||breed==='Collie')for(let i=0;i<3;i++)box(i*3,-18,2,2,ink)
+  if(pose.rear){
+    box(0,-12,10,3,coat)
+    box(0,-11,10,2,clothes==='🧣'?'#4acbab':'#be4942')
+    box(3,-9,4,1,ink)
+    g.restore();return
+  }
   box(4, -18, 3, 7, cream);
   box(2, -13, 8, 4, cream);
   for (const i of [1, 9]) {
+    if(pose.blink){box(i-1,-14,3,1,ink);continue}
     box(i, -15, 2, 3, ink);
     box(i, -15, 1, 1, 'white');
   }

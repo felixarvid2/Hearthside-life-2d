@@ -209,7 +209,7 @@ export function neighbourTrip(
 export function doorstep(ctx: SimCtx) {
   const s = ctx.state;
   for (const r of Object.values(s.passages ?? {})) {
-    if (r.stand || r.end > ctx.now || r.purpose === 'journey') continue;
+    if (r.stand || r.end > ctx.now || r.purpose === 'journey'||r.purpose==='animal') continue;
     delete s.passages![r.id];
     const lot = s.lots[r.to];
     if (r.purpose === 'paddle' || r.purpose === 'sailing') {

@@ -85,6 +85,7 @@ export function cleanJourneys(s: WorldState) {
       !s.lots[p.to] ||
       ![
         'journey',
+        'animal',
         'school',
         'paddle',
         'sailing',
@@ -99,7 +100,9 @@ export function cleanJourneys(s: WorldState) {
         'tour',
         'retail',
       ].includes(p.purpose) ||
-      p.people.some((id) => !s.people[id] || seen.has(id)) ||
+      (p.purpose==='animal'&&(!p.people.length||p.people.length>2||
+        s.animals?.[p.people.at(-1)!]?.bound!==id))||
+      p.people.some((id) => (!s.people[id]&&!(p.purpose==='animal'&&s.animals?.[id]?.bound===p.id)) || seen.has(id)) ||
       (p.helm &&
         (!s.households[p.helm.owner] ||
           p.id !== 'sail:' + p.helm.owner ||
@@ -137,7 +140,7 @@ function holdDeparture(ctx: SimCtx, o: Create): Passage | undefined {
     o.origin ||
     o.finish ||
     !o.people.length ||
-    !['return', 'neighbour', 'job', 'school', 'pickup'].includes(o.purpose)
+    !['return', 'neighbour', 'job', 'school', 'pickup','animal'].includes(o.purpose)
   )
     return;
   const s = ctx.state,
@@ -194,7 +197,7 @@ export function planPassage(ctx: SimCtx, o: Create): Passage | undefined {
       !o.finish &&
       tail &&
       !tail.length &&
-      ['return', 'job', 'neighbour', 'school', 'pickup'].includes(o.purpose)
+      ['return', 'job', 'neighbour', 'school', 'pickup','animal'].includes(o.purpose)
     ) {
       const outside = planPassage(ctx, { ...o, finish: to.curb });
       if (outside) {

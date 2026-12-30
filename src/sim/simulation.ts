@@ -4,6 +4,10 @@ import { launch,type Circuit } from './city/paddling';
 import {operate} from './city/services';
 import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
+import {animalTick} from './animals/home'
+import {clampToFloor} from './animals/path'
+import {companion,restoreAnimals} from './animals/body'
+import {reachDoor,walkTogether,turnBack} from './animals/travel'
 import {runPosts,restorePosts} from './city/duty';
 import {steer,sailTick,type HelmInput} from './city/sailing'
 import { domesticShifts } from './city/staff';
@@ -141,6 +145,14 @@ export class Simulation {
   }
 
   /** One fixed tick (TICK_MINUTES game minutes). */
+  syncAnimals(){restoreAnimals(this.ctx())}
+  walkPet(p:Person,index:number,back=false){
+    const c=this.ctx()
+    restoreAnimals(c)
+    const a=companion(c.state,p.householdId,index)
+    if(!a)return false
+    return back?turnBack(c,a):walkTogether(c,p,a)
+  }
   crawl(p:Person){
    const ctx=this.ctx()
    if(floorTime(ctx,p))return true
@@ -205,6 +217,7 @@ export class Simulation {
     sailTick(ctx);
     deliveries(ctx);
     waitAtGate(ctx);
+    if(state.animals)for(const a of Object.values(state.animals))if(a.bound)reachDoor(ctx,a)
     doorstep(ctx);
     ensureFirstVisit(ctx);
     approachAppointments(ctx);
@@ -232,6 +245,7 @@ export class Simulation {
     if(Number.isInteger(ctx.now))runRetail(ctx);
     runPosts(ctx);
     machines(ctx);
+    animalTick(ctx);
     operate(state);
     // 6. Autonomy
     runAutonomy(ctx);
@@ -387,6 +401,11 @@ export class Simulation {
         unstick(ctx, p)
       }
     }
+    for(const a of Object.values(ctx.state.animals??{}))if(!a.bound&&a.lotId===lotId&&ctx.state.lots[lotId]){
+      if(!a.rise)a.route=[]
+      a.change=ctx.now
+      clampToFloor(ctx,a,ctx.state.lots[lotId])
+    }
     this.rebuildCaches(ctx.state);
   }
 
@@ -456,6 +475,7 @@ export class Simulation {
       }
     }
     restorePosts(ctx);
+    restoreAnimals(ctx,true);
   }
 
   /** Plans a home event (date, party, celebration) for the player's household; see sim/events.ts. */
