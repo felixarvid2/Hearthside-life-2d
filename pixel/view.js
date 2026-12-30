@@ -1,3 +1,4 @@
+import {insideTent} from './camps'
 import {airborne} from '../src/world/flightPlan'
 import {tuckIn} from './duvet'
 import {canopy} from './canopy';
@@ -635,6 +636,7 @@ export class GameView {
       .filter((h) => h.test(u, v) && (mode === 'live' || h.p.kind !== 'person'))
       .reverse();
     if (hits.length) {
+      if(mode==='live')hits.sort((a,b)=>Number(!!a.obscured)-Number(!!b.obscured))
       const key = hits.map((h) => JSON.stringify(h.p)).join();
       if (!cycle) return hits[0].p;
       const now = performance.now();
@@ -955,6 +957,7 @@ export class GameView {
       tile: { x: x - Number(!hor && !forward), z: z - Number(hor && !forward) },
     };
     this.hits.push({
+      obscured:this.ctx.globalAlpha<.52,
       p: pick,
       test: (i, j) => {
         const t = b + (i - a) * sign * 0.5 - j;
@@ -1173,6 +1176,7 @@ export class GameView {
     if (o.condition?.broken) this.box(x, Y - 4, 6, 6, '#ed4c45');
     if (o.garden?.cropId) g.drawImage(images.bush2, x - 21, y - 35, 40, 32);
     this.hits.push({
+      obscured:g.globalAlpha<.52,
       p: { kind: 'object', objectId: o.id },
       test: (u, v) => {
         const i = Math.floor(u - X),
@@ -1192,6 +1196,7 @@ export class GameView {
       act = p.queue[0],
       moving = t.posture === 'walking' || act?.phase === 'route',
       walk = moving && !this.opts.reducedMotion ? [0, 1, 0, 2][Math.floor(this.clock * 9) % 4] : 0;
+    if(act?.data?.chapter==='outing.rest'&&insideTent(this,s,p,act))return
     if(act?.data?.chapter==='square.space'&&act.phase==='perform'&&act.data.ready){
       const job=s.journal.chapters.jobs.find(j=>j.orbit&&j.pending.includes(act.id))
       if(job?.started!==undefined&&airborne(s.clock.minutes-job.started,job.duration)){

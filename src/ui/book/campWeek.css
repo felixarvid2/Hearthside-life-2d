@@ -1,0 +1,81 @@
+.hb .camp-itinerary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.hb .camp-first,
+.hb .camp-row,
+.hb .camp-order {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px;
+  gap: 6px;
+  min-width: 0;
+  align-items: end;
+}
+.hb .camp-row {
+  grid-template-columns: 90px minmax(0, 1fr);
+}
+.hb .camp-order {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.hb .camp-itinerary select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 6px;
+  padding-right: 2px;
+  text-overflow: ellipsis;
+}
+.hb .camp-itinerary .hb-field {
+  min-width: 0;
+}
+.hb .camp-date {
+  background: #ffdfaa;
+  padding: 8px;
+  border: 2px solid #aa6141;
+  border-radius: 8px;
+}
+.hb .camp-days,
+.hb .camp-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.hb .camp-members button {
+  flex: 1;
+  min-width: 66px;
+}
+.hb .camp-days button,
+.hb .camp-members button[aria-pressed='false'] {
+  background: #ffedc5;
+  border-radius: 5px;
+  color: #672f27;
+  font: bold 15px/1 system-ui;
+  cursor: pointer;
+  border: 2px solid #ad6d43;
+  min-height: 40px;
+  min-width: 40px;
+}
+.hb .camp-days button[aria-pressed='true'] {
+  background: #2c7967;
+  color: white;
+  border-color: #1d5348;
+}
+.hb .camp-days button:focus-visible {
+  outline: 2px solid #6c331a;
+}
+.hb .camp-date .hb-row {
+  justify-content: space-between;
+}
+@media (max-width: 375px) {
+  .hb .camp-row {
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  .hb .camp-itinerary select {
+    font-size: 14px;
+  }
+  .hb .camp-order {
+    grid-template-columns: 1fr;
+  }
+}

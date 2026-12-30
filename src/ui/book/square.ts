@@ -1,3 +1,4 @@
+import {campWeek} from './campWeek'
 import {fieldBook} from './cards'
 import {shotControl} from './tenpin'
 import {collection} from './collection'
@@ -410,7 +411,7 @@ export const square: Page = {
         );
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
-    const binder=step===30?fieldBook(b,v):undefined
+    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):undefined
     if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
@@ -458,7 +459,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
+            (a.minutes || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },

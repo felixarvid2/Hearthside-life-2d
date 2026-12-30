@@ -1,3 +1,4 @@
+import {campPulse} from './camps'
 import {breakUpTables} from './cards'
 import {tourTick} from './museum'
 import {festivalTick,podium} from './festival'
@@ -5,9 +6,6 @@ import {kitchen} from '../../sim/emergency/heat'
 import {executeWill, outstanding} from './bequests'
 import {marketHours} from './fair'
 import {remember} from './testimony'
-import {atVenue} from '../venueContext'
-import {localOrGuest} from '../../sim/city/residents';
-import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import {careDay} from './farmyard'
 import {changeRent} from './agreements'
 import { householdTick, accident } from './homeLife';
@@ -16,16 +14,13 @@ import {heatStep,costOf} from '../../sim/air/exchange'
 import {listen,streetSounds} from '../../sim/air/neighbours'
 import { syncUnits, civicDay } from './district';
 import { stations } from '../../content/square';
-import { task, type Job } from '../chapter';
-import { addMemory } from '../../sim/relationships';
 import type { GameEvent } from '../../core/events';
 import type { Person, Household } from '../../core/types';
 import { type LifeContext, note } from '../shared';
-import { book, add, clamp, log, pay, bond, rentDue, type Entry } from './model';
+import { book, add, clamp, log, pay, rentDue, type Entry } from './model';
 import { isAdult } from '../../core/relations';
 import { year, coats } from '../year';
 import { partnerOf } from '../../sim/family';
-import { agenda } from '../calendar';
 import { slots, wage, shiftStart } from './work';
 
 
@@ -170,20 +165,7 @@ function daily(c: LifeContext, day: number) {
     }
   }
 }
-export function campResult(c: LifeContext, job: Job) {
-  const s = c.s,
-    x = s.journal!.square;
-  for (const id of job.who) {
-    const a = s.people[id];
-    if (!a) continue;
-    for (const other of job.who) if (other !== id && s.people[other]) bond(s, a, s.people[other], 3);
-    if (job.id === 'toast') a.needs.hunger = 100;
-    if (job.id === 'story') book(x, id).n.nightmare = 1;
-    add(book(x, id), job.id === 'songs' ? 'music34.0' : job.id);
-    a.needs.fun = clamp(a.needs.fun + 18);
-    addMemory(s, a, { kind: 'party', text: '⛺ ' + s.lots[job.lot].name + ' · ' + job.id, importance: 2 });
-  }
-}
+export {campResult} from './camps'
 function hour(c: LifeContext, day: number, hour: number) {
   const { s } = c,
     x = s.journal!.square,
@@ -193,105 +175,6 @@ function hour(c: LifeContext, day: number, hour: number) {
     if (!h) continue;
     const { n, t } = h;
     if(Object.keys(t).some(k=>k.startsWith("owed.")))outstanding(c,a,h)
-    const camp=t.site&&s.lots[t.site]
-    const home=a.homeLotId&&s.lots[a.homeLotId]
-    const base=home&&atVenue(c,a.id,home.id)
-    const venue=camp&&atVenue(c,a.id,camp.id)
-    const days = [2, 3, 4, 5].includes(n.duration) ? n.duration : 2;
-    if (
-      n.trip &&
-      !n.campBack &&
-      hour === 10 &&
-      day >= n.nextCamp &&
-      base && venue
-    ) {
-      const conflict = Array.from({ length: days }, (_, i) => day + i)
-        .flatMap((d) => agenda(base.s, c.db, d))
-        .some(
-          (e) =>
-            ['school', 'shift'].includes(e.kind) &&
-            e.start < (day + days - 1) * 1440 + 960 &&
-            (e.end || e.start) > now,
-        );
-      const ids = a.memberIds.filter((id) => {
-        const p = s.people[id];
-        return (
-          p.location.kind === 'lot' &&
-          p.location.lotId === a.homeLotId &&
-          !p.queue.some((q) => q.source !== 'autonomy')
-        );
-      });
-      if (!conflict && ids.length === a.memberIds.length && t.site !== a.homeLotId) {
-        const beds = Object.values(s.lots[t.site].objects).filter((o) => o.defId.startsWith('bed')).length;
-        const short = Math.max(0, ids.length - beds - (n.tents || 0) * 2);
-        if (short * 500 > a.funds || Math.ceil(short / 2) * 1000 > a.funds || !c.sim.excursion(base.s,ids,t.site).ok) {
-          n.nextCamp = day + 1;
-          log(s, a.id, a.name, '⏳ ⛺ · $' + Math.ceil(short / 2) * 10);
-          continue;
-        }
-        n.hired = Math.ceil(short / 2);
-        if (short) pay(c, a.id, -n.hired * 10, 'Tent hire');
-        n.campBack = day + days - 1;
-        n.nextCamp = day + 7;
-      } else {
-        n.nextCamp = day + 1;
-        log(s, a.id, a.name, '⏳ 10:00');
-      }
-    }
-    if (n.campBack && hour === 11 && venue && a.memberIds.some(id=>s.people[id]?.location.lotId===t.site)) {
-      const guest = s.people[t.campGuest];
-      if (
-        guest &&
-        localOrGuest(s,guest) && guest.location.lotId!==t.site && !isVisitPending(s, guest.id)
-      )
-        scheduleVisit(venue.s, guest.id, now + 2, 'camp:' + day + ':' + guest.id, {
-          lotId: t.site,
-          invitedBy: a.memberIds[0],
-          curfew: now + 600,
-        });
-    }
-    if (
-      n.campBack &&
-      venue &&
-      (hour === (n.slot12 || 12) || hour === (n.slot18 || 18))
-    ) {
-      const key = t['program' + (hour < 16 ? 12 : 18)];
-      const guide = t['camp' + (key === 'bow' ? 127993 : key === 'fire' ? 128293 : 127858)] || t.guide;
-      const team = [...new Set([...a.memberIds, t.campGuest])]
-        .map((id) => s.people[id])
-        .filter(
-          (p) =>
-            p &&
-            p.lifeStage !== 'baby' &&
-            p.location.kind === 'lot' &&
-            p.location.lotId === t.site &&
-            !p.queue.some(q=>q.source!=='autonomy'),
-        );
-      team.sort((p, q) => Number(q.id === guide) - Number(p.id === guide));
-      if (team.length && ['bow', 'fire', 'songs', 'toast', 'story'].includes(key)) {
-        const r = task(
-          venue,
-          team,
-          'outing.square',
-          key === 'fire' ? 69 : key === 'bow' ? 55 : key === 'story' ? 42 : key === 'toast' ? 5 : 35,
-          40,
-          undefined,
-          key,
-        );
-        if (!r.ok) log(s, a.id, a.name, r.reason);
-      }
-    }
-    if (
-      n.campBack &&
-      (day > n.campBack || (day === n.campBack && hour >= 16)) &&
-      venue && a.homeLotId
-    ) {
-      if (a.memberIds.every(id=>s.people[id]?.location.lotId===a.homeLotId&&s.people[id].location.kind==='lot') ||
-        c.sim.excursion(venue.s,a.memberIds, a.homeLotId).ok) {
-        n.campBack = 0;
-        n.hired = 0;
-      }
-    }
     if (hour === 12 && !n.pause)
       for (const { k, a: pack } of packs(h))
         if (pack.type === 'rule' && enabled(h, pack.name))
@@ -364,6 +247,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
         if (isAdult(p)) accident(c, p);
       }
     }
+    if(e.minutes%15===0)campPulse(c)
     if(Number.isInteger(e.minutes)){festivalTick(c);tourTick(c);breakUpTables(s)}
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);

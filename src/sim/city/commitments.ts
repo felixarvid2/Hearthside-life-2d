@@ -1,3 +1,4 @@
+import {campParty} from '../../world/campRoute'
 import type { WorldState, Person } from '../../core/types';
 
 export function togetherNow(s: WorldState, p: Person) {
@@ -37,7 +38,7 @@ export function booked(s: WorldState, p: Person, lead = 0) {
     return true;
   const book = j.square.books[p.householdId];
   if (
-    book?.n.trip &&
+    book && s.households[p.householdId] && (book.n.campBack ||book.n.trip) &&campParty(s.households[p.householdId],book).includes(p.id)&&
     (book.n.campBack || (now >= book.n.nextCamp * 1440 + 600 - lead && now < book.n.nextCamp * 1440 + 660))
   )
     return true;

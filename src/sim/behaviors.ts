@@ -838,10 +838,10 @@ function buildRegistry(): Record<string, Behavior> {
              !job.who.every(id=>['adult','youngAdult','elder'].includes(ctx.state.people[id]?.lifeStage)))return 'Activity cancelled.'
           return {...walk,goal:{kind:'slot',slot,objectId:bed,label:'bed'},posture:'lying',performAnim:'idle',duration:{kind:'fixed',minutes:job.duration},rates:a.data.ready?{fun:24,social:32}:{}}
         }
-        return {...walk, posture:a.data.chapter==='campSleep'?'lying':'standing', performAnim:'interact', duration:{kind:'fixed', minutes:Math.min(480,Math.max(1,Number(a.data.minutes)||1))}}
+        return {...walk, posture:a.data.chapter==='campSleep'||a.data.chapter==='outing.rest'?'lying':'standing', performAnim:'interact', duration:{kind:'fixed', minutes:Math.min(480,Math.max(1,Number(a.data.minutes)||1))}}
       },
       tick(ctx,p,a){
-        if(a.data.ready&&a.data.chapter==='campSleep')p.needs.energy=Math.min(100,p.needs.energy+0.055)
+        if(a.data.ready&&(a.data.chapter==='campSleep'||a.data.chapter==='outing.rest'))p.needs.energy=Math.min(100,p.needs.energy+0.055)
         if(!a.data.ready){
           if(!ctx.state.journal?.chapters.jobs.some(j=>j.pending.includes(a.id)))return 'Activity cancelled.'
           a.elapsed=0

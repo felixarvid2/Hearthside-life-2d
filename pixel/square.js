@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {campScene} from './camps'
 import {padScene} from './rocket'
 import {flags} from './flags'
 const edge = '#4e2d38',
@@ -138,6 +139,7 @@ export function yard(view, s, lot, add) {
   flags(view,s,lot,add,t)
   districtArt(view, s, lot, add, t, b, records.books.town);
   padScene(view,s,lot,add,t)
+  campScene(view,s,lot,add,t)
   if (records.books.town?.t.harbour === lot.id) {
     // The trade counters fly a different pennant for each guild.
     for (const east of [false, true]) {
@@ -305,22 +307,6 @@ function districtArt(view, s, lot, add, t, b, town) {
         r(x - 6, y - 35, 1, 14, '#f1ffff');
         r(x - 3, y - 35, 3, 1, cream);
         r(x - 1, y - 17, 5, 2, '#f8d480');
-      });
-    }
-  }
-  if (lot.id === b?.t.site && b.n.campBack) {
-    for (let i = 0; i < Math.min(6, (b.n.hired || 0) + (b.n.tents || 0)); i++) {
-      const [x, y] = view.project(3 + i * 2.7, lot.depth - 4);
-      add(y, () => {
-        const color = i % 2 ? '#d06036' : '#358071';
-        for (let row = 0; row < 25; row++) {
-          const w = 2 + row * 0.8;
-          r(x - w, y - 25 + row, w * 2, 1, color);
-          r(x - w, y - 25 + row, 3, 1, '#fac06a');
-          if (row > 7) r(x - w * 0.4, y - 25 + row, w * 0.8, 1, edge);
-        }
-        r(x - 3, y - 29, 2, 6, '#54312f');
-        r(x - 1, y - 29, 9, 4, cream);
       });
     }
   }

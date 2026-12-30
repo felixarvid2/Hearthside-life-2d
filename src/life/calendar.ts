@@ -1,3 +1,4 @@
+import {campSchedule} from '../world/campRoute'
 import type { ContentDB } from '../content/types';
 import type { WorldState } from '../core/types';
 import {slots} from './square/work'
@@ -34,11 +35,7 @@ export function agenda(s: WorldState, db: ContentDB, day: number) {
   const list: Appointment[] = [];
   const home = active(s);
   const camp=s.journal?.square?.books[home.id]
-  if(camp&&(camp.n.trip||camp.n.campBack)&&s.lots[camp.t.site]){
-    const offset=day-camp.n.nextCamp
-    if(camp.n.trip&&offset>=0&&offset%7===0)list.push({kind:'outing',label:'⛺ '+s.lots[camp.t.site].name,start:day*1440+600,people:home.memberIds})
-    if(day===camp.n.campBack||camp.n.trip&&offset>=0&&offset%7===(camp.n.duration||2)-1)list.push({kind:'return',start:day*1440+960,people:home.memberIds})
-  }
+  if(camp&&(camp.n.trip||camp.n.campBack))list.push(...campSchedule(s,home,camp,day))
   const trip=s.journal?.coast?.trips[home.id]
   if(trip&&trip.start<(day+1)*1440&&trip.back>day*1440)list.push({kind:'outing',label:'Lindö · '+s.lots[trip.lot].name,start:Math.max(day*1440,trip.start),end:Math.min((day+1)*1440,trip.back),people:trip.people})
   for(const x of s.journal?.family?.stays||[]){

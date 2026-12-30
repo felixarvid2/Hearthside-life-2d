@@ -1,3 +1,4 @@
+import {wilderness} from './camps'
 import {club} from './cards'
 import { prepareSite } from './district'
 import {voyage} from '../../world/city/shore'
@@ -194,80 +195,11 @@ export function leisurePage(v: View) {
     );
     link('camp', 'Tallskär · Läger|Tallskär · Camp');
     link('calendar', 'Kalender|Calendar');
-    act(
-      'site',
-      'Välj lägerplats|Pick camp',
-      (_, id) => {
-        h.t.site = id;
-      },
-      { options: Object.values(s.lots).map((a) => [a.id, a.name]) },
-    );
-    if (s.lots[h.t.site]) {
-      show(
-        s.lots[h.t.site].name,
-        'D' + ((h.n.nextCamp || day) + 1) + ' · 10:00 → 16:00 · ' + (h.n.duration || 2) + ' d',
-        'Om skola eller jobb krockar flyttas avresan en dag.|Conflicts with school or work move departure forward one day.',
-      );
-      act(
-        'schedule',
-        'Boka varje vecka|Book weekly',
-        (_, id) => {
-          h.n.nextCamp = day + 1 + ((+id - day - 1 + 7) % 7);
-          h.n.trip = 1;
-        },
-        {
-          options: [
-            ['4', '5'],
-            ['5', '6'],
-            ['6', '7'],
-          ],
-        },
-      );
-      if (h.n.trip)
-        act('stop', 'Avboka|Cancel', () => {
-          h.n.trip = 0;
-        });
-      act(
-        'leader',
-        'Lägerledare|Camp leader',
-        (_, id) => {
-          h.t.guide = id;
-        },
-        { options: people(family.filter((a) => ['youngAdult', 'adult', 'elder'].includes(a.lifeStage))) },
-      );
-      for (const hour of [12, 18]) {
-        const key = 'program' + hour;
-        const start = h.n['slot' + hour] || hour;
-        show(start + ':00 · ' + (h.t[key] || '–'));
-        act(
-          key,
-          start + ':00',
-          (_, id) => {
-            h.t[key] = id;
-          },
-          {
-            options: [
-              ['bow', 'Bågskytte|Archery'],
-              ['fire', 'Lägereld|Campfire'],
-              ['songs', 'Sång|Singing'],
-              ['toast', 'Marshmallows'],
-              ['story', 'Spökhistoria|Ghost story'],
-            ],
-          },
-        );
-      }
-      if (h.t.site !== lot.id)
-        act('leave', 'Res med familjen|Family trip', (c) =>
-          c.sim.travel(
-            local.map((q) => q.id),
-            h.t.site,
-          ),
-        );
-      else {
-        activity('fire', 'Lägereld|Campfire', 69, true);
-        activity('story', 'Spökhistoria|Ghost story', 42, true);
-        activity('toast', 'Grilla marshmallows|Roast marshmallows', 5, true);
-      }
+    wilderness(v)
+    if((h.t.campPlace||h.t.site)===lot.id){
+        activity('fire','Lägereld|Campfire',69,true)
+        activity('story','Spökhistoria|Ghost story',42,true)
+        activity('toast','Grilla marshmallows|Roast marshmallows',5,true)
     }
   }
   if (step === 38) {

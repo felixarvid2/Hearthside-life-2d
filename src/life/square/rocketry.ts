@@ -1,8 +1,6 @@
 import type { WorldState, Person } from '../../core/types';
-import { tileKey } from '../../core/ids';
+import { clearing } from '../../world/clearing';
 import { addMemory } from '../../sim/relationships';
-import { buildNavGrid, isFree, reachableMask, edgeOpen } from '../../world/navgrid';
-import { computeRooms } from '../../world/rooms';
 import {
   type FlightPlan,
   type Lane,
@@ -19,35 +17,8 @@ import { type View, type Option, book, add, log, clamp, bond } from './model';
 // A clear, reachable patch of open sky, also on lots with curved walls.
 export function findPad(v: View) {
   const { lot, db, h, town } = v;
-  const nav = buildNavGrid(lot, db, 0);
-  const reached = reachableMask(nav, lot.entry);
-  const indoors = new Set(
-    computeRooms(lot, 0)
-      .filter((r) => !r.outdoor)
-      .flatMap((r) => r.tiles.map((t) => t.z * lot.width + t.x)),
-  );
+  const clear = clearing(lot, db);
   const { width: w, depth: d } = lot;
-  const available = (x: number, z: number) => {
-    const i = z * w + x;
-    if (!isFree(nav, x, z) || !reached[i] || indoors.has(i) || lot.elevations?.[tileKey(0, x, z)])
-      return false;
-    for (let level = 1; level < lot.levels; level++) if (lot.floors[tileKey(level, x, z)]) return false;
-    return true;
-  };
-  const clear = (x: number, z: number) => {
-    if (!Number.isInteger(x) || !Number.isInteger(z) || x < 1 || x >= w - 1 || z < 1 || z >= d - 1)
-      return false;
-    for (let i = x - 1; i <= x + 1; i++)
-      for (let j = z - 1; j <= z + 1; j++) {
-        if (
-          !available(i, j) ||
-          (i > x - 1 && !edgeOpen(nav, { x: i - 1, z: j }, { x: i, z: j })) ||
-          (j > z - 1 && !edgeOpen(nav, { x: i, z: j - 1 }, { x: i, z: j }))
-        )
-          return false;
-      }
-    return true;
-  };
   const current = h.t.padLot === lot.id;
   if (current && clear(h.n.padX, h.n.padZ)) return { x: h.n.padX, z: h.n.padZ };
   const centre = town.t.site4 === lot.id ? { x: 12, z: 8 } : { x: 2, z: d - 5 };

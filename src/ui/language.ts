@@ -42,9 +42,13 @@ function phrase(text: string, depth = 0): string {
   if (!text || depth > 4 || text.length > 600) return text;
   if(Object.prototype.hasOwnProperty.call(strings, text))return strings[text]!;
   const departure=text.match(/^(.+) set off for (.+) \(about (\d+) minutes\)\.$/);
-  if(departure)return departure[1]+' gav sig av till '+departure[2]+' (cirka '+departure[3]+' minuter).';
+  const travellingParty=(people:string)=>people.replace(/ and (?=[^,]+$)/,' och ')
+  if(departure)return travellingParty(departure[1])+' gav sig av till '+departure[2]+' (cirka '+departure[3]+' minuter).';
   const arrival=text.match(/^(.+) arrived at (.+)\.$/);
-  if(arrival)return arrival[1]+' kom fram till '+arrival[2]+'.';
+  if(arrival)return travellingParty(arrival[1])+' kom fram till '+arrival[2]+'.';
+  const homecoming=text.match(/^(.+) came home\.$/)
+  if(homecoming)return travellingParty(homecoming[1])+' kom hem.'
+  if(text==='Tent hire')return 'Tälthyra'
   const bill=text.match(/^A household bill is overdue\. A (.+) late fee was added \((.+) due\)\.$/);
   if(bill)return 'En räkning har förfallit. Avgiften på '+bill[1]+' gör att du nu ska betala '+bill[2]+'.';
   if (text.startsWith('On the way to ')) return 'På väg till '+text.slice(14);

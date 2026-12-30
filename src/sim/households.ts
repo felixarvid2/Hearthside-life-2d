@@ -146,7 +146,7 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   // During a removal the address book and build tools belong to the
   // new home. The follow camera still tracks everyone from the old door.
   const address=String((underway?.data?.moving?homeLot.id:underway?.data?.fromLotId) || (camping&&state.people[camping]?.location.lotId) ||
-      (trip?.aboard&&trip.lot)||(summer?.n.campBack&&summer.t.site)||visit?.lotId||gathering?.lotId||homeLot.id)
+      (trip?.aboard&&trip.lot)||(summer?.n.campBack&&(summer.t.campPlace||summer.t.site))||visit?.lotId||gathering?.lotId||homeLot.id)
   const location=state.lots[address]??homeLot
   const r=activateLot(ctx,location.id,[])
   if (!r.ok) return { ok: false, reason: r.reason };

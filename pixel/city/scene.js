@@ -235,6 +235,9 @@ export function drawCity(v, dt, speed) {
   v.dirty = false;
 }
 function hitOrder(v, hits, cycle) {
+  // When the foreground has faded, the item the player can see takes
+  // precedence, but repeated taps can still reach the transparent shape.
+  hits.sort((a,b)=>Number(!!a.obscured)-Number(!!b.obscured))
   const key = hits.map((h) => JSON.stringify(h.p)).join();
   // A hover, accessibility probe or camera reveal must never count as a tap.
   if (!cycle) return hits[0].p;
