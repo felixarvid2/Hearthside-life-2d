@@ -1,3 +1,5 @@
+import {decode} from '../../world/tenpin'
+import {keepLane,launchValue} from './tenpin'
 import {festivalCommands} from './festival'
 import {signal} from '../../sim/animals/track'
 import type { WorldState, Person } from '../../core/types';
@@ -46,6 +48,10 @@ export function spread(
   else if (step < 20) professions(v);
   else if (step < 30) homeLife(v);
   else if (step < 42) outing(v);
+  if(step===31&&!station){
+    const place=v.h.t.lane?.split(',').includes(p.id)?v.h.t.alley:v.u.t.rackLane
+    if(place&&v.lot.objects[place]?.defId==='square-bowling'&&!v.lot.objects[place].condition.broken)station=place
+  }
   const active = stations.filter((z) => step === z.chapter);
   if (active.length)
     for (const z of active) {
@@ -61,6 +67,7 @@ export function spread(
           a.minutes = Math.max(5, Math.round((a.minutes || 25) * 0.75));
         }
     }
+  if(step===31)keepLane(v);
   return v;
 }
 export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: number,design?:string,attended?:string[]) {
@@ -102,7 +109,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     action.why ||
     !clean(value, a.key === 'install' ? 2048 : a.key==='motif'?1024:320) ||
     (action.input && (!value.trim() || value.length > 36)) ||
-    (action.options && !action.options.some((o) => o[0] === value))
+    (action.options && !action.options.some((o) => o[0] === value)&&!(a.step===31&&a.key==='bowl'&&decode(value)))
   )
     return fail('Choose an available option.');
   if(end&&action.binding!==undefined&&value!==action.binding)return fail('Activity cancelled.')
@@ -127,7 +134,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     ];
     if (
       shared.includes(a.key) &&
-      c.s.journal!.chapters.jobs.some((j) => j.lot === page.lot.id && j.key === 'square.' + a.key)
+      c.s.journal!.chapters.jobs.some((j) => j.lot === page.lot.id && j.key === 'square.' + a.key && (a.key!=='bowl'||j.station===action.station))
     )
       return fail('Already in use.');
     const guest=participant(page,a.key)
@@ -142,7 +149,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       action.scene!,
       action.minutes,
       action.goal,
-      action.binding??value,
+      a.step===31&&a.key==='bowl'?launchValue(page.u,value):action.binding??value,
       a.step,
       'family',
       action.station,

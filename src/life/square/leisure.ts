@@ -104,13 +104,8 @@ export function leisurePage(v: View) {
     activity('dive', 'Dykning|Diving', 58);
   }
   if (step === 31) {
-    const left = n.pins ?? 10,
-      target = (day + (n.turn || 0) * 2) % 3;
-    show(
-      '🎳 ' + (n.turn || 0) + '/10 · ' + (n.points || 0) + ' · ★ ' + (n.bowl || 0),
-      '● '.repeat(left),
-      ['↖', '↑', '↗'][target],
-    );
+    show('🎳 ' + (n.turn || 0) + '/10 · ' + (n.points || 0) + ' · ★ ' + (n.bowl || 0))
+    if(n.knocked!==undefined)show(n.gutter?'Ränna|Gutter':n.knocked===10?'Strike!':n.knocked+' / 10')
     work('bowl', 'Kasta|Roll', 55, (_, id) => roll(v, id), {
       options: [
         ['0', '↖'],

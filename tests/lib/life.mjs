@@ -21,6 +21,8 @@ const bundle = await build({
        export * from './src/world/handmade'
        export {miniatureGeometry} from './pixel/miniatures'
        export * from './src/life/square/ink'
+       export * from './src/world/tenpin'
+       export * from './src/life/square/tenpin'
        export * from './src/life/square/museum'
        export * from './src/life/square/festival'
        export * from './src/world/city/calendar'

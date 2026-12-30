@@ -10,6 +10,7 @@ import { sketches } from '../src/building/sketch';
 import { trace,guideGrid,preview as freePreview,surfaces,contourScene,freeWalls,sunlight,clipLamp} from './contours';
 import {pixelMesh,printSurface} from './mesh';
 import {footprint,poseOf,localToWorld} from '../src/world/free/pose';
+import {onLane} from '../src/life/square/tenpin'
 import {artOf,jewellery} from '../src/world/handmade'
 import {inkPainter} from './ink'
 import {actionProps,characterDetails,yard} from './square'
@@ -1069,11 +1070,12 @@ export class GameView {
     const playing=(o.defId==='model-railway'||o.defId==='billiard-table')&&!this.opts.reducedMotion&&(!!pair||Object.values(this.displayed?.people||{}).some(p=>p.queue?.[0]?.phase==='perform'&&p.queue[0].target.objectId===o.id))
     const station=o.defId.startsWith('square-')&&!this.opts.reducedMotion&&Object.values(this.displayed?.people||{}).some(p=>{
       const a=p.queue?.[0]
-      return a?.phase==='perform'&&(a.target.objectId===o.id||a.data?.chapter==='square.bowl'&&o.defId==='square-bowling')
+      return a?.phase==='perform'&&(a.target.objectId===o.id||a.data?.station===o.id)
     })
     const artwork=artOf(o)
-    const design=artwork?{handmade:artwork}:benchPlan(this,o)
-    const img = design&&!artwork&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design,o.facings),
+    const lane=o.defId==='square-bowling'&&!ghost&&onLane(this.displayed,this.lot.id,o.id,this.opts.reducedMotion)
+    const design=lane?{shot:lane.shot}:artwork?{handmade:artwork}:benchPlan(this,o)
+    const img = design&&!artwork&&!lane&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,lane?lane.frame:station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design,o.facings),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       if(shape)this.poly(footprint(o,def.footprint).map(p=>this.project(p.x+.05,p.z+.05)),'#672f2d42');

@@ -1,3 +1,5 @@
+import {sendBall,fullRack} from '../../world/tenpin'
+import {beforeThrow} from './tenpin'
 import type { WorldState, Person } from '../../core/types';
 import { type LifeContext, fail } from '../shared';
 import { type View, book, add, clamp, log, pay, bond, type Entry } from './model';
@@ -57,20 +59,21 @@ export function scoreGame(rolls: number[]) {
 export function roll(v: View, aim: string) {
   const { s, p, h, u, x, local, train, day, home } = v;
   const rolls = (u.t.rolls || '').split(',').filter(Boolean).map(Number);
-  const before = scoreGame(rolls),
-    target = (day + before.frame * 2) % 3;
-  rolls.push(
-    Math.min(
-      before.left,
-      Math.max(0, 8 + Math.min(2, Math.floor((u.n.bowl || 0) / 5)) - 4 * Math.abs(target - Number(aim))),
-    ),
-  );
+  const before=scoreGame(rolls)
+  const flight=sendBall({rack:beforeThrow(u),value:aim})
+  rolls.push(flight.hits)
+  u.n.knocked=flight.hits
+  u.n.gutter=+flight.gutter
+  u.t.line=aim
   train('bowl');
   const result = scoreGame(rolls);
   u.t.rolls = result.over ? '' : rolls.join(',');
   u.n.points = result.over ? 0 : result.total;
   u.n.turn = result.over ? 0 : result.frame;
   u.n.pins = result.left;
+  u.n.rack=result.left===10?fullRack:flight.remaining;
+  u.n.secondBall=+(!result.over&&before.frame===result.frame);
+  if(result.over)u.t.lastGame=rolls.join(',');
   if (result.over) {
     u.n.best = Math.max(u.n.best || 0, result.total);
     u.n.series = result.total;
@@ -180,6 +183,9 @@ export function outing(v: View) {
       if (order.includes(p.id))
         act('withdraw', 'Lämna serien|Withdraw', () => {
           h.t.lane = order.filter((id) => id !== p.id).join(',');
+          delete u.t.rackLane
+          if(!h.t.lane)delete h.t.alley
+
         });
     }
     for (const q of local)

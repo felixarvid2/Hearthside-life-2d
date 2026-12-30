@@ -245,6 +245,7 @@ export function actionProps(g, p, act, clock, still) {
       r(dir * (8 + i), -13 + Math.floor((lift - 2) * i * 0.25), 2, 2, i < 3 ? '#e1a34b' : '#d0edf6');
     r(dir * 11, -17, 2, 8, '#ffbc47');
   } else if (key === 'bowl') {
+    if(act.data.station&&f>=.25)return
     const release = Math.max(0, (f - 0.46) * 2),
       x = 5 + 23 * release,
       y = -11 + Math.min(1, f * 2) * 9 - release * 8;

@@ -1,6 +1,7 @@
 // Small objects that do not have a GLB use the same metre-space depth
 // buffer as the furniture. Animation is computed before projection, so a
 // train follows its track and balls stay on the felt at any table bearing.
+import {shotFrame,fullRack} from '../src/world/tenpin'
 import {handmade} from './handmade'
 import raster from './raster.cjs';
 import { canvas, rgb, tone } from './figures';
@@ -102,7 +103,7 @@ export function miniatureGeometry(id, time = 0, dyes, layout, design, finish) {
     plane(...q, color);
   }
   if(design?.handmade)handmade(design.handmade,{block,ball,post,lathe,plane})
-  else if (design) {
+  else if (design&&!design.shot) {
     const b = design,
       body = ['#d59350', '#90472f', '#e3c88a'][b.wood] || wood;
     for (const x of [-0.39, 0.39])
@@ -371,15 +372,13 @@ export function miniatureGeometry(id, time = 0, dyes, layout, design, finish) {
       for (const zz of [1.525, 0.57, -0.72]) block(0, zz, 0.134, 1.361, 0.038, 0.006, wood);
       for (let i = -2; i <= 2; i++)
         block(i * 0.202, 0.13 + Math.abs(i) * 0.143, 0.136, 0.061, 0.061, 0.006, ink, ink, Math.PI / 4);
-      const t = Math.max(0, Math.min(1, time / 6));
-      for (let row = 0; row < 4; row++)
-        for (let i = 0; i <= row; i++) {
-          const x = (i - row * 0.5) * 0.291,
-            z = -0.83 - row * 0.28;
-          const fall = Math.min(1, Math.max(0, (time - 5 - row * 0.43) * 0.74));
+      const frame=shotFrame(design?.shot||{rack:fullRack,value:'1'},design?.shot?time:time*2.2)
+      for(const pin of frame.pins){
+          if(!pin.visible)continue
+          const {x,z,dir,fall}=pin
           if (fall) {
             const a = [x, 0.231, z],
-              b = [x + (0.078 + 0.2 * x) * fall, 0.23 + 0.32 * (1 - fall), z - 0.22 * fall];
+              b = [x + Math.sin(dir) * .32 * fall, 0.23 + 0.32 * (1 - fall), z + Math.cos(dir)*.32 * fall];
             ball(x, z, 0.239, 0.093, snow, 1.18);
             post(a, b, 0.055, snow);
             ball(b[0], b[2], b[1], 0.072, snow);
@@ -400,10 +399,12 @@ export function miniatureGeometry(id, time = 0, dyes, layout, design, finish) {
               snow,
             );
         }
-      const bx = 0.16 - 0.22 * t,
-        bz = 1.38 - t * 2.39;
-      ball(bx, bz, 0.304, 0.166, dyes?.body || '#645999', 1, 12);
-      ball(bx + 0.03, bz + 0.04, 0.455, 0.039, '#ffe4fd');
+      const {x:bx,z:bz,gutter}=frame.ball
+      if(bz> -1.99&&(!design?.shot||design.shot.rolling)){
+        const high=gutter?.247:.304
+        ball(bx,bz,high,.166,dyes?.body||'#645999',1,12)
+        ball(bx+.03,bz+.04,high+.151,.039,'#ffe4fd')
+      }
     } else if (mode === 'wall') {
       block(0, 0, 0, 1.92, 0.934, 0.131, '#1b666b', '#70b8b2');
       for (const k of [-1, 1]) {

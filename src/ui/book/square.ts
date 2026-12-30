@@ -1,3 +1,4 @@
+import {shotControl} from './tenpin'
 import {collection} from './collection'
 import {localPaper} from './paper'
 import {thermalPanel} from './air'
@@ -418,6 +419,7 @@ export const square: Page = {
     if(pieces)main.append(pieces.before,pieces.after)
     const buttons = grid();
     for (const a of v.actions) {
+      if(step===31&&a.key==='bowl'){main.append(shotControl(b,v,a));continue}
       if(pieces&&a.key==='paintStyle')continue
       if(step===23&&/^(zone\.|therm)/.test(a.key))continue
       if(step===18&&/^(?:agility|obstacle|earlierObstacle|leadObstacle|removeObstacle|endRound)\d+$/.test(a.key))continue
