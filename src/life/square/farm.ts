@@ -6,16 +6,9 @@ import { attend, consume, saddlePlace } from './farmyard';
 import { type View, type Entry, add, book, clamp, bond, pay, log } from './model';
 import { isAdult } from '../../core/relations';
 import { currentWeather } from '../../sim/weather';
-import { seasonFor } from '../../core/season';
+import {climate,weatherNow} from '../../sim/air/records'
+export {climate} from '../../sim/air/records'
 import type { WorldState } from '../../core/types';
-export function climate(s: WorldState) {
-  const w = currentWeather(s),
-    hot = seasonFor(s.clock.minutes, s.settings) === 'summer',
-    storm = Math.floor(s.clock.minutes / 1440) % 3 === 1;
-  if (w === 'snow') return storm ? ([-16, '❄❄'] as const) : ([-4, '❄'] as const);
-  if (w === 'rain') return storm ? ([9, '⛈'] as const) : ([12, '☂'] as const);
-  return hot && storm ? ([37, '☀☀'] as const) : ([hot ? 25 : 18, '☀'] as const);
-}
 export function farmPage(v: View) {
   const {
     step,
@@ -181,14 +174,14 @@ export function farmPage(v: View) {
   }
   if (step === 23) {
     const [temp, sky] = climate(s);
-    show(sky + ' ' + temp + '°C · ⌂ ' + (n.heat || '–') + '°C · ♥ ' + (u.n.exposure || 0));
+    show(sky + ' ' + weatherNow(s).outside + '°C · ⌂ ' + (n.heat || '–') + '°C · ♥ ' + (u.n.exposure || 0));
     act(
       'temp',
       'Termostat|Thermostat',
       (_, value) => {
         n.heat = +value;
       },
-      { options: [0, 16, 19, 22, 25].map((a) => [String(a), a ? a + '°C' : '–']) },
+      { options: [0, ...Array.from({length:28},(_,i)=>i+5)].map((a) => [String(a), a ? a + '°C' : '–']) },
     );
     work(
       'skate',

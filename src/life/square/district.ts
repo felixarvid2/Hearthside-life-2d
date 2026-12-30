@@ -1,3 +1,4 @@
+import {noisePage} from '../../sim/air/neighbours'
 import {localOrGuest} from '../../sim/city/residents';
 import type { WorldState, Person, Lot } from '../../core/types';
 import { type LifeContext, fail } from '../shared';
@@ -177,41 +178,6 @@ export function syncUnits(s: WorldState, lot: Lot) {
     if (r) u.room = roomCode(r);
   }
 }
-export function noise(s: WorldState, p: Person) {
-  const loc = p.location;
-  if (loc.kind !== 'lot') return;
-  const hour = Math.floor(s.clock.minutes / 60) % 24,
-    x = s.journal!.square;
-  for (const a of x.leases) {
-    if (
-      a.lot !== loc.lotId ||
-      !a.tenant ||
-      a.tenant === p.householdId ||
-      (hour >= 7 && hour < Number(a.rule.slice(0, 2)))
-    )
-      continue;
-    if (
-      !a.tiles.some((k) => {
-        const [l, x, z] = k.split(':').map(Number);
-        return (
-          Math.abs(l - loc.level) * 2 + Math.abs(x - Math.floor(loc.x)) + Math.abs(z - Math.floor(loc.z)) <= 3
-        );
-      })
-    )
-      continue;
-    const target = book(x, a.tenant);
-    if (s.clock.minutes < (target.n.quietUntil || 0)) continue;
-    target.n.quietUntil = s.clock.minutes + 60;
-    target.t.noise = p.id;
-    for (const id of s.households[a.tenant].memberIds) {
-      const q = s.people[id];
-      if (!q) continue;
-      q.needs.energy = clamp(q.needs.energy - (/sleep/i.test(q.queue[0]?.interactionId || '') ? 12 : 3));
-      bond(s, q, p, -2);
-    }
-    log(s, a.tenant, p.firstName, '🔊 ' + a.room);
-  }
-}
 export function civicDay(s: WorldState, day: number) {
   const x = s.journal!.square,
     town = book(x, 'town');
@@ -249,6 +215,7 @@ export function civicDay(s: WorldState, day: number) {
     }
 }
 export function district(v: View) {
+  noisePage(v)
   const {
     step,
     s,
@@ -335,12 +302,6 @@ export function district(v: View) {
           pay(c, a.owner, a.debt, 'Rent');
           a.debt = 0;
           delete b.n.notice;
-        });
-      if (step === 3 && b.t.noise && s.people[b.t.noise])
-        work('quiet.' + a.id, 'Klaga på buller|Complain about noise', 88, () => {
-          bond(s, p, s.people[b.t.noise], 2);
-          b.n.quietUntil = now + 480;
-          delete b.t.noise;
         });
       if (step === 3 && a.owner === home.id && adult && a.debt >= a.rent * 3 && !b.n.notice)
         act('warn.' + a.id, 'Skicka rättelsebrev|Send notice', () => {

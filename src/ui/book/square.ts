@@ -1,3 +1,4 @@
+import {thermalPanel} from './air'
 import {board as agilityBoard} from './agility'
 import { capture } from './album';
 import {
@@ -455,9 +456,11 @@ export const square: Page = {
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
+    if(step===23)main.append(thermalPanel(b,v))
     if(step===18)main.append(agilityBoard(b,v))
     const buttons = grid();
     for (const a of v.actions) {
+      if(step===23&&/^(zone\.|therm)/.test(a.key))continue
       if(step===18&&/^(?:agility|obstacle|earlierObstacle|leadObstacle|removeObstacle|endRound)\d+$/.test(a.key))continue
       if (['motif', 'install'].includes(a.key)) continue;
       const input = a.input

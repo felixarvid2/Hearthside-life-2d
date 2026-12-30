@@ -1,0 +1,36 @@
+"""Use the live plan as a thermal and acoustic probe on a phone."""
+from neighbourhood import book, open_game, load_live, errors, sync_playwright, which, expect, click
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=which('chromium'))
+    p=open_game(browser,True)
+    p.set_default_timeout(12000)
+    click(p,"Nytt spel")
+    p.get_by_text("Familjen Berg",exact=True).first.tap()
+    load_live(p)
+    book(p,'square')
+    p.locator('.sq-tabs .btn').nth(2).tap()
+    p.locator('.sq-switch select').select_option('23')
+    chart=p.locator('.air-chart')
+    surface=chart.locator('.air-floor')
+    for w,h in [(320,630),(390,844),(830,390),(1140,860)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        expect(surface).to_be_visible()
+        assert chart.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        chart.get_by_text('Ljud',exact=True).tap()
+        expect(chart.locator('.air-legend strong')).to_have_text('82 dB')
+        box=surface.bounding_box()
+        surface.tap(position=dict(x=box['width']*.365,y=box['height']*.367))
+        chart.get_by_text('Flytta ljudkällan hit').tap()
+        expect(chart.locator('.air-legend strong')).to_have_text('82 dB')
+        chart.get_by_text('Värme',exact=True).tap()
+    chart.locator('.air-radiator select').select_option('26')
+    chart.get_by_text('Placera · $32').tap()
+    assert p.evaluate("Object.values(s.journal.square.indoor[s.activeLotId].heaters)[0].set===26")
+    chart.get_by_text('Vädra',exact=True).tap()
+    expect(chart.get_by_text('Stäng fönstret',exact=True)).to_be_visible()
+    assert p.evaluate("Object.keys(s.journal.square.indoor[s.activeLotId].open).length===1")
+    assert not errors,errors
+    print('PASS thermal and sound probes, radiator and window on mobile, landscape and desktop')
+    p.close()
+    browser.close()

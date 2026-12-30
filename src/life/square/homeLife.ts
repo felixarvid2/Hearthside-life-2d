@@ -1,16 +1,17 @@
+import {meters} from '../../sim/air/meters'
 import {terms} from './bequests'
 import {displays} from './fair'
 import {localOrGuest} from '../../sim/city/residents';
-import { displayArea } from '../../world/rooms';
+
 import type { WorldState, Person, Lot } from '../../core/types';
 import { type LifeContext, fail, note } from '../shared';
 import { type View, book, add, clamp, log, pay, bond, type Entry } from './model';
-import { cell } from '../../sim/cafeTraffic';
-import { cafeRooms, roomCode } from '../cafe';
+
+
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import { addMemory } from '../../sim/relationships';
 import { isAdult } from '../../core/relations';
-import { climate } from './farm';
+
 import { siteLink } from './district';
 import { currentWeather } from '../../sim/weather';
 import { year } from '../year';
@@ -18,17 +19,6 @@ import { wear } from '../week';
 import {consume,housing} from './farmyard'
 import { point } from '../chapter';
 export const stock = ['hen', 'cow', 'llama', 'goat', 'sheep', 'horse'];
-export function heatCost(h: Entry, s: WorldState) {
-  const outside = climate(s)[0];
-  const shared = h.n.heat ? Math.ceil(Math.abs(h.n.heat - outside) / 3) : 0;
-  return (
-    shared +
-    Object.entries(h.n).reduce(
-      (sum, [k, v]) => sum + (k.startsWith('zone.') && v ? Math.ceil(Math.abs(v - outside) / 8) : 0),
-      0,
-    )
-  );
-}
 export function homeLife(v: View) {
   const {
     step,
@@ -95,19 +85,7 @@ export function homeLife(v: View) {
   }
   if (step === 23) {
     siteLink(v, 1);
-    show('⚡ $' + heatCost(h, s) + ' / d');
-    if (atHome)
-      for (const r of cafeRooms(lot).filter((a) => !a.outdoor)) {
-        const k = 'zone.' + roomCode(r);
-        act(
-          k,
-          '↟ ' + (1 + r.level) + ' · ' + displayArea(r) + ' m² · ' + (n[k] || n.heat || '–') + '°C',
-          (_, val) => {
-            n[k] = +val;
-          },
-          { options: [0, 12, 16, 19, 22, 25].map((a) => [String(a), a ? a + '°C' : '–']) },
-        );
-      }
+    meters(v)
   }
   if (step === 24) {
     if (!atHome) {

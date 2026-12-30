@@ -1,3 +1,4 @@
+import {recoverAir,type ClimateBook} from '../../sim/air/records'
 import {restoreTerms,type Terms} from './agreements'
 import {restoreAlerts,type IncidentLog} from '../../sim/emergency/records'
 import {recoverExhibits,type FairBook} from './exhibits'
@@ -28,7 +29,7 @@ export type Lease = Terms & {
   rule: string;
   issue: number;
 };
-export type Square = FairBook & IncidentLog & {
+export type Square = ClimateBook & FairBook & IncidentLog & {
   books: Record<string, Entry>;
   leases: Lease[];
   history: { home: string; day: number; name: string; text: string }[];
@@ -85,6 +86,7 @@ export function restore(s: WorldState, raw?: Square) {
       .slice(-160);
   recoverExhibits(s,x,raw);
   restoreAlerts(s,x,raw);
+  recoverAir(s,x,raw);
   return x;
 }
 export function book(x: Square, id: string): Entry {

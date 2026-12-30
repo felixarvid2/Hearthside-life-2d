@@ -7,9 +7,11 @@ import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import {careDay} from './farmyard'
 import {changeRent} from './agreements'
-import { heatCost, householdTick, accident } from './homeLife';
-import { cafeRooms, roomCode } from '../cafe';
-import { syncUnits, noise, civicDay } from './district';
+import { householdTick, accident } from './homeLife';
+import {heatStep,costOf} from '../../sim/air/exchange'
+
+import {listen,streetSounds} from '../../sim/air/neighbours'
+import { syncUnits, civicDay } from './district';
 import { stations } from '../../content/square';
 import { task, type Job } from '../chapter';
 import { addMemory } from '../../sim/relationships';
@@ -22,8 +24,8 @@ import { year, coats } from '../year';
 import { partnerOf } from '../../sim/family';
 import { agenda } from '../calendar';
 import { slots, wage, shiftStart } from './work';
-import { climate } from './farm';
-import { cell } from '../../sim/cafeTraffic';
+
+
 import { enabled, packs } from './studio';
 import { forms } from './legacy';
 
@@ -119,9 +121,13 @@ function daily(c: LifeContext, day: number) {
       n.clean = clamp(n.clean - 12);
     }
     if (!lot) continue;
-    const climateCost = heatCost(h, s);
+    const climateCost = costOf(h);
     const cost = climateCost + Math.ceil((n.water || 0) / 100);
-    if (cost && pay(c, a.id, -cost, 'Water & heat')) n.water = 0;
+    if (cost && pay(c, a.id, -cost, 'Water & heat')) {
+      n.water=0;
+      n.lastHeatWh=n.heatWh||0;
+      n.heatWh=0;
+    }
     for (let l = 0; l < lot.levels; l++) {
       const k = 'dust' + l;
       n[k] = clamp((n[k] || 0) + 12);
@@ -334,21 +340,6 @@ function hour(c: LifeContext, day: number, hour: number) {
     }
     if (u.n.recovery > now && hour === 12) p.needs.energy = clamp(p.needs.energy - 5);
     if (u.n.grief && hour === 12) p.needs.social = clamp(p.needs.social - 4);
-    const l = p.location;
-    if (l.kind === 'lot' && h.n.chapter23) {
-      const outside = !s.lots[l.lotId]?.floors[cell(l)],
-        room =
-          !outside && Object.keys(h.n).some((k) => k.startsWith('zone.'))
-            ? cafeRooms(s.lots[l.lotId]).find(
-                (r) => r.level === l.level && r.tiles.some((t) => cell(t, l.level) === cell(l)),
-              )
-            : undefined,
-        temp = outside ? climate(s)[0] : (room && h.n['zone.' + roomCode(room)]) || h.n.heat || 19;
-      const cold = temp < 4 && !u.n.warm,
-        hot = temp > 30 && p.outfits.current.category !== 'swim';
-      u.n.exposure = clamp((u.n.exposure || 0) + (hot || cold ? 18 : -20));
-      if (u.n.exposure > 50) p.needs.energy = clamp(p.needs.energy - 8);
-    }
     const risk = s.activeHouseholdId === p.householdId ? h.n.stress : !h.n.safe && h.n.risk;
     if (risk && isAdult(p) && p.needs.fun < 3 && p.needs.energy < 3 && hour === 22) accident(c, p);
   }
@@ -372,7 +363,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     }
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
-    if (e.minutes % 5 === 0) householdTick(c, now);
+    if (e.minutes % 5 === 0) {heatStep(s,c.db); streetSounds(s,c.db); householdTick(c, now);}
     if (e.minutes % 60 !== 0) return;
     const state = book(x, 'town');
     if (state.n.tick === now) return;
@@ -465,7 +456,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     e.result === 'done' &&
     /music|stereo|dance|party|piano|guitar|practice.dj|TV|radio/i.test(e.interactionId)
   )
-    noise(s, p);
+    listen(s,c.db,p,e.interactionId);
   const h = x.books[p.householdId];
   if (!h) return;
   if (e.type === 'person.added' && h.n.magic && p.lifeStage === 'baby') {
