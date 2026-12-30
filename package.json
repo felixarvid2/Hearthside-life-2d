@@ -29,6 +29,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@nuintun/qrcode": "5.1.0",
     "chess.js": "1.4.0",
     "earcut": "3.3.0",
     "polygon-clipping": "0.15.7"

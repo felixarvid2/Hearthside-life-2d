@@ -23,6 +23,8 @@ export const SCHEMA_VERSION = 1;
 // ---------------------------------------------------------------------------------------------
 
 export interface WorldState {
+  // Created only when the player starts exchanging restore points.
+  originCopy?: import('../persistence/lineage').Mark;
   passages?:Record<string,import('../world/city/itinerary').Passage>;
   post?:import('../sim/city/post').Mail[];
   animals?:Record<Id,import('../sim/animals/body').Creature>;

@@ -1,0 +1,45 @@
+.hb .local-peer,
+.hb .recovery-card,
+.hb .copy-diff {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hb .local-peer textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  resize: vertical;
+  font: 13px/1.26 monospace;
+}
+.hb .pair-grid,
+.hb .pair-camera {
+  display: block;
+  max-width: 100%;
+  width: min(300px, 100%);
+  height: auto;
+  align-self: center;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.hb .pair-grid {
+  image-rendering: pixelated;
+  background: #fff;
+  border: 4px solid white;
+  box-shadow: 0 2px #9b6452;
+}
+.hb .local-peer [role='status'] {
+  font-weight: 700;
+  color: var(--ink, #642f36);
+}
+.hb .local-peer [role='status']:empty {
+  display: none;
+}
+.hb .copy-diff[data-relation='conflict'] {
+  border-color: #b75633;
+}
+.hb .copy-diff[data-relation='same'] {
+  border-color: #508561;
+}

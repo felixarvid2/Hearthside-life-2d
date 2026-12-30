@@ -1,4 +1,4 @@
-import {unprinted} from '../../building/facings';
+import { unprinted } from '../../building/facings';
 import {
   type Book,
   btn,
@@ -16,11 +16,11 @@ import {
 } from './kit';
 import type { View } from '../../life/square/model';
 import { parsePack, packs } from '../../life/square/studio';
-import { checkpoints, identify } from './checkpoints';
+import { checkpoints } from './checkpoints';
 import { recoverPlan, previewPlan } from './gallery';
 import { readDesign, designFile } from '../../life/studio/share';
-import { importWorld } from '../../persistence/exportImport';
-import { writeJson } from './studio/files';
+
+import { sameNetwork, offlineLink } from './localLink';
 import { miniature } from './studio/board';
 type Listing = { author: string; tag: string; data: string };
 export function catalog(text: string): Listing[] | null {
@@ -149,51 +149,8 @@ export function remotePanel(b: Book, v: View) {
       if (cloud) {
         const local = history!.local();
         if (!local) return;
-        const remote = text ? importWorld(text, b.api.content) : undefined;
-        if (remote && !remote.ok) throw Error('JSON');
-        const label = (s: typeof b.s) =>
-          s.households[s.activeHouseholdId].name +
-          ' · D' +
-          (1 + Math.floor(s.clock.minutes / 1440)) +
-          ' · ' +
-          s.clock.ticks;
-        stage.append(line(t('Här', 'Local') + ' · ' + label(b.s)));
-        if (remote) {
-          stage.append(
-            line(
-              t('Där', 'Remote') +
-                ' · ' +
-                label(remote.state) +
-                ' · ' +
-                identify(text) +
-                ' · #' +
-                remote.state.seed,
-            ),
-            btn(
-              t('Spara båda i webbläsaren', 'Keep both in this browser'),
-              () => void history!.remember(local, text),
-            ),
-            btn(t('Hämta båda som filer', 'Download both files'), () => {
-              void writeJson(b, 'local.json', local);
-              void writeJson(b, 'remote.json', text);
-            }),
-            btn(t('Öppna extern kopia', 'Open remote copy'), async () => {
-              if (
-                !window.confirm(
-                  t(
-                    'Ersätt den öppna världen? Spara först lokalt.',
-                    'Replace the open world? Save locally first.',
-                  ),
-                )
-              )
-                return;
-              if (!(await history!.remember(local, text))) return;
-              const r = await b.api.importWorld(text);
-              if (r.ok) b.close();
-              else b.message(r.reason, true);
-            }),
-          );
-        }
+        if (text) stage.append(history!.compare(text, local));
+        else stage.append(line(t('Här', 'Local') + ' · ' + b.home.name));
         if (etag)
           stage.append(
             btn(t('Spara externt', 'Save remotely'), () => {
@@ -285,7 +242,7 @@ export function remotePanel(b: Book, v: View) {
         .journal!.designs.flatMap((a) => {
           const out = designFile(b.api.content, {
             ...a,
-            objects:a.objects.map(unprinted),
+            objects: a.objects.map(unprinted),
           });
           return out.ok ? [{ name: a.name, data: out.text }] : [];
         })
@@ -321,6 +278,8 @@ export function remotePanel(b: Book, v: View) {
     }
   }
   return panel(
+    history && sameNetwork(b, history),
+    history && offlineLink(b, history),
     history?.el,
     heading(panelTitle, 'swap'),
     muted(warning),
