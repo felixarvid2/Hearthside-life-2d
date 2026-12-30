@@ -130,7 +130,7 @@ function animal(g, name, x, y, t, age) {
 }
 export function yard(view, s, lot, add) {
   const records = s.journal?.square,
-    home = s.households?.[s.activeHouseholdId],
+    home = s.households?.[lot.ownerHouseholdId] || Object.values(s.households).find(x=>x.homeLotId===lot.id)||s.households?.[s.activeHouseholdId],
     g = view.ctx;
   if (!records || !home) return;
   const b = records.books[home.id],
@@ -164,13 +164,30 @@ export function yard(view, s, lot, add) {
         }
       });
     }
-  if (b?.n.robot && home.homeLotId === lot.id && view.level === (b.n.botLevel || 0)) {
-    const [x, y] = view.project((b.n.botX ?? lot.entry.x) + 0.5, (b.n.botZ ?? lot.entry.z) + 0.5);
-    add(y + 1, () => {
-      patch(x - 8, y - 9, 15, 9, '#86abc2');
-      r(x - 5, y - 7, 9, 3, edge);
-      r(x - 2 + Math.sin(t * 5) * 3, y - 7, 2, 2, b.n.service < 20 ? '#f25938' : '#aff275');
-      for (const d of [-1, 1]) r(x + d * 7 - 1, y - 2, 4, 2, '#443440');
+  for(const bot of Object.values(s.cleaners||{})){
+    if(bot.lotId!==lot.id||bot.level!==view.level)continue;
+    const owner=records.books[bot.owner];
+    const [x,y]=view.project(bot.x,bot.z,bot.rise||0);
+    const working=bot.remaining>0;
+    const angle=Math.trunc(t*5)%4;
+    add(y+1,()=>{
+      view.oval(x,y,10,3,'#65383b44');
+      if(bot.docked)patch(x-10,y-5,21,6,'#604442');
+      patch(x-8,y-9,15,9,'#6895ab');
+      patch(x-7,y-12,13,7,'#b3dcd2');
+      r(x-5,y-7,9,3,edge);
+      r(x-2+(bot.docked?0:Math.sin(t*5)*3),y-7,2,2,owner?.n.service<20?'#f25938':'#aff275');
+      for(const d of [-1,1]) {
+        r(x+d*7-1,y-2,4,2,'#443440');
+        if(working||bot.posture==='walking'){
+          r(x+d*(9+angle),y-3+angle,2,2,cream);
+          r(x+d*(10-angle),y+1-angle,2,2,'#eac272');
+        }
+      }
+      if(working)for(let k=0;k<3;k++){
+        const a=(t*8+k*3)%10;
+        r(x-5+k*5+Math.sin(k*3+a),y-8-a,2,2,cream)
+      }
     });
   }
   if (view.level) return;

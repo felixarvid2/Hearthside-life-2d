@@ -28,7 +28,7 @@ function frame(s: WorldState, lot: string) {
   return f;
 }
 export function cafeTraffic(s: WorldState, lot: string) {
-  return Object.values(s.people).some((u) => u.cafeVisit?.lot === lot||postOf(u)?.lotId===lot);
+  return (!!s.cleaners && Object.values(s.cleaners).some(r=>r.lotId===lot&&!r.docked))||Object.values(s.people).some((u) => u.cafeVisit?.lot === lot||postOf(u)?.lotId===lot);
 }
 export function occupiedTiles(s: WorldState, lot: string, except?: string) {
   const blocked = new Set<string>();
@@ -50,6 +50,15 @@ export function occupiedTiles(s: WorldState, lot: string, except?: string) {
     } else if (Math.abs((loc.x % 1) - 0.5) > 0.00001 || Math.abs((loc.z % 1) - 0.5) > 0.00001)
       blocked.add(cell(route[0], loc.level));
   }
+  if(s.cleaners)for(const r of Object.values(s.cleaners)){
+    if(r.lotId!==lot||r.docked||r.id===except)continue;
+    blocked.add(cell(r));
+    if(r.route[0])blocked.add(cell(r.route[0],r.level));
+    if(r.rise) for(const t of r.route){
+       blocked.add(cell(t,r.level));
+       if(!t.rise)break;
+    }
+  }
   for (const [k, id] of frame(s, lot).claims) if (id !== except) blocked.add(k);
   return blocked;
 }
@@ -67,15 +76,18 @@ export function claimStep(
 ) {
   const loc = bodyOf(p);
   if (!loc) return false;
+  return claimBody(s,p.id,loc,to,blocked,crossing);
+}
+export function claimBody(s:WorldState,id:string,loc:Tile&{lotId:string;level:number},to:Tile,blocked:Set<string>,crossing:readonly Tile[]=[]){
   const from = floorNode(loc),
     next = floorNode(to, loc.level),
     edge = diagonal(from, next);
   if (blocked.has(cell(next)) || blocked.has(edge) || crossing.some((t) => blocked.has(cell(t, loc.level))))
     return false;
   const claims = frame(s, loc.lotId).claims;
-  claims.set(cell(from), p.id);
-  claims.set(cell(next), p.id);
-  if (edge) claims.set(edge, p.id);
+  claims.set(cell(from), id);
+  claims.set(cell(next), id);
+  if (edge) claims.set(edge, id);
   return true;
 }
 // Include the landing even when it is on another level. A cellar hatch has

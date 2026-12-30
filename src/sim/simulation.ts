@@ -4,6 +4,7 @@ import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
 import {steer,sailTick,type HelmInput} from './city/sailing'
+import { machines, restoreMachines } from './city/cleaners';
 import { deliveries, restoreMail } from './city/post';
 import { reviseEntrance, waitAtGate } from './city/arrival';
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
@@ -223,6 +224,7 @@ export class Simulation {
     if(Number.isInteger(ctx.now))fillVacancies(ctx);
     if(Number.isInteger(ctx.now))runRetail(ctx);
     runPosts(ctx);
+    machines(ctx);
     operate(state);
     // 6. Autonomy
     runAutonomy(ctx);
@@ -356,6 +358,9 @@ export class Simulation {
     const ctx = this.ctx();
     this.nav.invalidate(lotId);
     reviseEntrance(ctx,lotId);
+    for(const bot of Object.values(ctx.state.cleaners??{}))if(bot.lotId===lotId){
+       bot.route=[];bot.task='';bot.next=ctx.now;bot.remaining=0;
+    }
     for (const item of Object.values(ctx.state.items)) {
       if (item.lotId === lotId && item.position.onObjectId && !ctx.state.lots[lotId]?.objects[item.position.onObjectId]) {
         delete item.position.onObjectId;
@@ -416,6 +421,7 @@ export class Simulation {
     this.seen = state;
     cleanJourneys(state);
     restoreMail(state);
+    restoreMachines(state);
     keepAddresses(state);
     if(state.journal){furnishCity(this.makeCtx(state),true);operate(state);}
     this.rebuildCaches(state);

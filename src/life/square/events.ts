@@ -110,12 +110,11 @@ function daily(c: LifeContext, day: number) {
     const cost = climateCost + Math.ceil((n.water || 0) / 100);
     if (cost && pay(c, a.id, -cost, 'Water & heat')) n.water = 0;
     const butler = n.butler && pay(c, a.id, -25, 'Butler');
-    const remoteRobot = n.robot && (a.id !== s.activeHouseholdId || lot.id !== s.activeLotId);
     if (butler && s.people[t.helper] && s.people[t.helper].householdId !== a.id)
       pay(c, s.people[t.helper].householdId, 25, 'Housekeeping');
     for (let l = 0; l < lot.levels; l++) {
       const k = 'dust' + l;
-      n[k] = (butler && !n.skip2) || remoteRobot ? 0 : clamp((n[k] || 0) + 12);
+      n[k] = (butler && !n.skip2) ? 0 : clamp((n[k] || 0) + 12);
     }
     if (n.robot) {
       n.service = clamp(n.service - 12);
@@ -131,7 +130,7 @@ function daily(c: LifeContext, day: number) {
         o.garden.weeds = 0;
       }
       if (n['upgrade.' + o.id]) o.condition.wear = Math.max(0, (o.condition.wear || 0) - 0.12);
-      if ((butler && !n.skip2) || remoteRobot) o.condition.dirt = 0;
+      if (butler && !n.skip2) o.condition.dirt = 0;
     }
   }
   for (const lot of Object.values(s.lots)) {

@@ -50,6 +50,7 @@ export function choreCandidates(ctx: SimCtx, p: Person, h: ChoreHelpers): Candid
   const where = (cx: number, cz: number) => 1 / (1 + dist(loc.x, loc.z, cx, cz) / 15);
   // Things somebody else already queued a chore for are taken (two people do not scrub the same toilet).
   const taken = new Set<string>();
+  for(const bot of Object.values(ctx.state.cleaners??{}))if(bot.lotId===loc.lotId&&bot.task)taken.add(bot.task);
   for (const o of Object.values(ctx.state.people)) {
     if (o.id === p.id) continue;
     for (const a of o.queue) {

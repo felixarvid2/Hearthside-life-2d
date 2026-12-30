@@ -6,7 +6,7 @@ def postal(p):
     wait=p.wait_for_timeout
     p.set_viewport_size(dict(width=360,height=694))
     wait(250)
-    
+
     js("panTo(home.entry.x+2.6,home.front-4.9,1.8)")
     wait(300)
     def letter():
@@ -24,7 +24,7 @@ def postal(p):
     wait(300)
     p.get_by_text('Beställ 10 råvaror · $26',exact=True).first.tap(timeout=3000)
     wait(400)
-    
+
     assert js("s.post.length===2&&s.post[0].text.includes('middag')")
     assert js("[...document.querySelectorAll('.mailbox button')].every(b=>b.getBoundingClientRect().right<=innerWidth)")
     p.keyboard.press('Escape')

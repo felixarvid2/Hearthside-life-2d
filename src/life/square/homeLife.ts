@@ -346,68 +346,6 @@ function evacuate(c: LifeContext, h: Entry, lot: Lot, test = false) {
     c.sim.queue(q.id, { source: 'player', interactionId: 'goHere', target: { kind: 'tile', ...lot.entry } });
   }
 }
-function robotStep(c: LifeContext, lot: Lot, h: Entry) {
-  const { n, t } = h,
-    entry = lot.entry;
-  if (
-    t.robotLot !== lot.id ||
-    n.botLevel >= lot.levels ||
-    !c.sim.nav.findPath(lot.id, n.botLevel || 0, { x: n.botX ?? entry.x, z: n.botZ ?? entry.z }, [entry])
-  ) {
-    t.robotLot = lot.id;
-    n.botX = entry.x;
-    n.botZ = entry.z;
-    n.botLevel = 0;
-    delete t.robotGoal;
-  }
-  const targets = Object.values(lot.objects).filter((o) => o.condition.dirt > 0);
-  const goal = targets.find((o) => o.id === t.robotGoal) || targets[(n.attempt || 0) % targets.length];
-  const from = point(n.botX, n.botZ, n.botLevel);
-  const route = c.sim.nav.findPath(
-    lot.id,
-    n.botLevel,
-    from,
-    goal
-      ? [
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-          [0, -1],
-        ].map(([dx, dz]) => point(goal.x + dx, goal.z + dz, goal.level))
-      : [entry],
-  );
-  if (goal) t.robotGoal = goal.id;
-  if (!route) {
-    add(h, 'attempt');
-    delete t.robotGoal;
-    return;
-  }
-  const next = route.find((z) => z.x !== from.x || z.z !== from.z || (z.level ?? from.level) !== from.level);
-  if (next) {
-    if (
-      Object.values(c.s.people).some((q) => {
-        const a = q.location;
-        return (
-          a.kind === 'lot' &&
-          a.lotId === lot.id &&
-          Math.floor(a.x) === next.x &&
-          Math.floor(a.z) === next.z &&
-          a.level === (next.level ?? from.level)
-        );
-      })
-    )
-      return;
-    n.botX = next.x;
-    n.botZ = next.z;
-    n.botLevel = next.level ?? from.level;
-    const dust = 'dust' + n.botLevel;
-    n[dust] = Math.max(0, (n[dust] || 0) - 2);
-  } else if (goal) {
-    goal.condition.dirt = 0;
-    delete t.robotGoal;
-    c.events.emit({ type: 'object.changed', objectId: goal.id, lotId: lot.id, what: 'condition' });
-  }
-}
 export function householdTick(c: LifeContext, now: number) {
   const { s } = c,
     x = s.journal!.square;
@@ -421,7 +359,6 @@ export function householdTick(c: LifeContext, now: number) {
     }
     const address = s.lots[household.homeLotId || ''];
     if (address && address.id === s.activeLotId && household.id === s.activeHouseholdId) {
-      if (n.robot && n.service > 0 && now % 1440 >= 480 && now % 1440 <= 1200) robotStep(c, address, h);
       const helper = s.people[t.helper];
       if (
         n.butler &&
