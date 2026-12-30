@@ -1,4 +1,5 @@
 import type { Person, Lot } from '../../core/types';
+import { placeOnLot } from '../places';
 import { workplace } from '../../world/city/employers';
 import { type Mark } from '../../world/city/body';
 import { passenger } from '../../world/city/itinerary';
@@ -69,9 +70,20 @@ export function commuteHome(ctx: SimCtx, p: Person) {
   const lot = home ? s.lots[home] : undefined;
   const post = leavePost(ctx, p);
   const ride = passageFor(s, p.id);
-  const returning = ride ? passenger(ride, ctx.now, ride.people.indexOf(p.id)) : undefined;
-  const from = ride?.to ?? post?.lotId ?? p.location.lotId;
-  const exact = post ?? (p.location.kind === 'lot' ? p.location : undefined);
+  const held = ride?.waitingExit?.marks[p.id];
+  if (ride && held && lot && ride.from === lot.id) {
+    clearJourney(s, p.id);
+    placeOnLot(ctx, p, lot, { ...held, facing: 0 });
+    const actual = p.location;
+    if (actual.kind === 'lot') {
+      actual.level = held.level;
+      actual.rise = held.rise;
+    }
+    return;
+  }
+  const returning = ride && !held ? passenger(ride, ctx.now, ride.people.indexOf(p.id)) : undefined;
+  const from = (held ? ride?.from : ride?.to) ?? post?.lotId ?? p.location.lotId;
+  const exact = held ?? post ?? (p.location.kind === 'lot' ? p.location : undefined);
   clearJourney(s, p.id);
   if (!lot) {
     p.location = { kind: 'offlot', place: 'home', since: ctx.now, until: null };

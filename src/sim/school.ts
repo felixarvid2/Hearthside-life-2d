@@ -9,8 +9,8 @@ import { clubInSession } from '../life/clubs';
 // desk, table or computer, or a parent helping): `SchoolState.homeworkDay` is the latest school day whose homework is
 // finished. A weekly report card (occurrence `report:<personId>:<week>`) gives a grade letter and a moodlet.
 //
-// Everyone outside the player's household (townlife.lightSchool) follows the same days without walking: they are "at
-// school" during school hours and the day is counted from the clock.
+// Pupils from every household reach campus by the same doors. The
+// register closes at dismissal and homework is completed at a real desk.
 //
 // SchoolState.performance (-100..100) rises with attendance and homework and falls with missed days, missed homework and a low
 // mood at the start of the day.
@@ -234,7 +234,6 @@ function endSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
     p.school.performance = clamp(p.school.performance + SCHOOL_ATTEND_PERFORMANCE, -100, 100);
   }
   addSkillXp(ctx, p, 'logic', 6);
-  if(p.isNpc&&p.school)p.school.homeworkDay=Math.max(p.school.homeworkDay,w.day);
   if(ctx.state.journal?.chapters && householdOf(ctx,p)?.homeLotId) {
     schoolBack(ctx,p);
     return;
@@ -257,8 +256,8 @@ function missSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
 }
 
 /**
- * Marks the pupil as being at school without any walking (the light schedule of people outside the player's household,
- * Milestone 7 style). Attendance is counted later by `lightSchool`.
+ * A neighbour has reached the gate. A journey, then a school post
+ * are needed before attendance can be recorded.
  */
 export function beginLightSchool(ctx: SimCtx, p: Person,from?:string): void {
   const w = schoolDayOn(ctx.content, p, dayIndex(ctx.now));
@@ -276,11 +275,11 @@ export function lightSchool(ctx: SimCtx, isLight: (p: Person) => boolean): void 
       const w = schoolDayOn(ctx.content, p, d);
       if (!w || ctx.now < w.end || isProcessed(ctx.state, w.occurrence) || attending(p)&&d===today) continue;
       markProcessed(ctx.state, w.occurrence);
-      markProcessed(ctx.state, `schoolatt:${p.id}:${d}`);
-      if (p.school) {
-        p.school.attended += 1;
-        p.school.homeworkDay = Math.max(p.school.homeworkDay, d); // townspeople do their homework by themselves
-        p.school.performance = clamp(p.school.performance + 2, -100, 100);
+      // Actual attendance is recorded on leaving campus by endSchoolDay.
+      // An unresolved day (a closed gate, a missed bus) was not attended.
+      if(p.school){
+        p.school.missed+=1;
+        p.school.performance=clamp(p.school.performance+SCHOOL_MISSED_PERFORMANCE,-100,100)
       }
     }
   }

@@ -1,7 +1,7 @@
-import {planFrom} from '../movement'
-import type {Tile} from '../../core/nav'
+import { planFrom } from '../movement';
+import type { Tile } from '../../core/nav';
 import { gatherAtVenue } from '../events';
-import {approachSpots} from './assembly';
+import { approachSpots } from './assembly';
 import { disembark } from './paddling';
 // Every resident is a real Person. Do not copy a character into a separate
 // street roster. A location, shift, passenger list and queue always share ids.
@@ -15,7 +15,7 @@ import { passageFor, attach, clearJourney, planPassage, onStreet, travelFor } fr
 import { insertAction, makeAction } from '../queue';
 import { hashString } from '../context';
 import { walkInTile } from '../travel';
-import {beginPost} from './duty';
+import { beginPost } from './duty';
 import { reachHome } from './commutes';
 import { bodyOf } from '../../world/city/body';
 
@@ -46,9 +46,16 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
         : [];
     }),
   );
-  const gate=throughGate&&cityOf(s).plots.get(lot.id)
+  const gate = throughGate && cityOf(s).plots.get(lot.id);
   const spots = throughGate
-    ? gate?approachSpots(ctx,gate,people.length,people.map(p=>p.id)):entrySpots(ctx, lot, people.length + 6)
+    ? gate
+      ? approachSpots(
+          ctx,
+          gate,
+          people.length,
+          people.map((p) => p.id),
+        )
+      : entrySpots(ctx, lot, people.length + 6)
     : scatterSpots(
         ctx,
         lot,
@@ -80,20 +87,23 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
     used.add(level + ':' + Math.floor(pos.x) + ':' + Math.floor(pos.z));
     placeOnLot(ctx, p, lot, pos);
     if (p.location.kind === 'lot') p.location.level = level;
-    if (throughGate && (p.isNpc||p.moveOrder) && !p.cafeVisit) {
+    if (throughGate && (p.isNpc || p.moveOrder) && !p.cafeVisit) {
       // Tenants approach a tile inside their own flat instead of stopping
       // in front of a neighbour's door on the ground floor.
-      const unit=leases.find(a=>a.tenant===p.householdId)
-      let goal:Tile|undefined
-      if(unit&&p.location.kind==='lot'){
-        const targets=unit.tiles.filter(k=>!used.has(k)).map(k=>{
-          const [level,x,z]=k.split(':').map(Number)
-          return {x,z,level}
-        }).filter(t=>ctx.nav.isWalkable(lot.id,t.level,t.x,t.z))
-        if(targets.length)goal=planFrom(ctx,p,p.location,targets)?.at(-1)
-        if(goal)used.add([goal.level??level,goal.x,goal.z].join(':'))
+      const unit = leases.find((a) => a.tenant === p.householdId);
+      let goal: Tile | undefined;
+      if (unit && p.location.kind === 'lot') {
+        const targets = unit.tiles
+          .filter((k) => !used.has(k))
+          .map((k) => {
+            const [level, x, z] = k.split(':').map(Number);
+            return { x, z, level };
+          })
+          .filter((t) => ctx.nav.isWalkable(lot.id, t.level, t.x, t.z));
+        if (targets.length) goal = planFrom(ctx, p, p.location, targets)?.at(-1);
+        if (goal) used.add([goal.level ?? level, goal.x, goal.z].join(':'));
       }
-      const t = goal??walkInTile(ctx, p);
+      const t = goal ?? walkInTile(ctx, p);
       if (t)
         insertAction(
           ctx,
@@ -103,7 +113,7 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
             p,
             {
               interactionId: 'goHere',
-              ...(p.moveOrder?{data:{moveKeys:true}}:{}),
+              ...(p.moveOrder ? { data: { moveKeys: true } } : {}),
               target: { kind: 'tile', x: t.x, z: t.z, level: t.level ?? level, at: t.at },
             },
             'schedule',
@@ -202,7 +212,7 @@ export function doorstep(ctx: SimCtx) {
     if (r.stand || r.end > ctx.now || r.purpose === 'journey') continue;
     delete s.passages![r.id];
     const lot = s.lots[r.to];
-    if (r.purpose === 'paddle'||r.purpose==='sailing') {
+    if (r.purpose === 'paddle' || r.purpose === 'sailing') {
       disembark(ctx, r);
       continue;
     }
@@ -219,8 +229,8 @@ export function doorstep(ctx: SimCtx) {
         reachHome(ctx, person, lot);
         continue;
       }
-      if (r.purpose==='retail'&&lot&&person.location.lotId===r.to) {
-        beginPost(ctx,person,lot,r.appointment==='shop'?'shop':'customer');
+      if (r.purpose === 'retail' && lot && person.location.lotId === r.to) {
+        beginPost(ctx, person, lot, r.appointment === 'shop' ? 'shop' : 'customer');
       }
       if (r.purpose === 'tour' && lot && person.location.lotId === r.to) {
         placeResidents(ctx, lot, [person], true);
@@ -228,9 +238,8 @@ export function doorstep(ctx: SimCtx) {
       if (r.purpose === 'neighbour') {
         if (lot && person.location.lotId === r.to) {
           placeResidents(ctx, lot, [person], true);
-          if(r.arrival==='visiting')gatherAtVenue(ctx,lot.id);
-        }
-        else person.location = homeLocation(s, person, ctx.now);
+          if (r.arrival === 'visiting') gatherAtVenue(ctx, lot.id);
+        } else person.location = homeLocation(s, person, ctx.now);
       }
     }
   }

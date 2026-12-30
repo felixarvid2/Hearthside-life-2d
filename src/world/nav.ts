@@ -110,6 +110,9 @@ export class LotNav implements NavProvider {
     return !!g && canStepGrid(g, from, to);
   }
 
+  private points=new WeakMap<NavGrid,WeakMap<object,WorldSlot[]>>();
+  geometryStamp(lotId:Id,level:number){return this.grid(lotId,level)}
+
   /** Usable slots only, with the approach tile people actually use on the current lot (see world/slots.ts). */
   slotsOf(lotId: Id, objectId: Id): WorldSlot[] {
     const lot = this.getState().lots[lotId];
@@ -118,9 +121,14 @@ export class LotNav implements NavProvider {
     if (!lot || !obj || !def) return [];
     const g = this.grid(lotId, obj.level);
     if (!g) return [];
+    let byObject=this.points.get(g);
+    if(!byObject){byObject=new WeakMap();this.points.set(g,byObject)}
+    const current=byObject.get(obj)
+    if(current)return current.slice()
     const slots = usableSlots({ grid: g, content: this.content, objectById: (id) => lot.objects[id] }, obj, def);
     // above the ground floor the approach tile says which floor it is on
-    return obj.level > 0 ? slots.map((s) => ({ ...s, level: obj.level, approach: { ...s.approach, level: obj.level } })) : slots;
+    const ready=obj.level > 0 ? slots.map((s) => ({ ...s, level: obj.level, approach: { ...s.approach, level: obj.level } })) : slots;
+    byObject.set(obj,ready);return ready.slice()
   }
 
   standTilesNear(lotId: Id, objectId: Id): Tile[] {

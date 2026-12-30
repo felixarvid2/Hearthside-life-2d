@@ -155,9 +155,16 @@ function missDeadline(w: ShiftWindow): GameMinutes {
 export function updateCareers(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const cs = p.career;
-    if (!cs || p.isNpc || !ctx.content.careers[cs.careerId] || ctx.content.careers[cs.careerId].freelance) continue;
+    if (!cs || !ctx.content.careers[cs.careerId] || ctx.content.careers[cs.careerId].freelance) continue;
     if(cs.shift?.status==='commuting'&&p.location.kind==='offlot'&&p.location.place==='work'){
-       if(passageFor(ctx.state,p.id))continue;
+       const trip=passageFor(ctx.state,p.id);
+       if(trip){
+         if(trip.outside||trip.waitingExit){
+           const w=shiftWindowOf(ctx.content,p,cs.shift.occurrence);
+           if(w&&ctx.now>=missDeadline(w)){missShift(ctx,p,w);returnHome(ctx,p)}
+         }
+         continue
+       }
        cs.shift.status='atWork';
     }
     if (cs.shift?.status === 'atWork') {
@@ -169,6 +176,9 @@ export function updateCareers(ctx: SimCtx): void {
       if (ctx.now >= w.end) endShift(ctx, p, w);
       continue;
     }
+    // Neighbours decide when to leave in the town planner. Once on
+    // site their time, pay, skills and promotion are computed above.
+    if(p.isNpc)continue;
     const today = dayIndex(ctx.now);
     for (const d of [today - 1, today]) {
       const w = shiftOn(ctx.content, p, d);
@@ -205,7 +215,7 @@ function missShift(ctx: SimCtx, p: Person, w: ShiftWindow): void {
   for (const a of [...p.queue]) if (a.interactionId === 'goToWork') requestCancel(ctx, p, a.id);
   ctx.events.emit({ type: 'career', personId: p.id, what: 'missed' });
   addMoodlet(ctx.content, p, 'missedWork', ctx.now, 'career');
-  addFeed(ctx.state, ctx.events, 'warning', `${p.firstName} missed work today.`, p.id);
+  if(!p.isNpc)addFeed(ctx.state, ctx.events, 'warning', `${p.firstName} missed work today.`, p.id);
   checkDemotion(ctx, p, w.career);
 }
 
@@ -318,7 +328,7 @@ function endShift(ctx: SimCtx, p: Person, w: ShiftWindow): void {
   else if (effort === 'slack') p.needs.energy = clamp(p.needs.energy + 4, 0, 100);
   checkPromotion(ctx, p, w.career);
   returnHome(ctx, p);
-  addFeed(ctx.state, ctx.events, 'money', `${p.firstName} finished work and earned $${(pay / 100).toFixed(2)}.`, p.id);
+  if(!p.isNpc)addFeed(ctx.state, ctx.events, 'money', `${p.firstName} finished work and earned $${(pay / 100).toFixed(2)}.`, p.id);
   checkAspiration(ctx, p);
 }
 

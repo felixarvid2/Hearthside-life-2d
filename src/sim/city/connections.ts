@@ -1,5 +1,5 @@
 import { sameBuilding } from '../../world/city/blocks';
-import { exitPath, gather, stairsPassage, type Departure } from './assembly';
+import { where, timed, exitPath, gather, stairsPassage, type Departure } from './assembly';
 export { exitPath } from './assembly';
 import type { WorldState, Person, Lot, ScheduledEvent } from '../../core/types';
 import type { SimCtx } from '../context';
@@ -30,8 +30,24 @@ import { lineJourney, rideTo } from './boarding';
 
 export const travellers = (e: ScheduledEvent) =>
   typeof e.data?.personIds === 'string' ? e.data.personIds.split(',').filter(Boolean) : [];
-export const passageFor = (s: WorldState, id: string) =>
-  Object.values(s.passages ?? {}).find((r) => r.people.includes(id));
+// The registry is shared by the camera, simulation and scoped shop
+// contexts. Do not scan the entire vehicle fleet for every visible face.
+const passengers = new WeakMap<Record<string, Passage>, Map<string, string>>();
+export function passageFor(s: WorldState, id: string) {
+  const all = s.passages;
+  if (!all) return;
+  let byPerson = passengers.get(all);
+  if (!byPerson) {
+    byPerson = new Map();
+    for (const r of Object.values(all)) for (const pid of r.people) byPerson.set(pid, r.id);
+    passengers.set(all, byPerson);
+  }
+  const key = byPerson.get(id);
+  if (!key) return;
+  const trip = all[key];
+  if (trip && trip.people.includes(id)) return trip;
+  byPerson.delete(id);
+}
 export const travelFor = (s: WorldState, id: string) =>
   s.schedule.find((e) => e.kind === 'travelArrive' && travellers(e).includes(id));
 export const onStreet = (s: WorldState, id: string) => {
@@ -45,12 +61,16 @@ export function clearJourney(s: WorldState, id: string) {
     if (!r.people.includes(id)) continue;
     r.people = r.people.filter((p) => p !== id);
     if (r.approaches) delete r.approaches[id];
+    if (r.waitingExit) delete r.waitingExit.marks[id];
     if (!r.people.length) delete moving[key];
   }
 }
 export function attach(s: WorldState, r: Passage) {
   for (const id of r.people) clearJourney(s, id);
-  (s.passages ??= {})[r.id] = r;
+  const list = (s.passages ??= {});
+  list[r.id] = r;
+  const byPerson = passengers.get(list);
+  if (byPerson) for (const id of r.people) byPerson.set(id, r.id);
   return r;
 }
 export function cleanJourneys(s: WorldState) {
@@ -107,19 +127,87 @@ type Create = {
   finish?: Point;
   target?: Target;
   exact?: Departure;
+  starts?: Record<string, Departure>;
   fast?: boolean;
   strict?: boolean;
   publicUntil?: number;
 };
-export function planPassage(ctx: SimCtx, o: Create) {
+function holdDeparture(ctx: SimCtx, o: Create): Passage | undefined {
+  if (
+    o.origin ||
+    o.finish ||
+    !o.people.length ||
+    !['return', 'neighbour', 'job', 'school', 'pickup'].includes(o.purpose)
+  )
+    return;
+  const s = ctx.state,
+    site = cityOf(s).plots.get(o.from);
+  if (!site) return;
+  const { id, people, from, to, start, mode, purpose } = o;
+  const end = start + 2;
+  const marks: NonNullable<Passage['waitingExit']>['marks'] = {};
+  const approaches: NonNullable<Passage['approaches']> = {};
+  for (const [i, pid] of people.entries()) {
+    const q = o.starts?.[pid] ?? (i === 0 ? o.exact : undefined) ?? where(s.people[pid], site);
+    const level = q?.level ?? site.lot.entry.level;
+    const a = (marks[pid] = {
+      x: q?.x ?? site.lot.entry.x + 0.5,
+      z: q?.z ?? site.lot.entry.z + 0.5,
+      level,
+      rise: q?.rise || 0,
+    });
+    const mark = {
+      x: site.x + a.x,
+      z: site.z + a.z,
+      height: (site.lift || 0) + (level === 4 ? -3 : 3 * level) + a.rise,
+    };
+    approaches[pid] = { leave: timed([mark, mark], start, end) };
+  }
+  const waitingExit = { marks, checkAt: end, minutes: Math.max(0, (o.end ?? start) - start) };
+  return {
+    id,
+    people,
+    from,
+    to,
+    start,
+    end,
+    mode,
+    purpose,
+    waitingExit,
+    approaches,
+    stops: approaches[people[0]].leave!.map((p) => ({ ...p })),
+  };
+}
+export function planPassage(ctx: SimCtx, o: Create): Passage | undefined {
   const s = ctx.state,
     city = cityOf(s),
     from = city.plots.get(o.from),
     to = city.plots.get(o.to);
   if (!from || !to) return;
-  if (!o.origin && !o.finish && sameBuilding(from, to)) return stairsPassage(ctx, from, to, o);
+  if (!o.origin && !o.finish && sameBuilding(from, to))
+    return stairsPassage(ctx, from, to, o) ?? holdDeparture(ctx, o);
   const { lead, tail, join, blocked } = gather(ctx, from, to, o);
-  if (blocked) return;
+  if (blocked) {
+    // Commuters returning to a sealed home must not materialise inside.
+    // They walk to the kerb, then wait there for a usable entrance.
+    if (
+      !o.finish &&
+      tail &&
+      !tail.length &&
+      ['return', 'job', 'neighbour', 'school', 'pickup'].includes(o.purpose)
+    ) {
+      const outside = planPassage(ctx, { ...o, finish: to.curb });
+      if (outside) {
+        outside.outside = true;
+        delete outside.stand;
+        outside.end += 2;
+        const last = outside.stops.at(-1)!;
+        outside.stops.push({ ...last, at: outside.end, by: 0 });
+        return outside;
+      }
+    }
+    return holdDeparture(ctx, o);
+  }
   if (o.publicUntil && (o.mode === BUS || o.mode === FERRY) && !o.finish) {
     const leg = rideTo(ctx, o, { lead, tail }, o.mode, o.publicUntil);
     if (leg) {
@@ -148,7 +236,7 @@ export function planPassage(ctx: SimCtx, o: Create) {
     canoe: o.mode === CANOE,
   };
   const path = streetPlan(city, spec);
-  if (!path) return;
+  if (!path) return holdDeparture(ctx, o);
   const length = path.reduce((n, v) => n + v.weight, 0);
   const estimate = Math.ceil(Math.max(2, Math.min(49, length / (o.fast ? 10 : 5.7) + 0.75)) * 4) / 4;
   const end = Math.max(o.start + 0.25, o.end ?? o.start + estimate);

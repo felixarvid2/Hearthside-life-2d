@@ -140,17 +140,28 @@ export function syncReservations(ctx: SimCtx, a: ActionInstance): boolean {
   return ctx.res.sync(a.id, reservationKeys(a,loc?.lotId,loc?.kind==='lot'?loc.level:0), itemCapacity(ctx));
 }
 
+const sharedSeats = new WeakMap<object,WorldSlot[]>();
 /**
  * A sit slot of a seating object occupying the same spot as `slot` (for example a computer's use slot that
  * the world resolves onto the desk chair in front of it). Using either one occupies the seat.
  */
 export function coincidentSeat(ctx: SimCtx, lotId: Id, level: number, slot: WorldSlot): UseCandidate | null {
-  for (const ref of lotObjects(ctx, lotId, level)) {
-    if (ref.obj.id === slot.objectId || !isSeat(ref.def)) continue;
-    for (const s of ctx.nav.slotsOf(lotId, ref.obj.id)) {
-      if (s.kind === 'sit' && Math.abs(s.x - slot.x) < 0.05 && Math.abs(s.z - slot.z) < 0.05) return { objectId: ref.obj.id, slot: s };
+  const lot=ctx.state.lots[lotId]
+  if(!lot)return null
+  const floor=lot.objects[slot.objectId]?.level??slot.level??level;
+  const stamp=ctx.nav.geometryStamp?.(lotId,floor)
+  let seats=stamp&&sharedSeats.get(stamp)
+  if(!seats){
+    seats=[];
+    for(const obj of Object.values(lot.objects)){
+      if(obj.level!==floor)continue
+      const def=ctx.content.objects[obj.defId];
+      if(!def||!isSeat(def))continue;
+      for(const s of ctx.nav.slotsOf(lotId,obj.id))if(s.kind==='sit')seats.push(s)
     }
+    if(stamp)sharedSeats.set(stamp,seats)
   }
+  for(const s of seats)if(s.objectId!==slot.objectId&&Math.abs(s.x-slot.x)<.05&&Math.abs(s.z-slot.z)<.05)return{objectId:s.objectId,slot:s};
   return null;
 }
 

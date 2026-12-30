@@ -1,3 +1,4 @@
+import { planPassage } from './connections';
 import type { SimCtx } from '../context';
 import { addFeed } from '../../core/state';
 import { cityOf } from '../../world/city/blocks';
@@ -11,6 +12,7 @@ function changeTime(ctx: SimCtx, r: Passage, at: number) {
     if (entry.occurrence === r.id || (entry.kind === 'visitArrive' && entry.occurrence === r.appointment))
       entry.at = at;
   }
+  for (const entry of s.journal?.chapters?.rides || []) if (entry.occurrence === r.id) entry.at = at;
   for (const id of r.people) {
     const l = s.people[id]?.location;
     if (l?.kind === 'offlot' && (l.transit || l.until === r.end)) l.until = at;
@@ -24,6 +26,10 @@ export function reviseEntrance(ctx: SimCtx, id: string) {
     site = cityOf(s).plots.get(id);
   if (!site) return;
   for (const r of Object.values(s.passages ?? {})) {
+    if (r.waitingExit) {
+      if (r.from === id || r.to === id) r.waitingExit.checkAt = ctx.now;
+      continue;
+    }
     if (r.to !== id || r.end <= ctx.now || r.stand || !r.people.length || r.helm || r.purpose === 'paddle')
       continue;
     if (r.mode === 5 && r.from !== r.to && site.steps && cityOf(s).plots.get(r.from)?.steps === site.steps)
@@ -74,6 +80,35 @@ export function reviseEntrance(ctx: SimCtx, id: string) {
 }
 export function waitAtGate(ctx: SimCtx) {
   for (const r of Object.values(ctx.state.passages ?? {})) {
+    if (r.waitingExit) {
+      const w = r.waitingExit;
+      if (w.checkAt <= ctx.now || r.end <= ctx.now) {
+        const { id, people, from, to, mode, purpose } = r;
+        const next = planPassage(ctx, {
+          id,
+          people,
+          from,
+          to,
+          mode,
+          purpose,
+          start: ctx.now,
+          starts: w.marks,
+          end: w.minutes ? ctx.now + w.minutes : undefined,
+          fast: true,
+        });
+        if (next && !next.waitingExit) {
+          changeTime(ctx, r, next.end);
+          next.arrival = r.arrival;
+          ctx.state.passages![id] = next;
+          continue;
+        }
+        w.checkAt = ctx.now + 2;
+        changeTime(ctx, r, w.checkAt);
+        r.stops.at(-1)!.at = w.checkAt;
+        for (const a of Object.values(r.approaches ?? {})) if (a.leave) a.leave.at(-1)!.at = w.checkAt;
+      }
+      continue;
+    }
     if (!r.outside || r.end > ctx.now) continue;
     const at = ctx.now + 2;
     changeTime(ctx, r, at);

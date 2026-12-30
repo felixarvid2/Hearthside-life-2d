@@ -77,6 +77,13 @@ export type Passage = {
   // Last leg interrupted by a build change. Remain outside until the
   // gate opens again or the player steers to another address.
   outside?: boolean;
+  // If a resident is shut inside, retain all standing places (and thus
+  // their floor) while the exit is closed. No clock-only arrival.
+  waitingExit?: {
+    marks: Record<string, Point & { level: number; rise: number }>;
+    minutes: number;
+    checkAt: number;
+  };
   arrival?: 'home' | 'visiting' | 'work' | 'school';
   appointment?: string;
 };
@@ -385,6 +392,27 @@ export function validPassage(r: Passage) {
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&
+    (!r.waitingExit ||
+      (Number.isFinite(r.waitingExit.minutes) &&
+        r.waitingExit.minutes >= 0 &&
+        r.waitingExit.minutes <= 720 &&
+        Number.isFinite(r.waitingExit.checkAt) &&
+        !!r.waitingExit.marks &&
+        r.people.every((id) => {
+          const q = r.waitingExit!.marks[id];
+          return (
+            q &&
+            Number.isFinite(q.x) &&
+            Number.isFinite(q.z) &&
+            Math.min(q.x, q.z) >= 0 &&
+            Math.max(q.x, q.z) < 200 &&
+            Number.isInteger(q.level) &&
+            q.level >= 0 &&
+            q.level <= 4 &&
+            Number.isFinite(q.rise) &&
+            Math.abs(q.rise) < 8
+          );
+        }))) &&
     (r.outside === undefined || typeof r.outside === 'boolean') &&
     (!r.approaches ||
       (typeof r.approaches === 'object' &&

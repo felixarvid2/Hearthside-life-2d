@@ -50,6 +50,8 @@ export interface NavProvider {
   canStep(lotId: Id, level: number, from: Tile, to: Tile): boolean;
   /** Resolved slots of a placed object (empty when the object has none or was removed). */
   slotsOf(lotId: Id, objectId: Id): WorldSlot[];
+  /** Static footprint cache identity. Reservations still change every tick. */
+  geometryStamp?(lotId:Id,level:number):object|null;
   /** Walkable tiles adjacent to an object usable for standing interactions. */
   standTilesNear(lotId: Id, objectId: Id): Tile[];
   /** Rebuild caches after a construction change on the lot. */

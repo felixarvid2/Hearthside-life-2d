@@ -76,7 +76,7 @@ export function waiting(p: Person | undefined, site: Plot): Departure | undefine
     return;
   return q;
 }
-const where = (p: Person | undefined, site: Plot): Departure | undefined => {
+export const where = (p: Person | undefined, site: Plot): Departure | undefined => {
   const loc = bodyOf(p);
   if (!loc || loc.lotId !== site.id) return waiting(p, site);
   const exit = p && standing(p);
@@ -150,7 +150,13 @@ export function rendezvous(r: Passage, site: Plot, out: boolean) {
   }
   return at !== undefined && at > r.start && at < r.end ? at : undefined;
 }
-export type Party = { people: string[]; exact?: Departure; origin?: Point; finish?: Point };
+export type Party = {
+  people: string[];
+  starts?: Record<string, Departure>;
+  exact?: Departure;
+  origin?: Point;
+  finish?: Point;
+};
 export function gather(ctx: SimCtx, from: Plot, to: Plot, party: Party) {
   const ids = party.people,
     group = ids.length > 1,
@@ -158,7 +164,7 @@ export function gather(ctx: SimCtx, from: Plot, to: Plot, party: Party) {
   const paths = party.origin
     ? []
     : people.map((p, i) => {
-        const start = where(p, from);
+        const start = party.starts?.[ids[i]] ?? where(p, from);
         const exact = start?.standFrom ? start : (i === 0 && party.exact) || start;
         const approach = exitPath(ctx, from, exact, p);
         // Walkers that reached the same frontage earlier can join directly
@@ -253,7 +259,7 @@ export function stairsPassage(
   const slots = approachSpots(ctx, to, people.length, people);
   const routes = people.map((pid, i) => {
     const p = ctx.state.people[pid],
-      a = where(p, from);
+      a = party.starts?.[pid] ?? where(p, from);
     const enter = exitPath(ctx, from, a?.standFrom ? a : (i === 0 && party.exact) || a, p, false);
     const slot = slots[i];
     const depart = exitPath(

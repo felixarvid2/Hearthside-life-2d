@@ -123,12 +123,8 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
     p.isNpc = false;
     const loc = p.location;
 
-    // Controlled work clock: a shift that began under the light schedule counts its minutes from its start.
-    const sh = p.career?.shift;
-    if (sh && sh.status === 'atWork') {
-      const w = shiftOn(ctx.content, p, day) ?? shiftOn(ctx.content, p, day - 1);
-      if (w) sh.workedMinutes = clamp(ctx.now - w.start, 0, w.end - w.start);
-    } else if (loc.kind === 'offlot' && loc.place === 'work') beginLightShift(ctx, p);
+    // Changing control must not upgrade a late arrival to a full shift.
+    if (!p.career?.shift&&loc.kind === 'offlot' && loc.place === 'work') beginLightShift(ctx, p);
   }
 
   // Resume a booked trip, including an outbound ferry or an intermediate

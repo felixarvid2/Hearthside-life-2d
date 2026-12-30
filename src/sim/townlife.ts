@@ -72,11 +72,11 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
   // Babies and toddlers stay at home; pupils are at school during school hours (Milestone 8).
   if (isDependentStage(p.lifeStage)) return HOME;
   const sw = schoolDayOn(content, p, day);
-  if (sw && now >= sw.start - WORK_LEAD_MINUTES && now < sw.end) return { kind: 'school' };
+  if (sw && !isProcessed(state,sw.occurrence) && now >= sw.start - WORK_LEAD_MINUTES && now < sw.end) return { kind: 'school' };
   if (p.career) {
     for (const d of [day - 1, day]) {
       const w = shiftOn(content, p, d);
-      if (w && !onLeave(state,p,w.start) && now >= w.start - WORK_LEAD_MINUTES && now < w.end) return { kind: 'work' };
+      if (w && !isProcessed(state,w.occurrence) && !onLeave(state,p,w.start) && now >= w.start - WORK_LEAD_MINUTES && now < w.end) return { kind: 'work' };
     }
   }
   if (mod < DAY_START || mod >= DAY_END) return HOME;
@@ -234,7 +234,10 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
   const target = place.kind === 'home' ? homeLotIdOf(state, p) : place.kind === 'venue' ? place.lotId : null;
   const from=p.location.lotId??homeLotIdOf(state,p)??undefined;
   const exact=leavePost(ctx,p);
-  if(target&&from&&target!==from&&neighbourTrip(ctx,p,from,target,place.kind==='home'?'home':'visiting',exact))return;
+  if(target&&from&&target!==from&&state.lots[from]){
+    neighbourTrip(ctx,p,from,target,place.kind==='home'?'home':'visiting',exact)
+    return
+  }
   if(target&&state.lots[target]){placeResidents(ctx,state.lots[target],[p],true);return;}
   p.location = offLotFor(state, p, place, ctx.now);
   if (place.kind === 'work') beginLightShift(ctx, p,from,exact);
@@ -283,35 +286,6 @@ export function syncPresence(ctx: SimCtx, force = false): void {
 // ---------------------------------------------------------------------------------------------
 // Jobs and bills of people outside the household (once per occurrence, same keys as Milestone 6)
 // ---------------------------------------------------------------------------------------------
-
-/**
- * Pays finished shifts of everyone outside the household. A shift that has ended and was not processed pays its full
- * length once (`pay:<personId>:<day>`, the same key a controlled worker uses) and marks the shift processed
- * (`shift:<personId>:<day>`), so switching households or loading can never pay or count a shift twice.
- */
-export function lightCareers(ctx: SimCtx): void {
-  const today = dayIndex(ctx.now);
-  for (const p of npcPeople(ctx.state)) {
-    const cs = p.career;
-    const career = cs ? ctx.content.careers[cs.careerId] : undefined;
-    if (!cs || !career) continue;
-    for (const d of [today - 1, today]) {
-      const w = shiftOn(ctx.content, p, d);
-      if (!w || onLeave(ctx.state,p,w.start)||ctx.now < w.end || isProcessed(ctx.state, w.occurrence)) continue;
-      // A shift that ended before this person started the job does not count.
-      if (w.start + 60 < cs.joinedAt) { markProcessed(ctx.state, w.occurrence); continue; }
-      markProcessed(ctx.state, w.occurrence);
-      const len = w.end - w.start;
-      const late = cs.shift?.occurrence === w.occurrence && cs.shift.status === 'atWork' ? cs.shift.lateMinutes : 0;
-      const pay = Math.round((w.level.hourlyWage * clamp(len - late, 0, len)) / 60);
-      if (pay > 0) transact(ctx.state, ctx.events, p.householdId, pay, 'wage', `${career.name} wage (${p.firstName})`, { occurrence: `pay:${p.id}:${d}` });
-      cs.daysWorked += 1;
-      cs.performance = clamp(cs.performance + 2, -100, 100);
-      cs.shift = { occurrence: w.occurrence, status: 'done', workedMinutes: len - late, lateMinutes: late };
-      ctx.events.emit({ type: 'career', personId: p.id, what: 'paid', amount: pay });
-    }
-  }
-}
 
 /**
  * Households outside the player's pay their weekly bill automatically: the first time a week is seen (occurrence
@@ -378,7 +352,6 @@ export function lightSocial(ctx: SimCtx): void {
 /** One step of the light world, called every game minute that is a multiple of 15 (simulation flow step 3c). */
 export function runLightWorld(ctx: SimCtx): void {
   const mod = Math.round(minuteOfDay(ctx.now));
-  lightCareers(ctx);
   lightSchool(ctx, (p) => !isControlled(ctx.state, p));
   lightBills(ctx);
   runCommunityEvents(ctx);
