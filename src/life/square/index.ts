@@ -39,7 +39,7 @@ export function spread(
   else if (step < 50) studioPage(v, end, startedAt);
   else legacyPage(v);
   workplace(v);
-  if (step === 15) studioPage(v);
+  if (step === 15||step===32) studioPage(v);
   if (step < 10) district(v);
   else if (step < 20) professions(v);
   else if (step < 30) homeLife(v);
@@ -61,7 +61,7 @@ export function spread(
     }
   return v;
 }
-export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: number,design?:string) {
+export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: number,design?:string,attended?:string[]) {
   const { s } = c,
     p = member(s, a.personId);
   if (!p || !ref(a.key) || !Number.isInteger(a.step) || a.step < 0 || a.step >= 60)
@@ -144,11 +144,12 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       a.step,
       'family',
       action.station,
-      a.step===15&&(a.key==='ink'||a.key.startsWith('client.'))?h.t.motif:undefined,
+      a.step===15&&(a.key==='ink'||a.key.startsWith('client.'))?h.t.motif:
+        a.step===32&&a.key.startsWith('art32.')?String(h.n.paint||0)+':'+(h.t.motif||''):undefined,
     );
   }
   if (end && !action.minutes) return fail('Activity cancelled.');
-  const result = action.run(c, value,design);
+  const result = action.run(c, value,design,attended);
   if (result && !result.ok) return result;
   if (action.cost) pay(c, home.id, -action.cost, action.title.split('|')[0]);
   if (!['move0', 'move1', 'move2', 'move3'].includes(a.key))
@@ -164,6 +165,7 @@ export function finishSquare(c: LifeContext, j: Job) {
     true,
     j.at,
     j.design,
+    j.who,
   );
   if (!result.ok) note(c, result.reason, j.who[0]);
 }

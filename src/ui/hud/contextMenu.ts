@@ -1,3 +1,4 @@
+import {artistLabel,artOf} from '../../world/handmade'
 import {activityList} from '../live/nearby'
 import {titleOf,iconOf} from '../live/apps'
 import {cosies} from '../live/cosy'
@@ -67,7 +68,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         for (const lot of Object.values(st.lots)) {
           const o = lot.objects[pick.objectId];
           if (o) {
-            const name = st.journal?.heirlooms.find(x=>x.objectId===o.id)?.name ?? api.content.objects[o.defId]?.name ?? humanize(o.defId);
+            const name = st.journal?.heirlooms.find(x=>x.objectId===o.id)?.name ?? (artistLabel(o,document.documentElement.lang!=='sv')||api.content.objects[o.defId]?.name||humanize(o.defId));
             // Condition shows in the title so a disabled "Broken" entry is easy to understand.
             return o.condition?.broken ? `${name} (broken)` : (o.condition?.dirt ?? 0) >= 0.6 ? `${name} (filthy)` : (o.condition?.dirt ?? 0) >= 0.35 ? `${name} (dirty)` : name;
           }
@@ -236,6 +237,20 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     if(!remote&&pick.kind==='object'){
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
       const station=stations.find(z=>def==='square-'+z.id)
+      const craft=artOf(object)
+      if(craft&&actor&&object&&world.journal){
+        shortcut('32',t('Mitt hantverk','My work'),'brush',id)
+        const choices=spread(world,api.content,actor,32).actions.filter(a=>a.piece===id&&!a.input&&!a.options&&!a.why&&!a.key.startsWith('store.'))
+        for(const a of choices.reverse()){
+          shortcuts.add(a.key)
+          const label=optionLabel(a.title)+(a.cost?' · $'+a.cost:'')+(a.minutes?' · '+a.minutes+' min':'')
+          body.unshift(h('button',{class:'ctx-item',type:'button',role:'menuitem',dataset:{handmade:a.key},onClick:()=>{
+             close()
+             const result=api.manage({kind:'square',step:32,key:a.key,personId:actor.id})
+             if(!result.ok)toast(localize(result.reason),'warning')
+          }},icon([2,4].includes(craft.kind)?'hunger':'star',20),label))
+        }
+      }
       if(station&&actor&&world.journal){
         const step=station.chapter,glyph=iconOf(String(step))
         shortcut(String(step),titleOf(String(step)),glyph)

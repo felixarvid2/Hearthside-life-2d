@@ -8,7 +8,7 @@ import { siteLink } from './district';
 import { climate } from './farm';
 import { currentWeather } from '../../sim/weather';
 import { isAdult } from '../../core/relations';
-import { newId } from '../../core/ids';
+import {handicrafts} from './craft'
 const swimKeys = ['square.slide', 'square.tub', 'square.spa0', 'square.dive', 'square.reef'];
 export function suit(c: LifeContext, job: Job, start: boolean) {
   if (!swimKeys.includes(job.key)) return;
@@ -194,70 +194,7 @@ export function outing(v: View) {
         train('prank');
       };
   }
-  if (step === 32) {
-    const craft = ['🧵', '🏺', '🍵', '📿'];
-    for (const [i, label] of craft.entries()) {
-      const key = 'art32.' + i,
-        make = a(key)!;
-      make.run = () => {
-        const id = 'piece.' + newId(s, 'obj');
-        h.t[id] = [
-          label,
-          p.firstName,
-          lot.name,
-          'D' + (day + 1),
-          ['Linne', 'Lera', 'Porslin', 'Silver'][i],
-        ].join(' · ');
-        add(h, key);
-        train(key);
-      };
-      for (const kind of ['sell', 'display']) {
-        const use = a(kind + i);
-        if (!use) continue;
-        const original = use.run;
-        use.run = (c, id) => {
-          const piece = Object.keys(h.t).find((k) => k.startsWith('piece.') && h.t[k].startsWith(label));
-          if (piece) {
-            log(s, home.id, p.firstName, h.t[piece]);
-            if (kind === 'display') h.t.exhibit = h.t[piece];
-            delete h.t[piece];
-          }
-          return original(c, id);
-        };
-      }
-    }
-    if (h.t.exhibit) show(h.t.exhibit);
-    for (const [key, desc] of Object.entries(h.t).filter(([k]) => k.startsWith('piece.'))) {
-      const i = craft.findIndex((label) => desc.startsWith(label));
-      if (i < 0) continue;
-      act(
-        'give.' + key,
-        '🎁 ' + desc,
-        (_, id) => {
-          const recipient = book(x, id);
-          recipient.t[key] = desc;
-          delete h.t[key];
-          add(h, 'art32.' + i, -1);
-          add(recipient, 'art32.' + i);
-          log(s, id, p.firstName, desc);
-        },
-        { options: neighbors.map((z) => [z.id, z.name]) },
-      );
-      if (i === 2)
-        work(
-          'serve.' + key,
-          '🍵 ' + desc,
-          5,
-          () => {
-            for (const q of local) {
-              q.needs.hunger = 100;
-              addMemory(s, q, { kind: 'other', importance: 1, text: desc });
-            }
-          },
-          { group: team, cost: 5 },
-        );
-    }
-  }
+  if(step===32)handicrafts(v)
   if (step === 34) {
     const order = (h.t.lineup || '').split(',').filter((id) => local.some((q) => q.id === id));
     if (order.length) {

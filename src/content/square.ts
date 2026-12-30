@@ -35,7 +35,7 @@ export const stations = [
     action: 'Shape clay',
     chapter: 32,
     skill: 'art32.1',
-    keys: ['art32.1', 'art32.2'],
+    keys: ['art32.1', 'art32.2','art32.4','art32.5'],
     depth: 1,
     price: 145,
   },

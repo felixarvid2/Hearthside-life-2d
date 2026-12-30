@@ -1,5 +1,6 @@
 import {thermalPanel} from './air'
 import {board as agilityBoard} from './agility'
+import {craftView} from './handmade'
 import { motif,studioProof } from './ink'
 import { capture,encodePhoto } from './album';
 import {
@@ -408,8 +409,11 @@ export const square: Page = {
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
     if(step===23)main.append(thermalPanel(b,v))
     if(step===18)main.append(agilityBoard(b,v))
+    const pieces=step===32?craftView(b,v):undefined
+    if(pieces)main.append(pieces.before,pieces.after)
     const buttons = grid();
     for (const a of v.actions) {
+      if(pieces&&a.key==='paintStyle')continue
       if(step===23&&/^(zone\.|therm)/.test(a.key))continue
       if(step===18&&/^(?:agility|obstacle|earlierObstacle|leadObstacle|removeObstacle|endRound)\d+$/.test(a.key))continue
       if (['motif', 'install'].includes(a.key)) continue;
@@ -469,7 +473,8 @@ export const square: Page = {
         button,
         a.why ? muted(sw(a.why)) : a.options?.length === 0 ? muted(empty) : null,
       );
-      if (input) main.append(area);
+      if(a.piece&&pieces?.entries.has(a.piece))pieces.entries.get(a.piece)!.append(area)
+      else if (input) main.append(area);
       else buttons.append(area);
     }
     if (buttons.childElementCount) main.append(buttons);

@@ -1,4 +1,5 @@
 import type { Household, Person, PlacedObject, WorldState } from '../../core/types';
+import {artistLabel,artOf,sign} from '../../world/handmade'
 import { isAdult } from '../../core/relations';
 import { transact } from '../../core/state';
 import { addMemory } from '../../sim/relationships';
@@ -79,7 +80,7 @@ function assetList(v: View) {
   const stored = new Set(home.inventory.map((e) => e.object.id));
   for (const [id, object] of pool(s, home)) {
     const heir = s.journal!.heirlooms.find((e) => e.objectId === id);
-    const name = heir?.name || db.objects[object.defId]?.name || object.defId;
+    const name = heir?.name || artistLabel(object) || db.objects[object.defId]?.name || object.defId;
     list.set(id, { id, name, object, stored: stored.has(id) });
   }
   return list;
@@ -313,7 +314,10 @@ function deliver(c: LifeContext, home: Household, h: Entry, id: string) {
       return false;
     const transfer = pack(atVenue(c, home.id, home.homeLotId ?? s.activeLotId), [id]);
     if (!transfer.ok) return false;
-    transfer.send(s.households[who.householdId]);
+    const dest=s.households[who.householdId]
+    transfer.send(dest);
+    const art=artOf(dest.inventory.find(e=>e.object.id===id)?.object)
+    if(art){sign(art,dest.name); delete art.wearer}
     handOver(s, h, who, id);
   }
   const heir = s.journal!.heirlooms.find((e) => e.objectId === id);
@@ -321,7 +325,7 @@ function deliver(c: LifeContext, home: Household, h: Entry, id: string) {
     if (heir.history.length >= 100) heir.history.splice(1, 1);
     heir.history.push(keeper(s, who));
   }
-  const objName = heir?.name || c.db.objects[obj.defId]?.name || obj.defId;
+  const objName = heir?.name || artistLabel(obj) || c.db.objects[obj.defId]?.name || obj.defId;
   const text = donor + ' → ' + fullname(who) + ' · ' + objName;
   addMemory(s, who, { kind: 'gift', importance: 3, text });
   log(s, home.id, donor, '🎁 ' + text);

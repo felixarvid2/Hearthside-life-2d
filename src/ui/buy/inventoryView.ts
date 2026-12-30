@@ -15,6 +15,8 @@ export interface InventoryView {
   refresh(): number;
 }
 
+import {artistLabel,artOf} from '../../world/handmade'
+import {sculpt} from '../../../pixel/miniatures'
 export function inventoryView(api: GameAPI): InventoryView {
   const list = h('ul', { class: 'bb-inv-list', ariaLabel: 'Stored objects' });
   const intro = h('p', { class: 'bb-note', text: 'Objects you store stay owned by the household. Place them again for free.' });
@@ -23,7 +25,7 @@ export function inventoryView(api: GameAPI): InventoryView {
 
   function row(entry: InventoryEntry, index: number): HTMLElement {
     const def = api.content.objects[entry.object.defId];
-    const nm = api.state()?.journal?.heirlooms.find(x=>x.objectId===entry.object.id)?.name ?? def?.name ?? 'Unknown object';
+    const nm = api.state()?.journal?.heirlooms.find(x=>x.objectId===entry.object.id)?.name ?? (artistLabel(entry.object,document.documentElement.lang!=='sv')||def?.name||'Unknown object');
     const place = button({
       icon: 'move', label: 'Place', variant: 'primary',
       onClick: () => {
@@ -32,8 +34,11 @@ export function inventoryView(api: GameAPI): InventoryView {
       },
     });
     place.setAttribute('aria-label', `Place ${nm}`);
+    const work=artOf(entry.object)
+    const preview=work&&def&&sculpt(def,undefined,0,0,entry.object.dyes,undefined,{handmade:work},entry.object.finishes)?.c
+    if(preview)preview.className='thumb'
     return h('li', { class: 'bb-inv-row' },
-      h('div', { class: 'bb-inv-thumb' }, thumbImg(() => api.thumbnails.furniture(entry.object.defId))),
+      h('div', { class: 'bb-inv-thumb' }, preview||thumbImg(() => api.thumbnails.furniture(entry.object.defId))),
       h('div', { class: 'bb-inv-info' },
         h('span', { class: 'bb-inv-name', text: nm }),
         h('span', { class: 'bb-inv-meta', text: `Paid ${formatMoney(entry.object.purchasePrice)} · stored ${formatDay(entry.storedAt)}` }),

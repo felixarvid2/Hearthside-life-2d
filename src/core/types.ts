@@ -479,6 +479,7 @@ export interface Opening {
 }
 
 export interface PlacedObject {
+  artwork?: import('../world/handmade').WorkOfArt;
   pose?: FurniturePose;
   foldedBed?:boolean;
   trim?: {dx:number;dz:number;lift:number;size:number;flip:boolean;angle?:number;pattern?:string;ink?:string;pixels?:string};

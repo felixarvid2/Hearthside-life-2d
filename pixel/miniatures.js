@@ -1,6 +1,7 @@
 // Small objects that do not have a GLB use the same metre-space depth
 // buffer as the furniture. Animation is computed before projection, so a
 // train follows its track and balls stay on the felt at any table bearing.
+import {handmade} from './handmade'
 import raster from './raster.cjs';
 import { canvas, rgb, tone } from './figures';
 import { railPath } from '../src/life/evening';
@@ -100,7 +101,8 @@ export function miniatureGeometry(id, time = 0, dyes, layout, design, finish) {
     }
     plane(...q, color);
   }
-  if (design) {
+  if(design?.handmade)handmade(design.handmade,{block,ball,post,lathe,plane})
+  else if (design) {
     const b = design,
       body = ['#d59350', '#90472f', '#e3c88a'][b.wood] || wood;
     for (const x of [-0.39, 0.39])

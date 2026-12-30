@@ -178,7 +178,7 @@ export function studioPage(v: View, end = false, startedAt?: number) {
     link('library', 'Ritningar|Blueprints');
     link('share', 'Dela ett hus|Share a house');
   }
-  if (step === 44 || step === 15)
+  if (step === 44 || step === 15||step===32)
     act('motif', 'Spara motiv|Save motif', (_, value) => {
       if (!inkPattern.test(value)) return fail('Invalid pattern');
       keepDesign(h,value);

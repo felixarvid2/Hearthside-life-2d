@@ -16,6 +16,7 @@ import {steer,sailTick,type HelmInput} from './city/sailing'
 import { domesticShifts } from './city/staff';
 import { machines, restoreMachines } from './city/cleaners';
 import { deliveries, restoreMail } from './city/post';
+import {clearToLeave} from './city/gates'
 import { reviseEntrance, waitAtGate } from './city/arrival';
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
 import {direct,type StreetMove} from './city/directions';
@@ -148,6 +149,7 @@ export class Simulation {
   }
 
   /** One fixed tick (TICK_MINUTES game minutes). */
+  canExit(p:Person){return clearToLeave(this.ctx(),p)}
   syncAnimals(){restoreAnimals(this.ctx())}
   guidePet(p:Person,index:number,to:string){
     const c=this.ctx()

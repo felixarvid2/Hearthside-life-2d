@@ -1,3 +1,4 @@
+import {recoverCraft} from './craft'
 import {designSize} from './ink'
 import {recoverAir,type ClimateBook} from '../../sim/air/records'
 import {restoreTerms,type Terms} from './agreements'
@@ -85,6 +86,7 @@ export function restore(s: WorldState, raw?: Square) {
     x.history = raw.history
       .filter((a) => a && ref(a.home) && clean(a.text, 300) && clean(a.name) && Number.isInteger(a.day))
       .slice(-160);
+  recoverCraft(s,x);
   recoverExhibits(s,x,raw);
   restoreAlerts(s,x,raw);
   recoverAir(s,x,raw);
@@ -135,8 +137,9 @@ export function restricted(s: WorldState, p: Person, lot: string) {
 export type Option = [string, string];
 export type Action = {
   key: string;
+  piece?:string;
   title: string;
-  run: (ctx: LifeContext, value: string, design?:string) => Result | void;
+  run: (ctx: LifeContext, value: string, design?:string,attended?:string[]) => Result | void;
   cost?: number;
   scene?: number;
   minutes?: number;

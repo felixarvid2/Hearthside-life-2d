@@ -133,6 +133,7 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
       object = lot?.objects[pick.objectId];
     const def = sh.api.content.objects[object?.defId];
     if (!def) return [];
+    if(object.artwork)add('32 26 heirlooms 8')
     const station = stations.find((z) => def.id === 'square-' + z.id);
     if (station) add(String(station.chapter));
     const types = [...def.tags, ...def.id.split('-')];

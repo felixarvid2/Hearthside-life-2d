@@ -18,6 +18,8 @@ const bundle = await build({
        export * from './src/sim/air/neighbours'
        export * from './src/sim/air/acoustics'
        export * from './src/life/couple'
+       export * from './src/world/handmade'
+       export {miniatureGeometry} from './pixel/miniatures'
        export * from './src/life/square/ink'
        export {PatternBoard,sampler} from './src/ui/book/inkBoard'
        export {swatch} from './pixel/ink'

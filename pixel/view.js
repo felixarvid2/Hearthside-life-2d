@@ -10,6 +10,7 @@ import { sketches } from '../src/building/sketch';
 import { trace,guideGrid,preview as freePreview,surfaces,contourScene,freeWalls,sunlight,clipLamp} from './contours';
 import {pixelMesh,printSurface} from './mesh';
 import {footprint,poseOf,localToWorld} from '../src/world/free/pose';
+import {artOf,jewellery} from '../src/world/handmade'
 import {inkPainter} from './ink'
 import {actionProps,characterDetails,yard} from './square'
 import {roofDraft} from '../src/building/roofDraft'
@@ -1070,8 +1071,9 @@ export class GameView {
       const a=p.queue?.[0]
       return a?.phase==='perform'&&(a.target.objectId===o.id||a.data?.chapter==='square.bowl'&&o.defId==='square-bowling')
     })
-    const design=benchPlan(this,o)
-    const img = design&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design,o.facings),
+    const artwork=artOf(o)
+    const design=artwork?{handmade:artwork}:benchPlan(this,o)
+    const img = design&&!artwork&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design,o.facings),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       if(shape)this.poly(footprint(o,def.footprint).map(p=>this.project(p.x+.05,p.z+.05)),'#672f2d42');
@@ -1329,6 +1331,14 @@ export class GameView {
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back,tattoos)
     else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back,tattoos)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
+    if(details?.t.necklace&&!back&&!sleep){
+      const a=jewellery(s,p.id)
+      if(a){
+        const x=scene?Math.round(scene.head*.35):Math.round(10*m.lean),y=seat?-14:-15
+        for(let i=-1;i<=1;i+=2)this.line(x+i*4,y-3,x,y+1,'#ffec93')
+        this.box(x-2,y-1,5,5,'#493044');this.box(x-1,y,3,3,a.colour);this.box(x-1,y,1,1,'#fffada')
+      }
+    }
     if(brigade||emergency)equipment(g,brigade,emergency,back)
     if(act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
     g.restore();
@@ -1832,7 +1842,7 @@ export class GameView {
         def = this.content.objects[o.defId],
         { w, d } = rotatedSize(def.footprint, o.rot);
       this.poly(footprint(o,def.footprint).map(p=>this.project(p.x,p.z)),o.ok ? '#85ff74a1' : '#fb504c9b', '#663932');
-      const base=lot.objects[o.objectId];
+      const base=lot.objects[o.objectId]||(o.source==='inventory'&&s.households[s.activeHouseholdId].inventory[o.inventoryIndex]?.object);
       const preview={...base,...o,id:o.objectId};
       if(def.layer==='surface')preview.previewBase=Object.values(lot.objects).find(p=>p.level===o.level&&this.content.objects[p.defId]&&supported(footprint(o,def.footprint),p,this.content.objects[p.defId]));
       this.object(preview,true);
@@ -1876,11 +1886,11 @@ export class GameView {
   lamplight(contours) {
     const lot=this.lot,g=this.ctx;
         for (let o of Object.values(lot.objects))
-          if (o.level === this.level && o.defId.includes('lamp')) {
+          if (o.level === this.level && (o.defId.includes('lamp')||o.artwork?.kind===6&&o.artwork.lit)) {
             g.save();
             clipLamp(this,contours?.lights.get(o.id));
             const pose=poseOf(o,this.content.objects[o.defId].footprint);
-            const [a,b]=this.project(pose.x,pose.z,1.3*pose.sy+pose.lift),
+            const [a,b]=this.project(pose.x,pose.z,(o.artwork?.kind===6?.75:1.3)*pose.sy+pose.lift),
               grad = g.createRadialGradient(a, b, 0, a, b, 68);
             grad.addColorStop(0, '#ffdb7db3');
             grad.addColorStop(1, '#ffb74700');

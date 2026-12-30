@@ -135,40 +135,15 @@ export function leisurePage(v: View) {
     activity('mischief', 'Bus|Mischief', 42);
     if (n.mischief >= 2) activity('prank', 'Överraskning|Surprise', 44, true);
   }
-  if (step === 32 || step === 35) {
-    const list =
-      step === 32
-        ? ['Korsstygn|Cross stitch', 'Vas|Vase', 'Teservis|Tea set', 'Halsband|Necklace']
-        : ['Pumpa|Pumpkin'];
-    for (const [i, title] of list.entries()) {
-      const k = 'art' + step + '.' + i;
-      work(
-        k,
-        title,
-        [35, 36, 37, 41][i],
-        () => {
-          add(h, k);
-          train(k);
-        },
-        { cost: 5 },
-      );
-      if (h.n[k]) {
-        act('display' + i, (i === 3 ? '📿 ' : '⌂ ') + title.split('|')[0] + ' × ' + h.n[k], () => {
-          add(h, k, -1);
-          if (i === 3) t.jewel = '◆';
-          else h.t.display = k;
-        });
-        act('sell' + i, '$' + (12 + n[k] || 12) + ' · ' + title.split('|')[0], (c) => {
-          add(h, k, -1);
-          pay(c, home.id, 12 + (n[k] || 0), 'Handmade');
-        });
-      }
+  if(step===35){
+    work('art35.0','Pumpa|Pumpkin',35,()=>{add(h,'art35.0');train('art35.0')},{cost:5})
+    if(h.n['art35.0']){
+      act('display0','⌂ 🎃 × '+h.n['art35.0'],()=>{add(h,'art35.0',-1);h.t.display='art35.0'})
+      act('sell0','🎃 · $'+(12+(n['art35.0']||0)),c=>{add(h,'art35.0',-1);pay(c,home.id,12+(n['art35.0']||0),'Handmade')})
     }
-    if (step === 35) {
-      activity('slide', 'Vattenrutschbana|Water slide', 58);
-      activity('shoes', 'Hästskor|Horseshoes', 55, true);
-      activity('tub', 'Bubbelbad|Hot tub', 8, true);
-    }
+    activity('slide','Vattenrutschbana|Water slide',58)
+    activity('shoes','Hästskor|Horseshoes',55,true)
+    activity('tub','Bubbelbad|Hot tub',8,true)
   }
   if (step === 33 || step === 34) {
     if (band) show('♫ ' + p.firstName + ' + ' + band.firstName);
