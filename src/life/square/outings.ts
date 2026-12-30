@@ -1,3 +1,4 @@
+import {archive} from './ruins'
 import {thermal} from './baths'
 import {mountainPanel} from './summit'
 import {liftPass} from './piste'
@@ -90,7 +91,7 @@ export function roll(v: View, aim: string) {
     h.t.lane = [...order.filter((id) => id !== p.id), ...(result.over ? [] : [p.id])].join(',');
   }
 }
-export function outing(v: View) {
+export function outing(v: View,end=false) {
   const {
     step,
     s,
@@ -251,63 +252,7 @@ export function outing(v: View) {
     if (lot.id === town.t.site2) {
       if (storm) for (const z of actions) if (z.key.startsWith('move')||z.key==='board') z.why = sky;
       if (a('reef')) a('reef')!.goal = point(12, 21);
-      if (a('dig')) a('dig')!.goal = point(11, 8);
     }
-    if (step === 41) {
-      if (!h.n.tools)
-        act(
-          'tools',
-          'Köp utgrävningsverktyg|Buy excavation kit',
-          () => {
-            h.n.tools = 1;
-          },
-          { cost: 25 },
-        );
-      if (h.n.temple && h.n.tools && town.n.find3 && !h.n.vault)
-        work(
-          'vault',
-          'Öppna stjärnvalvet|Open the star vault',
-          43,
-          () => {
-            h.n.vault = 1;
-            add(h, 'gem', 2);
-            train('research');
-          },
-          { why: n.research >= 1 ? '' : '★ 1' },
-        );
-      if (h.n.temple && lot.id === town.t.site2) {
-        const glyphs = ['☼', '☽', '✦'];
-        const index = Math.min(3, h.n.seals || 0);
-        if (index < 3) {
-          const expected = (index + 1 + ((town.n.find3 || 0) % 2)) % 3;
-          show('⌖ ' + glyphs[(expected + 2) % 3] + ' → ? → ' + glyphs[(expected + 1) % 3]);
-          act(
-            'seal',
-            'Pröva sigill|Try seal',
-            (_, val) => {
-              if (+val !== expected) {
-                h.n.seals = 0;
-                p.needs.energy = clamp(p.needs.energy - 3);
-              } else add(h, 'seals');
-            },
-            { options: glyphs.map((g, i) => [String(i), g]) },
-          );
-        } else if (!h.n.shrine)
-          work(
-            'shrine',
-            'Öppna sidokammaren|Open side chamber',
-            94,
-            () => {
-              h.n.shrine = 1;
-              add(h, 'relic', 2);
-              train('research');
-              addMemory(s, p, { kind: 'other', importance: 3, text: lot.name + ' · ☼ ☽ ✦' });
-            },
-            { goal: point(10, 8) },
-          );
-        if (h.n.shrine) show('✓ ☼ ☽ ✦');
-      }
-      if (h.n.tools && a('dig')) a('dig')!.minutes = 12;
-    }
+    if(step===41)archive(v,end)
   }
 }

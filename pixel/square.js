@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {drawRuin,artifact} from './ruins'
 import {pools} from './baths'
 import {ridge} from './ridge'
 import {mountain} from './piste'
@@ -299,6 +300,15 @@ function districtArt(view, s, lot, add, t, b, town) {
       add(y + 4, () => {
         patch(x - 10, y - 19, 21, 6, '#986342');
         if (!town.n['find' + i]) return;
+        if(i===4){
+           const exhibits=s.journal.square.gifts?.filter(a=>a.artifact!==undefined)
+           if(exhibits?.length){
+              const index=Math.floor(t*.35)%exhibits.length
+              patch(x-10,y-37,17,19,'#c5f8ff70')
+              artifact(view.ctx,exhibits[index].artifact,x-2,y-27,1)
+              return
+           }
+        }
         const dye = ['#ffbf35', '#c15955', '#368c9e', '#72cceb', '#be7549'][i];
         patch(x - 8, y - 37, 17, 19, '#c5f8ff70');
         for (let j = 0; j < 12; j++) {
@@ -338,30 +348,6 @@ function districtArt(view, s, lot, add, t, b, town) {
           r(x+2+j,y-53+j*.5+Math.round(Math.sin(t*5+j*.2)*1.6),2,14-j,j%5?'#ea6146':cream)
       })
     }
-    for (const [tx, tz] of [
-      [6, 4],
-      [15, 4],
-      [6, 10],
-      [15, 10],
-    ]) {
-      const [x, y] = view.project(tx + 0.5, tz + 0.5);
-      add(y + 2, () => {
-        for (let i = 0; i < 5; i++) {
-          patch(x - 10, y - 9 * i - 9, 21, 10, i % 2 ? '#c29860' : '#b69360');
-          r(x - 8, y - 9 * i - 8, 4, 7, '#ebc98f');
-        }
-        patch(x - 13, y - 52, 27, 9, '#6b8640');
-        r(x - 8, y - 50, 11, 3, '#a5cb50');
-      });
-    }
-    for (const tx of [8, 14]) {
-      const [xx, yy] = view.project(tx, 8);
-      add(yy, () => {
-        patch(xx - 7, yy - 42, 14, 42, '#85765c');
-        patch(xx - 10, yy - 48, 20, 9, '#a0a577');
-        r(xx - 4, yy - 39, 2, 31, '#c2af8a');
-        r(xx + 3, yy - 34, 2, 22, '#615952');
-      });
-    }
+    drawRuin(view,s,lot,add,t)
   }
 }

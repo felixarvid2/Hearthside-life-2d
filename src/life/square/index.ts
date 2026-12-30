@@ -1,3 +1,4 @@
+import {planTrip} from './resort'
 import {beginBath} from './baths'
 import {setOut,trailControl} from './summit'
 import {takeLift,skiSignal} from './piste'
@@ -52,7 +53,7 @@ export function spread(
   if (step < 10) district(v);
   else if (step < 20) professions(v);
   else if (step < 30) homeLife(v);
-  else if (step < 42) outing(v);
+  else if (step < 42) outing(v,end);
   if(step===31&&!station){
     const place=v.h.t.lane?.split(',').includes(p.id)?v.h.t.alley:v.u.t.rackLane
     if(place&&v.lot.objects[place]?.defId==='square-bowling'&&!v.lot.objects[place].condition.broken)station=place
@@ -120,10 +121,15 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     (action.options && !action.options.some((o) => o[0] === value)&&!(a.step===31&&a.key==='bowl'&&decode(value)))
   )
     return fail('Choose an available option.');
-  if(end&&action.binding!==undefined&&value!==action.binding)return fail('Activity cancelled.')
+  if((end||a.step===41)&&action.binding!==undefined&&value!==action.binding)return fail('Activity cancelled.')
   const { home, h } = page;
   if (action.cost && home.funds < action.cost * 100) return fail('Not enough funds.');
   if (!end && action.minutes) {
+    if(a.step===41&&(/^(dig[1-3]?|study[1-3])$/.test(a.key)||a.key.startsWith('offer.'))){
+       const site=a.key.startsWith('offer.')?0:2
+       if(page.lot.id!==page.town.t['site'+site])return planTrip(c,page,site,a.key,value,[p])
+       if(s.journal!.chapters.jobs.some(j=>j.house===home.id&&j.key==='square.'+a.key))return fail('Already in use.')
+    }
     if(a.step===36&&a.key==='space')return launch(c,page)
     if(a.step===39&&/^spa[0-5]$/.test(a.key))return beginBath(c,page,a.key,value,attended)
     if(a.step===39&&a.key==='peak')return setOut(c,page,value,attended)

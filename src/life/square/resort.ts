@@ -78,6 +78,11 @@ export function outingQueue(c: LifeContext) {
   }
 }
 function allowed(n: number, k: string, t: Record<string, string> | undefined, lot: string) {
+  if (n === 41)
+    return (
+      (lot === t?.site2 && /^(dig[1-3]?|study[1-3])$/.test(k)) ||
+      (lot === t?.site0 && /^offer\.\d{1,2}$/.test(k))
+    );
   return n === 39 && lot === t?.site1 && /^(peak|spa[0-5])$/.test(k);
 }
 export function outingPanel(v: View) {

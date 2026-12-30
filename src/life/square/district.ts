@@ -1,3 +1,4 @@
+import {fitted} from './ruins'
 import {civicHall} from '../../world/civicHalls'
 import {recordGift,museumView,museumPrize} from './museum'
 import {noisePage} from '../../sim/air/neighbours'
@@ -319,7 +320,7 @@ export function district(v: View) {
         else if(home.homeLotId)act('museumBack','Åk hem tillsammans|Go home together',c=>c.sim.travel(group.map(q=>q.id),home.homeLotId!))
       }
       for (const [i, key] of ['gem', 'relic'].entries())
-        if (h.n[key])
+        if (h.n[key]>(key==='relic'?fitted(h):0))
           act('gift' + i, ['✦', '🏺'][i] + ' → 🏛', (c) => {
             add(h, key, -1);
             donate(v, i + 3);
@@ -334,9 +335,10 @@ export function district(v: View) {
       log(s, home.id, p.firstName, '♻ ' + lot.name);
     });
 }
-export function donate(v: View, i: number) {
+export function donate(v: View, i: number,artifact?:number) {
   const { town, h, p, s, day, home } = v;
-  recordGift(v,i)
+  const gift=recordGift(v,i)
+  if(artifact!==undefined)gift.artifact=artifact
   add(town, 'find' + i);
   add(h, 'museum' + i);
   h.n.donor = 1;

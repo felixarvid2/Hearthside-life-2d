@@ -167,7 +167,7 @@ export function atAddress(s: WorldState, lot: Lot) {
   if (lot.kind === 'residential') list.unshift('village', '1', '2', '3', 'homes', 'bank');
   if (String(lot.venueType) === 'park') list.unshift('pets', '18', '4', '35');
   if (String(lot.venueType) === 'cafe') list.unshift('cafe', 'station', 'shops');
-  if (lot.id === j.square.books.town?.t.site2) list.unshift('40', '56', '58');
+  if (lot.id === j.square.books.town?.t.site2) list.unshift('40', '41', '56', '58');
   return [...new Set(list)];
 }
 export function animalChoices(sh: Shell, id: string) {

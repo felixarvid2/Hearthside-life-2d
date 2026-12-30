@@ -1,3 +1,4 @@
+import {fieldNotes} from './ruins'
 import {forestDay} from './forestDay'
 import {campWeek} from './campWeek'
 import {fieldBook} from './cards'
@@ -360,7 +361,7 @@ export const square: Page = {
       ),
     );
     const main = panel(heading(title(step), ['home', 'briefcase', 'family', 'star', 'build', 'book'][part]));
-    if (step === 40 || step === 41) {
+    if (step === 40 || (step === 41&&!v.h.n.temple)) {
       const map = h('div', { class: 'sq-sea' });
       const n=v.h.n, markers=new Map<number,string>([[19,'🏝']])
       for(const [i,need,icon] of [[23,20,'🐢'],[10,40,'🐬'],[8,60,'🪶'],[33,80,'🦭']] as const)
@@ -412,7 +413,7 @@ export const square: Page = {
         );
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
-    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):undefined
+    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):step===41?fieldNotes(b,v):undefined
     if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));

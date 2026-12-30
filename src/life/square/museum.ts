@@ -59,6 +59,7 @@ export type Accession = {
   name: string;
   day: number;
   item: number;
+  artifact?:number;
   object?: string;
   until?: number;
   seen: number;
@@ -92,6 +93,7 @@ export function readMuseum(s: WorldState, x: Square, raw?: Culture) {
         !collections[a.item]
       )
         return false;
+      if(a.artifact!==undefined&&(a.item!==4||!given(a.artifact)||a.artifact>=16))delete a.artifact
       if (a.item >= 5) {
         if (
           !a.object ||

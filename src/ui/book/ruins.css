@@ -1,0 +1,39 @@
+.ruin-chamber,
+.ruin-case {
+  border: 2px solid #ba8f61;
+  border-radius: 8px;
+  padding: 8px;
+  background: #ffeabc46;
+}
+.ruin-chamber.tapped {
+  box-shadow: 0 0 0 2px #c46b27;
+}
+.ruin-case .find-sprite {
+  width: 53px;
+  height: 53px;
+  image-rendering: pixelated;
+  background: #4d3940;
+  border: 2px solid #b97444;
+  border-radius: 8px;
+}
+.ruin-keys {
+  display: flex;
+  flex-flow: row nowrap;
+  gap: 4px;
+  align-items: stretch;
+}
+.ruin-notes .ruin-keys button {
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  font-size: 17px;
+}
+.ruin-notes .ruin-keys.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ruin-notes .ruin-keys.two button,
+.ruin-case .ruin-keys button {
+  font-size: 13px;
+  white-space: normal;
+}

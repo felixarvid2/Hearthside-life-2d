@@ -1,3 +1,4 @@
+import {blocks} from '../../world/ruins'
 import type { WorldState, Person, Lot } from '../../core/types';
 import type { NavProvider, PassageTest } from '../../core/nav';
 import { bounds, contains, intersect, type Point } from '../../world/free/math';
@@ -47,9 +48,10 @@ export function privateSpace(s: WorldState, p: Person | undefined, lot: Lot, nav
       a.tenant !== p?.householdId &&
       (!p || (a.key !== p.id && !s.journal?.square.books[a.tenant]?.n['key.' + p.id])),
   );
-  if (!leases?.length) return;
+  const ruin=blocks(s,p,lot)
+  if (!leases?.length) return ruin?.size?{blocked:ruin,access:undefined}:undefined;
   const here = bodyOf(p);
-  const blocked = new Set<string>(),
+  const blocked = ruin??new Set<string>(),
     floors = new Map<number, Outline[]>();
   for (const a of leases) {
     const tiles = new Set(a.tiles);

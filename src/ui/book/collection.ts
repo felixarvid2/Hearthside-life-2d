@@ -1,3 +1,4 @@
+import {finds} from '../../world/ruins'
 import type { PlacedObject } from '../../core/types';
 import { type Book, h, box, strong, muted, row, tag, t, icon } from './kit';
 import type { View } from '../../life/square/model';
@@ -39,7 +40,7 @@ export function collection(b: Book, v: View) {
     }
     for (const g of records.slice(-10).reverse())
       v.append(
-        muted(g.name + ' · ' + t('Dag ', 'Day ') + (g.day + 1) + (g.until ? ' → ' + (g.until + 1) : '')),
+        muted((g.artifact!==undefined?finds[g.artifact][+en]+' · ':'')+g.name + ' · ' + t('Dag ', 'Day ') + (g.day + 1) + (g.until ? ' → ' + (g.until + 1) : '')),
       );
     ledger.append(v);
   }

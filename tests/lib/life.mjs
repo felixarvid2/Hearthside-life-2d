@@ -27,6 +27,8 @@ const bundle = await build({
        export * from './src/world/campRoute'
        export * from './src/life/square/camps'
        export * from './src/world/downhill'
+       export * from './src/life/square/ruins'
+       export * from './src/world/ruins'
        export * from './src/world/ridge'
        export * from './src/life/square/piste'
        export * from './src/life/square/summit'

@@ -256,38 +256,6 @@ export function leisurePage(v: View) {
       show(trip?.helm?.crewed?'⛵ '+s.people[trip.people[0]]?.firstName:
        here?'Tryck på vattnet för att styra.|Tap the water to steer.':'Radiostyrning|Radio control')
       if(h.n.sightings)show('⌖ '+h.n.sightings)
-    } else if (!h.n.temple) show('Sök vid 5,2|Search at 5,2');
-    else {
-      if (!h.n.gate)
-        act(
-          'gate',
-          'Sol → måne → …|Sun → moon → …',
-          (_, id) => {
-            if (id !== 'sun') return fail('Try again');
-            h.n.gate = 1;
-          },
-          {
-            options: [
-              ['moon', '☽'],
-              ['sun', '☀'],
-            ],
-          },
-        );
-      else {
-        work('dig', 'Gräv ut|Excavate', 94, () => {
-          add(h, 'relic');
-        });
-        if (h.n.relic)
-          work('verify', 'Datera fynd|Date relic', 43, (c) => {
-            add(h, 'relic', -1);
-            train('research');
-            if (n.research % 2 === 0) {
-              pay(c, home.id, 75, 'Artifact');
-              add(h, 'gem');
-            }
-          });
-      }
-      show('◆ ' + (h.n.gem || 0));
     }
   }
 }

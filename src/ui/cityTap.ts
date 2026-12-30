@@ -212,6 +212,7 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     done(api.manage({kind:'square',step:13,key:'evidence',personId:id}))
     return true
   }
+  if(pick.kind==='ruin'){activities(sh,'41',undefined,{target:'ruin.'+pick.room});return true}
   if(pick.kind==='resort'){activities(sh,'39',undefined,{target:'resort.'+pick.key});return true}
   if(pick.kind==='piste'){activities(sh,'39',undefined,{target:'piste.'+pick.grade});return true}
   if(pick.kind==='range'){activities(sh,'38');return true}
