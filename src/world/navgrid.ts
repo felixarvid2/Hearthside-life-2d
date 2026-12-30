@@ -175,7 +175,7 @@ export function edgeOpen(g: NavGrid, a: Tile, b: Tile): boolean {
   return edgeState(g, a, b) === EDGE_OPEN;
 }
 
-export type FreeFn = ((x: number, z: number) => boolean) & {permit?:(x:number,z:number)=>boolean};
+export type FreeFn = ((x: number, z: number) => boolean) & {permit?:(x:number,z:number)=>boolean;pass?:(a:{x:number;z:number},b:{x:number;z:number})=>boolean};
 
 /**
  * True when a person can step from `from` to the 8-neighbour `to`. `from` itself need not be walkable

@@ -1,3 +1,4 @@
+import {restoreTerms,type Terms} from './agreements'
 import {restoreAlerts,type IncidentLog} from '../../sim/emergency/records'
 import {recoverExhibits,type FairBook} from './exhibits'
 import type { WorldState, Person } from '../../core/types';
@@ -11,7 +12,7 @@ import { applyRelDelta } from '../../sim/relationships';
 import { cell } from '../../sim/cafeTraffic';
 
 export type Entry = { n: Record<string, number>; t: Record<string, string> };
-export type Lease = {
+export type Lease = Terms & {
   previous?: string;
   id: string;
   lot: string;
@@ -71,10 +72,11 @@ export function restore(s: WorldState, raw?: Square) {
         ![a.rent, a.condition, a.debt, a.since, a.issue].every(
           (v) => Number.isSafeInteger(v) && v >= 0 && v < 1e8,
         ) ||
-        a.rent > 500 ||
+        a.rent > 50000 ||
         a.condition > 100
       )
         continue;
+      restoreTerms(a);
       x.leases.push(a);
     }
   if (Array.isArray(raw?.history))
@@ -110,7 +112,7 @@ export function bond(s: WorldState, a: Person, b: Person, k: number) {
 }
 export const clamp = (n: number) => Math.max(0, Math.min(100, n));
 export const add = (b: Entry, k: string, n = 1) => (b.n[k] = (b.n[k] || 0) + n);
-export const rentDue = (u: Lease) => Math.round((u.rent * (50 + u.condition / 2)) / 100);
+export const rentDue = (u: Lease) => u.waived?0:Math.round((u.rent * (50 + u.condition / 2)) / 100);
 export function restricted(s: WorldState, p: Person, lot: string) {
   const leases = s.journal?.square?.leases.filter(
     (a) =>

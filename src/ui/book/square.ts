@@ -465,6 +465,7 @@ export const square: Page = {
         : a.options
           ? select(a.options.map(([id, text]) => [id, sw(text)]))
           : null;
+      if (input && a.key.startsWith('price.'))input.inputMode='numeric'
       if (input && a.key === 'shareWill') {
         input.inputMode = 'decimal';
         input.setAttribute('placeholder','25');

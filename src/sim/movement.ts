@@ -1,6 +1,6 @@
 import {splitHeight,groundHeight} from '../world/free/steps';
 import { exact,position } from '../world/free/pose';
-import {restricted} from '../life/square/model'
+import {privateSpace} from '../life/square/privacy'
 // Walking: route planning through the NavProvider, per-tick movement at a fixed speed (diagonal steps
 // cover sqrt 2 tiles), bounded replanning when the way gets blocked, and freeing people who end up on
 // a blocked tile after a build change.
@@ -37,9 +37,9 @@ export function planFrom(ctx:SimCtx,p:Person,loc:LotLocation,goals:Tile[],blocke
   // The attending rescue team has master keys. The route still has to go
   // through actual doors, landings and clear passages.
   const official=alarm?.team===p.id;
-  const privateTiles=official?undefined:restricted(ctx.state,p,loc.lotId)
-  if(privateTiles)blocked=new Set([...(blocked||[]),...privateTiles])
   const lot=ctx.state.lots[loc.lotId]
+  const privacy=official||!lot?undefined:privateSpace(ctx.state,p,lot,ctx.nav),access=privacy?.access
+  if(privacy?.blocked.size)blocked=new Set([...(blocked||[]),...privacy.blocked])
   const start=ctx.nav.isClear?.(loc.lotId,loc.level,loc)!==undefined?exact(loc):tileOfLoc(loc);
   if(!official&&lot&&ctx.state.households[p.householdId]?.homeLotId!==lot.id){
     const doors=Object.entries(lot.openings)
@@ -54,11 +54,11 @@ export function planFrom(ctx:SimCtx,p:Person,loc:LotLocation,goals:Tile[],blocke
       return findPathAll({grids,links:usableLinks(grids,stairLinks(lot,ctx.content))},{...start,level:loc.level},
         goals.map(t=>({...t,level:t.level??loc.level})),l=>{
           const permit=(x:number,z:number)=>!blocked?.has(cell({x,z,level:l}));
-          return Object.assign((x:number,z:number)=>isFree(grids[l],x,z)&&permit(x,z),{permit});
+          return Object.assign((x:number,z:number)=>isFree(grids[l],x,z)&&permit(x,z),{permit,pass:access?.bind(null,l)});
         });
     }
   }
-  return ctx.nav.findPath(loc.lotId, loc.level, start, goals, {blocked});
+  return ctx.nav.findPath(loc.lotId, loc.level, start, goals, {blocked,access});
 }
 
 /**

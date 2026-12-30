@@ -6,7 +6,7 @@
 import type { ContentDB } from '../content/types';
 import type { EventBus } from '../core/events';
 import { tileKey } from '../core/ids';
-import type { NavProvider, Tile, WorldSlot } from '../core/nav';
+import type { NavProvider, Tile, WorldSlot, PassageTest } from '../core/nav';
 import type { Id, Lot, WorldState } from '../core/types';
 import { findPathAll, usableLinks, type MultiGoal } from './levelNav';
 import { stairLinks, type StairLink } from './levels';
@@ -35,7 +35,7 @@ export class LotNav implements NavProvider {
     }
   }
 
-  findPath(lotId: Id, level: number, from: Tile, goals: Tile[], opts?: { blocked?: ReadonlySet<string> }): Tile[] | null {
+  findPath(lotId: Id, level: number, from: Tile, goals: Tile[], opts?: { blocked?: ReadonlySet<string>; access?:PassageTest }): Tile[] | null {
     const t0 = now();
     this.routeRequests++;
     const g = this.grid(lotId, level);
@@ -45,7 +45,8 @@ export class LotNav implements NavProvider {
       const freeOn = (l: number, gr: NavGrid) => {
         // Encode the blocked tiles once per floor. Testing string keys on
         // every side of every explored diagonal dominates crowded schools.
-        if(!blocked?.size)return (x:number,z:number)=>isFree(gr,x,z);
+        const pass=opts?.access?(a:{x:number;z:number},b:{x:number;z:number})=>opts.access!(l,a,b):undefined;
+        if(!blocked?.size)return pass?Object.assign((x:number,z:number)=>isFree(gr,x,z),{pass}):(x:number,z:number)=>isFree(gr,x,z);
         const w=gr.width,mask=new Uint8Array(w*gr.depth);
         const prefix=l+':';
         for(const key of blocked){
@@ -56,7 +57,7 @@ export class LotNav implements NavProvider {
           if(Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<w&&z<gr.depth)mask[z*w+x]=1;
         }
         const permit=(x:number,z:number)=>!mask[z*w+x];
-        return Object.assign((x:number,z:number)=>isFree(gr,x,z)&&permit(x,z),{permit});
+        return Object.assign((x:number,z:number)=>isFree(gr,x,z)&&permit(x,z),{permit,pass});
       };
       const here = goals.filter((t) => (t.level ?? level) === level);
       // the usual case first: everything on one level (and byte-for-byte the pre-stairs search)

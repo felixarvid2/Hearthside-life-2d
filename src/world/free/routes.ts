@@ -89,6 +89,7 @@ function permits(g: NavGrid, free?: FreeFn) {
   const allowed =
     free?.permit ?? ((x: number, z: number) => !free || g.occupant[z * g.width + x] >= 0 || free(x, z));
   return (a: Point, b: Point) => {
+    if(free?.pass&&!free.pass(a,b))return false;
     let x = Math.floor(a.x),
       z = Math.floor(a.z);
     const gx = Math.floor(b.x),

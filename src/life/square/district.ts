@@ -149,6 +149,7 @@ export function syncUnits(s: WorldState, lot: Lot) {
   const units = s.journal!.square.leases.filter((a) => a.lot === lot.id);
   if (!units.length) return;
   const rooms = cafeRooms(lot).filter((a) => !a.outdoor);
+  const disagreement=new Set<number>()
   const old = units.map((u) => new Set(u.tiles));
   const keep = units.map(() => new Set<string>());
   for (const room of rooms) {
@@ -158,13 +159,19 @@ export function syncUnits(s: WorldState, lot: Lot) {
     if (i < 0) continue;
     if (votes.filter((n) => n > 0).length === 1 && votes[i] * 2 >= tiles.length) {
       for (const k of tiles) keep[i].add(k);
-    } else for (const [j, set] of old.entries()) for (const k of tiles) if (set.has(k)) keep[j].add(k);
+    } else for (const [j, set] of old.entries()) {
+      if(votes[j])disagreement.add(j)
+      for (const k of tiles) if (set.has(k)) keep[j].add(k);
+    }
   }
   for (const [i, u] of units.entries()) {
-    if (!keep[i].size) {
+    if (!keep[i].size||disagreement.has(i)) {
+      u.waived=true
       if (u.tenant) u.issue ||= 1 + Math.floor(s.clock.minutes / 1440);
       continue;
     }
+    delete u.waived
+    u.rooms=rooms.filter(r=>r.tiles.some(t=>keep[i].has(cell(t,r.level)))||(!r.tiles.length&&u.rooms?.includes(roomCode(r)))).map(roomCode)
     u.tiles = [...keep[i]];
     const r = rooms.find((r) => r.tiles.some((t) => keep[i].has(cell(t, r.level))));
     if (r) u.room = roomCode(r);

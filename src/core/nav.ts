@@ -2,6 +2,7 @@
 
 import type { Id, Posture } from './types';
 
+export type PassageTest=(level:number,a:{x:number;z:number},b:{x:number;z:number})=>boolean
 export interface Tile {
   /** Exact position for a continuous route or an approach off the tile centre. */
   at?: {x:number; z:number};
@@ -41,7 +42,7 @@ export interface NavProvider {
    * from the first step after `from` to the reached goal, [] if already there, null if unreachable. When the path leaves `level`
    * every node carries its `level` (stair nodes also a `rise`).
    */
-  findPath(lotId: Id, level: number, from: Tile, goals: Tile[], opts?: { blocked?: ReadonlySet<string> }): Tile[] | null;
+  findPath(lotId: Id, level: number, from: Tile, goals: Tile[], opts?: { blocked?: ReadonlySet<string>; access?:PassageTest }): Tile[] | null;
   /** A route from the centre of a frontage tile across the lot boundary. */
   streetEdge?(lotId:Id,level:number,x:number):boolean;
   isClear?(lotId: Id, level: number, p: {x:number;z:number}, other?: {x:number;z:number}): boolean | undefined;

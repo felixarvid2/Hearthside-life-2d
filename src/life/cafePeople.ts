@@ -1,7 +1,7 @@
 import {premises} from './venueContext';
 import {passageFor} from '../sim/city/connections';
 import {localOrGuest} from '../sim/city/residents';
-import {restricted} from '../life/square/model'
+import {privateSpace} from './square/privacy'
 import type { Person, WorldState } from '../core/types';
 import type { Tile } from '../core/nav';
 import type { Cafe, Tab, ServiceRoute } from './arc';
@@ -259,7 +259,8 @@ function moveInRoom(c: LifeContext) {
       continue;
     }
     if (Number.isInteger(now)) continue;
-    const blocked = new Set([...occupied,...(restricted(s,p,lot.id)||[])]);
+    const privacy=privateSpace(s,p,lot,sim.nav)
+    const blocked = new Set([...occupied,...(privacy?.blocked||[])]);
     const v = role?.v ?? shops[active.shop ?? -1];
     for (const [k, zone] of Object.entries(v?.zones || {})) {
       if (zone === 'private' || (!active.staff && zone === 'staff')) blocked.add(k);
@@ -271,7 +272,7 @@ function moveInRoom(c: LifeContext) {
     const target = floorNode(goal);
     const steps =
       active.crossing ??
-      (blocked.has(key(target)) ? null : sim.nav.findPath(lot.id, loc.level, from, [target], { blocked }));
+      (blocked.has(key(target)) ? null : sim.nav.findPath(lot.id, loc.level, from, [target], { blocked,access:privacy?.access }));
     let next = steps?.[0] ? floorNode(steps[0], loc.level) : undefined;
     const flight = steps ? stairRun(steps) : [];
     // If two walkers meet at a landing, give the one coming off the

@@ -9,6 +9,10 @@ const bundle = await build({
        export * from './src/sim/emergency/heat'
        export * from './src/sim/emergency/routes'
        export {spread} from "./src/life/square"
+       export * from './src/life/square/agreements'
+       export * from './src/life/square/privacy'
+       export {exact,position} from './src/world/free/pose'
+       export {syncUnits} from './src/life/square/district'
        export {client} from './src/life/square/design'
        export * from './src/sim/city/connections'
        export * from './src/sim/animals/track'

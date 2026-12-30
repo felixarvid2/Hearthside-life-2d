@@ -1,3 +1,4 @@
+import {contract,assignedRooms} from './agreements'
 import { displayArea,roomOrigin } from '../../world/rooms';
 import { donate } from './district';
 import { client } from './design';
@@ -125,7 +126,7 @@ export function townPage(v: View) {
         rooms.filter(
           (r) =>
             !x.leases.some(
-              (a) => a.lot === lot.id && r.tiles.some((t) => a.tiles.includes(cell(t, r.level))),
+              (a) => a.lot === lot.id && assignedRooms(lot,a,[r]).length>0,
             ),
         ),
       );
@@ -137,6 +138,7 @@ export function townPage(v: View) {
             (_, room) => {
               const r = rooms.find((z) => roomCode(z) === room)!;
               lease.tiles.push(...r.tiles.map((a) => cell(a, r.level)));
+              (lease.rooms??=[lease.room]).push(room);
             },
             { options: vacant },
           );
@@ -150,7 +152,7 @@ export function townPage(v: View) {
             id: newId(s, 'plan'),
             owner: home.id,
             lot: lot.id,
-            room: id,
+            room: id, rooms:[id],
             tiles: r.tiles.map((a) => cell(a, r.level)),
             tenant: '',
             key: '',
@@ -169,10 +171,11 @@ export function townPage(v: View) {
     if (!list.length && step !== 1)
       show('Skapa en lägenhet i föregående kapitel.|Create a flat in the housing chapter first.');
     for (const a of list) {
+      const details=contract(v,a)
       const mine = a.owner === home.id,
         tenant = s.households[a.tenant],
         label =
-          s.lots[a.lot].name + ' · ' + a.room + ' · ' + a.tiles.length + ' m² · ' + (tenant?.name || '–');
+          s.lots[a.lot].name + ' · ' + a.room + ' · ' + details.area + ' m² · ' + (tenant?.name || '–');
       show(
         label +
           ' · ' +
@@ -180,7 +183,7 @@ export function townPage(v: View) {
           '% · $' +
           rentDue(a) +
           '/d · ' +
-          a.rule +
+          a.rule + '–' +(a.until||'07:00') +
           (a.issue ? ' ⚠ ' + (day + 1 - a.issue) + ' d' : '') +
           (a.debt ? ' −$' + a.debt : ''),
       );
@@ -202,21 +205,6 @@ export function townPage(v: View) {
       }
       if (step === 2 && mine && !tenant) {
         act(
-          'price.' + a.id,
-          '$ ' + label,
-          (_, v) => {
-            a.rent = +v;
-            a.rule = +v === 90 ? '20:00' : '22:00';
-          },
-          {
-            options: [
-              ['40', '$40 · 22:00'],
-              ['60', '$60 · 22:00'],
-              ['90', '$90 · 20:00'],
-            ],
-          },
-        );
-        act(
           'rent.' + a.id,
           '✎ ' + label,
           (c, id) => {
@@ -226,14 +214,12 @@ export function townPage(v: View) {
               const [level, x, z] = k.split(':').map(Number);
               return { x, z, level };
             });
-            const assigned = cafeRooms(destination).filter((r) =>
-              r.tiles.some((t) => a.tiles.includes(cell(t, r.level))),
-            );
+            const assigned = assignedRooms(destination,a);
             if (
               !hh.homeLotId ||
               hh.homeLotId === a.lot ||
-              !assigned.length ||
-              assigned.some(
+              !goals.length || !assigned.length || a.waived ||
+              assigned.filter(r=>r.tiles.length).some(
                 (r) =>
                   !c.sim.nav.findPath(
                     destination.id,
@@ -263,7 +249,7 @@ export function townPage(v: View) {
         );
       }
       if (step === 3 && tenant) {
-        if (!mine && a.rule === '20:00' && !a.issue) show('Tyst efter 20:00|Quiet after 20:00');
+        if (!mine && !a.issue) show('☾ '+a.rule+'–'+(a.until||'07:00'));
         if (!a.issue)
           act('issue.' + a.id, '⚠ ' + label, () => {
             a.issue = day + 1;
@@ -298,6 +284,7 @@ export function townPage(v: View) {
             delete a.previous;
             a.tenant = '';
             a.key = '';
+            delete a.offer;
             a.debt = 0;
           });
       }

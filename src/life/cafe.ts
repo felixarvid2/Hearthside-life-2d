@@ -1,3 +1,4 @@
+import {privateSpace} from './square/privacy'
 import {livesHere} from '../sim/city/residents';
 import {passageFor} from '../sim/city/connections';
 import { arrived, available, cafePosition, dining } from './cafePeople';
@@ -87,7 +88,8 @@ export function customerPath(
     lot = s.lots[s.activeLotId],
     nav = c.sim.nav;
   const blocked = new Set(Object.keys(v.zones || {}).filter((k) => v.zones![k] !== 'open'));
-  for(const a of s.journal!.square.leases)if(a.lot===lot.id&&a.tenant&&a.key!==guest&&!s.journal!.square.books[a.tenant]?.n["key."+guest]&&a.tenant!==s.people[guest]?.householdId)for(const k of a.tiles)blocked.add(k)
+  const privacy=privateSpace(s,s.people[guest],lot,nav)
+  for(const k of privacy?.blocked??[])blocked.add(k)
   const targets: Tile[] = [];
   const accepts = (t: { level?: number }) => floor === undefined || (t.level ?? 0) === floor;
   for (const r of cafeRooms(lot)) {
@@ -148,7 +150,7 @@ export function customerPath(
   for (const group of groups) {
     const goals = group.filter(free).map((t) => floorNode(t));
     if (!goals.length) continue;
-    const route = nav.findPath(lot.id, start.level ?? 0, start, goals, { blocked });
+    const route = nav.findPath(lot.id, start.level ?? 0, start, goals, { blocked,access:privacy?.access });
     if (route) return [start, ...route].map((t) => floorNode(t, start.level ?? 0));
   }
 }

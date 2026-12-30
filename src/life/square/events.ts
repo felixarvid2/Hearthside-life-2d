@@ -6,6 +6,7 @@ import {atVenue} from '../venueContext'
 import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import {careDay} from './farmyard'
+import {changeRent} from './agreements'
 import { heatCost, householdTick, accident } from './homeLife';
 import { cafeRooms, roomCode } from '../cafe';
 import { syncUnits, noise, civicDay } from './district';
@@ -83,6 +84,10 @@ function daily(c: LifeContext, day: number) {
   for (const a of x.leases) {
     if (!a.tenant || !s.households[a.tenant] || !s.households[a.owner] || a.since >= day) continue;
     const due = rentDue(a);
+    // Settle the day just ended at its agreed rent. A signed
+    // change applies to the coming day, never retroactively.
+    changeRent(s,c.db,a,day)
+    if(!due)continue;
     if (pay(c, a.tenant, -due, 'Rent · ' + a.room)) {
       pay(c, a.owner, due, 'Rent · ' + a.room);
     } else a.debt += due;
