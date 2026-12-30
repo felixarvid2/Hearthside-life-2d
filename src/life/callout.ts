@@ -31,7 +31,13 @@ export function available(c: LifeContext, p: Person, before = 95) {
     travelFor(s, p.id) ||
     passageFor(s, p.id) ||
     booked(s, p, 45) ||
-    p.queue.some((a) => a.source !== 'autonomy' && !a.cancelRequested) ||
+    p.queue.some(
+      (a) =>
+        a.source !== 'autonomy' &&
+        !a.cancelRequested &&
+        !(a.interactionId === 'leaveLot' && ['venue', 'home'].includes(String(a.data.to))) &&
+        !(a.source === 'schedule' && a.interactionId === 'goHere'),
+    ) ||
     s.journal!.chapters.jobs.some((j) => j.who.includes(p.id))
   )
     return false;
@@ -42,13 +48,22 @@ export function request(c: LifeContext, p: Person, booking: Appointment) {
   const s = c.s,
     l = p.location,
     q = booking.guest;
+  const current = passageFor(s, q.id);
+  const finishing =
+    q.location.kind === 'lot' &&
+    q.queue.some((a) => a.source === 'chain' && ['eatMeal', 'introduce'].includes(a.interactionId));
+  const pending =
+    booking.code.startsWith('square.') &&
+    (current?.purpose === 'neighbour' || finishing) &&
+    !q.moveOrder &&
+    !q.cafeVisit &&
+    !booked(s, q);
   if (
     l.kind !== 'lot' ||
     l.lotId !== s.activeLotId ||
     !free(s, p) ||
-    q.location.kind !== 'lot' ||
     q.id === p.id ||
-    !available(c, q, booking.minutes + 60)
+    (!pending && !available(c, q, booking.minutes + 60))
   )
     return fail('Choose an available visitor.');
   const b = book(s.journal!.square, q.id);
@@ -57,8 +72,8 @@ export function request(c: LifeContext, p: Person, booking: Appointment) {
     Object.values(s.journal!.square.books).some((v) => v.t.callHost === p.id && v.n.callPhase === 1)
   )
     return fail('There is already a visit in progress.');
-  const trip = q.location.lotId === l.lotId ? undefined : c.sim.arrangeVisit(q, l.lotId);
-  if (!trip && q.location.lotId !== l.lotId) return fail('No clear path.');
+  const trip = pending ? current : q.location.lotId === l.lotId ? undefined : c.sim.arrangeVisit(q, l.lotId);
+  if (!pending && !trip && q.location.lotId !== l.lotId) return fail('No clear path.');
   const { t, n } = b;
   t.callHost = p.id;
   t.callSite = l.lotId;
@@ -159,6 +174,29 @@ export function houseCalls(c: LifeContext) {
       site = t.callSite;
     if (n.callPhase === 2 && s.journal!.chapters.jobs.some((j) => j.pending.includes(t.callAction))) continue;
     if (
+      p &&
+      n.callStep === 12 &&
+      [2, 4].includes(n.callPhase) &&
+      q.location.kind === 'lot' &&
+      q.location.lotId === site
+    ) {
+      const attending = x.books[p.id];
+      const e =
+        attending?.t.case12 === q.id ? attending.n.case12 : attending?.n['held.12.' + q.id + '.case12'];
+      if (e >= 2) {
+        if (n.callPhase === 2) {
+          n.callPhase = 4;
+          n.callUntil = Math.ceil(s.clock.minutes) + 300;
+        }
+        const shift = nextShift(s, c.db, q, s.clock.minutes);
+        if (
+          s.journal!.chapters.jobs.some((j) => j.who.includes(q.id)) ||
+          (s.clock.minutes < n.callUntil && (!shift || shift.start > s.clock.minutes + 50))
+        )
+          continue;
+      }
+    }
+    if (
       n.callPhase !== 1 ||
       !p ||
       !s.lots[site] ||
@@ -171,13 +209,22 @@ export function houseCalls(c: LifeContext) {
       continue;
     }
     const here = atVenue(c, p.householdId, site);
+    if (
+      !local(here.s, q) &&
+      q.location.kind === 'lot' &&
+      !passageFor(s, q.id) &&
+      q.queue.every((a) => a.source === 'autonomy' || a.cancelRequested)
+    ) {
+      c.sim.arrangeVisit(q, site);
+      continue;
+    }
     if (!local(here.s, q) || !free(here.s, p) || !free(here.s, q)) continue;
     const veterinary = t.callCode === 'pet.exam';
     const goal = Number.isInteger(n.callX) ? { x: n.callX, z: n.callZ, level: n.callLevel } : undefined;
     if (
       veterinary
         ? companion(s, p.householdId, n.callStep)?.id !== t.callValue
-        : !/^square\.(exam|witness|prepare|resolve|control\.[\w.:-]+)$/.test(t.callCode) ||
+        : !/^square\.(exam|sample|witness|verify|prepare|resolve|control\.[\w.:-]+)$/.test(t.callCode) ||
           ![12, 13].includes(n.callStep)
     ) {
       dismiss(c, q, b);

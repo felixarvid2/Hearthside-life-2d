@@ -1,4 +1,7 @@
-import { booked, referred } from './profession';
+import { traces, beginInquiry, testimony } from './testimony';
+import { booked, ward, release } from './cases';
+import { condition, triage, tests, diagnoses, discharged } from './medicine';
+import { referred } from './profession';
 import { isAdult } from '../../core/relations';
 import { newId } from '../../core/ids';
 import { addMemory } from '../../sim/relationships';
@@ -285,7 +288,11 @@ export function workPage(v: View) {
       link('pets', 'Husdjur|Pets');
       return;
     }
+    ward(v);
     if (!pet && !q) {
+      const witnesses = police ? new Map(others.map((q) => [q.id, testimony(v, q.id)])) : undefined;
+      if (witnesses && ![...witnesses.values()].some(Boolean))
+        show('Vänta på ett vittne som har sett någon.|Wait for a witness who has seen someone.');
       act(
         'intake',
         vet
@@ -294,40 +301,23 @@ export function workPage(v: View) {
             ? 'Öppna utredning|Open case'
             : 'Ta emot patient|Admit patient',
         (_, id) => {
+          if (police && !witnesses?.get(id)) return fail('Choose an available witness.');
           t[key] = id;
           n[key] = 1;
-          n[key + 'type'] = (day + id.charCodeAt(id.length - 1)) % 2;
+          n[key + 'opened'] = Math.ceil(v.now);
+          t[key + 'site'] = v.lot.id;
+          if (!police) n[key + 'type'] = triage(v, id);
           if (vet) {
             const target = pets.find((a) => a.id === id)!.pet;
-            n[key + 'type'] = target.health < 60 ? 1 : 0;
+            n[key + 'type'] = triage(v, id, target);
             t.patient = target.name;
-            const [house,i]=id.split('.'),client=book(x,house)
-            client.t['hospital'+i]=v.lot.id
-            client.n['leaveAt'+i]=Math.ceil(v.now)+360
-            client.t['vet'+i]=p.id
+            const [house, i] = id.split('.'),
+              client = book(x, house);
+            client.t['hospital' + i] = v.lot.id;
+            client.n['leaveAt' + i] = Math.ceil(v.now) + 360;
+            client.t['vet' + i] = p.id;
           }
-          if (police) {
-            t.suspect = others[(others.findIndex((a) => a.id === id) + 1) % others.length].id;
-            n.evidence = 0;
-            n.photoEvidence = 0;
-            n.sceneDay = day;
-            n.sceneHour = Math.floor(v.now / 60) % 24;
-            const witness = s.people[id],
-              loc = witness.location;
-            t.sceneLot = loc.lotId || s.households[witness.householdId].homeLotId || v.lot.id;
-            t.statement =
-              s.lots[t.sceneLot].name +
-              ' · ' +
-              (n[key + 'type'] ? '🧶' : '🔵') +
-              ' · ' +
-              s.people[t.suspect].lastName;
-            addMemory(s, witness, {
-              kind: 'other',
-              importance: 2,
-              text: '⌖ ' + t.statement,
-              withId: t.suspect,
-            });
-          }
+          if (police) beginInquiry(v, s.people[id], witnesses!.get(id)!);
         },
         {
           options: vet
@@ -343,7 +333,7 @@ export function workPage(v: View) {
                   a.id,
                   (referred(s, home.id, a.id) ? '✉ ' : '') + a.pet.name + ' · ♥ ' + a.pet.health,
                 ])
-            : people(others.filter((q) => !booked(s, q.id, p, key))),
+            : people(others.filter((q) => !booked(s, q.id, p, key) && (!police || witnesses?.get(q.id)))),
         },
       );
       if (vet) link('pets', 'Husdjur|Pets');
@@ -356,12 +346,10 @@ export function workPage(v: View) {
       work('exam', police ? 'Säkra spår|Collect evidence' : 'Undersök|Examine', 43, () => {
         n[key] = 2;
       });
-    if (stage >= 2)
-      show(
-        (police
-          ? ['Blå färg|Blue paint', 'Röda fibrer|Red fibres']
-          : ['Feber och hosta|Fever and cough', 'Svullen tass eller fot|Swollen paw or foot'])[type],
-      );
+    if (stage >= 2) {
+      if (!police) tests(v);
+      else show((traces[type] ?? traces[0])[1]);
+    }
     if (police && stage === 2) {
       const suspect = s.people[t.suspect];
       if (!suspect) {
@@ -394,32 +382,18 @@ export function workPage(v: View) {
     if (stage === 2 && !police)
       act(
         'diagnose',
-        police ? 'Identifiera|Identify' : 'Diagnos|Diagnosis',
+        'Diagnos|Diagnosis',
         (_, id) => {
           if (+id !== type) return fail('Try again.');
           n[key] = 3;
         },
-        {
-          options: police
-            ? [
-                ['0', '🔵'],
-                ['1', '🔴'],
-              ]
-            : [
-                ['0', 'Infektion|Infection'],
-                ['1', 'Fraktur|Fracture'],
-              ],
-        },
+        { options: diagnoses() },
       );
     if (stage === 3)
       work(
         'prepare',
-        police
-          ? 'Förhör|Interview'
-          : type
-            ? 'Förbered gips|Prepare cast'
-            : 'Blanda medicin|Compound medicine',
-        police ? 88 : 36,
+        police ? 'Förhör|Interview' : condition(type)[4],
+        police ? 88 : condition(type)[7],
         () => {
           if (vet) {
             if (!h.n.meds) return fail('Pharmacy empty');
@@ -427,13 +401,15 @@ export function workPage(v: View) {
           }
           n[key] = 4;
         },
+        police ? { minutes: n.corroborated ? 30 : 20 } : undefined,
       );
     if (stage === 4)
       work(
         'resolve',
-        police ? 'Lämna rapport|File report' : type ? 'Operera|Operate' : 'Behandla|Treat',
-        93,
+        police ? 'Lämna rapport|File report' : condition(type)[5],
+        police ? 93 : condition(type)[8],
         (c) => {
+          let bonus = 0;
           if (pet) {
             const [house, i] = entry!.id.split('.'),
               client = book(x, house);
@@ -445,29 +421,33 @@ export function workPage(v: View) {
             }
             pet.health = 100;
             delete client.t['referral' + i];
-            delete client.t['hospital'+i]
-            delete client.n['leaveAt'+i]
-            delete client.t['vet'+i]
+            delete client.t['hospital' + i];
+            delete client.n['leaveAt' + i];
+            delete client.t['vet' + i];
             client.t['follow' + i] = home.id;
             client.n['return' + i] = day + 2;
             pet.bond = clamp(pet.bond + 4);
-            client.t['record' + i] = p.firstName + ' · D' + (day + 1) + ' · ' + (type ? '🩹' : '⚗');
+            discharged(v, undefined, entry!.id);
             log(s, house, pet.name, client.t['record' + i]);
           }
           if (q) {
             bond(s, p, q, 5);
-            if (!police) {
-              q.needs.energy = 100;
-              const rec = book(x, q.id);
-              rec.t.doctor = p.id;
-              rec.n.follow = v.now + 1440;
-              rec.n.recovery = v.now + (type === 1 ? 2880 : 720);
-              book(x, q.id).t.treatment = p.firstName + ' · D' + (day + 1) + ' · ' + (type ? '🩹' : '⚗');
+            if (!police) bonus = discharged(v, q, q.id);
+            else {
+              const accused = s.people[t.suspect];
+              bonus = (n.evidence >= 3 ? 12 : 0) + (n.corroborated ? 10 : 0);
+              if (accused)
+                addMemory(s, p, {
+                  kind: 'report',
+                  importance: 2,
+                  text: '✓ ' + t.statement,
+                  withId: accused.id,
+                });
             }
           }
           train('skill' + step);
-          if (!vet) pay(c, home.id, 65 + Math.min(50, n['skill' + step] * 5), 'Case');
-          delete t[key];
+          if (!vet) pay(c, home.id, 65 + bonus + Math.min(50, n['skill' + step] * 5), 'Case');
+          release(v);
           n[key] = 0;
         },
         { minutes: 45 },

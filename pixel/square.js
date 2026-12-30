@@ -138,6 +138,26 @@ export function yard(view, s, lot, add) {
     land = records.books[lot.id],
     t = view.opts.reducedMotion ? 0 : view.clock;
   const { r, patch } = brush(g);
+  for (const id of s.households[s.activeHouseholdId]?.memberIds||[]){
+    const file=records.books[id]
+    if(!file?.t.case13||file.n.photoEvidence||file.t.sceneLot!==lot.id||file.n.traceLevel!==view.level)continue
+    const [x,y]=view.project(file.n.traceX+.5,file.n.traceZ+.5)
+    const type=file.n.case13type||0
+    add(y+.25,()=>{
+      const ink=['#4362ab','#db4966','#4b915c','#5cb7dc','#d59e36','#8e5c4d','#d5ba95','#806053'][type%8]
+      for(let i=0;i<5;i++){
+        const dx=(type*3+i*11)%16-8,dy=(type+i*7)%7-3
+        r(x+dx,y+dy,2+(type+i)%4,2,ink)
+        r(x+dx+1,y+dy,1,1,cream)
+      }
+      r(x-1,y-6,9,3,edge);r(x,y-9,7,5,edge);r(x+1,y-12,5,5,edge)
+      r(x,y-5,7,1,'#da7939');r(x+1,y-8,5,3,'#ffb431');r(x+2,y-11,3,4,'#ffe576')
+      r(x+3,y-10,1,4,edge)
+      if(!file.n.evidence&&Math.sin(t*5)>.15){
+        r(x-5,y-12,5,1,cream);r(x-3,y-14,1,5,cream)
+      }
+    })
+  }
   if (b?.n.fire && b.t.kitchen === lot.id) {
     const o = lot.objects[b.t.fire];
     if (o && o.level === view.level) {

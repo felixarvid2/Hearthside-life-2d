@@ -11,6 +11,9 @@ import { professions } from './profession';
 import { district, prepareSite } from './district';
 import { chart, sailClub } from '../../world/city/shore';
 import { townPage } from './town';
+import {request} from '../callout'
+import {participant} from './cases'
+import {local} from '../chapter'
 import { workplace } from './practice';
 import { workPage } from './work';
 import { farmPage } from './farm';
@@ -118,9 +121,14 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       c.s.journal!.chapters.jobs.some((j) => j.lot === page.lot.id && j.key === 'square.' + a.key)
     )
       return fail('Already in use.');
+    const guest=participant(page,a.key)
+    if(guest&&!local(s,guest)){
+      return request(c,p,{guest,code:'square.'+a.key,step:a.step,minutes:action.minutes,
+        value,goal:action.goal,scene:action.scene!})
+    }
     return task(
       c,
-      [p, ...(action.group || [])],
+      [p, ...(guest?[guest]:action.group || [])],
       'square.' + a.key,
       action.scene!,
       action.minutes,

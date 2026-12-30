@@ -1,3 +1,4 @@
+import {remember} from './testimony'
 import {atVenue} from '../venueContext'
 import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
@@ -366,6 +367,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
         if (isAdult(p)) accident(c, p);
       }
     }
+    if (e.minutes % 10 === 0) remember(s,x);
     if (e.minutes % 5 === 0) householdTick(c, now);
     if (e.minutes % 60 !== 0) return;
     const state = book(x, 'town');

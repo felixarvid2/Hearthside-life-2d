@@ -78,6 +78,7 @@ export function workplace(v: View) {
   const patient = vet ? point(15, 13) : point(6, 6);
   const stops = {
     exam: police ? point(13, 19) : patient,
+    sample: patient,
     lab: point(13, 11),
     witness: point(8, 14),
     prepare: police ? point(15, 7) : point(17, 11),
@@ -86,7 +87,8 @@ export function workplace(v: View) {
   for (const a of actions) {
     if (!(a.key in stops)) continue;
     a.goal = stops[a.key as keyof typeof stops];
-    if (!guest || !(police ? ['witness', 'prepare'] : ['exam', 'resolve']).includes(a.key)) continue;
+    if (!guest || !(police ? ['witness', 'prepare'] : ['exam', 'sample', 'resolve']).includes(a.key))
+      continue;
     if (local(s, guest)) {
       a.group = [guest];
       continue;

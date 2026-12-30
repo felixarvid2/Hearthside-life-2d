@@ -1,3 +1,5 @@
+import { trace } from './testimony';
+import { condition } from './medicine';
 import type { WorldState, Person } from '../../core/types';
 import { type View, type Option, add, book, clamp, log, pay, bond } from './model';
 import { year } from '../year';
@@ -9,11 +11,6 @@ import { siteLink } from './district';
 import { point } from '../chapter';
 import { isAdult } from '../../core/relations';
 
-export function booked(s: WorldState, patient: string, doctor: Person, key: string) {
-  return Object.values(s.people).some(
-    (q) => q.id !== doctor.id && s.journal!.square.books[q.id]?.t[key] === patient,
-  );
-}
 export function referred(s: WorldState, clinic: string, id: string) {
   const [owner, i] = id.split('.');
   return s.journal!.square.books[owner]?.t['referral' + i] === clinic;
@@ -85,7 +82,13 @@ export function professions(v: View) {
   if (step === 12) {
     const patient = s.people[t.case12];
     if (patient) show('⌖ ' + patient.firstName + ' · ' + (s.households[patient.householdId]?.name || '–'));
-    if (t.treatment && n.recovery > now) show('✚ ' + Math.ceil((n.recovery - now) / 60) + ' h');
+    if (t.treatment && n.recovery > now) {
+      show(
+        condition(n.condition)[0],
+        '✚ ' + Math.ceil((n.recovery - now) / 60) + ' h · −' + (n.sickPenalty || 1) + ' ★',
+      );
+      if (n.aftercare) show('♥ Vårdplan|♥ Care plan');
+    }
     if (adult)
       for (const q of Object.values(s.people)) {
         const b = x.books[q.id];
@@ -106,39 +109,7 @@ export function professions(v: View) {
         );
       }
   }
-  if (step === 13 && t.case13) {
-    const scene = s.lots[t.sceneLot],
-      witness = s.people[t.case13];
-    if (scene) {
-      show(
-        '⌖ ' + scene.name + ' · D' + (n.sceneDay + 1) + ' · ' + String(n.sceneHour).padStart(2, '0') + ':00',
-      );
-      if (scene !== lot)
-        act('visit', 'Besök brottsplatsen|Visit the scene', (c) => c.sim.travel([p.id], scene.id));
-      else if (!n.photoEvidence)
-        work(
-          'evidence',
-          'Fotografera spåret|Photograph trail',
-          49,
-          () => {
-            n.photoEvidence = 1;
-            addMemory(s, p, {
-              kind: 'other',
-              importance: 2,
-              text: '⌖ ' + scene.name + ' · ' + (n.case13type ? '🧶' : '🔵'),
-            });
-          },
-          { goal: scene.entry },
-        );
-    }
-    if (witness && n.evidence >= 2) show('✎ ' + witness.firstName + ' · ' + (t.statement || '–'));
-    if (witness && n.photoEvidence && n.evidence === 2)
-      work('compare', 'Jämför med fotografiet|Compare photograph', 43, () => {
-        n.evidence = 3;
-        train('skill13');
-      });
-    if (n.evidence === 3) show('✓ ' + s.people[t.suspect]?.firstName);
-  }
+  if (step === 13 && t.case13) trace(v);
   if (step === 14 && n.tech >= 2) {
     if (!t.specialism)
       act(

@@ -197,6 +197,13 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     lot = s.lots[lotId];
   if (!actor || !lot) return false;
   const done = (r: Result) => indicate(sh, r, ripple);
+  const clue=s.journal?.square.books[actor.id]
+  if(pick.kind==='floor'&&clue?.t.case13&&clue.t.sceneLot===lotId&&!clue.n.photoEvidence&&
+     clue.n.traceLevel===pick.level&&pick.tile.x===clue.n.traceX&&pick.tile.z===clue.n.traceZ&&
+     loc?.kind==='lot'&&loc.lotId===lotId&&lotId===s.activeLotId){
+    done(api.manage({kind:'square',step:13,key:'evidence',personId:id}))
+    return true
+  }
   if(pick.kind==='mailbox'){
     mailbox(sh,actor,pick.lotId,pick.line);
     return true;
