@@ -57,6 +57,27 @@ def draw(p):
     assert p.evaluate("Math.min(...Object.values(lot().strokes).map(w=>w.points[0].x))<8")
     p.locator('.free-actions button:nth-child(1)').tap()
     p.wait_for_function("Math.min(...Object.values(lot().strokes).map(w=>w.points[0].x))>9")
+    # True contour roof. Switch style, edit after purchase, and undo each step.
+    for j in range(2):
+        tool('floor')
+        tap(12.1,2.3)
+        p.locator('.free-extra').get_by_text('Tak',exact=True).tap()
+        m=p.locator('.canopy-menu')
+        kind=m.locator('select').nth(0)
+        if not j:
+            assert kind.locator('option:checked').inner_text()=='Sadeltak'
+            kind.select_option('hip')
+        else:
+            assert kind.input_value()=='hip'
+            kind.select_option('gable')
+        m.locator('input[type=number]').nth(2).fill(str(23.4+j))
+        m.get_by_text('Ändra tak' if j else 'Bygg tak',exact=True).tap()
+        p.wait_for_function('b=>Object.values(lot().roofs??{}).some(r=>r.bearing===b)',arg=23.4+j)
+        p.wait_for_timeout(225)
+        assert not errors,errors
+    for j in range(2):
+        p.locator('.free-actions button:nth-child(1)').tap()
+    p.wait_for_function('!Object.values(lot().roofs??{}).some(r=>r.rings)')
     for view in ['up','cutaway','down']:
         p.evaluate("v=>g.view.setCutaway(v)",view)
         p.wait_for_timeout(175)
@@ -89,7 +110,7 @@ def draw(p):
     return {visited,r,at:pick.tile.at,now:s.people[who].location}
     }""")
     assert result.get("visited"),result
-    print("PASS touch-built polygon, window, door, floor, three camera modes, dragged arc, undo and precise walk")
+    print("PASS touch-built polygon, window, door, floor, roof edits, three camera modes, dragged arc, undo and precise walk")
 
 
 def steps(p):

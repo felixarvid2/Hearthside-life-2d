@@ -66,7 +66,7 @@ type Edit =
   | { op: 'slab'; points: Point[]; finish?: FinishRef }
   | { op: 'floor'; at: Point; finish?: FinishRef; ceiling?: string };
 export type FreeBuild = { kind: 'freeBuild'; level: number } & Edit;
-type RecordSet = Pick<Lot, 'strokes' | 'patches' | 'walls' | 'openings'>;
+type RecordSet = Pick<Lot, 'strokes' | 'patches' | 'walls' | 'openings' | 'roofs'>;
 interface Draft {
   ok: true;
   cost: number;
@@ -129,6 +129,7 @@ export function saneInsets(db: ContentDB, w: Stroke) {
   return true;
 }
 export { roomKey, patchFor } from '../world/free/surfaces';
+import { refitCovers } from './roofPieces';
 import { paintSurface, rebind, without, holeShapes } from '../world/free/surfaces';
 /** Returns the nearest endpoint, intersection or point on an existing line.
  * Snapping is to the same adaptive path used to build the topology. */
@@ -395,6 +396,14 @@ export function estimate(s: WorldState, db: ContentDB, a: FreeBuild, thorough = 
   if (thorough && ['reshape', 'divide', 'draw', 'remove'].includes(a.op) && patches.length) {
     patches = next.patches = rebind(patches, computeRooms(next, level), level);
   }
+  if (a.op === 'reshape' && Object.values(lot.roofs ?? {}).some((r) => r.level === level)) {
+    const job = { s, db, lot, next, cost };
+    const issue = refitCovers(job, level, faces(lot, level), faces(next, level));
+    if (issue) return fail(issue);
+    cost = job.cost;
+    if (!Number.isSafeInteger(cost) || cost > Math.max(0, hh.funds))
+      return fail('Not enough household funds.');
+  }
   if (a.op !== 'coat') {
     const reason = conflict(s, db, lot, next, level, changed, thorough);
     if (reason) return fail(reason);
@@ -406,7 +415,7 @@ export function estimate(s: WorldState, db: ContentDB, a: FreeBuild, thorough = 
     area,
     changed,
     nextId: counter.nextId,
-    next: { strokes, patches, walls: lot.walls, openings: lot.openings },
+    next: { strokes, patches, walls: lot.walls, openings: lot.openings, roofs: next.roofs },
   };
 }
 
@@ -572,11 +581,14 @@ export function freeBuild(c: LifeContext, a: FreeBuild) {
     patches: lot.patches,
     walls: lot.walls,
     openings: lot.openings,
+    roofs: lot.roofs,
   };
   const set = (ctx: CommandContext, r: RecordSet) => {
     const l = ctx.state.lots[lot.id];
     l.walls = r.walls;
     l.openings = r.openings;
+    if (r.roofs) l.roofs = r.roofs;
+    else delete l.roofs;
     if (r.strokes && (r === before || Object.keys(r.strokes).length)) l.strokes = r.strokes;
     else delete l.strokes;
     if (r.patches && (r === before || r.patches.length)) l.patches = r.patches;

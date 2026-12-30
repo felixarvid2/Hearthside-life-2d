@@ -385,6 +385,7 @@ import { rotate } from '../src/world/free/math';
 export function guideGrid(v) {
   const pen = sketches.get(v.displayed);
   if (!pen || pen.level !== v.level || v.isolated) return;
+  if(pen.cover){v.roof(pen.cover);return}
   const { pitch, angle, origin } = pen.guide;
   if (pitch < 0.1) return;
   const { width: w, depth: d } = v.lot;

@@ -1,4 +1,5 @@
 import {gradeValid} from '../building/steps';
+import {validCover} from '../world/free/canopy';
 import { validContours } from '../life/studio/contours';
 import { validPose } from '../world/free/fit';
 // Versioned schema: migrations from older save versions and validation of a loaded world.
@@ -531,6 +532,8 @@ export function validateWorld(state: WorldState, content: ContentDB): Validation
   const c = new MissingCollector();
   for (const [id, lot] of Object.entries(state.lots)) {
     try{
+      for(const r of Object.values(lot.roofs??{}))if(!validCover(r,lot.width,lot.depth))
+        errors.push('Invalid roof contour in lot '+id);
       const lines=Object.values(lot.strokes??{});
       const sane=(v:{id:string;purchasePrice:number;boughtAt:number})=>typeof v.id==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(v.id)&&Number.isSafeInteger(v.purchasePrice)&&v.purchasePrice>=0&&Number.isFinite(v.boughtAt);
       if((lot.strokes!==undefined&&!isRecord(lot.strokes))||

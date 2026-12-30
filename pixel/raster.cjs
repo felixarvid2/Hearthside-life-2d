@@ -1,6 +1,6 @@
 // Shared software rasterizer. The build pre-bakes the four cardinal views.
 // Free poses use this exact projection and depth test at runtime.
-module.exports = function raster(tris, def, r, foreground, pose) {
+module.exports = function raster(tris, def, r, foreground, pose, textured=false) {
   const turn = ((pose?.angle || 0) * Math.PI) / 180;
   const cos = Math.cos(turn),
     sin = Math.sin(turn);
@@ -52,7 +52,7 @@ module.exports = function raster(tris, def, r, foreground, pose) {
   y0 -= 2;
   const W = x1 - x0 + 3,
     H = y1 - y0 + 3;
-  const dep = new Float32Array(W * H).fill(-1e7),
+  const uv = textured ? new Float32Array(W*H*2):undefined,dep = new Float32Array(W * H).fill(-1e7),
     pix = new Uint8Array(W * H * 2);
   for (const [a, b, c, mat] of polys) {
     let u = b[0] - a[0],
@@ -83,6 +83,7 @@ module.exports = function raster(tris, def, r, foreground, pose) {
           z = a[2] + (b[2] - a[2]) * i + (c[2] - a[2]) * j;
         if (z > dep[k]) {
           dep[k] = z;
+          if(uv){uv[k*2]=a[3]+m*i+p*j;uv[k*2+1]=a[5]+o*i+l*j}
           pix[k * 2] = mat;
           pix[k * 2 + 1] = tone;
         }
@@ -118,5 +119,5 @@ module.exports = function raster(tris, def, r, foreground, pose) {
       (foreground[slot.id] ??= [])[r] = runs;
     }
   }
-  return { pix, frame: [x0, y0, W, H] };
+  return { pix, uv, frame: [x0, y0, W, H] };
 };

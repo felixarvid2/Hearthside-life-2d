@@ -1,3 +1,4 @@
+import {coverMenu} from './coverMenu';
 import { gridRuns } from '../../building/roomShell';
 import { roomHandles } from './roomHandles';
 import { selectRoom } from '../../building/roomTransform';
@@ -774,6 +775,7 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
       ? numberValue(guide().pitch) + ' m'
       : t('Fritt', 'Free');
     const bar: HTMLElement[] = [grid];
+    if(tool==='slab'&&points.length>=3&&!cut)bar.push(btn(t('Tak','Roof'),()=>coverMenu(api,{outline:points},[points],numeric,()=>{clear();render()})));
     if (focus && (tool === 'floor' || (tool === 'edit' && !selected))) {
       const from = focus,
         found = selectRoom(lot(), level(), from);
@@ -785,6 +787,7 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
         bar.push(
           btn(t('Flytta rum', 'Move room'), () => startRoom(false)),
           btn(t('Kopiera', 'Copy'), () => startRoom(true)),
+          btn(t('Tak','Roof'),()=>coverMenu(api,{at:from},found.room.rings!,numeric,()=>{clear();render()})),
         );
         if (tool === 'edit') info.textContent = numberValue(roomArea(found.room)) + ' m²';
       }

@@ -397,6 +397,9 @@ export interface Fence {
 
 /** Milestone 9: a roof over a tile rectangle [x0,x1) x [z0,z1), resting on top of `level` (its walls' top). */
 export interface Roof {
+  /** Optional plan in lot metres. The integer box only accelerates picking. */
+  rings?:PointXZ[][];
+  bearing?:number;
   attic?:boolean;dormerWidth?:number
   dormer?:boolean
   id: Id;

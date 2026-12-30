@@ -38,6 +38,7 @@ export function translate(a: Blueprint, d: XY, width: number, depth: number): Bl
       ? {
           roofs: a.roofs.map((r) => ({
             ...r,
+            ...(r.rings?{rings:r.rings.map(ring=>ring.map(p=>moved(p,d)))}:{}),
             x0: r.x0 + d.x,
             z0: r.z0 + d.z,
             x1: r.x1 + d.x,
@@ -91,6 +92,7 @@ export function rotatePlan(db: ContentDB, a: Blueprint): Blueprint {
       ? {
           roofs: a.roofs.map((r) => ({
             ...r,
+            ...(r.rings?{rings:r.rings.map(ring=>ring.map(p=>cw(p,0))),bearing:((r.bearing??(r.ridge==='h'?0:90))+270)%360}:{}),
             x0: a.depth - r.z1,
             x1: a.depth - r.z0,
             z0: r.x0,

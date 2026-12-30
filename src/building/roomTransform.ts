@@ -48,6 +48,7 @@ import { validLevel, syncLevels, LEVEL_HEIGHT } from '../world/levels';
 import { chargeFor, editAccess } from './plans';
 import { emit } from './commands';
 import { splitShell, remakeShell, type Counter } from './roomShell';
+import { moveCovers } from './roofPieces';
 import { conflict } from './freeBuild';
 import { gradeValid, stepProblem, priceTier, priceSteps } from './steps';
 import { staircase } from '../world/free/steps';
@@ -381,7 +382,9 @@ function propose(s: WorldState, db: ContentDB, a: ArrangeRoom, thorough: boolean
     return fail('Keep the room outline clear.');
   const job: Job = { s, db, lot, next, room, a, counter, cost: structure.cost };
   materials(job, destination, all);
-  const invalid = levels(job);
+  const { vector } = transformMap(a);
+  const invalid =
+    moveCovers(job, a.level, room.rings!, destination.rings!, a.copy, vector, region) ?? levels(job);
   if (invalid) return fail(invalid);
   const placed = transformObjects(job);
   if (!placed.ok) return placed;
@@ -451,6 +454,7 @@ export function arrangeRoom(c: LifeContext, a: ArrangeRoom) {
     'patches',
     'platforms',
     'flights',
+    'roofs',
   ] as const;
   const positions = Object.fromEntries(Object.keys(q.items).map((id) => [id, s.items[id].position]));
   const rails = s.journal?.evening.rails;

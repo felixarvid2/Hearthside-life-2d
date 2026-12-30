@@ -26,6 +26,7 @@ import {
 } from './math';
 import { floorShapes } from './surfaces';
 import { stairHoles } from '../levels';
+import {roofProfile,coveredBy} from './canopy';
 import { shapes } from './pose';
 
 // Disc radius includes a shoulder allowance. A wall centreline has thickness,
@@ -43,6 +44,7 @@ interface Barrier {
 }
 export class Space {
   private bins: Barrier[][];
+  readonly attics:{roof:import('../../core/types').Roof;rise:(p:Point,loft?:boolean)=>number}[]=[];
   private slab?: Point[][][];
   floor(shapes: Point[][][]) {
     this.slab = shapes;
@@ -98,6 +100,13 @@ export class Space {
       (!this.slab.some((s) => contains(s, a)) || (a !== b && !this.slab.some((s) => contains(s, b))))
     )
       return '__void__';
+    if(this.attics.length)for(const {roof,rise} of this.attics){
+       if(Math.max(a.x,b.x)<roof.x0||Math.min(a.x,b.x)>roof.x1||Math.max(a.z,b.z)<roof.z0||Math.min(a.z,b.z)>roof.z1)continue;
+       for(let i=0,n=a===b?0:Math.ceil(dist(a,b)/.08);i<=n;i++){
+          const q=n?mix(a,b,i/n):a;
+          if(coveredBy(roof,q)&&rise(q,true)<1.8)return roof.id;
+       }
+    }
     return this.query(a, b, r + SKIN, (e) => {
       if (e.door || e.id === ignore || e.id === also) return false;
       const limit = (r + (e.wall ? SKIN : 0)) ** 2;
@@ -137,7 +146,7 @@ export class Space {
 
 export function needsSpace(lot: Lot, level: number) {
   return (
-    hasSteps(lot, level) ||
+    hasSteps(lot, level) || Object.values(lot.roofs??{}).some(r=>r.level===level&&r.rings&&r.attic)||
     Object.keys(lot.elevations ?? {}).some((k) => k.startsWith(level + ':')) ||
     hasContours(lot, level) ||
     Object.values(lot.objects).some((o) => o.level === level && (o.pose || o.trim)) ||
@@ -150,6 +159,8 @@ export function needsSpace(lot: Lot, level: number) {
 export function buildSpace(g: NavGrid, lot: Lot, db: ContentDB, opts: GridOverrides) {
   const { width: W, depth: D, level } = g;
   const space = new Space(W, D);
+  if(level>0)for(const roof of Object.values(lot.roofs??{}))if(roof.rings&&roof.attic&&roof.level===level)
+    space.attics.push({roof,rise:roofProfile(roof).rise});
   const guides = new Map<string, Point>();
   const guide = (p: Point) => guides.set(Math.round(p.x * 24) + ',' + Math.round(p.z * 24), p);
   const portals = new Map<string, { a: Point; b: Point }>();

@@ -86,6 +86,9 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
     plan.roofs = a.roofs.map((r) => ({
       ...bounds(r),
       level: r.level,
+      ...(r.rings?{rings:r.rings.map(loop=>loop.map(p=>({x:p.x,z:p.z}))),bearing:r.bearing}:{}),
+      ...(r.attic?{attic:true}:{}),
+      ...(r.dormer?{dormer:true,dormerWidth:r.dormerWidth}:{}),
       ridge: r.ridge,
       pitch: r.pitch,
       eaves:r.eaves,

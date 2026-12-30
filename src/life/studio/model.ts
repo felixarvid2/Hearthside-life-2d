@@ -5,6 +5,7 @@ import {poseOf} from '../../world/free/pose';
 import { exteriorOf } from '../../content/exterior';
 import { poolPrice } from '../../building/poolPlans';
 import { isPoolEdgeTile, POOL_MAX_EDGE, POOL_MIN_LONG, POOL_MIN_SHORT } from '../../world/pools';
+import {validCover} from '../../world/free/canopy';
 import { roofPrice } from '../../building/exteriorPlans';
 import type { Fence, Roof, Pool } from '../../core/types';
 import type { ContentDB } from '../../content/types';
@@ -335,6 +336,8 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
             finish &&
             finish.palettes.some((x) => x.id === r.finish.paletteId) &&
             validLevel(r.level) &&
+            validCover(r,a.width,a.depth) &&
+            (r.dormerWidth===undefined||Number.isFinite(r.dormerWidth)&&r.dormerWidth>=1&&r.dormerWidth<=6) &&
             [r.x0, r.x1, r.z0, r.z1].every(natural) &&
             r.x0 < r.x1 &&
             r.z0 < r.z1 &&

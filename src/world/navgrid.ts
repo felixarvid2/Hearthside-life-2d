@@ -93,7 +93,7 @@ export function buildNavGrid(lot: Lot, content: ContentDB, level: number, o: Gri
   }
 
   for(const roof of Object.values(lot.roofs||{})){
-    if(!roof.attic||roof.level!==level||level===0)continue
+    if(roof.rings||!roof.attic||roof.level!==level||level===0)continue
     for(let z=roof.z0;z<roof.z1;z++)for(let x=roof.x0;x<roof.x1;x++){
       const along=roof.ridge==='h',u=along?z+.5-roof.z0:x+.5-roof.x0,w=along?roof.z1-roof.z0:roof.x1-roof.x0
       const center=along?x+.5-(roof.x0+roof.x1)/2:z+.5-(roof.z0+roof.z1)/2

@@ -38,7 +38,7 @@ const files = await build({
   legalComments: 'inline',
   metafile: true,
 });
-const script = '/*! '+[read('node_modules/chess.js/LICENSE'),read('node_modules/polygon-clipping/LICENSE.md'),read('node_modules/robust-predicates/LICENSE'),read('node_modules/splaytree/Readme.md').split('The MIT License (MIT)').at(-1)].join('\n')+' */\n'+files.outputFiles.find((f) => f.path.endsWith('js')).text;
+const script = '/*! '+[read('node_modules/earcut/LICENSE'),read('node_modules/chess.js/LICENSE'),read('node_modules/polygon-clipping/LICENSE.md'),read('node_modules/robust-predicates/LICENSE'),read('node_modules/splaytree/Readme.md').split('The MIT License (MIT)').at(-1)].join('\n')+' */\n'+files.outputFiles.find((f) => f.path.endsWith('js')).text;
 let style = files.outputFiles.find((f) => f.path.endsWith('css')).text + '\n' + read('pixel/ui.css');
 style = style
   .replaceAll('pixel.ttf', data('pixel/pixel.ttf', 'font/ttf'))

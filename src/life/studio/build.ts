@@ -9,6 +9,7 @@ import { exteriorOf } from '../../content/exterior';
 import { planPool } from '../../building/poolPlans';
 import { ladderDeckTile } from '../../world/pools';
 import { roofPrice } from '../../building/exteriorPlans';
+import {coveredBy,roofIntersectsUpper} from '../../world/free/canopy';
 import { roofsOverlap, hasRoofSupport } from '../../world/roofs';
 import { stairLinks, newLevelProblems } from '../../world/levels';
 import { usableLinks } from '../../world/levelNav';
@@ -222,6 +223,7 @@ export function propose(
       const roof = {
         ...copy(r),
         id,
+        ...(r.rings?{rings:r.rings.map(ring=>ring.map(p=>moved(p,at)))}:{}),
         x0: r.x0 + at.x,
         x1: r.x1 + at.x,
         z0: r.z0 + at.z,
@@ -236,8 +238,8 @@ export function propose(
         return fail('Choose a supported area without another roof.');
       if (
         added.some(
-          (t) => t.level > r.level && t.x >= roof.x0 && t.x < roof.x1 && t.z >= roof.z0 && t.z < roof.z1,
-        )
+          (t) => t.level > r.level && coveredBy(roof,{x:t.x+.5,z:t.z+.5}),
+        )||(roof.rings&&roofIntersectsUpper(lot,r.level,roof))
       )
         return fail('Put the roof on the highest floor.');
       lot.roofs[id] = roof;

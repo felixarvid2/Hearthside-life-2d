@@ -10,6 +10,8 @@
 // Also here: roof rectangle rules (overlap, level support), the roof base height and the auto roof (rectangles covering
 // the rooms of the top level).
 
+import {roofShape,contourRoofs,wallTop} from './free/canopy';
+import {intersection,measured,floorShapes} from './free/surfaces';
 import { EXTERIOR, type RoofStyleDef } from '../content/exterior';
 import { edgeKey, tileKey } from '../core/ids';
 import type { EdgeDir, Lot, Roof } from '../core/types';
@@ -346,14 +348,18 @@ export function longRidge(w: number, d: number): EdgeDir { return w >= d ? 'h' :
 // Rules
 // ---------------------------------------------------------------------------------------------
 
-export interface RoofRect { x0: number; z0: number; x1: number; z1: number }
+export interface RoofRect { rings?:Roof['rings']; bearing?:number; eaves?:number; x0: number; z0: number; x1: number; z1: number }
 
-export function roofArea(r: RoofRect): number { return Math.max(0, r.x1 - r.x0) * Math.max(0, r.z1 - r.z0); }
+export function roofArea(r: RoofRect): number { if(r.rings)return measured([r.rings]);return Math.max(0, r.x1 - r.x0) * Math.max(0, r.z1 - r.z0); }
 
-export function roofsOverlap(a: RoofRect, b: RoofRect): boolean { return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1; }
+export function roofsOverlap(a: RoofRect, b: RoofRect): boolean {
+  if(!(a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1))return false;
+  return !a.rings&&!b.rings||measured(intersection([roofShape(a)],[roofShape(b)]))>.00001;
+}
 
 /** Height of the wall top of a level under a roof: the tallest wall standing on the rectangle's outline, else the standard height. */
 export function roofBaseHeight(lot: Lot, level: number, r: RoofRect): number {
+  if(r.rings)return level*ROOF_LEVEL_HEIGHT+(wallTop(lot,level,r)||DEFAULT_WALL_HEIGHT);
   let h = 0;
   const consider = (dir: EdgeDir, x: number, z: number) => { const w = lot.walls[edgeKey(level, dir, x, z)]; if (w) h = Math.max(h, w.height); };
   for (let x = r.x0; x < r.x1; x++) { consider('h', x, r.z0); consider('h', x, r.z1); }
@@ -373,6 +379,7 @@ export function coveredTiles(lot: Lot, level: number, r: RoofRect): number {
 
 /** True when something holds the roof up: a floored tile under it, or a wall of its level on its outline. */
 export function hasRoofSupport(lot: Lot, level: number, r: RoofRect): boolean {
+  if(r.rings||lot.strokes||lot.patches)return measured(intersection(floorShapes(lot,level),[roofShape(r)]))>.005||!!wallTop(lot,level,r);
   if (coveredTiles(lot, level, r) > 0) return true;
   for (let x = r.x0; x < r.x1; x++) if (lot.walls[edgeKey(level, 'h', x, r.z0)] || lot.walls[edgeKey(level, 'h', x, r.z1)]) return true;
   for (let z = r.z0; z < r.z1; z++) if (lot.walls[edgeKey(level, 'v', r.x0, z)] || lot.walls[edgeKey(level, 'v', r.x1, z)]) return true;
@@ -387,6 +394,8 @@ export interface LevelRect extends RoofRect { level: number }
  * overhangs the garden. With `level`, only that level's rooms. Pure and deterministic, ordered by level, then top-left corner.
  */
 export function autoRoofRects(lot: Lot, level?: number): LevelRect[] {
+  if(Object.keys(lot.strokes??{}).length||lot.patches?.length||Object.values(lot.walls).some(w=>w.path||w.corner!==undefined))
+    return contourRoofs(lot,level);
   const used = Math.max(0, ...Object.values(lot.walls).map((w) => w.level), ...Object.keys(lot.floors).map((k) => Number(k.split(':')[0])));
   const out: LevelRect[] = [];
   // from the top down: what a level above covers (its enclosed rooms and its floors, stairwells included) is roofed by that level

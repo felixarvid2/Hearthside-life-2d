@@ -23,6 +23,7 @@ import { edgeKey, tileKey } from '../core/ids';
 import type { Cents, EdgeDir, FinishRef, Fence, Id, Lot, Roof, WorldState } from '../core/types';
 import { fenceAt, fenceEdge, isGateDef } from '../world/fences';
 import { hasLevel, inLot } from '../world/lots';
+import {roofIntersectsUpper,validCover,coveredBy} from '../world/free/canopy';
 import { autoRoofRects, hasRoofSupport, longRidge, roofArea, roofsOverlap, type RoofRect } from '../world/roofs';
 import { levelReach, strandedPerson } from '../world/structure';
 import { indoorTiles, paintBlockReason, storedPaint, terrainAt } from '../world/terrain';
@@ -46,7 +47,7 @@ export type ExteriorRequest =
   | { kind: 'fence'; level: number; edges: EdgeRef[]; defId: string; variant?: number }
   | { kind: 'eraseFence'; level: number; edges: EdgeRef[] }
   /** A roof over the tile rectangle [x0, x1) x [z0, z1) (vertex coordinates), resting on `level`. */
-  | { kind: 'roof'; level: number; rect: RoofRect; spec: RoofSpec }
+  | { kind: 'roof'; level: number; rect: RoofRect; spec: RoofSpec; edit?:string }
   /** Covers the rooms of the top level (or `level`) with roofs; roofs it overlaps are replaced. */
   | { kind: 'autoRoof'; level?: number; spec: RoofSpec }
   | { kind: 'eraseRoof'; level?: number; roofId?: Id; tile?: Point }
@@ -287,27 +288,30 @@ function normalizeRoofSpec(content: ContentDB, spec: RoofSpec, rect?: RoofRect):
   const fin = ex.roofFinishes[spec.finish.designId];
   if (!fin || fin.status !== 'ready') return 'That roof finish is not available.';
   if (!fin.palettes.some((p) => p.id === spec.finish.paletteId)) return `${fin.name} has no such colour.`;
+  if(spec.pitch!==undefined&&!Number.isFinite(spec.pitch))return 'Check the roof pitch.';
   const pitch = Math.max(style.pitchMin, Math.min(style.pitchMax, spec.pitch ?? style.pitch));
   const ridge = spec.ridge ?? (rect ? longRidge(rect.x1 - rect.x0, rect.z1 - rect.z0) : 'h');
   return { spec: { styleId: style.id, pitch, ridge, finish: { designId: fin.id, paletteId: spec.finish.paletteId } } };
 }
 
 function roofRectReasons(lot: Lot, level: number, r: RoofRect): string | null {
+  if (!validCover(r,lot.width,lot.depth))return 'Check the roof contour.';
   if (![r.x0, r.z0, r.x1, r.z1].every(Number.isInteger)) return 'Roofs snap to the grid.';
   if (r.x1 <= r.x0 || r.z1 <= r.z0) return 'Drag a rectangle to size the roof.';
   if (r.x0 < 0 || r.z0 < 0 || r.x1 > lot.width || r.z1 > lot.depth) return 'Roofs have to stay on the lot.';
   if (!hasLevel(lot, level)) return 'That floor does not exist.';
   if (!hasRoofSupport(lot, level, r)) return 'Build walls or a floor under the roof first.';
+  if(r.rings||lot.patches?.length)return roofIntersectsUpper(lot,level,r)?'Put the roof on the highest floor.':null;
   // nothing above: a floor on the next level inside the rectangle means the roof belongs higher up
   for (let z = r.z0; z < r.z1; z++) for (let x = r.x0; x < r.x1; x++) if (lot.floors[tileKey(level + 1, x, z)]) return 'There is a floor above: put the roof on the top floor.';
   return null;
 }
 
-function addRoof(state: WorldState, content: ContentDB, lot: Lot, d: Draft, level: number, rect: RoofRect, spec: Required<RoofSpec>, n: number, replaceOverlapping: boolean): void {
+function addRoof(state: WorldState, content: ContentDB, lot: Lot, d: Draft, level: number, rect: RoofRect, spec: Required<RoofSpec>, n: number, replaceOverlapping: boolean, edit?:Roof): void {
   const bad = roofRectReasons(lot, level, rect);
   if (bad) { d.reasons.push(bad); return; }
   for (const other of Object.values(lot.roofs ?? {})) {
-    if (other.level !== level || !roofsOverlap(rect, other)) continue;
+    if (other===edit||other.level !== level || !roofsOverlap(rect, other)) continue;
     if (!replaceOverlapping) { d.reasons.push('That roof would overlap another one.'); d.highlight.blocked.push({ kind: 'tile', x: rect.x0, z: rect.z0, reason: 'Overlaps a roof.' }); return; }
     if (d.diff.roofs.some((x) => x.id === other.id)) continue;
     d.diff.roofs.push({ id: other.id, before: copy(other), after: null });
@@ -316,14 +320,17 @@ function addRoof(state: WorldState, content: ContentDB, lot: Lot, d: Draft, leve
     d.counts.roofsRemoved++;
   }
   const price = chargeFor(state, roofPrice(spec.styleId, spec.finish, rect, content));
-  const id = `${PENDING_ROOF}${n}`;
+  if(edit)d.refund+=roofRefund(state,edit);
+  const id = edit?.id ?? `${PENDING_ROOF}${n}`;
   const roof: Roof = {
+    ...edit,
+    ...(rect.rings?{rings:copy(rect.rings),bearing:rect.bearing??(spec.ridge==='h'?0:90),eaves:rect.eaves??0}:{}),
     id, level, x0: rect.x0, z0: rect.z0, x1: rect.x1, z1: rect.z1, styleId: spec.styleId, ridge: spec.ridge, pitch: spec.pitch,
     finish: { ...spec.finish }, purchasePrice: price, boughtAt: state.clock.minutes,
   };
-  d.diff.roofs.push({ id, before: null, after: roof });
+  d.diff.roofs.push({ id, before: edit?copy(edit):null, after: roof });
   d.highlight.newRoofs.push({ ...rect });
-  for (const t of tileRectTiles({ x: rect.x0, z: rect.z0 }, { x: rect.x1 - 1, z: rect.z1 - 1 })) d.highlight.tiles.push(t);
+  for (const t of tileRectTiles({ x: rect.x0, z: rect.z0 }, { x: rect.x1 - 1, z: rect.z1 - 1 })) if(coveredBy(rect,{x:t.x+.5,z:t.z+.5}))d.highlight.tiles.push(t);
   d.charge += price;
   d.counts.roofs++;
   d.counts.areaM2 += roofArea(rect);
@@ -334,9 +341,14 @@ function planRoof(state: WorldState, content: ContentDB, lot: Lot, req: Extract<
   const d = newDraft(level, 'Build roof', 'There is already a roof there.');
   const norm = normalizeRoofSpec(content, req.spec, req.rect);
   if (typeof norm === 'string') { d.reasons.push(norm); return d; }
-  addRoof(state, content, lot, d, level, req.rect, norm.spec, 0, false);
+  const current=req.edit?lot.roofs?.[req.edit]:undefined;
+  if(req.edit&&(!current||current.level!==level||!req.rect.rings||!roofsOverlap(current,req.rect))) {
+    d.reasons.push('Choose a roof outline.');return d;
+  }
+  addRoof(state, content, lot, d, level, req.rect, norm.spec, 0, false,current);
   const w = req.rect.x1 - req.rect.x0, dd = req.rect.z1 - req.rect.z0;
   d.measure = { lengthM: 2 * (w + dd), areaM2: w * dd, text: `${w} x ${dd} m (${w * dd} m2)` };
+  if(req.rect.rings){const area=Math.round(roofArea(req.rect)*100)/100;d.measure={lengthM:0,areaM2:area,text:area+' m²'}}
   if (d.counts.roofs > 0) d.label = `Build ${exteriorOf(content).roofStyles[norm.spec.styleId]?.name.toLowerCase() ?? ''} roof (${w} x ${dd} m)`;
   return d;
 }
@@ -350,9 +362,10 @@ function planAutoRoof(state: WorldState, content: ContentDB, lot: Lot, req: Extr
     const norm = normalizeRoofSpec(content, req.spec, r);
     if (typeof norm === 'string') { if (!d.reasons.includes(norm)) d.reasons.push(norm); return; }
     // directional styles follow the long side of every rectangle unless the spec names a ridge
-    addRoof(state, content, lot, d, r.level, { x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 }, norm.spec, i, true);
+    addRoof(state, content, lot, d, r.level, { ...r,...(r.rings&&req.spec.ridge?{bearing:req.spec.ridge==='h'?0:90}:{}) }, norm.spec, i, true);
     area += roofArea(r);
   });
+  area=Math.round(area*100)/100;
   d.measure = { lengthM: 0, areaM2: area, text: `${plural(d.counts.roofs, 'roof', 'roofs')}, ${area} m2` };
   if (d.counts.roofs > 0) d.label = `Auto roof (${plural(d.counts.roofs, 'roof', 'roofs')}, ${area} m2)`;
   return d;
@@ -363,7 +376,7 @@ function planEraseRoof(state: WorldState, lot: Lot, req: Extract<ExteriorRequest
   const d = newDraft(level, 'Remove roof', 'There is no roof there.');
   let roof: Roof | undefined;
   if (req.roofId) roof = lot.roofs?.[req.roofId];
-  else if (req.tile) roof = Object.values(lot.roofs ?? {}).filter((r) => (req.level === undefined || r.level === req.level) && req.tile!.x >= r.x0 && req.tile!.x < r.x1 && req.tile!.z >= r.z0 && req.tile!.z < r.z1)
+  else if (req.tile) roof = Object.values(lot.roofs ?? {}).filter((r) => (req.level === undefined || r.level === req.level) && coveredBy(r,{x:req.tile!.x+.5,z:req.tile!.z+.5}))
     .sort((a, b) => b.level - a.level || (a.id < b.id ? -1 : 1))[0];
   if (!roof) return d;
   d.diff.level = roof.level;

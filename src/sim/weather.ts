@@ -11,7 +11,8 @@ import type {
   Lot, Person, Season, WeatherKind, WeatherRule, WeatherState, WorldState,
 } from '../core/types';
 import { parseEdgeKey } from '../core/ids';
-import { computeRooms, roomIndex } from '../world/rooms';
+import {coveredBy} from '../world/free/canopy';
+import { computeRooms, roomIndex,roomAtPoint } from '../world/rooms';
 import type { SimCtx } from './context';
 import { lotLoc } from './context';
 import { addMoodlet } from './mood';
@@ -227,14 +228,15 @@ export function outdoorsAt(
 ): boolean {
   const lot = state.lots[lotId];
   if (!lot) return false;
+  const q={x:Number.isInteger(x)&&Number.isInteger(z)?x+.5:x,z:Number.isInteger(x)&&Number.isInteger(z)?z+.5:z};
   x = Math.floor(x); z = Math.floor(z);
   if (x < 0 || z < 0 || x >= lot.width || z >= lot.depth) return false;
   const rooms = computeRooms(lot, level);
   const idx = roomIndex(rooms, lot.width, lot.depth)[z * lot.width + x] ?? -1;
-  const room = rooms[idx];
+  const room = rooms[0]?.rings?roomAtPoint(rooms,q):rooms[idx];
   if (!room || !room.outdoor) return false;
   for (const r of Object.values(lot.roofs ?? {})) {
-    if (r.level === level && x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1) return false;
+    if (r.level === level && coveredBy(r,q)) return false;
   }
   return true;
 }
@@ -321,7 +323,7 @@ export function nearestOutdoorTile(ctx: Pick<SimCtx, 'state' | 'nav'>, p: Person
   const open = (x: number, z: number): boolean => {
     const room = rooms[index[z * lot.width + x] ?? -1];
     if (!room || !room.outdoor) return false;
-    for (const r of roofs) if (x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1) return false;
+    for (const r of roofs) if (coveredBy(r,{x:x+.5,z:z+.5})) return false;
     return true;
   };
   let best: { x: number; z: number; level: number } | null = null;

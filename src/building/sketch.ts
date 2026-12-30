@@ -18,6 +18,7 @@ export interface Sketch {
   active?: number;
   closed?: boolean;
   arrange?: boolean;
+  cover?:import('../core/types').Roof;
   ghost?: import('../core/types').PlacedObject[];
 }
 export const sketches = new WeakMap<WorldState, Sketch>();

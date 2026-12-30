@@ -1,3 +1,4 @@
+import {coveredBy,roofProfile} from '../world/free/canopy';
 import type { LifeContext } from './shared';
 import { active, fail, ok, ref } from './shared';
 import type { ContentDB } from '../content/types';
@@ -17,6 +18,12 @@ export type FinishAction = {
 };
 export function clearance(r: Roof) {
   let good = 0;
+  if(r.rings){
+     const profile=roofProfile(r);
+     for(let x=r.x0+.125;x<r.x1;x+=.25)for(let z=r.z0+.125;z<r.z1;z+=.25)
+       if(coveredBy(r,{x,z})&&profile.rise({x,z},true)>=1.8)good+=1/16;
+     return Math.round(good*100)/100;
+  }
   const width = r.ridge === 'h' ? r.z1 - r.z0 : r.x1 - r.x0,
     length = r.ridge === 'h' ? r.x1 - r.x0 : r.z1 - r.z0;
   for (let i = 0; i < width; i++)

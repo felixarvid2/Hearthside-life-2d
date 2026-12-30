@@ -1,3 +1,4 @@
+import {canopy} from './canopy';
 import {sculpt} from './miniatures';
 import {footHeight,holesOnFloor,terrace,stepDraft} from './steps';
 import {contains,point} from '../src/world/free/math';
@@ -1371,6 +1372,7 @@ export class GameView {
   }
   roof(r) {
     r=roofDraft.get(r)||r
+    if(r.rings)return canopy(this,r);
     if(r.eaves){
       const edge=r.eaves/100
       r={...r,x0:r.x0-edge,x1:r.x1+edge,z0:r.z0-edge,z1:r.z1+edge}
@@ -1735,7 +1737,7 @@ export class GameView {
     if ((this.roofs && this.walls === 'up') || this.roofEdit)
       for (const roof of Object.values(lot.roofs || {})) if (roof.level === this.level){
        this.roof(roof)
-       if(roof.dormer){
+       if(roof.dormer&&!roof.rings){
          const [x,y]=this.project((roof.x0+roof.x1)/2,(roof.z0+roof.z1)/2,2.1+Math.min(roof.x1-roof.x0,roof.z1-roof.z0)*Math.tan(roof.pitch*Math.PI/180)*.25)
          this.poly([[x-16,y],[x-16,y-20],[x,y-34],[x+16,y-20],[x+16,y]],'#ffd598','#5c3640')
          this.poly([[x-20,y-19],[x,y-38],[x+20,y-19],[x+17,y-15],[x,y-30],[x-17,y-15]],'#ba523a','#592e37')

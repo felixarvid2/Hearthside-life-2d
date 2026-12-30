@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "chess.js": "1.4.0",
+    "earcut": "3.3.0",
     "polygon-clipping": "0.15.7"
   }
 }
