@@ -1,4 +1,7 @@
+import { caller, homeVet, houseCalls, cancelCall } from './callout';
+import { book, add } from './square/model';
 import { task, type Job } from './chapter';
+import { boarding } from '../sim/animals/tasks';
 import { companion } from '../sim/animals/body';
 import { isAdult } from '../core/relations';
 import type { WorldState, Person } from '../core/types';
@@ -21,6 +24,7 @@ export type YearAction = {
     | 'turnBack'
     | 'train'
     | 'vet'
+    | 'cancelVet'
     | 'date'
     | 'makeup'
     | 'wedding'
@@ -131,6 +135,7 @@ export function yearEvent(c: LifeContext, e: GameEvent) {
   const { s } = c;
   if (!s.journal) return;
   if (e.type === 'tick') {
+    if (Number.isInteger(s.clock.minutes)) houseCalls(c);
     const day = dayOf(s);
     for (const [house, y] of Object.entries(s.journal.years)) {
       if (!s.households[house] || !y) continue;
@@ -216,6 +221,13 @@ export function yearAction(c: LifeContext, a: YearAction) {
     return ok;
   }
   if (a.action === 'turnBack') return c.sim.walkPet(p, index, true) ? ok : fail('Already on the way home.');
+  if (a.action === 'cancelVet') {
+    const a = companion(s, home.id, index),
+      q = a && caller(s, a);
+    if (!q) return fail('Select a pet.');
+    cancelCall(c, q);
+    return ok;
+  }
   if (!atHome(s, p)) return fail('Go home first.');
   switch (a.action) {
     case 'pet': {
@@ -260,6 +272,8 @@ export function yearAction(c: LifeContext, a: YearAction) {
       if (
         !animal ||
         animal.bound ||
+        boarding(s, animal) ||
+        caller(s, animal) ||
         animal.term ||
         s.journal!.chapters.jobs.some((j) => j.house === home.id && j.key.startsWith('pet.') && j.n === index)
       )
@@ -276,7 +290,8 @@ export function yearAction(c: LifeContext, a: YearAction) {
         pet.owner = p.id;
         return ok;
       }
-      const activity = a.action === 'vet' ? 'exam' : a.action;
+      if (a.action === 'vet') return homeVet(c, p, animal);
+      const activity = a.action;
       const minutes = { train: 17, play: 13, eat: 8, come: 2, wash: 15, exam: 25 }[activity];
       const scene = { train: 55, play: 57, eat: 65, come: 88, wash: 93, exam: 93 }[activity];
       return task(c, [p], 'pet.' + activity, scene, minutes, undefined, animal.id, index, 'family');
@@ -383,6 +398,12 @@ export function finishPet(c: LifeContext, j: Job) {
     if (!transact(s, c.events, j.house, -2500, 'family', 'Veterinarian').ok) {
       note(c, 'Not enough funds.', p.id);
       return;
+    }
+    const vet = s.people[j.who[1]];
+    if (vet && vet.householdId !== j.house) {
+      transact(s, c.events, vet.householdId, 2500, 'family', 'Veterinarian');
+      add(book(s.journal!.square, vet.id), 'skill19');
+      book(s.journal!.square, j.house).t['record' + j.n] = vet.firstName + ' · D' + (dayOf(s) + 1) + ' · ♥';
     }
     pet.health = a.health = 100;
   }

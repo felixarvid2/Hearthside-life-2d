@@ -6,6 +6,7 @@ export function booked(s: WorldState, p: Person, lead = 0) {
   const j = s.journal;
   if (!j) return false;
   const now = s.clock.minutes;
+  if(j.square.books[p.id]?.t.callHost)return true;
   if(Object.values(j.square.books).some(b=>b.t.worker===p.id&&b.n.staffUntil>now))return true;
   if(Object.values(j.chapters.weeks).some(({pickup:b})=>
     b?.helper===p.id&&!b.done&&now>=b.at-30-lead&&now<b.end))return true;

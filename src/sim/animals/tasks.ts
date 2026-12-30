@@ -2,6 +2,16 @@ import type { WorldState } from '../../core/types';
 import type { Job } from '../../life/chapter';
 import { type Drive, type Creature, companion, herd, animalId } from './body';
 
+// Boarding belongs to a patient, not the current camera or household. A
+// referral stays on file longer than the actual day visit.
+export function boarding(s: WorldState, a: Creature) {
+  const b = s.journal?.square.books[a.house];
+  if (!b || (a.species !== 'cat' && a.species !== 'dog') || !(b.n['leaveAt' + a.index] > s.clock.minutes))
+    return;
+  const site = b.t['hospital' + a.index],
+    vet = b.t['vet' + a.index];
+  if (s.lots[site] && s.people[vet]) return { site, vet, until: b.n['leaveAt' + a.index] };
+}
 export function matchAnimal(
   s: WorldState,
   j: Job,
@@ -14,8 +24,10 @@ export function matchAnimal(
       task: exercise[1] ? 'agility' : 'train',
       variation: exercise[3] ?? '1',
     };
-  if (j.n === 19 && /^square\.(exam|resolve)$/.test(j.key)) {
-    const patient = s.journal?.square.books[j.who[0]]?.t.case19;
+  if (j.n === 19 && /^square\.(exam|resolve|vetCheck\.[\w.:-]+)$/.test(j.key)) {
+    const patient = j.key.startsWith('square.vetCheck.')
+      ? j.key.slice('square.vetCheck.'.length)
+      : s.journal?.square.books[j.who[0]]?.t.case19;
     if (patient) {
       const dot = patient.lastIndexOf('.');
       return { a: companion(s, patient.slice(0, dot), Number(patient.slice(dot + 1))), task: 'exam' };

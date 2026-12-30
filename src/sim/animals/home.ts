@@ -9,7 +9,7 @@ import { standing } from '../city/gates';
 import { cell } from '../cafeTraffic';
 import { type Creature, type Drive, begin, family, petAt, randomFor, restoreAnimals } from './body';
 import { reach, rim, walk, advance, explore } from './path';
-import { matchAnimal } from './tasks';
+import { boarding, matchAnimal } from './tasks';
 import { transfer } from './travel';
 
 type Session = { job: Job; task: Drive; variation?: string };
@@ -138,6 +138,14 @@ function pulse(a: Creature, now: number) {
     100,
   );
 }
+function reception(ctx: SimCtx, a: Creature, lot: Lot) {
+  if (a.change > ctx.now && a.task === 'wait') return;
+  a.route = [];
+  const benches = Object.values(lot.objects).filter((o) => /bench|mat-|sofa|rug|pet-bed/.test(o.defId));
+  const spots = benches.flatMap((o) => ctx.nav.standTilesNear(lot.id, o.id));
+  if (a.task !== 'wait' && spots.length && walk(ctx, a, spots, 'wait', 15)) return;
+  begin(a, 'wait', ctx.now, 8);
+}
 function roam(ctx: SimCtx, a: Creature, lot: Lot) {
   const seed = randomFor(a, 'graze');
   if (seed % 4 === 0) {
@@ -167,7 +175,8 @@ export function animalTick(ctx: SimCtx) {
     if (Number.isInteger(now)) pulse(a, now);
     if (a.bound) continue;
     const lot = s.lots[a.lotId],
-      at = s.households[a.house]?.homeLotId;
+      patient = boarding(s, a),
+      at = patient?.site ?? s.households[a.house]?.homeLotId;
     if (!lot || !at) continue;
     const pet = petAt(s, a);
     const job = assignments.get(a.id);
@@ -185,13 +194,21 @@ export function animalTick(ctx: SimCtx) {
         begin(a, 'rest', now, 1.5);
       }
       if (a.lotId !== at) {
-        if (now >= a.change) {
+        if (now >= a.change || a.task !== 'wait') {
+          a.route = [];
+          begin(a, 'wait', now, 3);
           a.change = now + 3;
           transfer(ctx, a, at);
         }
         continue;
       }
-      if (a.change <= now && !a.route.length) {
+      if (patient) {
+        if (a.task !== 'wait' || !a.route.length) reception(ctx, a, lot);
+        if (Number.isInteger(now) && !a.route.length) {
+          a.hunger = Math.min(100, a.hunger + 0.18);
+          a.energy = Math.min(100, a.energy + 0.11);
+        }
+      } else if (a.change <= now && !a.route.length) {
         a.posture = 'standing';
         if (pet) respond(ctx, a, lot, family(s, a));
         else roam(ctx, a, lot);

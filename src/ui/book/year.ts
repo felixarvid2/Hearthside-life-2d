@@ -17,6 +17,9 @@ import {
   grid,
 } from './kit';
 import { petSprite } from '../../../pixel/companions.js';
+import { caller } from '../../life/callout';
+import { passageFor } from '../../sim/city/connections';
+import { boarding } from '../../sim/animals/tasks';
 import { companion } from '../../sim/animals/body';
 import { formatClock } from '../../core/clock';
 import { type Pet, coats, type YearAction } from '../../life/year';
@@ -52,6 +55,23 @@ function lookingAfter(b: Book, pet: Pet, index: number) {
     if (action === 'walk' || action === 'turnBack') follow(r?.people[0] ?? b.p.id);
     else b.close();
   };
+  const doctor = a && caller(b.s, a);
+  if (doctor) {
+    const journey = passageFor(b.s, doctor.id);
+    return row(
+      tag(t('Hembesök', 'Vet visit')),
+      line(doctor.firstName + ' ' + doctor.lastName + (journey ? ' · ' + formatClock(journey.end) : '')),
+      btn(t('Följ', 'Follow'), () => follow(doctor.id)),
+      btn(t('Avboka', 'Cancel'), () => choose('cancelVet')),
+    );
+  }
+  const visit = a && boarding(b.s, a);
+  if (visit && !r)
+    return row(
+      tag(t('På kliniken', 'At the clinic')),
+      line(b.s.lots[visit.site].name + ' · ' + formatClock(visit.until)),
+      btn(t('Visa', 'View'), () => follow(visit.vet)),
+    );
   if (r) {
     const outing = r.people.length === 2;
     const heading = outing && a?.goal && b.now < (r.start + r.end) / 2;

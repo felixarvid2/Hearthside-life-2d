@@ -301,6 +301,10 @@ export function workPage(v: View) {
             const target = pets.find((a) => a.id === id)!.pet;
             n[key + 'type'] = target.health < 60 ? 1 : 0;
             t.patient = target.name;
+            const [house,i]=id.split('.'),client=book(x,house)
+            client.t['hospital'+i]=v.lot.id
+            client.n['leaveAt'+i]=Math.ceil(v.now)+360
+            client.t['vet'+i]=p.id
           }
           if (police) {
             t.suspect = others[(others.findIndex((a) => a.id === id) + 1) % others.length].id;
@@ -441,6 +445,9 @@ export function workPage(v: View) {
             }
             pet.health = 100;
             delete client.t['referral' + i];
+            delete client.t['hospital'+i]
+            delete client.n['leaveAt'+i]
+            delete client.t['vet'+i]
             client.t['follow' + i] = home.id;
             client.n['return' + i] = day + 2;
             pet.bond = clamp(pet.bond + 4);

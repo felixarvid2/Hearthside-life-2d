@@ -190,6 +190,10 @@ export class Simulation {
   castOff(owner:string,people:Person[],course:Circuit,minutes:number) {
     return launch(this.ctx(),owner,people,course,minutes);
   }
+  arrangeVisit(p:Person,to:string,home=false){
+    const c=this.ctx(),l=lotLoc(p)
+    if(l)return neighbourTrip(c,p,l.lotId,to,home?'home':'visiting',l)
+  }
   sendCamperHome(p: Person, dueBack=false){
     const c=this.ctx(),loc=lotLoc(p),home=c.state.households[p.householdId]?.homeLotId;
     if(home&&loc&&neighbourTrip(c,p,loc.lotId,home,'home',loc,dueBack))return;
