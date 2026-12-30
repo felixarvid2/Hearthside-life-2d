@@ -19,6 +19,7 @@ const bundle = await build({
        export * from './src/sim/air/acoustics'
        export * from './src/life/couple'
        export * from './src/life/taxi'
+       export { invitationProblem } from './src/life/village'
        export * from './src/sim/city/cabs'
        export * from './src/world/city/itinerary'
        export * from './src/sim/city/rightOfWay'

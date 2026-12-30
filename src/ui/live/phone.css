@@ -357,3 +357,52 @@ html.high-contrast .phone-sheet {
     min-height: 34px;
   }
 }
+
+.phone-sheet .call-list {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.phone-sheet .call-card {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  min-height: 56px;
+  padding: 4px 10px 4px 6px;
+  gap: 8px;
+  border: 2px solid #774637;
+  background: #fff9dd;
+  color: #49323a;
+  border-radius: 8px;
+  box-shadow: 0 2px #c28950;
+}
+.phone-sheet .call-card[hidden] {
+  display: none;
+}
+.phone-sheet .call-card:disabled {
+  opacity: 0.72;
+  background: #e8d1b3;
+}
+.phone-sheet .call-card:enabled:hover {
+  background: #ffdf8c;
+}
+.phone-sheet .call-card span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.phone-sheet .call-card small {
+  font-size: 0.84rem;
+  line-height: 1.15;
+}
+.phone-sheet .call-card svg {
+  color: #23584e;
+}
+.phone-sheet .call-card canvas {
+  width: 42px;
+  height: 42px;
+  image-rendering: pixelated;
+}

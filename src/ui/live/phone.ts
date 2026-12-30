@@ -5,6 +5,7 @@ import { isAdult } from '../../core/relations';
 import { partnerFor } from '../../life/couple';
 import { h, t, tr, portrait, icon, muted, small, type Book } from '../book/kit';
 import { catalogue, groups } from '../book/catalogue';
+import { contacts } from './contacts';
 import { sheet } from './sheet';
 import { dialCab } from './dispatch';
 import { cosies } from './cosy';
@@ -193,7 +194,7 @@ export function activities(sh: Shell, key = 'launcher', focus?: string, options?
       const label =
           quick && id === 'calendar'
             ? t('Vecka', 'Week')
-            : quick && id === 'village'
+            : quick && id === 'contacts'
               ? t('Bjud in', 'Invite')
               : titleOf(id),
         parent = parentOf(id);
@@ -215,7 +216,16 @@ export function activities(sh: Shell, key = 'launcher', focus?: string, options?
     const valid = (id: string) => id !== 'cosy' || canCuddle;
     const buttons = (keys: string[], q?: string) =>
       h('div', { class: 'phone-list' }, ...keys.filter(valid).map((id) => chip(id, false, q)));
-    if (launch || (!form && !app && !rt.list)) {
+    if (key === 'contacts') {
+      d.content.append(
+        contacts(sh, p, (q) => {
+          if (d.accept(api.manage({ kind: 'village', action: 'call', personId: p.id, id: q.id }))) {
+            api.select(p.id);
+            api.view.focusPerson(p.id);
+          }
+        }),
+      );
+    } else if (launch || (!form && !app && !rt.list)) {
       const mode = key === 'townList';
       const input = h('input', {
         type: 'search',
@@ -228,7 +238,7 @@ export function activities(sh: Shell, key = 'launcher', focus?: string, options?
       const search = h('label', { class: 'phone-search' }, icon('search', 20), input);
       const hits = h('div', { class: 'phone-hits' });
       const actions = allActivities().filter((a) => !mode || districtKey(a));
-      const quick = ['taxi', 'village', canCuddle && partnerFor(s, p) ? 'cosy' : 'calendar'];
+      const quick = ['taxi', 'contacts', canCuddle && partnerFor(s, p) ? 'cosy' : 'calendar'];
       const launcher = h(
         'div',
         { class: 'phone-grid' },

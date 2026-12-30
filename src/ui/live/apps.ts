@@ -26,10 +26,10 @@ export const apps: App[] = [
     'Kontakter',
     'Contacts',
     '#efa385',
-    'village heart together 5 kinship 4 traditions 50',
+    'contacts village heart together 5 kinship 4 traditions 50',
   ),
   app(
-    'plans',
+    'agenda',
     'clock',
     'Kalender',
     'Calendar',
@@ -95,6 +95,7 @@ export const allActivities = () =>
 export const parentOf = (key: string) => apps.find((a) => a.items.includes(key));
 export const titleOf = (key: string) => {
   if (districtKey(key)) return squareTitle(+key);
+  if (key === 'contacts') return t('Bjud in', 'Invite');
   if (key === 'taxi') return t('Ring taxi', 'Call taxi');
   if (key === 'cosy') return t('Myspys', 'Cuddle');
   return targets.get(key)?.title() ?? apps.find((a) => a.id === key)?.title() ?? '';
@@ -104,6 +105,7 @@ const symbols =
     ' ',
   );
 export const iconOf = (key: string) => {
+  if (key === 'contacts') return 'people';
   if (key === 'taxi') return 'car';
   if (key === 'cosy') return 'heart';
   const value = districtKey(key) ? symbols[Number(key)] : targets.get(key)?.icon;
@@ -116,6 +118,7 @@ export const iconOf = (key: string) => {
         : value || 'star';
 };
 const clues: Record<string, string> = {
+  contacts: 'bjud in ring telefon kom hem gäst besök vän granne invite friend neighbour visit call guest',
   taxi: 'taxi bil ring skjuts stugan lindö torpet cab cottage hire ride lift',
   cosy: 'myspysa dubbelsäng försök få barn tvillingar gravid test baby cuddle bed twins',
   beginnings:

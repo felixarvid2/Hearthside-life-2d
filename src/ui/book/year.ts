@@ -164,8 +164,13 @@ export const pets: Page = {
         return button;
       }),
     );
+    const pets=(y?.pets??[]).map((pet,index)=>({pet,index}))
+    if(b.target){
+      const i=pets.findIndex(({index})=>companion(b.s,b.home.id,index)?.id===b.target)
+      if(i>0)pets.unshift(...pets.splice(i,1))
+    }
     return box(
-      ...(y?.pets ?? []).map((pet, index) =>
+      ...pets.map(({pet,index}) =>
         panel(
           row(
             petFace(b, pet, index),
@@ -192,12 +197,7 @@ export const pets: Page = {
           ),
           lookingAfter(b, pet, index),
         ),
-      ).sort((a,bx)=>{
-         const which=(y?.pets||[]).findIndex((_,i)=>companion(b.s,b.home.id,i)?.id===b.target)
-         if(which<0)return 0
-         const name=y!.pets[which].name
-         return Number(bx.querySelector('h3')?.textContent===name)-Number(a.querySelector('h3')?.textContent===name)
-      }),
+      ),
       panel(
         heading(t('En ny vän', 'New companion')),
         row(name, kind, trait),

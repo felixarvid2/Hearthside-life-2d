@@ -3,6 +3,9 @@ import {titleOf,iconOf} from '../live/apps'
 import {cosies} from '../live/cosy'
 import {isAdult} from '../../core/relations'
 import {partnerFor} from '../../life/couple'
+import {spread} from '../../life/square'
+import {optionLabel} from '../book/square'
+import {localize} from '../language'
 import {stations} from '../../content/square'
 import { programmes, sameScreen, screenContent } from '../../content/programmes';
 import { readToken } from '../../game/core/menu';
@@ -233,7 +236,22 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     if(!remote&&pick.kind==='object'){
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
       const station=stations.find(z=>def==='square-'+z.id)
-      if(station)shortcut(String(station.chapter),titleOf(String(station.chapter)),iconOf(String(station.chapter)))
+      if(station&&actor&&world.journal){
+        const step=station.chapter,glyph=iconOf(String(step))
+        shortcut(String(step),titleOf(String(step)),glyph)
+        const choices=spread(world,api.content,actor,step,false,undefined,id).actions
+        for(const a of choices.filter(a=>a.station===id&&!a.input&&!a.options&&!a.why).reverse()){
+          shortcuts.add('do.'+a.key)
+          const label=optionLabel(a.title)+(a.cost?' · $'+a.cost:'')+(a.minutes?' · '+a.minutes+' min':'')
+          body.unshift(h('button',{class:'ctx-item',type:'button',role:'menuitem',dataset:{station:a.key},
+            onClick:()=>{
+              close()
+              const r=api.manage({kind:'square',step,key:a.key,personId:actor.id,station:id})
+              if(!r.ok)toast(localize(r.reason),'warning')
+              else api.view.focusPerson(actor.id)
+            }},icon(glyph,20),label))
+        }
+      }
       if(/fridge|stove/.test(def))shortcut('pantry',t('Skafferi','Pantry'),'hunger')
       if(/billiard-table|counter/.test(def))shortcut('cafe',t('Eget kafé','My café'),'money')
       if(/fridge/.test(def))shortcut('week',t('Gemensam frukost','Breakfast together'),'hunger')

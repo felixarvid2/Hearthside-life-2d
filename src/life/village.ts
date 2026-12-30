@@ -1,3 +1,6 @@
+import { booked } from '../sim/city/commitments'
+import { isVisitPending } from '../sim/visitors'
+import { task, type Job } from './chapter'
 import {localOrGuest} from '../sim/city/residents';
 import { boardPosition, movePiece, furnish, type Build, type Meeting } from './publicSpace';
 import type { WorldState, Person, Lot } from '../core/types';
@@ -151,7 +154,7 @@ export function readVillage(s: WorldState, x?: Village): Village {
   return v;
 }
 const young = (p: Person) => ['baby', 'toddler'].includes(p.lifeStage);
-function free(c: LifeContext, p: Person, at: number, until: number) {
+function free(c: Pick<LifeContext, "s"|"db">, p: Person, at: number, until: number) {
   const day = Math.floor(at / 1440);
   return (
     !young(p) &&
@@ -264,6 +267,27 @@ function advance(c: LifeContext, id: string) {
   build.step++;
   build.next = Math.ceil(s.clock.minutes) + 720;
   remember(s, s.lots[id].name + ' · ' + build.step + '/5');
+}
+// The contact list, the dial action and the other end of the phone all
+// check the same timetable. A missed or cancelled call never creates a visit.
+export function invitationProblem(s: WorldState, db: LifeContext['db'], host: Person, q: Person){
+  if(!q||young(q)||young(host)||q.householdId===host.householdId||!here(host,s.activeLotId))
+    return 'Choose a neighbour to call.'
+  if(here(q,s.activeLotId))return 'Already here.'
+  if(isVisitPending(s,q.id)||s.journal?.chapters.jobs.some(j=>j.key==='village.call'&&j.id===q.id))
+    return 'Already invited.'
+  const t=s.clock.minutes
+  if(!free({s,db},q,t,t+92))return 'At school or work.'
+  if(!localOrGuest(s,q)||booked(s,q,90))return 'Busy right now.'
+}
+export function finishCall(c: LifeContext,job: Job) {
+  const {s,db}=c,p=member(s,job.who[0]),q=s.people[job.id]
+  if(!p||!q)return
+  const why=invitationProblem(s,db,p,q)
+  if(why){note(c,why,p.id);return}
+  const when=Math.floor(s.clock.minutes)+1
+  invite(s,q,job.lot,when,when+90,p.id)
+  note(c,q.firstName+' → '+s.lots[job.lot].name,p.id)
 }
 export function villageAction(c: LifeContext, a: VillageAction) {
   const { s } = c,
@@ -398,6 +422,11 @@ export function villageAction(c: LifeContext, a: VillageAction) {
       if (i < 0) v.fair.shops.push(b.key);
       else v.fair.shops.splice(i, 1);
       return ok;
+    }
+    case 'call': {
+      const problem=invitationProblem(s,c.db,p,q)
+      if(problem)return fail(problem)
+      return task(c,[p],'village.call',0,2,undefined,q.id,0,'phone')
     }
     case 'ask':
       if (

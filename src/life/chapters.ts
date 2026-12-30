@@ -1,3 +1,4 @@
+import {finishCall} from './village'
 import {calledTaxi} from './taxi'
 import {judge} from './square/fair'
 import {finishPet} from './year'
@@ -60,6 +61,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   job.pending.splice(job.pending.indexOf(e.actionId), 1);
   if (job.pending.length) return;
   stop(c, job);
+  if(job.key==='village.call')return finishCall(c,job)
   if(job.key==='taxi.call')return calledTaxi(c,job)
   if(job.key==='couple')return finishCouple(c,job)
   if(job.key==='fair.judge')return judge(c,job)

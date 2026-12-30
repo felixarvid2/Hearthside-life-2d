@@ -43,6 +43,16 @@ def exercise(p):
     }""")
     p.keyboard.press('Escape')
     tap('.phone-btn')
+    apps=js('''()=>{
+      const issues=[]
+      for(const id of [...document.querySelectorAll('.phone-grid button')].map(e=>e.dataset.app)){
+         document.querySelector('.phone-grid [data-app="'+id+'"]').click()
+         if(!document.querySelector('.phone-op')||document.querySelector('.phone-controls'))issues.push(id)
+         document.querySelector('.phone-back').click()
+      }
+      return issues
+    }''')
+    assert not apps,apps
     tap('.phone-all')
     missing=js("""keys=>keys.filter(k=>!document.querySelector('.phone-op[data-activity="'+k+'"]'))""",pages)
     assert not missing,missing
@@ -85,6 +95,20 @@ def exercise(p):
     p.keyboard.press('Escape')
     assert not errors,errors[:8]
     print('PASS handheld and desktop controls, field search, child actor switch and direct fridge actions')
+    js('s.clock.minutes=7680')
+    tap('.phone-btn')
+    tap('.phone-quick[data-activity=contacts]')
+    shot(p,'phoneContacts')
+    first=p.locator('.call-card:enabled').first
+    guest=first.get_attribute('data-guest')
+    name=first.locator('b').inner_text()
+    p.locator('.call-list input').fill(name)
+    assert first.get_attribute('data-guest')==guest
+    first.tap()
+    assert js("g=>!!s.journal.chapters.jobs.find(j=>j.id===g&&j.key==='village.call')",guest)
+    assert js("g=>walkUntil(()=>Object.values(s.passages).some(r=>r.purpose==='visit'&&r.people.includes(g)),25)[1]",guest)
+    assert js("g=>walkUntil(()=>s.people[g].location.kind==='lot'&&s.people[g].location.lotId===home.id,60)[1]",guest)
+    print('PASS every app opens, phone contact search, call and visitor arrival')
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
