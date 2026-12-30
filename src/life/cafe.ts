@@ -32,7 +32,8 @@ import {
 } from './arc';
 import { log } from './year';
 import { play } from './village';
-export const roomCode = (r: Room) => [r.level, r.tiles[0].x, r.tiles[0].z, r.tiles.length].join('.');
+export {roomAddress as roomCode} from '../world/rooms';
+import {roomAddress as roomCode} from '../world/rooms';
 // Legacy specialisations keep their first point when an older world is opened.
 export const perks = (v: Cafe) => [1, 2, 3].map((k, i) => v.perks?.[i] ?? Number(v.perk === k));
 export const freePoints = (v: Cafe) =>

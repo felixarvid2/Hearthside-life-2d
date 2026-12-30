@@ -66,5 +66,5 @@ export function previewPaint(state: WorldState, content: ContentDB, lotId: Id, h
   const p = planFloorPaint(state, content, lotId, householdId,
     target.kind === 'floorTiles' ? { kind: 'tiles', level: target.level, tiles: target.tiles } : { kind: 'room', level: target.level, tile: target.tile },
     finish);
-  return { ok: p.ok, reasons: p.reasons, cost: p.cost, tiles: p.tiles, count: p.changes.length, sides: [] };
+  return { ok: p.ok, reasons: p.reasons, cost: p.cost, tiles: p.tiles, count: p.area?Math.round(p.area*100)/100:p.changes.length, sides: [] };
 }

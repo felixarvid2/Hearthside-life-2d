@@ -3,6 +3,8 @@
 import type { Id, Posture } from './types';
 
 export interface Tile {
+  /** Exact position for a continuous route or an approach off the tile centre. */
+  at?: {x:number; z:number};
   x: number;
   z: number;
   /**
@@ -40,6 +42,7 @@ export interface NavProvider {
    * every node carries its `level` (stair nodes also a `rise`).
    */
   findPath(lotId: Id, level: number, from: Tile, goals: Tile[], opts?: { blocked?: ReadonlySet<string> }): Tile[] | null;
+  isClear?(lotId: Id, level: number, p: {x:number;z:number}, other?: {x:number;z:number}): boolean | undefined;
   isWalkable(lotId: Id, level: number, x: number, z: number): boolean;
   /** True when a person can step between two adjacent tiles (walls, doors, corners). */
   canStep(lotId: Id, level: number, from: Tile, to: Tile): boolean;

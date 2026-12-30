@@ -1,3 +1,4 @@
+import { displayArea } from '../../world/rooms';
 import type { WorldState, Person, Lot } from '../../core/types';
 import { type LifeContext, fail, note } from '../shared';
 import { type View, book, add, clamp, log, pay, bond, type Entry } from './model';
@@ -135,7 +136,7 @@ export function homeLife(v: View) {
         const k = 'zone.' + roomCode(r);
         act(
           k,
-          '↟ ' + (1 + r.level) + ' · ' + r.tiles.length + ' m² · ' + (n[k] || n.heat || '–') + '°C',
+          '↟ ' + (1 + r.level) + ' · ' + displayArea(r) + ' m² · ' + (n[k] || n.heat || '–') + '°C',
           (_, val) => {
             n[k] = +val;
           },

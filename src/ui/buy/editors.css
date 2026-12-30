@@ -176,3 +176,22 @@ body.is-landscape .bb-reopen { right: calc(10px + var(--safe-r)); top: calc(64px
   body.is-landscape .bb-panel .card > :first-child { grid-row: 1 / span 3; width: 52px; height: 52px; aspect-ratio: auto; }
   body.is-landscape .bb-panel .card .card-name, body.is-landscape .bb-panel .card .card-meta { min-width: 0; }
 }
+
+.pose-controls:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:4px 0}
+.pose-controls .btn{font-size:13px;justify-content:center;min-height:36px;padding:2px 6px}
+.pose-controls .btn[aria-pressed=true]{background:#24675c;color:#ffefb3}
+.pose-degrees:not([hidden]){display:flex;align-items:center;gap:8px;grid-column:1/-1}
+.pose-degrees input{flex:1;accent-color:#24675c;min-height:26px;margin:0}
+.pose-degrees output{font-size:12px;width:62px;text-align:right;font-weight:700}
+
+
+body.is-portrait .bb-panel .bb-place-footer:not([hidden]){
+ display:grid;grid-template-columns:42px 42px minmax(0,1fr) minmax(0,1.3fr);gap:5px;padding:8px;
+}
+body.is-portrait .bb-place-footer .bb-spin .btn-label,body.is-portrait .bb-placement .bb-place-source,
+body.is-portrait .bb-panel .bb-placement .bb-place-hint{display:none}
+body.is-portrait .bb-place-footer .btn{min-width:0;min-height:42px;width:auto;padding:2px 3px;font-size:12px}
+body.is-portrait .bb-placement .bb-place-head{gap:7px}
+body.is-portrait .bb-placement .bb-place-name{font-size:14px}
+body.is-portrait .bb-placement .bb-place-thumb,body.is-portrait .bb-placement .bb-place-thumb .thumb{width:40px;height:40px}
+body.is-portrait .bb-placement .bb-status-line{margin-top:4px;padding-block:4px}

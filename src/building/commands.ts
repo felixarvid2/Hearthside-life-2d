@@ -1,3 +1,4 @@
+import { carried } from '../world/free/fit';
 // Build/Buy commands (core/commands.ts UndoableCommand). Each command validates the whole operation first
 // (./plans.ts), changes nothing on failure, captures exact before/after records and moves money only
 // through transact(): 'purchase' and 'build' for expenses, 'refund' when a purchase or paint job is undone,
@@ -67,12 +68,13 @@ export function refund(ctx: CommandContext, householdId: Id, charged: Cents, lab
 }
 
 function setPose(obj: PlacedObject, pose: Pose & { supportId?: Id }): void {
+  if(pose.pose)obj.pose={...pose.pose};else delete obj.pose;
   obj.x = pose.x; obj.z = pose.z; obj.rot = pose.rot; obj.level = pose.level;
   if (pose.supportId) obj.supportId = pose.supportId; else delete obj.supportId;
 }
 
 function poseOf(obj: PlacedObject): Pose & { supportId?: Id } {
-  return { x: obj.x, z: obj.z, rot: obj.rot, level: obj.level, ...(obj.supportId ? { supportId: obj.supportId } : {}) };
+  return { ...(obj.pose?{pose:{...obj.pose}}:{}),x: obj.x, z: obj.z, rot: obj.rot, level: obj.level, ...(obj.supportId ? { supportId: obj.supportId } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -100,6 +102,7 @@ export function buyObject(lotId: Id, householdId: Id, req: BuyRequest): Undoable
         { x: req.x, z: req.z, rot: req.rot, level: req.level, ...(plan.supportId ? { supportId: plan.supportId } : {}) },
         // the amount actually paid (0 in the sandbox), so a same-day sale never returns more than was spent
         { finishes: plan.finishes, ownerHouseholdId: householdId, purchasePrice: paid.charged });
+      if(req.pose)obj.pose={...req.pose};
       lot.objects[obj.id] = obj;
       record = copyRecord(obj);
       price = def.price;
@@ -122,7 +125,7 @@ export function buyObject(lotId: Id, householdId: Id, req: BuyRequest): Undoable
       const lot = ctx.state.lots[lotId];
       if (!lot || !record) return fail('Nothing to redo.');
       if (lot.objects[record.id]) return fail('It is already placed.');
-      const v = validatePlacement(ctx.state, ctx.content, lotId, { defId: record.defId, x: record.x, z: record.z, rot: record.rot, level: record.level });
+      const v = validatePlacement(ctx.state, ctx.content, lotId, { defId: record.defId, x: record.x, z: record.z, rot: record.rot, level: record.level,pose:record.pose });
       if (!v.ok) return fail(v.reasons);
       const paid = charge(ctx, householdId, price, 'purchase', `Bought ${name}`);
       if (!paid.ok) return paid;
@@ -138,6 +141,7 @@ export function buyObject(lotId: Id, householdId: Id, req: BuyRequest): Undoable
 
 /** Moves and/or rotates an object (free). Objects holding surface items cannot move in M1. */
 export function moveObject(lotId: Id, objectId: Id, to: Pose): UndoableCommand {
+  let oldContents:PlacedObject[]=[],newContents:PlacedObject[]=[];
   let before: (Pose & { supportId?: Id }) | null = null;
   let after: (Pose & { supportId?: Id }) | null = null;
   let label = 'Move object';
@@ -151,7 +155,13 @@ export function moveObject(lotId: Id, objectId: Id, to: Pose): UndoableCommand {
       const name = ctx.content.objects[obj.defId]?.name ?? 'object';
       label = obj.x === to.x && obj.z === to.z && obj.level === to.level ? `Rotate ${name}` : `Move ${name}`;
       before = poseOf(obj);
-      after = { x: to.x, z: to.z, rot: to.rot, level: to.level, ...(plan.supportId ? { supportId: plan.supportId } : {}) };
+      after = { pose:to.pose, x: to.x, z: to.z, rot: to.rot, level: to.level, ...(plan.supportId ? { supportId: plan.supportId } : {}) };
+      const lot=ctx.state.lots[lotId]!;
+      if(to.pose){
+        newContents=carried(lot,ctx.content,obj,{...obj,...after});
+        oldContents=newContents.map(v=>copyRecord(lot.objects[v.id]));
+        for(const v of newContents)setPose(lot.objects[v.id],v);
+      }
       setPose(obj, after);
       cut = stairwellCut(ctx, lotId, obj.defId, to);
       applyCut(ctx.state.lots[lotId]!, cut);
@@ -162,6 +172,7 @@ export function moveObject(lotId: Id, objectId: Id, to: Pose): UndoableCommand {
       const lot = ctx.state.lots[lotId];
       const obj = lot?.objects[objectId];
       if (!lot || !obj || !before) return;
+      for(const v of oldContents)if(lot.objects[v.id])setPose(lot.objects[v.id],v);
       setPose(obj, before);
       undoCut(lot, cut);
       emit(ctx, lotId, cut.length > 0 ? 'all' : 'objects');
@@ -170,10 +181,10 @@ export function moveObject(lotId: Id, objectId: Id, to: Pose): UndoableCommand {
       const lot = ctx.state.lots[lotId];
       const obj = lot?.objects[objectId];
       if (!lot || !obj || !after) return fail('That object is no longer here.');
-      const blocked = supportBlockReason(ctx.state, ctx.content, lot, objectId);
-      if (blocked) return fail(blocked);
-      const v = validatePlacement(ctx.state, ctx.content, lotId, { defId: obj.defId, ...after, ignoreObjectId: objectId });
-      if (!v.ok) return fail(v.reasons);
+      const plan=planMove(ctx.state,ctx.content,lotId,objectId,after);
+      if(!plan.ok)return fail(plan.reasons);
+      if(newContents.some(o=>lot.objects[o.id]?.supportId!==obj.id))return fail('The contents have changed.');
+      for(const v of newContents)setPose(lot.objects[v.id],v);
       setPose(obj, after);
       cut = stairwellCut(ctx, lotId, obj.defId, after);
       applyCut(lot, cut);
@@ -303,7 +314,7 @@ export function placeFromInventory(lotId: Id, householdId: Id, index: number, to
       entry = copyRecord(e);
       slot = index;
       const obj = copyRecord(e.object);
-      setPose(obj, { x: to.x, z: to.z, rot: to.rot, level: to.level, ...(plan.supportId ? { supportId: plan.supportId } : {}) });
+      setPose(obj, { pose:to.pose, x: to.x, z: to.z, rot: to.rot, level: to.level, ...(plan.supportId ? { supportId: plan.supportId } : {}) });
       placed = copyRecord(obj);
       hh.inventory.splice(index, 1);
       lot.objects[obj.id] = obj;
@@ -328,7 +339,7 @@ export function placeFromInventory(lotId: Id, householdId: Id, index: number, to
       const id = placed.id;
       const i = hh.inventory.findIndex((e) => e.object.id === id);
       if (i < 0 || lot.objects[id]) return fail('That object is no longer in storage.');
-      const v = validatePlacement(ctx.state, ctx.content, lotId, { defId: placed.defId, x: placed.x, z: placed.z, rot: placed.rot, level: placed.level });
+      const v = validatePlacement(ctx.state, ctx.content, lotId, { defId: placed.defId, x: placed.x, z: placed.z, rot: placed.rot, level: placed.level,pose:placed.pose });
       if (!v.ok) return fail(v.reasons);
       slot = i;
       hh.inventory.splice(i, 1);
@@ -395,7 +406,7 @@ function wallPaint(lotId: Id, householdId: Id, target: WallTarget, finish: Finis
     const lot = ctx.state.lots[lotId];
     if (!lot) return;
     for (const c of changes) {
-      const w = lot.walls[c.wallId];
+      const w = lot.walls[c.wallId]??lot.strokes?.[c.wallId];
       if (w) setWallSideFinish(w, c.side, finish);
     }
     emit(ctx, lotId, 'walls');
@@ -417,7 +428,7 @@ function wallPaint(lotId: Id, householdId: Id, target: WallTarget, finish: Finis
       const lot = ctx.state.lots[lotId];
       if (!lot) return;
       for (const c of changes) {
-        const w = lot.walls[c.wallId];
+        const w = lot.walls[c.wallId]??lot.strokes?.[c.wallId];
         if (w) setWallSideFinish(w, c.side, c.before);
       }
       refund(ctx, householdId, charged, `${label} undone`);
@@ -428,7 +439,7 @@ function wallPaint(lotId: Id, householdId: Id, target: WallTarget, finish: Finis
       const lot = ctx.state.lots[lotId];
       if (!lot) return fail('Unknown lot.');
       for (const c of changes) {
-        const w = lot.walls[c.wallId];
+        const w = lot.walls[c.wallId]??lot.strokes?.[c.wallId];
         const cur = w ? wallSideFinish(w, c.side) : undefined;
         if (!cur || cur.designId !== c.before.designId || cur.paletteId !== c.before.paletteId) return fail('Those walls have changed.');
       }
@@ -453,11 +464,13 @@ export function paintRoomWalls(lotId: Id, householdId: Id, level: number, tile: 
 
 function floorPaint(lotId: Id, householdId: Id, target: FloorTarget, finish: FinishRef, label: string): UndoableCommand {
   let changes: FloorChange[] = [];
+  let oldPatches:Lot['patches'],newPatches:Lot['patches'];
   let price = 0;
   let charged = 0;
   const paint = (ctx: CommandContext): void => {
     const lot = ctx.state.lots[lotId];
     if (!lot) return;
+    if(newPatches)lot.patches=newPatches;
     for (const c of changes) lot.floors[c.key] = { designId: finish.designId, paletteId: finish.paletteId };
     emit(ctx, lotId, 'floors');
   };
@@ -469,6 +482,8 @@ function floorPaint(lotId: Id, householdId: Id, target: FloorTarget, finish: Fin
       const paid = charge(ctx, householdId, plan.price, 'build', label);
       if (!paid.ok) return paid;
       changes = plan.changes;
+      oldPatches=ctx.state.lots[lotId].patches;
+      newPatches=plan.patches;
       price = plan.price;
       charged = paid.charged;
       paint(ctx);
@@ -477,6 +492,7 @@ function floorPaint(lotId: Id, householdId: Id, target: FloorTarget, finish: Fin
     revert(ctx) {
       const lot = ctx.state.lots[lotId];
       if (!lot) return;
+      if(newPatches)lot.patches=oldPatches;
       for (const c of changes) {
         if (c.before) lot.floors[c.key] = { ...c.before }; else delete lot.floors[c.key];
       }

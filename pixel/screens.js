@@ -154,13 +154,28 @@ export function picture(id,frame=0) {
 
 // Each visible plane has a local horizontal and a vertical axis. The other
 // two rotations show the back of the cabinet, never a mirrored transmission.
-export function drawScreen(g,def,r,x,y,id,tick){
+export function drawScreen(g,def,r,x,y,id,tick,pose,view=0){
   const panel=screenFor(def.id)
-  if(!panel||r>1||!id)return
+  if(!panel||(!pose&&r>1)||!id)return
   const [cx,cy,cz]=panel.centre
   const l=cx-(def.footprint.w+panel.width)/2
   const dz=panel.height*panel.facing[1]/2, dy=panel.height*panel.facing[2]/2
   const topZ=cz-def.footprint.d/2-dz, t=cy+dy
+  if(pose){
+    const turn=(pose.angle+view*90)*Math.PI/180,cs=Math.cos(turn),sn=Math.sin(turn);
+    if(cs+sn<.015)return;
+    const project=(u,v,h)=>{
+      u*=pose.sx*(pose.flip?-1:1);v*=pose.sz;h*=pose.sy
+      return [(cs+sn)*u*24+(sn-cs)*v*24,(cs-sn)*u*12+(cs+sn)*v*12-h*30]
+    }
+    const a=project(l,topZ,t),u=project(panel.width/32,0,0),v=project(0,dz/9,-dy/9)
+    g.save()
+    g.imageSmoothingEnabled=false
+    g.transform(...u,...v,x+a[0],y+a[1])
+    g.drawImage(picture(id,tick),0,0)
+    g.restore()
+    return
+  }
   const side=r===0?1:-1
   const w=panel.width*24
   g.save()

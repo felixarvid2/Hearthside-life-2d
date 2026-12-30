@@ -1,6 +1,7 @@
 // Skill experience and levels. Skills are recorded on a person the first time they are practiced.
 
-import {computeRooms,roomAt} from '../world/rooms'
+import {floorArea} from '../world/free/surfaces';
+import {computeRooms,roomAtPoint,roomAddress} from '../world/rooms'
 import type { ContentDB, SkillDef } from '../content/types';
 import { logicStudy, researchStudy } from '../content/skillEffects';
 import { addFeed } from '../core/state';
@@ -52,7 +53,7 @@ export function addSkillXp(ctx: SimCtx, p: Person, skillId: string, baseXp: numb
   if(loc.kind==='lot'){
     const lot=ctx.state.lots[loc.lotId]
     if(lot?.specialty==='compact'){
-      const area=Object.keys(lot.floors).length
+      const area=floorArea(lot)
       if(area>0&&area<=64)baseXp*=area<=32?1.2:1.1
     }else if(lot?.specialty&&({
       kitchen:['cooking','gardening'],studio:['painting','writing','guitar'],
@@ -60,8 +61,8 @@ export function addSkillXp(ctx: SimCtx, p: Person, skillId: string, baseXp: numb
     }[lot.specialty]?.includes?.(skillId)))baseXp*=1.15
     const studyRoom=ctx.state.journal?.arc?.designs[loc.lotId]?.choice.study
     if(studyRoom&&['logic','research','programming','writing','painting'].includes(skillId)){
-      const room=roomAt(computeRooms(ctx.state.lots[loc.lotId],loc.level),Math.floor(loc.x),Math.floor(loc.z))
-      if(room&&!room.outdoor&&[room.level,room.tiles[0].x,room.tiles[0].z,room.tiles.length].join('.')===studyRoom)baseXp*=1.2
+      const room=roomAtPoint(computeRooms(ctx.state.lots[loc.lotId],loc.level),loc)
+      if(room&&!room.outdoor&&roomAddress(room)===studyRoom)baseXp*=1.2
     }
   }
   const mind=ctx.state.journal?.arc?.people[p.id]?.score

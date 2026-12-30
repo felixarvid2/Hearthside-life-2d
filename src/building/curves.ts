@@ -1,3 +1,8 @@
+import {fits as fitShapes} from '../world/free/fit';
+import {poseOf} from '../world/free/pose';
+import {paintSurface} from '../world/free/surfaces';
+import {roomAddress} from '../world/rooms';
+import {emit as notifyBuild} from './commands';
 import { validatePlacement } from '../world/placement';
 import { emit } from './commands';
 import { computeRooms } from '../world/rooms';
@@ -204,6 +209,13 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
     if (a.ceiling !== undefined) {
       const color = a.ceiling;
       if (color !== '' && !/^#[a-f0-9]{6}$/i.test(color)) return fail('Choose a ceiling colour.');
+      if(r.rings){
+        const before=lot.patches,after=paintSurface(lot,a.level,[r.rings],'ceiling',color,r).patches;
+        const apply=(ctx:import('../core/commands').CommandContext)=>{
+          lot.patches=after;notifyBuild(ctx,lot.id,'floors');return ok;
+        };
+        return c.build({label:'Ceiling',apply,reapply:apply,revert(ctx){lot.patches=before;notifyBuild(ctx,lot.id,'floors')}});
+      }
       const before = lot.ceilings;
       const after = { ...before };
       for (const t of r.tiles) {
@@ -226,10 +238,11 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
         },
       });
     }
+
     const designs = s.journal!.arc.designs;
     const target = (designs[lot.id] ??= { score: {}, choice: {} });
     const old = target.choice.study;
-    const key = [a.level, r.tiles[0].x, r.tiles[0].z, r.tiles.length].join('.');
+    const key = roomAddress(r);
     const apply = () => {
       target.choice.study = old === key ? '' : key;
       return ok;
@@ -291,9 +304,14 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
     return fail('Choose a rug or a picture.');
   if (a.pattern !== undefined && (!/^[01]{36}$/.test(a.pattern) || !/^#[0-9a-f]{6}$/i.test(a.ink || '')))
     return fail('Invalid pattern.');
-  const before = o.trim;
-  const apply = () => {
-    lot.objects[a.id].trim = {
+  const before = o.trim,prior=o.pose;
+  // Apply a relative adjustment to a manually posed object once. Subsequent
+  // edits replace the previous adjustment instead of accumulating offsets.
+  const scale=a.size/(before?.size??100);
+  const target=prior?{...prior,x:prior.x+(a.dx-(before?.dx??0))/100,z:prior.z+(a.dz-(before?.dz??0))/100,
+      angle:prior.angle+(a.angle??0)-(before?.angle??0),sx:prior.sx*scale,sz:prior.sz*scale,sy:prior.sy*scale,
+      flip:prior.flip!==((!!before?.flip)!==!!a.flip),lift:prior.lift+(a.lift-(before?.lift??0))/100}:undefined;
+  const trim={
       dx: a.dx,
       dz: a.dz,
       lift: a.lift,
@@ -304,15 +322,23 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
       pattern: a.pattern,
       ink: a.ink,
     };
-    return ok;
+  const pose=target??poseOf({...o,trim},def.footprint);
+  const check=fitShapes(s,c.db,lot,{...o,pose,ignoreObjectId:o.id});
+  if(!check.ok)return fail(check.reasons[0]);
+  const apply=(ctx:import('../core/commands').CommandContext)=>{
+    lot.objects[a.id].trim=trim;
+    if(target)lot.objects[a.id].pose=target;
+    notifyBuild(ctx,lot.id,'all');return ok;
   };
   return c.build({
     label: 'Decoration',
     apply,
     reapply: apply,
-    revert() {
+    revert(ctx) {
       if (before) lot.objects[a.id].trim = before;
       else delete lot.objects[a.id].trim;
+      if(prior)lot.objects[a.id].pose=prior;
+      notifyBuild(ctx,lot.id,'all');
     },
   });
 }

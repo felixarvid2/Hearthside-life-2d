@@ -1,3 +1,5 @@
+import {contains} from '../../world/free/math';
+import {displayArea} from '../../world/rooms';
 // Build mode structure tools (walls, rooms, doors, windows, floors): maps a BuildTool and a BuildTarget (lot
 // coordinates) to a build request, previews it (cost, counts, measurement, reasons, highlight), builds the
 // matching undoable command, and tracks rooms with stable uids. Pure: the GameCore and the UI dev mocks both
@@ -569,7 +571,7 @@ export class BuildTools {
     const lot = w?.lots[w.activeLotId];
     if (!w || !lot || !hasLevel(lot, level)) return [];
     const tracked = this.trackedRooms(lot, level);
-    const key = `${lot.id}#${level}#${tracked.map((r) => r.uid + r.tiles.length).join(',')}`;
+    const key = `${lot.id}#${level}#${tracked.map((r) => r.uid+(r.rings?JSON.stringify(r.rings):r.tiles.length)).join(',')}`;
     if (this.roomCache?.key !== key) {
       this.roomCache = { key, rooms: tracked.map((r) => toInfo(r)) };
     }
@@ -580,6 +582,7 @@ export class BuildTools {
     const w = this.d.world();
     const lot = w?.lots[w.activeLotId];
     if (!lot || !inLot(lot, tile.x, tile.z)) return null;
+    if(tile.at)return this.rooms(level).find(r=>contains(r.outlines,tile.at!))??null;
     return this.rooms(level).find((r) => r.tiles.some((t) => t.x === tile.x && t.z === tile.z)) ?? null;
   }
 
@@ -594,7 +597,7 @@ export class BuildTools {
 }
 
 function toInfo(r: TrackedRoom): RoomInfo {
-  return { uid: r.uid, level: r.level, tiles: r.tiles.map((t) => ({ x: t.x, z: t.z })), area: r.tiles.length, outdoor: r.outdoor, outlines: roomOutlines(r.tiles) };
+  return { uid: r.uid, level: r.level, tiles: r.tiles.map((t) => ({ x: t.x, z: t.z })), area: displayArea(r), outdoor: r.outdoor, outlines: r.rings?.map(p=>[...p,p[0]])??roomOutlines(r.tiles) };
 }
 
 export type { RoomDelta };

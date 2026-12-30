@@ -7,6 +7,9 @@ import { emit } from '../../building/commands';
 import { chargeFor, editAccess } from '../../building/plans';
 import { objectTiles } from '../../world/placement';
 import { wallSideFinish } from '../../world/walls';
+import { lengthIn } from '../../world/free/edges';
+import { shapes } from '../../world/free/pose';
+import { intersection,measured,paintSurface,without,tileShapes } from '../../world/free/surfaces';
 import type { Room } from '../../world/rooms';
 import { type LifeContext, active, fail, ok, ref } from '../shared';
 import { allRooms, copy, hex } from './model';
@@ -53,7 +56,7 @@ export function furnishings(lot: Lot, db: ContentDB, room: Room) {
       o.level === room.level &&
       !o.snowman &&
       db.objects[o.defId] &&
-      objectTiles(o, db.objects[o.defId]).every((t) => keys.has(k(t))),
+      (room.rings?measured(without(shapes(o,db.objects[o.defId]).map(r=>[r]),[room.rings]))<.000001:objectTiles(o, db.objects[o.defId]).every((t) => keys.has(k(t)))),
   );
 }
 /** Return changed maps only. Room membership is resolved again for the actual transaction. */
@@ -71,17 +74,42 @@ export function tinted(s: WorldState, db: ContentDB, a: Paint) {
     objects = 0,
     walls = 0,
     floors = 0;
+  if(a.walls&&old.strokes)lot.strokes={...old.strokes};
   if (a.walls)
     for (const edge of room.sides) {
-      const w = lot.walls[edge.wallId]!;
+      const w = lot.strokes?.[edge.wallId]??lot.walls[edge.wallId];
+      if(!w)continue;
       const current = wallSideFinish(w, edge.side);
       if (current.tint === p.wall && current.pattern === p.wallPattern) continue;
       const finish = { ...current, tint: p.wall, pattern: p.wallPattern };
-      lot.walls[w.id] = { ...w, [edge.side === 'a' ? 'sideA' : 'sideB']: finish };
-      cost += db.wallDesigns[finish.designId]?.price ?? 0;
+      const side=edge.side==='a'?'sideA':'sideB';
+      if('points' in w)lot.strokes![w.id]={...w,[side]:finish};
+      else lot.walls[w.id]={...w,[side]:finish};
+      cost += Math.round((db.wallDesigns[finish.designId]?.price ?? 0)*lengthIn(lot,w.id));
       walls++;
     }
-  if (a.floors)
+  if(a.floors&&room.rings){
+    // Recolour each material only within the selected face, including the
+    // exposed parts of legacy grid floors under a new diagonal partition.
+    const groups=new Map<string,{material:NonNullable<Lot['floors'][string]>;cells:{x:number;z:number}[]}>();
+    for(const [key,material] of Object.entries(old.floors)){
+      const [level,x,z]=key.split(':').map(Number);
+      if(level!==room.level||!material)continue;
+      const id=JSON.stringify(material);
+      const group=groups.get(id)??{material,cells:[]};group.cells.push({x,z});groups.set(id,group);
+    }
+    const vector=(old.patches??[]).filter(f=>f.level===room.level&&f.finish);
+    const layers=[...Array.from(groups.values(),g=>({material:g.material,shapes:without(tileShapes(g.cells),vector.map(f=>f.rings))})),
+      ...vector.map(f=>({material:f.finish!,shapes:[f.rings]}))];
+    for(const {material,shapes} of layers){
+      if(material.tint===p.floor&&material.pattern===p.floorPattern)continue;
+      const region=intersection(shapes,[room.rings]);if(!region.length)continue;
+      const next=paintSurface(lot,room.level,region,'finish',{...material,tint:p.floor,pattern:p.floorPattern},room);
+      lot.patches=next.patches;floors+=next.area;
+      cost+=Math.round((db.floorDesigns[material.designId]?.price??0)*next.chargedArea);
+    }
+    floors=Math.round(floors*100)/100;
+  }else if (a.floors)
     for (const t of room.tiles) {
       const id = tileKey(room.level, t.x, t.z),
         current = old.floors[id];
@@ -112,6 +140,8 @@ function repaint(s: WorldState, a: Paint): UndoableCommand {
     lot.objects = from.objects;
     lot.walls = from.walls;
     lot.floors = from.floors;
+    lot.strokes=from.strokes;
+    lot.patches=from.patches;
   };
   return {
     label,

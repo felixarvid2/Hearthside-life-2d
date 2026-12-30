@@ -1,3 +1,4 @@
+import { displayArea } from '../../world/rooms';
 import {
   h,
   t,
@@ -58,7 +59,7 @@ export const station: Page = {
         r.level +
           1 +
           ' · ' +
-          r.tiles.length +
+          displayArea(r) +
           ' m² · ' +
           (k.rooms[l.id + ':' + r.level + ':' + r.id] || String(i + 1)),
       ]),

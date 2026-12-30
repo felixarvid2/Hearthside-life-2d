@@ -1,3 +1,6 @@
+import { place,poseOf } from '../world/free/pose';
+import {itemsOnObject} from '../world/objects';
+import {fits,validPose} from '../world/free/fit';
 import { moveCafePeople } from '../life/cafePeople';
 // GameCore: the pure half of the game (no three.js, no DOM, no localStorage; runs in Node tests). It owns the
 // authoritative WorldState, the simulation, navigation, the build/buy undo stack, saves and autosave, and the
@@ -544,7 +547,7 @@ export class GameCore {
     const p = this.world?.people[personId];
     if (!p) return fail('Unknown person.');
     const level = tile.level ?? (p.location.kind === 'lot' ? p.location.level : 0);
-    const r = this.sim.queue(personId, { interactionId: 'goHere', target: { kind: 'tile', x: Math.floor(tile.x), z: Math.floor(tile.z), level }, source: 'player' });
+    const r = this.sim.queue(personId, { interactionId: 'goHere', target: { kind: 'tile', x: Math.floor(tile.x), z: Math.floor(tile.z), level,...(tile.at?{at:{...tile.at}}:{}) }, source: 'player' });
     return r.ok ? OK : fail(r.reason);
   }
 
@@ -553,7 +556,7 @@ export class GameCore {
   mood(personId: Id): { value: number; label: string; reasons: string[] } { return this.sim.mood(personId); }
 
   manage(action: LifeCommand): Result {
-    const studio = this.mode()==='build' && ['commission','roofEdit','fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
+    const studio = this.mode()==='build' && ['freeBuild','commission','roofEdit','fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
     if (!this.world || (this.mode() !== 'live'&&!studio)) return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
@@ -921,9 +924,11 @@ export class GameCore {
     if (design && (!design.restored || design.stored)) return fail('Use the workshop to move this furniture.');
     const obj = c.lot.objects[objectId];
     if (!obj) return fail('That object is no longer here.');
-    const blocked = supportBlockReason(c.state, this.content, c.lot, objectId);
+    const contents=itemsOnObject(c.state,c.lot,objectId);
+    const blocked=contents.itemIds.length?supportBlockReason(c.state,this.content,c.lot,objectId):null;
     if (blocked) return fail(blocked);
-    this.setPlacement({ source: 'move', defId: obj.defId, objectId, inventoryIndex: null, x: obj.x, z: obj.z, level: obj.level, rot: obj.rot, ok: false, reasons: [], cost: 0 });
+    const pose=(obj.pose||obj.trim||contents.objects.length)?poseOf(obj,this.content.objects[obj.defId].footprint):undefined;
+    this.setPlacement({ pose, source: 'move', defId: obj.defId, objectId, inventoryIndex: null, x: obj.x, z: obj.z, level: obj.level, rot: obj.rot, ok: false, reasons: [], cost: 0 });
     return OK;
   }
 
@@ -934,7 +939,9 @@ export class GameCore {
     const entry = c.hh.inventory[index];
     if (!entry) return fail('Nothing is stored in that slot.');
     const t = this.startTile(c.lot);
-    this.setPlacement({ source: 'inventory', defId: entry.object.defId, objectId: entry.object.id, inventoryIndex: index, x: t.x, z: t.z, level: 0, rot: entry.object.rot, ok: false, reasons: [], cost: 0 });
+    const old=entry.object.pose;
+    const pose=old?{...old,x:t.x+.5,z:t.z+.5}:undefined;
+    this.setPlacement({pose, source: 'inventory', defId: entry.object.defId, objectId: entry.object.id, inventoryIndex: index, x: t.x, z: t.z, level: 0, rot: entry.object.rot, ok: false, reasons: [], cost: 0 });
     return OK;
   }
 
@@ -946,18 +953,35 @@ export class GameCore {
   }
 
   /** Moves the placement preview to a tile (footprint origin = minimum corner after rotation). */
+  freePlacement(pose: import('../core/types').FurniturePose|null,drag=false):void{
+    const p=this.place,world=this.world;
+    if(!p||!world)return;
+    const def=this.content.objects[p.defId],lot=world.lots[world.activeLotId];
+    if(!def||def.stair||!lot)return;
+    if(!pose){this.setPlacement({...p,pose:undefined});return}
+    if(!validPose(pose)||Math.abs(pose.x)>lot.width*2||Math.abs(pose.z)>lot.depth*2)return;
+    const placed=place(pose,def.footprint,lot.width,lot.depth);
+    this.lastTile={x:placed.x,z:placed.z};
+    if(drag){
+      const hint=fits(world,this.content,lot,{...p,...placed,...(p.source==='move'&&p.objectId?{ignoreObjectId:p.objectId}:{})},true);
+      this.place={...p,...placed,ok:hint.ok,reasons:hint.reasons};
+      this.notify('placement');
+    }else this.setPlacement({...p,...placed});
+  }
+
   placementTile(x: number, z: number): void {
     const p = this.place;
     if (!p || !Number.isFinite(x) || !Number.isFinite(z)) return;
     const tx = Math.floor(x), tz = Math.floor(z);
     this.lastTile = { x: tx, z: tz };
     if (tx === p.x && tz === p.z) return;
-    this.setPlacement({ ...p, x: tx, z: tz });
+    this.setPlacement({ ...p, x: tx, z: tz,pose:undefined });
   }
 
   rotatePlacement(dir: 1 | -1 = 1): void {
     const p = this.place;
     if (!p) return;
+    if(p.pose){this.freePlacement({...p.pose,angle:p.pose.angle+dir*15});return}
     this.setPlacement({ ...p, rot: ((((p.rot + (dir === -1 ? -1 : 1)) % 4) + 4) % 4) as PlacementState['rot'] });
   }
 

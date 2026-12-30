@@ -29,6 +29,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "chess.js": "1.4.0"
+    "chess.js": "1.4.0",
+    "polygon-clipping": "0.15.7"
   }
 }

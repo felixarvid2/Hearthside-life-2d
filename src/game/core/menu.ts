@@ -22,11 +22,11 @@ export function targetForPick(pick: PickResult, lot: Lot | undefined): ActionIns
     case 'person': return { kind: 'person', personId: pick.personId };
     case 'object': return { kind: 'object', objectId: pick.objectId, slotId: null };
     case 'item': return { kind: 'item', itemId: pick.itemId };
-    case 'floor': return { kind: 'tile', x: pick.tile.x, z: pick.tile.z, level: pick.level };
+    case 'floor': return { kind: 'tile', ...pick.tile, level: pick.level };
     case 'wall': {
       const wall = lot?.walls[pick.wallId];
       const t = wall ? tileOnSide(wall, pick.side) : pick.tile;
-      return { kind: 'tile', x: t.x, z: t.z, level: pick.level };
+      return { kind: 'tile', ...t, level: pick.level };
     }
     case 'none': return null;
   }

@@ -1,3 +1,6 @@
+import { buildSpace,indexSpace,needsSpace,type Space } from './free/space';
+import { position } from './free/pose';
+import { metricMask,metricPath } from './free/routes';
 // Navigation grid for one lot level: which tiles furniture blocks and what stands on every grid edge
 // (nothing, a wall or a door). Shared by LotNav (routing), placement (access checks) and the starter lots.
 // Pure data and functions; no state mutation, no rendering.
@@ -28,6 +31,7 @@ export const EDGE_WALL = 1;
 export const EDGE_DOOR = 2;
 
 export interface NavGrid {
+  space?:Space;
   readonly width: number;
   readonly depth: number;
   readonly level: number;
@@ -120,7 +124,12 @@ export function buildNavGrid(lot: Lot, content: ContentDB, level: number, o: Gri
       vEdges[f.z * (W + 1) + f.x] = state;
     }
   }
-  return { width: W, depth: D, level, occupant, occupantIds, hEdges, vEdges };
+  const grid:NavGrid = { width: W, depth: D, level, occupant, occupantIds, hEdges, vEdges };
+  if(needsSpace(lot,level)){
+    grid.space=buildSpace(grid,lot,content,o);
+    indexSpace(grid,grid.space,occupantIds);
+  }
+  return grid;
 }
 
 export function inGrid(g: NavGrid, x: number, z: number): boolean {
@@ -141,6 +150,7 @@ export function occupantAt(g: NavGrid, x: number, z: number): Id | undefined {
 
 /** State of the edge between two orthogonally adjacent tiles (EDGE_WALL for non-adjacent pairs). */
 export function edgeState(g: NavGrid, a: Tile, b: Tile): number {
+  if(g.space&&Math.abs(b.x-a.x)+Math.abs(b.z-a.z)===1)return g.space.wall(position(a),position(b));
   const dx = b.x - a.x, dz = b.z - a.z;
   if (dx === 0 && Math.abs(dz) === 1) {
     const z = Math.max(a.z, b.z);
@@ -165,13 +175,14 @@ export function edgeOpen(g: NavGrid, a: Tile, b: Tile): boolean {
   return edgeState(g, a, b) === EDGE_OPEN;
 }
 
-export type FreeFn = (x: number, z: number) => boolean;
+export type FreeFn = ((x: number, z: number) => boolean) & {permit?:(x:number,z:number)=>boolean};
 
 /**
  * True when a person can step from `from` to the 8-neighbour `to`. `from` itself need not be walkable
  * (someone getting up from a chair stands on the chair's tile); `to` must be.
  */
 export function canStepGrid(g: NavGrid, from: Tile, to: Tile, free: FreeFn = (x, z) => isFree(g, x, z)): boolean {
+  if(g.space) return (to.at?(!free.permit||free.permit(to.x,to.z)):free(to.x,to.z))&&g.space.clear(position(from),position(to));
   const dx = to.x - from.x, dz = to.z - from.z;
   if ((dx === 0 && dz === 0) || Math.abs(dx) > 1 || Math.abs(dz) > 1) return false;
   if (!inGrid(g, from.x, from.z) || !free(to.x, to.z)) return false;
@@ -192,6 +203,7 @@ const DIRS8: ReadonlyArray<readonly [number, number]> = [[0, -1], [1, 0], [0, 1]
  * included even when not walkable.
  */
 export function reachableMask(g: NavGrid, start: Tile | readonly Tile[], free: FreeFn = (x, z) => isFree(g, x, z)): Uint8Array {
+  if(g.space)return metricMask(g,Array.isArray(start)?start:[start as Tile],free);
   const W = g.width;
   const mask = new Uint8Array(W * g.depth);
   const queue: number[] = [];
@@ -284,6 +296,7 @@ export class OpenHeap {
  * is reachable. Goals that are not walkable are ignored.
  */
 export function findPathGrid(g: NavGrid, from: Tile, goals: readonly Tile[], free: FreeFn = (x, z) => isFree(g, x, z)): Tile[] | null {
+  if(g.space)return metricPath(g,from,goals,free);
   const W = g.width, N = W * g.depth;
   if (!inGrid(g, from.x, from.z)) return null;
   for (const t of goals) if (t.x === from.x && t.z === from.z) return [];

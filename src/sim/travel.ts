@@ -70,13 +70,16 @@ export const goHereBehavior: Behavior = {
   check(ctx, p, a) {
     const loc = lotLoc(p);
     if (!loc || a.target.kind !== 'tile') return "Can't go there.";
-    if (!ctx.nav.isWalkable(loc.lotId, a.target.level ?? loc.level, a.target.x, a.target.z)) return "Can't go there.";
+    const at=a.target.at;
+    if(at&&(!Number.isFinite(at.x)||!Number.isFinite(at.z)||Math.floor(at.x)!==a.target.x||Math.floor(at.z)!==a.target.z))return "Can't go there.";
+    const exact=at&&ctx.nav.isClear?.(loc.lotId,a.target.level??loc.level,at);
+    if (!(exact??ctx.nav.isWalkable(loc.lotId, a.target.level ?? loc.level, a.target.x, a.target.z))) return "Can't go there.";
     return null;
   },
   reserve: () => null,
   step(_ctx, _p, a) {
     if (a.target.kind !== 'tile') return "Can't go there.";
-    return walkStep({ kind: 'tile', tile: { x: a.target.x, z: a.target.z, level: a.target.level ?? 0 }, label: 'there' });
+    return walkStep({ kind: 'tile', tile: { x: a.target.x, z: a.target.z, level: a.target.level ?? 0, at:a.target.at }, label: 'there' });
   },
   interruptible: true,
 };

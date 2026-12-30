@@ -1,3 +1,4 @@
+import { displayArea,roomOrigin } from '../../world/rooms';
 import { position } from './street';
 import { donate } from './district';
 import { client } from './design';
@@ -54,7 +55,7 @@ export function townPage(v: View) {
   const choices = (available = rooms): Option[] =>
     available.map((a) => [
       roomCode(a),
-      '↟ ' + (a.level + 1) + ' · ' + a.tiles.length + ' m² · ' + a.tiles[0].x + ', ' + a.tiles[0].z,
+      '↟ ' + (a.level + 1) + ' · ' + displayArea(a) + ' m² · ' + Math.floor(roomOrigin(a).x) + ', ' + Math.floor(roomOrigin(a).z),
     ]);
   const homes: Option[] = neighbors.map((a) => [a.id, a.name]);
   if (step === 0) {
@@ -85,7 +86,7 @@ export function townPage(v: View) {
           37,
           (c, id) => {
             const room = rooms.find((a) => roomCode(a) === id)!,
-              cost = room.tiles.length * 3 + 30;
+              cost = Math.round(displayArea(room) * 3) + 30;
             const path = c.sim.nav.findPath(
               lot.id,
               0,

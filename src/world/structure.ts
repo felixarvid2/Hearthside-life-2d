@@ -21,6 +21,10 @@
 // - Recovery for people: there is none; a wall near a person is refused with their name in the reason.
 
 import type { ContentDB, OpeningDef } from '../content/types';
+import {shapes} from './free/pose';
+import {wallMount} from './free/fit';
+import {boundaries} from './free/edges';
+import {corners,cuts,intersect,distance2,point,near} from './free/math';
 import { edgeKey, parseEdgeKey } from '../core/ids';
 import type { Tile } from '../core/nav';
 import type { FinishRef, Id, Lot, Opening, Person, PlacedObject, Wall, WorldState } from '../core/types';
@@ -159,6 +163,21 @@ export function validateDiff(state: WorldState, content: ContentDB, lot: Lot, di
   const virtual = virtualLot(lot, diff);
   const level = diff.level;
 
+  if(lot.strokes&&added.length){
+    const edges=boundaries(lot,level,content).filter(e=>'points' in e.wall);
+    for(const w of added){
+      const seg=edgeSegment(w),p=point(seg.ax,seg.az),q=point(seg.bx,seg.bz);
+      for(const e of edges){
+        if(distance2(e.a,p,q)<1e-12&&distance2(e.b,p,q)<1e-12||distance2(p,e.a,e.b)<1e-12&&distance2(q,e.a,e.b)<1e-12){
+          reject({kind:'edge',key:w.id,reason:'In the way.'},'A wall is already there.');break;
+        }
+        const hit=e.opening&&intersect(p,q,e.a,e.b);
+        if(hit&&e.opening&&'at'in e.opening&&Math.abs(e.start+(e.end-e.start)*hit.u-e.opening.at)<e.opening.width*.5-1e-6){
+          reject({kind:'edge',key:w.id,reason:'Joins the opening.'},'Keep the opening clear.');break;
+        }
+      }
+    }
+  }
   // --- new walls: objects and people ---
   if (added.length) {
     const objects = sortedObjects(lot, level);
@@ -166,7 +185,8 @@ export function validateDiff(state: WorldState, content: ContentDB, lot: Lot, di
       const [ta, tb] = edgeTiles(w);
       for (const o of objects) {
         const tiles = tilesOf(content, o);
-        if (tiles.some((t) => t.x === ta.x && t.z === ta.z) && tiles.some((t) => t.x === tb.x && t.z === tb.z)) {
+        const seg=edgeSegment(w),def=content.objects[o.defId];
+        if ((o.pose||o.trim)&&def?shapes(o,def).some(poly=>cuts(poly,point(seg.ax,seg.az),point(seg.bx,seg.bz))):tiles.some((t) => t.x === ta.x && t.z === ta.z) && tiles.some((t) => t.x === tb.x && t.z === tb.z)) {
           const name = content.objects[o.defId]?.name ?? 'object';
           reject({ kind: 'edge', key: w.id, reason: `Runs through the ${name}.` }, `A wall would run through the ${name}.`);
           out.conflicts.push({ kind: 'object', objectId: o.id, reason: 'In the way.' });
@@ -201,7 +221,7 @@ export function validateDiff(state: WorldState, content: ContentDB, lot: Lot, di
     for (const o of sortedObjects(lot, level)) {
       const d = content.objects[o.defId];
       if (!d || !(d.layer === 'wall' || d.needsWall)) continue;
-      const hit = backEdges(o, d).find((k) => gone.has(k));
+      const hit = o.pose||o.trim?wallMount(lot,content,o,d)&&!wallMount(virtual,content,o,d):backEdges(o, d).find((k) => gone.has(k));
       if (hit) reject({ kind: 'object', objectId: o.id, reason: 'Hangs on this wall.' }, `The ${d.name} hangs on that wall. Remove it first.`);
     }
   }

@@ -1,12 +1,20 @@
 // Room detection: connected regions of tiles bounded by walls. Openings do not change room shapes:
 // a door connects navigation, never rooms, so two rooms joined by a door stay two rooms.
 
+import { hasContours } from './free/edges';
+import { faces } from './free/faces';
+import { contains, type Point } from './free/math';
 import { edgeKey } from '../core/ids';
 import type { Tile } from '../core/nav';
 import type { Lot } from '../core/types';
 import type { WallSide } from './walls';
 
 export interface Room {
+  /** Continuous rooms include all boundary loops, even when no tile centre fits. */
+  rings?: Point[][];
+  spans?: {wallId:string;side:WallSide;start:number;end:number}[];
+  area?: number;
+  perimeter?: number;
   /** Index in the computeRooms result; stable for an unchanged lot (rooms are ordered by their first tile, row-major). */
   id: number;
   level: number;
@@ -24,6 +32,7 @@ export interface Room {
  * walls run along the lot boundary still has enclosed rooms.
  */
 export function computeRooms(lot: Lot, level: number): Room[] {
+  if (hasContours(lot,level)) return faces(lot,level);
   const W = lot.width, D = lot.depth;
   const label = new Int32Array(W * D).fill(-1);
   const has = (dir: 'h' | 'v', x: number, z: number) => lot.walls[edgeKey(level, dir, x, z)] !== undefined;
@@ -92,3 +101,16 @@ export function roomIndex(rooms: readonly Room[], width: number, depth: number):
   for (const r of rooms) for (const t of r.tiles) out[t.z * width + t.x] = r.id;
   return out;
 }
+
+export function roomAtPoint(rooms: readonly Room[], p: Point):Room|undefined {
+  if(!rooms[0]?.rings) return roomAt(rooms, Math.floor(p.x), Math.floor(p.z));
+  return rooms.find(r=>contains(r.rings!,p));
+}
+export const roomArea=(room:Room)=>room.area??room.tiles.length;
+
+/** Keep the old grid address when possible, including on migrated lots.
+ * A small reading nook can fall entirely between grid centres. */
+export const roomOrigin=(r:Room)=>r.tiles[0]??r.rings?.[0][0]??{x:0,z:0};
+export const roomAddress=(r:Room)=>r.tiles.length?[r.level,r.tiles[0].x,r.tiles[0].z,r.tiles.length].join('.'):
+ [r.level,'free',Math.round(roomOrigin(r).x*1000),Math.round(roomOrigin(r).z*1000),r.id].join('.');
+export const displayArea=(r:Room)=>Math.round(roomArea(r)*100)/100;

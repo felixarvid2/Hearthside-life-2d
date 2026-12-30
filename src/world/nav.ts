@@ -42,9 +42,10 @@ export class LotNav implements NavProvider {
     let result: Tile[] | null = null;
     if (g) {
       const blocked = opts?.blocked;
-      const freeOn = (l: number, gr: NavGrid) => (blocked && blocked.size > 0
-        ? (x: number, z: number) => isFree(gr, x, z) && !blocked.has(tileKey(l, x, z)) && !(l === level && blocked.has(`${x},${z}`))
-        : (x: number, z: number) => isFree(gr, x, z));
+      const freeOn = (l: number, gr: NavGrid) => {
+        const permit=(x:number,z:number)=> !blocked?.size || (!blocked.has(tileKey(l,x,z)) && !(l===level && blocked.has(x+','+z)));
+        return Object.assign((x:number,z:number)=>isFree(gr,x,z)&&permit(x,z),{permit});
+      };
       const here = goals.filter((t) => (t.level ?? level) === level);
       // the usual case first: everything on one level (and byte-for-byte the pre-stairs search)
       if (here.length > 0) result = findPathGrid(g, from, here, freeOn(level, g));
@@ -72,8 +73,8 @@ export class LotNav implements NavProvider {
     }
     const links = usableLinks(grids, all);
     if (links.length === 0) return null;
-    const mg: MultiGoal[] = goals.filter((t) => (t.level ?? level) < grids.length).map((t) => ({ x: t.x, z: t.z, level: t.level ?? level }));
-    return findPathAll({ grids, links }, { x: from.x, z: from.z, level }, mg, (l) => freeOn(l, grids[l]!));
+    const mg: MultiGoal[] = goals.filter((t) => (t.level ?? level) < grids.length).map((t) => ({ ...t, level: t.level ?? level }));
+    return findPathAll({ grids, links }, { ...from, level }, mg, (l) => freeOn(l, grids[l]!));
   }
 
   /** Staircase links of a lot (cached with its grids). */
@@ -86,6 +87,10 @@ export class LotNav implements NavProvider {
     const links = stairLinks(lot, this.content);
     this.linkCache.set(key, { lot, links });
     return links;
+  }
+
+  isClear(lotId: Id, level: number, p: {x:number;z:number}, other?:{x:number;z:number}) {
+    return this.grid(lotId,level)?.space?.clear(p,other);
   }
 
   isWalkable(lotId: Id, level: number, x: number, z: number): boolean {

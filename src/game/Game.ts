@@ -1,3 +1,5 @@
+import {moveGhost} from '../building/drag';
+import {sketches,guideFor} from '../building/sketch';
 import {portraitAppearance} from '../life/arc';
 // Game: implements GameAPI (src/game/api.ts) by composing GameCore (pure state, simulation, tools, saves)
 // with GameView (isometric pixel rendering, camera, picking, previews, portraits). Screen-space methods go through
@@ -235,6 +237,11 @@ export class Game implements GameAPI {
       case 'placement': {
         const p = this.core.placement();
         v.setPlacement(p);
+        const s=this.state();
+        if(s&&this.core.mode()==='buy'){
+          if(p?.pose)sketches.set(s,{guide:guideFor(s),level:p.level,paths:[],handles:[],ok:p.ok});
+          else sketches.delete(s);
+        }
         // a new placement (not a ghost nudge): bring the ghost into view
         const key = p ? `${p.source}|${p.defId}|${p.objectId}|${p.inventoryIndex}` : '';
         if (key !== this.placementKey) { this.placementKey = key; if (p) v.reveal(p); }
@@ -265,7 +272,7 @@ export class Game implements GameAPI {
       this.showCoreWorld(false);
     }
     v.setObjectHighlight(m === 'buy' ? this.core.selectedObject() : null);
-    if (m !== 'buy') v.setPlacement(null);
+    if (m !== 'buy') {v.setPlacement(null);const s=this.state();if(s)sketches.delete(s)}
     if (m !== 'build') { this.lastPreview = null; v.setPaintPreview(null, null, true); this.roomHighlight = null; }
     v.setBuildGrid(m === 'build');
   }
@@ -493,9 +500,22 @@ export class Game implements GameAPI {
   }
   placement(): PlacementState | null { return this.core.placement(); }
 
+  private settleGhost?: ReturnType<typeof setTimeout>;
+  freePlacement(pose:import('../core/types').FurniturePose|null):void{
+    if(this.settleGhost)clearTimeout(this.settleGhost);
+    this.core.freePlacement(pose,true);
+    const current=this.core.placement();
+    if(current?.pose&&current.ok)this.settleGhost=setTimeout(()=>{
+      if(current===this.core.placement()&&current.pose)this.core.freePlacement(current.pose);
+    },115);
+  }
   placementAt(screenX: number, screenY: number): void {
     const p = this.core.placement();
     if (!p) return;
+    if(p.pose){
+      this.freePlacement(moveGhost(this.state()!,this.content,p,this.gameView.groundPointAt(screenX,screenY)));
+      return;
+    }
     const tile = this.gameView.tileAt(screenX, screenY);
     if (!tile) return;
     this.core.setPlacementLevel(this.gameView.getActiveLevel());

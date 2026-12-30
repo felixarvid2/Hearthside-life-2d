@@ -1,3 +1,7 @@
+import {without,measured,tileShapes,holeShapes} from '../../world/free/surfaces';
+import {shapes} from '../../world/free/pose';
+import {houseContours} from './contours';
+import {flatten,contains,point} from '../../world/free/math';
 import type { ContentDB } from '../../content/types';
 import type { Lot, TilePos, WorldState } from '../../core/types';
 import { newId, parseEdgeKey, parseTileKey } from '../../core/ids';
@@ -78,7 +82,7 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
         rot: o.rot,
         finishes: o.finishes,
         dyes: o.dyes,
-        trim: o.trim,
+        trim: o.trim,pose:o.pose,
       };
     });
   const pools = Object.values(lot.pools ?? {}).map(({ level, x0, z0, x1, z1, styleId, ladders }) => {
@@ -126,6 +130,7 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
     variant,
   }));
   const a: Blueprint = {
+    ...houseContours(lot),
     kind: 'house',
     name: name.slice(0, 42),
     width: lot.width,
@@ -141,6 +146,8 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
   if (lot.basement) a.basement = { ...lot.basement };
   if (wholeLot) return copy(a);
   const points = [
+    ...(a.strokes??[]).flatMap(w=>flatten(w.points).flatMap(e=>[e.a,e.b])),
+    ...(a.patches??[]).flatMap(f=>f.rings.flat()),
     ...a.cells.flatMap((p) => [p, { x: p.x + 1, z: p.z + 1 }]),
     ...[...fences, ...walls].flatMap((p) => [
       p,
@@ -154,24 +161,29 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
   if (!points.length) return a;
   const xs = points.map((p) => p.x),
     zs = points.map((p) => p.z),
-    x = Math.min(...xs),
-    z = Math.min(...zs);
-  return copy(translate(a, { x: -x, z: -z }, Math.max(...xs) - x, Math.max(...zs) - z));
+    x = Math.max(0,Math.floor(Math.min(...xs)+1e-7)),
+    z = Math.max(0,Math.floor(Math.min(...zs)+1e-7));
+  return copy(translate(a, { x: -x, z: -z }, Math.ceil(Math.max(...xs)-1e-7) - x, Math.ceil(Math.max(...zs)-1e-7) - z));
 }
 // Copy in lot coordinates so a translated or asymmetrical house stays aligned.
 export function upperFloor(lot: Lot, db: ContentDB, source: number, furnish: boolean): Blueprint {
   const a = captureHouse(lot, db, 'Upper floor', true),
     level = source + 1;
   const holes = stairHoles(lot, db, level);
-  const lift = <T extends TilePos>(pieces: T[]) =>
+  const lift = <T extends {level:number}>(pieces: T[]) =>
     pieces.filter((t) => t.level === source).map((t) => ({ ...t, level }));
   const cells = lift(a.cells).filter((t) => t.finish && !holes.has(t.x + ',' + t.z) && !lot.floors[key(t)]);
   const included = new Set(cells.map(key));
+  const cuts=holeShapes(holes);
+  const patches=lift(a.patches??[]).flatMap(f=>without([f.rings],cuts).map(rings=>({...f,rings})));
+  const coverage=[...tileShapes(cells),...patches.filter(f=>f.finish).map(f=>f.rings)];
   const objects = furnish
     ? lift(a.objects).filter(
         (o) =>
           !db.objects[o.defId].stair &&
-          objectTiles(o, db.objects[o.defId]).every((t) => included.has(key({ ...t, level }))),
+          (patches.length||o.pose?
+            measured(without(shapes(o,db.objects[o.defId]).map(r=>[r]),coverage))<1e-6:
+            objectTiles(o, db.objects[o.defId]).every((t) => included.has(key({ ...t, level })))),
       )
     : [];
   return {
@@ -181,6 +193,8 @@ export function upperFloor(lot: Lot, db: ContentDB, source: number, furnish: boo
     depth: a.depth,
     cells,
     objects,
+    ...(a.strokes?{strokes:lift(a.strokes)}:{}),
+    ...(patches.length?{patches}:{}),
     walls: lift(a.walls),
     openings: lift(a.openings),
   };

@@ -1,3 +1,5 @@
+import {poseControls} from './freeFurniture';
+import {t} from '../book/kit';
 // OWNER: UI editors agent. Placement controls shown while api.placement() is set: name, cost, validity with
 // text reasons, and a fixed footer with Rotate left/right, Cancel and Confirm (disabled when invalid or
 // unaffordable). Canvas input (moving the ghost, click-to-confirm, R/Esc keys) belongs to the shell.
@@ -40,15 +42,17 @@ export function placementView(api: GameAPI, opts: { onPlaced?: (p: PlacementStat
   const rotR = button({ icon: 'rotateRight', label: 'Rotate right', onClick: () => { api.rotatePlacement(-1); play(api, 'tap'); } });
   const cancel = button({ icon: 'close', label: 'Cancel', variant: 'secondary', onClick: () => { api.cancelPlacement(); play(api, 'close'); } });
   const confirm = button({ icon: 'check', label: 'Place', variant: 'primary', onClick: () => doConfirm() });
+  rotL.classList.add('bb-spin');rotR.classList.add('bb-spin');
   setLabel(rotL, 'Rotate left', 'Left');
   setLabel(rotR, 'Rotate right', 'Right');
-  rotL.setAttribute('aria-label', 'Rotate left');
-  rotR.setAttribute('aria-label', 'Rotate right');
+  rotL.setAttribute('aria-label',t('Vrid vänster','Rotate left'));
+  rotR.setAttribute('aria-label',t('Vrid höger','Rotate right'));
   confirm.classList.add('bb-confirm');
 
+  const pose=poseControls(api);
   const el = h('div', { class: 'bb-placement' },
     h('div', { class: 'bb-place-head' }, thumbHost, h('div', { class: 'bb-place-info' }, name, source, cost)),
-    status, reasons, hint);
+    pose.controls,status, reasons, hint);
   const footer = h('div', { class: 'bb-footer bb-place-footer', role: 'group', ariaLabel: 'Placement controls' }, rotL, rotR, cancel, confirm);
 
   let lastDef = '';
@@ -67,7 +71,7 @@ export function placementView(api: GameAPI, opts: { onPlaced?: (p: PlacementStat
   }
 
   function update(p: PlacementState): void {
-    current = p;
+    current = p;pose.update(p);
     if (p.defId !== lastDef) {
       lastDef = p.defId;
       setChildren(thumbHost, thumbImg(() => api.thumbnails.furniture(p.defId)));
@@ -110,7 +114,7 @@ export function placementView(api: GameAPI, opts: { onPlaced?: (p: PlacementStat
     setAttr(confirm, 'title', tip);
     setAttr(confirm, 'aria-label', blocked ? `${long} (unavailable: ${list[0] ?? "it can't go here"})` : long);
 
-    setText(hint, layout().touch
+    setText(hint, p.pose?t('Dra i världen. Vrid med reglaget eller skriv exakta mått.','Drag in the world. Rotate with the slider or enter exact dimensions.'):layout().touch
       ? 'Tap a tile in the world to move it there, then confirm.'
       : 'Move the pointer over the world to position it. Click or press Place to confirm, R rotates, Esc cancels.');
   }

@@ -144,6 +144,7 @@ export interface PlanEventRequest {
 }
 
 export interface PlacementState {
+  pose?:import('../core/types').FurniturePose;
   source: 'buy' | 'move' | 'inventory';
   defId: string;
   objectId: Id | null;
@@ -501,6 +502,7 @@ export interface GameAPI {
   startPlaceFromInventory(index: number): Result;
   placement(): PlacementState | null;
   /** Moves the preview to the tile under a screen point (pointer move or tap). */
+  freePlacement?(pose:import('../core/types').FurniturePose|null):void;
   placementAt(screenX: number, screenY: number): void;
   rotatePlacement(dir?: 1 | -1): void;
   confirmPlacement(): Result;

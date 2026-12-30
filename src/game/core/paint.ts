@@ -1,3 +1,5 @@
+import { along,flatten,lengthOf,left,add,mul,contains } from '../../world/free/math';
+import { exact,position } from '../../world/free/pose';
 // Build-mode finish painting: maps a paint tool and a pick to a building paint target, previews it (cost,
 // count, validity) with the highlight the renderer shows, builds the matching undoable command, and reads
 // finishes for the eyedropper. Pure: nothing here changes the state.
@@ -10,14 +12,14 @@ import { tileKey } from '../../core/ids';
 import type { Tile } from '../../core/nav';
 import type { FinishRef, Id, Lot, WorldState } from '../../core/types';
 import { inLot } from '../../world/lots';
-import { computeRooms, roomAt } from '../../world/rooms';
+import { computeRooms, roomAt,roomAtPoint } from '../../world/rooms';
 import { tileOnSide } from '../../world/walls';
 import type { PaintPreview, PaintTool, PickResult } from '../api';
 
 /** What the renderer highlights for the current paint preview. */
 export type PaintHighlight =
   | { kind: 'wallSides'; sides: Array<{ wallId: string; side: 'a' | 'b' }> }
-  | { kind: 'floorTiles'; level: number; tiles: Tile[] };
+  | { kind: 'floorTiles'; level: number; tiles: Tile[]; rings?: import('../../core/types').PointXZ[][] };
 
 /** Matches the reasons building gives for edits that would change nothing ("It already has that finish."). */
 const NO_OP = /already/i;
@@ -26,6 +28,12 @@ export const UNCHANGED_REASON = 'Already has this finish';
 
 /** The floor tile a wall side faces (null when it lies off the lot). */
 function facedTile(lot: Lot, wallId: string, side: 'a' | 'b'): Tile | null {
+  const stroke=lot.strokes?.[wallId];
+  if(stroke){
+    const path=flatten(stroke.points),{p,dir}=along(path,lengthOf(path)*.5);
+    const t=exact(add(p,mul(left(dir),side==='a'?-.09:.09)));
+    return inLot(lot,t.x,t.z)?t:null;
+  }
   const wall = lot.walls[wallId];
   if (!wall) return null;
   const t = tileOnSide(wall, side);
@@ -37,7 +45,7 @@ export function paintTargetFor(lot: Lot, tool: PaintTool, pick: PickResult): Pai
   if (tool.kind === 'eyedropper') return 'The eyedropper picks finishes; it does not paint.';
   if (tool.kind === 'wall') {
     if (pick.kind === 'wall') {
-      if (!lot.walls[pick.wallId]) return 'There is no wall there.';
+      if (!lot.walls[pick.wallId]&&!lot.strokes?.[pick.wallId]) return 'There is no wall there.';
       if (tool.scope === 'side') return { kind: 'wallSide', wallId: pick.wallId, side: pick.side };
       const t = facedTile(lot, pick.wallId, pick.side);
       return t ? { kind: 'roomWalls', level: pick.level, tile: t } : 'That side faces off the lot.';
@@ -51,7 +59,7 @@ export function paintTargetFor(lot: Lot, tool: PaintTool, pick: PickResult): Pai
   else if (pick.kind === 'wall') { tile = facedTile(lot, pick.wallId, pick.side); level = pick.level; }
   if (!tile) return 'Point at the floor.';
   return tool.scope === 'room'
-    ? { kind: 'roomFloor', level, tile: { x: tile.x, z: tile.z } }
+    ? { kind: 'roomFloor', level, tile: { ...tile } }
     : { kind: 'floorTiles', level, tiles: [{ x: tile.x, z: tile.z }] };
 }
 
@@ -59,9 +67,9 @@ export function paintTargetFor(lot: Lot, tool: PaintTool, pick: PickResult): Pai
 function targetGeometry(lot: Lot, target: PaintTarget): PaintHighlight | null {
   switch (target.kind) {
     case 'wallSide':
-      return lot.walls[target.wallId] ? { kind: 'wallSides', sides: [{ wallId: target.wallId, side: target.side }] } : null;
+      return lot.walls[target.wallId]||lot.strokes?.[target.wallId] ? { kind: 'wallSides', sides: [{ wallId: target.wallId, side: target.side }] } : null;
     case 'roomWalls': {
-      const room = roomAt(computeRooms(lot, target.level), target.tile.x, target.tile.z);
+      const room = roomAtPoint(computeRooms(lot, target.level),position(target.tile));
       return room && room.sides.length ? { kind: 'wallSides', sides: room.sides.map((s) => ({ ...s })) } : null;
     }
     case 'floorTiles': {
@@ -69,8 +77,8 @@ function targetGeometry(lot: Lot, target: PaintTarget): PaintHighlight | null {
       return tiles.length ? { kind: 'floorTiles', level: target.level, tiles } : null;
     }
     case 'roomFloor': {
-      const room = roomAt(computeRooms(lot, target.level), target.tile.x, target.tile.z);
-      return room && !room.outdoor ? { kind: 'floorTiles', level: target.level, tiles: room.tiles.map((t) => ({ ...t })) } : null;
+      const room = roomAtPoint(computeRooms(lot, target.level),position(target.tile));
+      return room && !room.outdoor ? { kind: 'floorTiles', level: target.level, tiles: room.tiles.map((t) => ({ ...t })), rings:room.rings } : null;
     }
   }
 }
@@ -96,7 +104,7 @@ export function evaluatePaint(
   }
   const p = previewPaint(state, content, lotId, householdId, target, tool.finish);
   let highlight: PaintHighlight | null;
-  if (p.count > 0) {
+  if (p.count > 0&&target.kind!=='roomFloor') {
     highlight = target.kind === 'wallSide' || target.kind === 'roomWalls'
       ? { kind: 'wallSides', sides: p.sides.map((s) => ({ ...s })) }
       : { kind: 'floorTiles', level: target.level, tiles: p.tiles.map((t) => ({ x: t.x, z: t.z })) };
@@ -125,7 +133,7 @@ export function paintCommand(lotId: Id, householdId: Id, target: PaintTarget, fi
  */
 export function finishAt(lot: Lot, pick: PickResult, want: 'wall' | 'floor' | null): { kind: 'wall' | 'floor'; finish: FinishRef } | null {
   if (pick.kind === 'wall' && want !== 'floor') {
-    const wall = lot.walls[pick.wallId];
+    const wall = lot.walls[pick.wallId]??lot.strokes?.[pick.wallId];
     if (!wall) return null;
     const f = pick.side === 'a' ? wall.sideA : wall.sideB;
     return { kind: 'wall', finish: { designId: f.designId, paletteId: f.paletteId } };
@@ -133,7 +141,7 @@ export function finishAt(lot: Lot, pick: PickResult, want: 'wall' | 'floor' | nu
   if (want === 'wall') return null;
   const tile = pick.kind === 'floor' ? pick.tile : pick.kind === 'wall' ? facedTile(lot, pick.wallId, pick.side) : null;
   if (!tile || (pick.kind !== 'floor' && pick.kind !== 'wall')) return null;
-  const f = lot.floors[tileKey(pick.level, tile.x, tile.z)];
+  const f = lot.patches?.findLast(p=>p.level===pick.level&&p.finish&&contains(p.rings,position(tile)))?.finish??lot.floors[tileKey(pick.level, tile.x, tile.z)];
   return f ? { kind: 'floor', finish: { designId: f.designId, paletteId: f.paletteId } } : null;
 }
 

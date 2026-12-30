@@ -196,8 +196,8 @@ function beginPrepare(ctx: SimCtx, p: Person, a: ActionInstance, step: Step): vo
   if (!loc) return;
   const g = step.goal;
   if (g.kind === 'slot') {
-    a.data.backX = g.slot.approach.x + 0.5;
-    a.data.backZ = g.slot.approach.z + 0.5;
+    a.data.backX = g.slot.approach.at?.x ?? g.slot.approach.x + 0.5;
+    a.data.backZ = g.slot.approach.at?.z ?? g.slot.approach.z + 0.5;
     loc.x = g.slot.x;
     loc.z = g.slot.z;
     loc.facing = g.slot.facing;

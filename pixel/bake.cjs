@@ -61,111 +61,11 @@ function read(file) {
     ]),
   };
 }
-function bake(tris, def, r, foreground) {
-  const {
-      offset: [ox, oy, oz],
-      yaw,
-      scale,
-    } = def.model,
-    { w, d } = def.footprint,
-    cs = Math.cos(yaw),
-    sn = Math.sin(yaw);
-  const coords = new Map();
-  let x0 = 1e6,
-    x1 = -1e6,
-    y0 = 1e6,
-    y1 = -1e6;
-  function vertex(p) {
-    if (coords.has(p)) return coords.get(p);
-    let [x, y, z] = p;
-    const u = (x * cs + z * sn) * scale + ox - w / 2,
-      v = (-x * sn + z * cs) * scale + oz - d / 2;
-    [x, z] = [
-      [u, v],
-      [v, -u],
-      [-u, -v],
-      [-v, u],
-    ][r];
-    y = y * scale + oy;
-    const a = (x - z) * 24,
-      b = (x + z) * 12 - y * 30;
-    x0 = Math.min(x0, Math.floor(a));
-    x1 = Math.max(x1, Math.ceil(a));
-    y0 = Math.min(y0, Math.floor(b));
-    y1 = Math.max(y1, Math.ceil(b));
-    const out = [a, b, x + z + y * 0.8, x, y, z];
-    coords.set(p, out);
-    return out;
-  }
-  const polys = tris.map(([a, b, c, i]) => [vertex(a), vertex(b), vertex(c), i]);
-  x0 -= 2;
-  y0 -= 2;
-  const W = x1 - x0 + 3,
-    H = y1 - y0 + 3;
-  const dep = new Float32Array(W * H).fill(-1e7),
-    pix = Buffer.alloc(W * H * 2);
-  for (const [a, b, c, mat] of polys) {
-    let u = b[0] - a[0],
-      v = b[1] - a[1],
-      s = c[0] - a[0],
-      t = c[1] - a[1],
-      det = u * t - v * s;
-    if (Math.abs(det) < 0.001) continue;
-    const m = b[3] - a[3],
-      n = b[4] - a[4],
-      o = b[5] - a[5],
-      p = c[3] - a[3],
-      q = c[4] - a[4],
-      l = c[5] - a[5];
-    let nx = n * l - o * q,
-      ny = o * p - m * l,
-      nz = m * q - n * p;
-    const light = ((0.47 * nx + 0.83 * ny + 0.19 * nz) / Math.hypot(nx, ny, nz)) * (det > 0 ? -1 : 1);
-    const tone = Math.max(0, Math.min(7, Math.round(2 + light * 5)));
-    for (let y = Math.floor(Math.min(a[1], b[1], c[1])); y <= Math.max(a[1], b[1], c[1]); y++) {
-      for (let x = Math.floor(Math.min(a[0], b[0], c[0])); x <= Math.max(a[0], b[0], c[0]); x++) {
-        const dx = x + 0.5 - a[0],
-          dy = y + 0.5 - a[1],
-          i = (dx * t - dy * s) / det,
-          j = (u * dy - v * dx) / det;
-        if (i < 0 || j < 0 || i + j > 1) continue;
-        let k = (y - y0) * W + x - x0,
-          z = a[2] + (b[2] - a[2]) * i + (c[2] - a[2]) * j;
-        if (z > dep[k]) {
-          dep[k] = z;
-          pix[k * 2] = mat;
-          pix[k * 2 + 1] = tone;
-        }
-      }
-    }
-  }
-  if (foreground) {
-    // At a given projected row b, depth = x+z+0.8*y and b = 12*(x+z)-30*y.
-    // Recover the visible surface's ground position and height, then split the
-    // furniture at each occupied slot. A backrest may cover one sitter but not another.
-    for (const slot of def.slots.filter(s => s.posture === 'seated')) {
-      const u = slot.pos[0] - w/2, v = slot.pos[1] - d/2;
-      const center = [u+v,v-u,-u-v,u-v][r];
-      const behind = Math.cos(slot.facing+r*Math.PI/2) + Math.sin(slot.facing+r*Math.PI/2) < -0.1;
-      const runs = [];
-      for (let j=0; j<H; j++) {
-        let start = -1;
-        for (let i=0; i<=W; i++) {
-          const b = y0+j+0.5;
-          const ground = (dep[j*W+i]+0.8*b/30)/1.32;
-          const height = (12*ground-b)/30;
-          const front = i<W && ground>center+0.07 && (behind || height>slot.height+0.035);
-          if (front && start<0) start=i;
-          if (!front && start>=0) {
-            runs.push(start,j,i-start);
-            start=-1;
-          }
-        }
-      }
-      (foreground[slot.id] ??= [])[r] = runs;
-    }
-  } else buffers.push(pix);
-  return [x0, y0, W, H];
+const raster=require('./raster.cjs');
+function bake(tris,def,r,foreground){
+ const {pix,frame}=raster(tris,def,r,foreground);
+ if(!foreground)buffers.push(pix);
+ return frame;
 }
 // The web build needs only scanlines from the original mesh, no 3D runtime.
 exports.seatLayers = function(db) {
@@ -195,3 +95,41 @@ if (require.main === module) {
   fs.writeFileSync('geometry.json', JSON.stringify(data));
   fs.writeFileSync('geometry.bin', Buffer.concat(buffers));
 }
+
+// Keep one indexed, quantized mesh per asset, even for models that have many
+// swatches. Delta + zigzag varints keep the offline web file small. The mesh
+// is only expanded by a player using a non-cardinal pose. No WebGL required.
+exports.packMeshes = function (db) {
+  const packed = {}, atlas = require('./models.json');
+  for(const d of Object.values(db.objects)){
+    const asset=d.model?.asset;
+    if(!asset||!atlas[d.id]||packed[asset])continue;
+    const file=path.join(__dirname,'furniture',asset+'.glb');
+    if(!fs.existsSync(file))continue;
+    const {tris}=read(file),ids=new Map(),vertices=[],faces=[],bytes=[];
+    function vertex(p){
+      const v=p.map(x=>Math.round(x*4096));
+      const key=v.join(',');
+      if(!ids.has(key)){ids.set(key,vertices.length);vertices.push(v)}
+      return ids.get(key);
+    }
+    function write(n){
+      let v=n>=0?n*2:-n*2-1;
+      while(v>=128){bytes.push((v&127)|128);v>>>=7}
+      bytes.push(v);
+    }
+    for(const [a,b,c,mat] of tris)faces.push([vertex(a),vertex(b),vertex(c),mat]);
+    write(vertices.length);write(faces.length);
+    const prev=[0,0,0];
+    for(const v of vertices)for(let k=0;k<3;k++){
+      write(v[k]-prev[k]);prev[k]=v[k];
+    }
+    let index=0,material=0;
+    for(const f of faces){
+      for(let k=0;k<3;k++){write(f[k]-index);index=f[k]}
+      write(f[3]-material);material=f[3];
+    }
+    packed[asset]=Buffer.from(bytes).toString('base64');
+  }
+  return packed;
+};

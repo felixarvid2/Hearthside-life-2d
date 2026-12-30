@@ -1,3 +1,5 @@
+import { metricAccess,metricSlot,approachPoints } from './free/anchors';
+import { exact,localToWorld,poseOf } from './free/pose';
 // Interaction slots in lot space. resolveSlots() is pure geometry: the definition's anchors, facing and
 // approach tiles rotated with the object (core/geometry rotateLocal / rotateFacing / rotateCell), so
 // footprints, anchors and approach tiles always turn together.
@@ -31,22 +33,25 @@ export function slotAnchorCell(slot: Pick<ObjectSlot, 'pos'>, fp: { w: number; d
 }
 
 /** Lot tile of the footprint cell nearest to the slot anchor (the anchor tile clamped into the footprint). */
-export function slotAnchorTile(obj: Pick<PlacedObject, 'x' | 'z' | 'rot'>, def: Pick<ObjectDef, 'footprint'>, slot: Pick<ObjectSlot, 'pos'>): Tile {
+export function slotAnchorTile(obj: Pick<PlacedObject, 'x' | 'z' | 'rot' | 'pose' | 'trim'>, def: Pick<ObjectDef, 'footprint'>, slot: Pick<ObjectSlot, 'pos'>): Tile {
   const c = slotAnchorCell(slot, def.footprint);
+  if(obj.pose||obj.trim)return exact(localToWorld(poseOf(obj,def.footprint),def.footprint,c.x+.5,c.z+.5));
   const r = rotateCell(c.x, c.z, def.footprint, obj.rot);
   return { x: obj.x + r.x, z: obj.z + r.z };
 }
 
 /** Lot tile containing the slot anchor (may lie outside the footprint) and whether it is inside it. */
-export function slotAnchorPlace(obj: Pick<PlacedObject, 'x' | 'z' | 'rot'>, def: Pick<ObjectDef, 'footprint'>, slot: Pick<ObjectSlot, 'pos'>): { tile: Tile; inside: boolean } {
+export function slotAnchorPlace(obj: Pick<PlacedObject, 'x' | 'z' | 'rot' | 'pose' | 'trim'>, def: Pick<ObjectDef, 'footprint'>, slot: Pick<ObjectSlot, 'pos'>): { tile: Tile; inside: boolean } {
   const lx = Math.floor(slot.pos[0]), lz = Math.floor(slot.pos[1]);
   const inside = lx >= 0 && lz >= 0 && lx < def.footprint.w && lz < def.footprint.d;
+  if(obj.pose||obj.trim)return {tile:exact(localToWorld(poseOf(obj,def.footprint),def.footprint,slot.pos[0],slot.pos[1])),inside};
   const r = rotateCell(lx, lz, def.footprint, obj.rot);
   return { tile: { x: obj.x + r.x, z: obj.z + r.z }, inside };
 }
 
 /** One definition slot resolved into lot space (definition approach tile, no access fallback). */
 export function resolveSlot(obj: PlacedObject, def: ObjectDef, slot: ObjectSlot): WorldSlot {
+  if(obj.pose||obj.trim)return metricSlot(obj,def,slot);
   const fp = def.footprint;
   const p = rotateLocal(slot.pos[0], slot.pos[1], fp, obj.rot);
   const a = rotateCell(slot.approach[0], slot.approach[1], fp, obj.rot);
@@ -137,6 +142,7 @@ function nearbyCandidates(anchor: Tile, defApproach: Tile, front: { x: number; z
 
 /** How each slot of an object is reached on the given grid (see the module comment for the rules). */
 export function slotAccess(ctx: AccessContext, obj: PlacedObject, def: ObjectDef, allowSeat = true): SlotAccess[] {
+  if(ctx.grid.space)return metricAccess(ctx,obj,def,allowSeat);
   const g = ctx.grid;
   const tiles = footprintTiles(obj.x, obj.z, def.footprint, obj.rot);
   const blocking = blocksMovement(def);
@@ -207,6 +213,7 @@ function seatAccess(ctx: AccessContext, item: PlacedObject, itemTiles: Tile[], t
  * not block (wall decor, rugs), then tiles in front, beside and behind it. Never across a wall.
  */
 export function standTiles(g: NavGrid, obj: PlacedObject, def: ObjectDef): Tile[] {
+  if(g.space)return approachPoints(g.space,obj,def);
   const tiles = footprintTiles(obj.x, obj.z, def.footprint, obj.rot);
   const inFp = new Set(tiles.map((t) => `${t.x},${t.z}`));
   const front = frontDir(obj.rot);

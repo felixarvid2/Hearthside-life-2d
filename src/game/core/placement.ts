@@ -12,7 +12,7 @@ import type { PlacementState } from '../api';
 export function isUnchangedMove(state: WorldState, lotId: Id, p: PlacementState): boolean {
   if (p.source !== 'move' || !p.objectId) return false;
   const obj = state.lots[lotId]?.objects[p.objectId];
-  return !!obj && obj.x === p.x && obj.z === p.z && obj.rot === p.rot && obj.level === p.level;
+  return !!obj && JSON.stringify(obj.pose)===JSON.stringify(p.pose) && obj.x === p.x && obj.z === p.z && obj.rot === p.rot && obj.level === p.level;
 }
 
 /**
@@ -22,7 +22,7 @@ export function isUnchangedMove(state: WorldState, lotId: Id, p: PlacementState)
 export function evaluatePlacement(
   state: WorldState, content: ContentDB, lotId: Id, householdId: Id, p: PlacementState,
 ): Pick<PlacementState, 'ok' | 'reasons' | 'cost'> {
-  const pose = { x: p.x, z: p.z, rot: p.rot, level: p.level };
+  const pose = { pose:p.pose,x: p.x, z: p.z, rot: p.rot, level: p.level };
   switch (p.source) {
     case 'buy': {
       const r = previewBuy(state, content, lotId, householdId, { defId: p.defId, ...pose });
@@ -44,7 +44,7 @@ export function evaluatePlacement(
 
 /** The undoable command that confirms a placement. */
 export function placementCommand(lotId: Id, householdId: Id, p: PlacementState): UndoableCommand | null {
-  const pose = { x: p.x, z: p.z, rot: p.rot, level: p.level };
+  const pose = { pose:p.pose,x: p.x, z: p.z, rot: p.rot, level: p.level };
   switch (p.source) {
     case 'buy': return buyObject(lotId, householdId, { defId: p.defId, ...pose });
     case 'move': return p.objectId ? moveObject(lotId, p.objectId, pose) : null;

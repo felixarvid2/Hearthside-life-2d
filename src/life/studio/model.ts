@@ -1,3 +1,7 @@
+import {roomContours,geometryValue,validContours,type Contours} from './contours';
+import {validPose} from '../../world/free/fit';
+import {contains,point,bounds} from '../../world/free/math';
+import {poseOf} from '../../world/free/pose';
 import { exteriorOf } from '../../content/exterior';
 import { poolPrice } from '../../building/poolPlans';
 import { isPoolEdgeTile, POOL_MAX_EDGE, POOL_MIN_LONG, POOL_MIN_SHORT } from '../../world/pools';
@@ -39,13 +43,14 @@ export interface Aperture extends TilePos {
   flip: boolean;
 }
 export interface Piece extends TilePos {
+  pose?:import('../../core/types').FurniturePose;
   trim?: import('../../core/types').PlacedObject['trim'];
   dyes?: Dyes;
   defId: string;
   rot: Rot;
   finishes: Record<string, string>;
 }
-export interface Blueprint {
+export interface Blueprint extends Contours {
   basement?: Lot['basement'];
   kind: 'room' | 'house';
   name: string;
@@ -63,25 +68,26 @@ export type Design = Blueprint & { id: string };
 export type XY = { x: number; z: number };
 export const key = (a: TilePos) => tileKey(a.level, a.x, a.z);
 export const edge = (a: Line | Aperture | Railing) => edgeKey(a.level, a.dir, a.x, a.z);
-export const levels = (plan: Blueprint) => 1 + Math.max(0, ...plan.cells.map((t) => t.level));
+export const levels = (plan: Blueprint) => 1 + Math.max(0, ...[...plan.cells,...plan.strokes??[],...plan.patches??[]].map((t) => t.level));
 export const maxDesigns = 48;
 export const copy = <T>(a: T): T => JSON.parse(JSON.stringify(a));
 
 export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): Blueprint {
-  const x0 = Math.min(...room.tiles.map((t) => t.x)),
-    z0 = Math.min(...room.tiles.map((t) => t.z));
-  const width = Math.max(...room.tiles.map((t) => t.x)) - x0 + 1,
-    depth = Math.max(...room.tiles.map((t) => t.z)) - z0 + 1;
+  const box=room.rings?bounds(room.rings[0]):undefined;
+  const x0=box?Math.floor(box.x0):Math.min(...room.tiles.map(t=>t.x));
+  const z0=box?Math.floor(box.z0):Math.min(...room.tiles.map(t=>t.z));
+  const width=box?Math.ceil(box.x1)-x0:Math.max(...room.tiles.map(t=>t.x))-x0+1;
+  const depth=box?Math.ceil(box.z1)-z0:Math.max(...room.tiles.map(t=>t.z))-z0+1;
   const relative = (t: XY) => ({ x: t.x - x0, z: t.z - z0, level: 0 });
   const tile = (t: XY) => tileKey(room.level, t.x, t.z);
   const coords = new Set(room.tiles.map(tile));
-  const cells = room.tiles.map((t) => ({
+  const cells:Cell[] = room.tiles.map((t) => ({
     ...relative(t),
     finish: lot.floors[tile(t)],
     ceiling: lot.ceilings?.[tile(t)],
   }));
   const lines = new Set(room.sides.map((s) => s.wallId));
-  const walls = [...lines].map((id) => {
+  const walls = [...lines].filter(id=>lot.walls[id]).map((id) => {
     const w = lot.walls[id]!;
     return {
       ...relative(w),
@@ -105,17 +111,23 @@ export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): 
         o.level === room.level &&
         !o.snowman &&
         db.objects[o.defId] &&
-        objectTiles(o, db.objects[o.defId]).every((t) => coords.has(tile(t))),
+        (room.rings?contains(room.rings,poseOf(o,db.objects[o.defId].footprint)):
+        objectTiles(o, db.objects[o.defId]).every((t) => coords.has(tile(t)))) ,
     )
     .map((o) => ({
       ...relative(o),
+      ...(o.pose?{pose:{...o.pose,x:o.pose.x-x0,z:o.pose.z-z0}}:{}),
       defId: o.defId,
       rot: o.rot,
       finishes: o.finishes,
       dyes: o.dyes,
       trim: o.trim,
     }));
-  return copy({ kind: 'room', name, width, depth, cells, walls, openings, objects });
+  for(const o of objects)for(const t of objectTiles(o,db.objects[o.defId])){
+    if(t.x<0||t.z<0||t.x>=width||t.z>=depth||cells.some(c=>c.x===t.x&&c.z===t.z))continue;
+    cells.push({x:t.x,z:t.z,level:0,finish:undefined,ceiling:undefined});
+  }
+  return copy({ kind: 'room', name, width, depth, cells, walls, openings, objects,...roomContours(lot,room,{x:x0,z:z0}) });
 }
 export function allRooms(lot: Lot) {
   return Array.from({ length: lot.levels }, (_, i) => computeRooms(lot, i))
@@ -139,16 +151,17 @@ export function holes(db: ContentDB, a: Blueprint) {
   return keys;
 }
 export function costs(db: ContentDB, a: Blueprint) {
+  const extra=geometryValue(db,a);
   const skip = holes(db, a);
   const pools = (a.pools ?? []).reduce((n, r) => n + poolPrice(r.styleId, r, db), 0);
   const roofs = (a.roofs ?? []).reduce((n, r) => n + roofPrice(r.styleId, r.finish, r, db), 0);
   const fences = (a.fences ?? []).reduce((n, f) => n + exteriorOf(db).fences[f.defId]!.price, 0);
-  const floors = a.cells.reduce(
+  const floors = extra.floors+a.cells.reduce(
     (n, t) => n + (t.finish && !skip.has(key(t)) ? db.floorDesigns[t.finish.designId]!.price : 0),
     a.basement ? 25000 + 1250 * a.cells.filter((t) => t.level === 4 && t.finish).length : 0,
   );
-  const walls = a.walls.reduce((n, w) => n + wallPrice(db, w), 0);
-  const openings = a.openings.reduce((n, o) => n + db.openings[o.defId]!.price, 0);
+  const walls = extra.walls+a.walls.reduce((n, w) => n + wallPrice(db, w), 0);
+  const openings = extra.openings+a.openings.reduce((n, o) => n + db.openings[o.defId]!.price, 0);
   const furniture = a.objects.reduce((n, o) => n + db.objects[o.defId]!.price, 0);
   return {
     floors,
@@ -190,7 +203,8 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       return false;
     if (
       ![a.cells, a.walls, a.openings, a.objects].every(Array.isArray) ||
-      !a.cells.length ||
+      (!a.cells.length&&!a.strokes?.length&&!a.patches?.length) ||
+      !validContours(db,a) ||
       a.cells.length > 6912 ||
       a.walls.length > 7200 ||
       a.openings.length > 800 ||
@@ -359,6 +373,7 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
     return a.objects.every(
       (o) =>
         inside(o) &&
+        (o.pose===undefined||validPose(o.pose))&&
         (o.trim === undefined ||
           ([o.trim.dx, o.trim.dz, o.trim.lift, o.trim.size, o.trim.angle ?? 0].every(
             (n) => Number.isFinite(n) && Math.abs(n) <= 150,

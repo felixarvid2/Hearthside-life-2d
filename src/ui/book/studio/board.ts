@@ -1,3 +1,5 @@
+import {flatten,along,type Point} from '../../../world/free/math';
+import {shapes} from '../../../world/free/pose';
 import type { ContentDB } from '../../../content/types';
 import type { FinishRef, Lot } from '../../../core/types';
 import { parseTileKey } from '../../../core/ids';
@@ -173,6 +175,13 @@ export function board(
           ring(x - 0.38, z - 0.38, 0.76, 0.76, '#fff6ca');
         }
       }
+    const fill=(loops:Point[][],ink:string,border?:string)=>{
+      g.beginPath();
+      for(const ring of loops){ring.forEach((v,i)=>i?g.lineTo(v.x,v.z):g.moveTo(v.x,v.z));g.closePath()}
+      g.fillStyle=ink;g.fill('evenodd');
+      if(border){g.lineWidth=.075;g.strokeStyle=border;g.stroke()}
+    };
+    for(const q of plan.patches??[])if(q.level===level&&q.finish)fill(q.rings,cellColor(db,q.finish));
     for (const o of Object.values(plan.objects)) {
       const def = db.objects[o.defId];
       if (o.level !== level || !def) continue;
@@ -181,6 +190,7 @@ export function board(
         o.dyes?.body ??
         def.finishes[0]?.swatches.find((s) => s.id === o.finishes[def.finishes[0]!.id])?.color ??
         '#cc905e';
+      if(o.pose||o.trim){for(const poly of shapes(o,def))fill([poly],color,'#76503b');continue;}
       inset(o.x, o.z, w, d, '#76503b', 0.09);
       inset(o.x, o.z, w, d, color, 0.18);
       if (def.layer === 'floor') inset(o.x, o.z, w, 0.38, '#ffffff97', 0.15);
@@ -200,6 +210,16 @@ export function board(
           db.openings[op]?.kind === 'door' ? '#ffcc39' : '#60d1dd',
           0.22,
         );
+    }
+    for(const w of Object.values(plan.strokes??{})){
+      if(w.level!==level)continue;
+      const line=flatten(w.points);
+      for(const {a,b} of line)path(a.x,a.z,b.x,b.z,'#693e33',.19);
+      for(const o of w.insets)for(const e of line){
+        const from=Math.max(e.start,o.at-o.width/2),to=Math.min(e.end,o.at+o.width/2);if(from>=to)continue;
+        const a=along(line,from).p,b=along(line,to).p;
+        path(a.x,a.z,b.x,b.z,db.openings[o.defId]?.kind==='door'?'#ffcc39':'#60d1dd',.22);
+      }
     }
     for (const f of Object.values(plan.fences ?? {})) {
       if (f.level !== level) continue;

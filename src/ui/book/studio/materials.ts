@@ -1,3 +1,4 @@
+import { displayArea } from '../../../world/rooms';
 import { allRooms, captureRoom, copy } from '../../../life/studio/model';
 import { type Paint, type Scheme, furnishings, tinted } from '../../../life/studio/palettes';
 import { confirmDialog } from '../../kit/components';
@@ -156,7 +157,7 @@ export const materials: Page = {
           t('plan ', 'floor ') +
           (r.level + 1) +
           ' · ' +
-          r.tiles.length +
+          displayArea(r) +
           t(' rutor', ' tiles'),
       ]),
     );

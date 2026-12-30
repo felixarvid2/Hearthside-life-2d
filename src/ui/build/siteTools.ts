@@ -1,3 +1,4 @@
+import {freeTools} from './freeTools';
 import {curvePanel} from './curvePanel'
 import type { Panel } from '../kit/components';
 import { confirmDialog, modal, toast } from '../kit/components';
@@ -161,6 +162,8 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       const plan=captureHouse(lot(),db,t('Kopia av våning ','Floor copy ')+(level()+1))
       const only=<T extends {level:number}>(items:T[])=>items.filter(x=>x.level===level()).map(x=>({...x,level:0}))
       delete plan.basement
+      if(plan.strokes)plan.strokes=only(plan.strokes)
+      if(plan.patches)plan.patches=only(plan.patches)
       plan.cells=only(plan.cells)
       plan.walls=only(plan.walls)
       plan.openings=only(plan.openings)
@@ -171,7 +174,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
     const copyAbove=async(furnish:boolean)=>{
       const source=level()
       const a=upperFloor(lot(),db,source,furnish),at={x:0,z:0}
-      if(source>=4||source===3&&lot().basement||!a.cells.length){
+      if(source>=4||source===3&&lot().basement||!a.cells.length&&!a.patches?.some(q=>q.finish)){
         toast(t('Välj ett plan med en ledig våning ovanför.','Choose a storey with room above.'),'error');return
       }
       const result=propose(world(),db,a,at)
@@ -220,7 +223,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       ),
       btn(t('Kopiera våningen som enplanshus','Copy storey as single-floor house'),()=>{
         const a=floorPlan()
-        if(!a.cells.length){toast(t('Bygg ett golv först.','Build a floor first.'),'error');return}
+        if(!a.cells.length&&!a.patches?.some(q=>q.finish)){toast(t('Bygg ett golv först.','Build a floor first.'),'error');return}
         const r=api.manage({kind:'shelve',plan:a})
         if(!r.ok){toast(tr(r.reason),'error');return}
         plans=list()
@@ -333,7 +336,9 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       api.sitePreview?.(green, !!path);
     }
   }
+  const free=freeTools(sh,action,p.el,()=>{cancel();stop()});
   function start(a?: Blueprint, point?: XY) {
+    free.close();
     stop();
     if (a) api.view.setLevel?.(0);
     plan = a;
@@ -380,6 +385,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
     sh.sound('confirm');
   }
   function cancel() {
+    if(free.close())return true;
     if (!active) return false;
     active = false;
     plan = undefined;
@@ -395,10 +401,12 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       btn(t('Ritningar', 'Designs'), designs, 'book'),
       btn(t('Möblera', 'Furnish'), () => api.setMode('buy'), 'buy'),
       btn(t('Gångväg', 'Path'), () => start(), 'steps'),
+      btn(t('Fribygge','Free build'),free.start,'freeArc',true),
     );
   }
-  siteInput.set(api, { start, pick, cancel, confirm, active: () => active });
+  siteInput.set(api, {start,pick:(...a)=>free.pick(...a)||pick(...a),cancel,confirm:()=>free.active()?free.confirm():confirm(),active:()=>active||free.active(),drawing:free.draw,gesture:free.gesture});
   const off = api.onChange((what) => {
+    if(free.active()&&what==='camera')free.render(true);
     if (active && (what === 'camera' || what === 'undo' || what === 'state')) draw();
   });
   return {
@@ -406,7 +414,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
     cancel,
     destroy() {
       off();
-      siteInput.delete(api);
+      free.close();siteInput.delete(api);
     },
   };
 }

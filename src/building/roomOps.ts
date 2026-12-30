@@ -98,6 +98,7 @@ export function rectangularRoomAt(lot: Lot, level: number, tile: Point): { room:
   if (!hasLevel(lot, level) || !inLot(lot, tile.x, tile.z)) return { reason: 'That spot is not on the lot.' };
   const room = roomAt(computeRooms(lot, level), tile.x, tile.z);
   if (!room || room.outdoor) return { reason: 'Choose an enclosed room.' };
+  if(room.sides.some(s=>lot.strokes?.[s.wallId]))return {reason:'Edit this room with the Free build tool.'};
   const xs = room.tiles.map((t) => t.x), zs = room.tiles.map((t) => t.z);
   const rect: Rect = { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs) + 1, z1: Math.max(...zs) + 1 };
   if ((rect.x1 - rect.x0) * (rect.z1 - rect.z0) !== room.tiles.length) return { reason: 'Only rectangular rooms can be moved, resized or duplicated.' };

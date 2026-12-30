@@ -95,7 +95,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
   const lastTool: { wall: Extract<PaintTool, { kind: 'wall' }> | null; floor: Extract<PaintTool, { kind: 'floor' }> | null } = { wall: null, floor: null };
   const syncDraw = () => {
     const inBuild = api.mode() === 'build';
-    machine.setDrawMode(inBuild && (toolMode(api.buildTool()) === 'drag' || sh.build.roomDragActive()));
+    machine.setDrawMode((api.mode()==='buy'&&!!api.placement()?.pose)||inBuild && (siteInput.get(api)?.drawing?.()||toolMode(api.buildTool()) === 'drag' || sh.build.roomDragActive()));
     // A room move drag only starts on the room being moved; anywhere else the press still pans the camera.
     machine.setDrawGate(inBuild && sh.build.roomDragActive() ? (x, y) => sh.build.roomDragAt(x, y) : null);
   };
@@ -250,6 +250,11 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
 
   const run = (effects: InputEffect[]) => {
     for (const e of effects) {
+      if((e.type==='drawStart'||e.type==='draw'||e.type==='drawEnd')&&api.mode()==='buy'&&api.placement()?.pose){
+        if(e.type==='drawEnd'&&!e.interrupted)api.placementAt(e.x,e.y);
+        else if(e.type==='draw')scheduleHover(e.x,e.y);
+        continue;
+      }
       switch (e.type) {
         case 'tap': onTap(e.x, e.y, e.kind); break;
         case 'hover': scheduleHover(e.x, e.y); break;
@@ -258,9 +263,9 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
         case 'rotate': api.view.rotate(e.dir); sh.sound('click'); break;
         case 'panStart': sh.closeContextMenu(); canvas.classList.add('is-dragging'); touchPreviewKey = null; break;
         case 'panEnd': canvas.classList.remove('is-dragging'); break;
-        case 'drawStart': sh.closeContextMenu(); sh.build.drawStart(e.x, e.y, shiftHeld); break;
-        case 'draw': sh.build.draw(e.x, e.y, shiftHeld); break;
-        case 'drawEnd': sh.build.drawEnd(e.x, e.y, e.interrupted, e.kind === 'mouse', shiftHeld); break;
+        case 'drawStart': sh.closeContextMenu(); if(!siteInput.get(api)?.gesture?.('start',e.x,e.y))sh.build.drawStart(e.x, e.y, shiftHeld); break;
+        case 'draw': if(!siteInput.get(api)?.gesture?.('drag',e.x,e.y))sh.build.draw(e.x, e.y, shiftHeld); break;
+        case 'drawEnd': if(!siteInput.get(api)?.gesture?.('end',e.x,e.y,e.interrupted))sh.build.drawEnd(e.x, e.y, e.interrupted, e.kind === 'mouse', shiftHeld); break;
         default: break;
       }
     }
@@ -280,6 +285,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
       sh.closeContextMenu()
       return
     }
+    syncDraw();
     run(machine.down({ id: e.pointerId, x: p.x, y: p.y, t: e.timeStamp, kind: kindOf(e), button: e.button }));
   });
   on(canvas, 'pointermove', (e) => {

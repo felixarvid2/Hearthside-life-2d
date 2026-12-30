@@ -1,3 +1,6 @@
+import { fits,covered } from './free/fit';
+import { footprint } from './free/pose';
+import { needsSpace } from './free/space';
 // Object placement rules (brief section 17). validatePlacement never mutates state; build/buy commands,
 // previews and the starter lots all use it, so the same rules apply everywhere.
 //
@@ -28,6 +31,7 @@ import { edgeBetween, edgeOnSide, edgeTiles, openingEdgeKeys, openingOnWall, typ
 export { resolveSlots } from './slots';
 
 export interface PlacementRequest {
+  pose?:PlacedObject['pose'];
   defId: string;
   x: number;
   z: number;
@@ -53,7 +57,8 @@ export interface PlacementResult {
 export const PLACING_ID = '__placing__';
 
 /** Tiles covered by a placed object (empty for unknown definitions). */
-export function objectTiles(obj: Pick<PlacedObject, 'x' | 'z' | 'rot'>, def: Pick<ObjectDef, 'footprint'> | undefined): Tile[] {
+export function objectTiles(obj: Pick<PlacedObject, 'x' | 'z' | 'rot' | 'pose' | 'trim'>, def: Pick<ObjectDef, 'footprint'> | undefined): Tile[] {
+  if(def&&(obj.pose||obj.trim))return covered(footprint(obj,def.footprint));
   return def ? footprintTiles(obj.x, obj.z, def.footprint, obj.rot) : [];
 }
 
@@ -88,6 +93,14 @@ export function validatePlacement(state: WorldState, content: ContentDB, lotId: 
   if (!hasLevel(lot, req.level)) return fail('That floor does not exist.');
   if (!Number.isInteger(req.x) || !Number.isInteger(req.z)) return fail('Objects snap to whole tiles.');
 
+  if(req.pose||needsSpace(lot,req.level)){
+    if(def.stair){
+      if(req.pose)return fail('Use the stair handles to resize a staircase.');
+      stairChecks(content,lot,req,def,reasons,warnings);
+      if(reasons.length)return fail(reasons[0]);
+    }
+    return fits(state,content,lot,req);
+  }
   const tiles = footprintTiles(req.x, req.z, def.footprint, req.rot);
   if (tiles.some((t) => !inLot(lot, t.x, t.z))) return fail('It does not fit on the lot.', tiles);
   const fp = new Set(tiles.map(keyOf));

@@ -1,3 +1,9 @@
+import {needsSpace} from '../../world/free/space';
+import {fits as fitShapes} from '../../world/free/fit';
+import {accessPoints} from '../../world/placement';
+import {findPathGrid} from '../../world/navgrid';
+import {levelSeeds} from '../../world/levels';
+import {applyContours} from './contours';
 import { exteriorOf } from '../../content/exterior';
 import { planPool } from '../../building/poolPlans';
 import { ladderDeckTile } from '../../world/pools';
@@ -161,6 +167,8 @@ export function propose(
     const check = validateDiff(state, db, lot, diff);
     if (check.reasons.length) return fail(check.reasons[0]!);
     applyDiff(lot, diff);
+    const issue=applyContours(state,db,lot,level,plan,at);
+    if(issue)return fail(issue);
     syncLevels(lot);
     const sorted = plan.objects
       .filter((t) => t.level === level)
@@ -171,7 +179,10 @@ export function propose(
     for (const piece of sorted) {
       const req = moved(piece, at),
         def = db.objects[piece.defId]!;
-      const test = validatePlacement(state, db, lot.id, req);
+      if(piece.pose)req.pose=moved(piece.pose,at);
+      // A furnished blueprint is one atomic edit. Validate bounds and layer
+      // collisions per piece, then reachability once on the final layout.
+      const test=!def.stair&&(req.pose||needsSpace(lot,level))?fitShapes(state,db,lot,req,true):validatePlacement(state, db, lot.id, req);
       if (!test.ok) return fail(test.reasons[0] ?? 'This furniture does not fit.');
       const fin = resolveFinishes(def, piece.finishes);
       if (!fin.ok) return fail(fin.reason);
@@ -181,6 +192,7 @@ export function propose(
         { x: req.x, z: req.z, rot: req.rot, level, supportId: test.supportId },
         { finishes: fin.finishes, purchasePrice: chargeFor(s, def.price), ownerHouseholdId: hh.id },
       );
+      if(req.pose)obj.pose=copy(req.pose);
       if (piece.trim) obj.trim = copy(piece.trim);
       if (piece.dyes) obj.dyes = copy(piece.dyes);
       lot.objects[obj.id] = obj;
@@ -256,6 +268,17 @@ export function propose(
     }
   }
   const reach = levelReach(lot, db);
+  for(const [level,grid] of reach.grids.entries()){
+    if(!grid.space)continue;
+    const seeds=levelSeeds(lot,db,level);
+    for(const obj of Object.values(lot.objects)){
+      if(obj.level!==level||old.objects[obj.id])continue;
+      const def=db.objects[obj.defId];
+      const points=accessPoints({grid,content:db,objectById:id=>lot.objects[id]},obj,def);
+      if(!points)continue;
+      if(!points.tiles.length||!seeds.some(start=>!!findPathGrid(grid,start,points.tiles)))return fail('Leave a clear way to the '+def.name+'.');
+    }
+  }
   for (const p of Object.values(lot.pools ?? {}))
     if (!old.pools?.[p.id]) {
       for (const l of p.ladders) {
@@ -321,6 +344,8 @@ export function buildProject(s: WorldState, a: Project, work?: StageFunds): Undo
     after: Lot,
     paid = 0;
   const replace = (lot: Lot, from: Lot) => {
+    if(from.strokes)lot.strokes=from.strokes;else delete lot.strokes;
+    if(from.patches)lot.patches=from.patches;else delete lot.patches;
     lot.walls = from.walls;
     lot.openings = from.openings;
     lot.floors = from.floors;

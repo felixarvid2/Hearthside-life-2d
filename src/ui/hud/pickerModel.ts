@@ -17,7 +17,7 @@ export function roomKind(categories: readonly string[]): string {
   return 'Room';
 }
 
-export interface RoomInput { uid: string; level: number; outdoor: boolean; tiles: readonly Pt[]; categories: readonly string[] }
+export interface RoomInput { uid: string; area?:number; level: number; outdoor: boolean; tiles: readonly Pt[]; categories: readonly string[] }
 export interface PlaceChoice { id: string; name: string; level: number; area: number; tiles: Pt[] }
 
 /**
@@ -42,7 +42,7 @@ export function placeChoices(rooms: readonly RoomInput[], entry: Pt & { level: n
     const k = kinds[i]!;
     const n = (seen.get(k) ?? 0) + 1;
     seen.set(k, n);
-    out.push({ id: r.uid, name: (totals.get(k) ?? 0) > 1 ? `${k} ${n}` : k, level: r.level, area: r.tiles.length, tiles: centred(r) });
+    out.push({ id: r.uid, name: (totals.get(k) ?? 0) > 1 ? `${k} ${n}` : k, level: r.level, area: r.area??r.tiles.length, tiles: centred(r) });
   });
   const yard = rooms.find((r) => r.outdoor && r.level === 0 && r.tiles.length > 0);
   out.push({ id: 'front-door', name: 'Front door', level: entry.level, area: 0, tiles: [{ x: entry.x, z: entry.z }] });

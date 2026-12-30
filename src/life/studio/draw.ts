@@ -1,3 +1,4 @@
+import {geometry} from './contours';
 import type { ContentDB } from '../../content/types';
 import type { EdgeDir, FinishRef, Rot, TilePos } from '../../core/types';
 import { edgeKey, tileKey } from '../../core/ids';
@@ -18,6 +19,7 @@ export function translate(a: Blueprint, d: XY, width: number, depth: number): Bl
     ...a,
     width,
     depth,
+    ...geometry(a,p=>moved(p,d)),
     ...(a.basement ? { basement: moved(a.basement, d) } : {}),
     ...(a.fences ? { fences: a.fences.map((f) => moved(f, d)) } : {}),
     ...(a.pools
@@ -46,7 +48,7 @@ export function translate(a: Blueprint, d: XY, width: number, depth: number): Bl
     cells: a.cells.map((v) => moved(v, d)),
     walls: a.walls.map((v) => ({ ...moved(v, d), path: v.path?.map((n, i) => n + (i % 2 ? d.z : d.x)) })),
     openings: a.openings.map((v) => moved(v, d)),
-    objects: a.objects.map((v) => moved(v, d)),
+    objects:a.objects.map(v=>({...moved(v,d),...(v.pose?{pose:moved(v.pose,d)}:{})})),
   };
 }
 export function trim(a: Blueprint): Blueprint {
@@ -97,6 +99,7 @@ export function rotatePlan(db: ContentDB, a: Blueprint): Blueprint {
           })),
         }
       : {}),
+    ...geometry(a,p=>cw(p,0)),
     walls: a.walls.map((w) => ({
       ...turn(w),
       ...(w.path ? { path: [a.depth - w.path[1], w.path[0], a.depth - w.path[3], w.path[2]] } : {}),
@@ -111,6 +114,8 @@ export function rotatePlan(db: ContentDB, a: Blueprint): Blueprint {
     objects: a.objects.map((o) => ({
       ...cw(o, rotatedSize(db.objects[o.defId]!.footprint, o.rot).d),
       rot: ((o.rot + 3) % 4) as Rot,
+      ...(o.pose?{pose:{...cw(o.pose,0),angle:(o.pose.angle+270)%360}}:{}),
+      ...(o.trim?{trim:{...o.trim,dx:-o.trim.dz,dz:o.trim.dx}}:{}),
     })),
   };
 }
@@ -195,7 +200,10 @@ export function joinPlan(a: Blueprint, source: Blueprint, at: XY, level: number,
   a.cells.push(...cells);
   a.walls = [...lines.values()];
   a.openings = [...existing.values()];
-  a.objects.push(...source.objects.map(map));
+  a.objects.push(...source.objects.map(o=>({...map(o),...(o.pose?{pose:moved(o.pose,at)}:{})})));
+  const free=geometry(source,p=>moved(p,at));
+  for(const w of free.strokes??[])(a.strokes??=[]).push({...w,level});
+  for(const f of free.patches??[])(a.patches??=[]).push({...f,level});
   return ok;
 }
 export function drawRoom(a: Blueprint, p: XY, q: XY, level: number, palette?: Scheme) {

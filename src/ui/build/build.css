@@ -157,7 +157,7 @@ body.is-portrait .bb-build-status[data-state='info'] .bb-build-text strong { whi
 
 /* Plot, plans, shop and route check remain reachable without the family HUD. */
 .bb-build-panel .site-bar {
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 16px;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 16px;
 }
 .bb-build-panel .site-bar .btn {
  min-width:0;min-height:48px;height:auto;flex-direction:column;justify-content:center;gap:3px;
@@ -189,3 +189,38 @@ body.is-portrait .site-active .site-action .btn {font-size:12px}
 .bb-build-panel.site-active .panel-body>:not(.site-action),.bb-build-panel.site-active .panel-dismiss,
 .bb-build-panel.site-active .bb-footer,.bb-build-panel.site-active .bb-undo {display:none}
 .site-active .site-action {display:grid;gap:8px;font-weight:700}
+
+/* Direct wall tool. The viewport above the drawer stays available to draw. */
+.bb-build-panel .site-bar .btn {padding:4px 1px;font-size:clamp(10px,2.7vw,12px)}
+.free-tools {min-width:0;grid-template-columns:minmax(0,1fr);align-content:start}
+.free-ribbon,.free-extra,.free-actions{display:flex;gap:4px;overflow-x:auto;max-width:100%;touch-action:pan-x;scrollbar-width:thin;padding:2px}
+.free-ribbon .btn{flex-direction:column;flex:none;min-width:55px;gap:3px;min-height:50px;padding:2px 6px}
+.free-ribbon .btn .btn-label{font-size:11px;line-height:1.15;display:block}
+.free-extra .btn{min-height:37px;min-width:62px;padding:2px 7px;font-size:12px;flex-shrink:0}
+.free-extra .text-input{width:100%;min-width:96px;font-size:12px}
+.free-status{min-height:26px;font-size:13px;font-weight:600;line-height:1.25;padding:1px 5px}
+.free-status.is-error{color:#b9372e}
+.site-action .hb-row.free-actions{gap:4px;flex-wrap:nowrap;overflow-x:auto}
+.site-action .hb-row.free-actions .btn{min-height:39px;font-size:12px;white-space:nowrap;flex:1}
+.site-action .hb-row.free-actions .btn:nth-child(-n+2){flex:0 0 36px}
+.site-action .hb-row.free-actions .btn:nth-child(4){flex-grow:1.5}
+.free-options .modal-body{display:flex;flex-direction:column;gap:10px}
+.free-options .text-input{max-width:100%}
+.free-options input[type=checkbox]{width:26px;height:26px}
+.free-materials{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:7px;max-height:35vh;overflow-y:auto;padding:6px}
+.free-materials button{min-height:38px;border:2px solid #884e30;border-radius:6px;cursor:pointer}
+.free-materials button[aria-pressed=true]{outline:3px solid #168880;outline-offset:2px}
+body.is-portrait .panel.bb-build-panel.free-active.has-footer:not([data-height=full]){height:clamp(238px,33%,282px)}
+body.is-portrait .free-active .site-action{gap:4px}
+body.is-portrait .site-action .hb-row.free-actions .btn>.icon+.btn-label{display:block}
+@media(min-width:730px){.free-ribbon{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+body.is-portrait .site-action .free-ribbon{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;overflow:visible}
+body.is-portrait .site-action .free-ribbon .btn{min-height:43px;min-width:0;width:100%;padding:1px;gap:1px}
+body.is-portrait .site-action .free-ribbon .btn-label{font-size:clamp(8px,2.4vw,11px);white-space:nowrap;line-height:1.15}
+body.is-portrait .panel.bb-build-panel.free-active.has-footer:not([data-height=full]){height:clamp(290px,38%,324px)}
+body.is-portrait .free-active .panel-body{padding:6px 9px}
+body.is-portrait .site-action .free-extra .btn{flex-grow:1;min-width:0;font-size:11px;padding:2px 4px}
+body.is-portrait .free-extra .text-input{width:0;flex:1}
+body.is-portrait .free-active .free-status{font-size:12px}

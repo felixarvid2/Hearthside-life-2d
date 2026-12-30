@@ -62,6 +62,7 @@ export class RoomTracker {
 }
 
 function assignUids(prev: readonly TrackedRoom[], next: readonly Room[], fresh: () => string): TrackedRoom[] {
+  const exact = new Map(prev.filter(r=>r.rings&&!r.tiles.length).map(r=>[r.sides.map(s=>s.wallId+s.side).join('|'),r.uid]));
   const owner = new Map<string, number>(); // tile key -> index in prev
   prev.forEach((r, i) => { for (const t of r.tiles) owner.set(`${t.x},${t.z}`, i); });
   // overlap counts per (new room, old room)
@@ -83,7 +84,7 @@ function assignUids(prev: readonly TrackedRoom[], next: readonly Room[], fresh: 
     uidOf[p.ni] = prev[p.pi]!.uid;
     taken.add(p.pi);
   }
-  return next.map((r, i) => ({ ...r, uid: uidOf[i] ?? fresh() }));
+  return next.map((r, i) => ({ ...r, uid: uidOf[i] ?? (r.rings&&!r.tiles.length?exact.get(r.sides.map(s=>s.wallId+s.side).join('|')):undefined) ?? fresh() }));
 }
 
 /**
@@ -159,4 +160,4 @@ function simplify(loop: Vertex[]): Vertex[] {
 }
 
 /** Area of a room in square metres (one per tile). */
-export function roomArea(room: Pick<Room, 'tiles'>): number { return room.tiles.length; }
+export function roomArea(room: Pick<Room, 'tiles'|'area'>): number { return room.area??room.tiles.length; }

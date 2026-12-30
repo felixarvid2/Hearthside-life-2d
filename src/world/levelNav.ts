@@ -1,3 +1,4 @@
+import { reachStoreys,routeStoreys } from './free/landings';
 // Milestone 9: navigation across levels. One graph over (level, tile) nodes: every level's grid (world/navgrid.ts) plus the
 // staircase links (world/levels.ts StairLink) between a foot tile and a head tile one level up. Pure functions over grids; LotNav
 // (world/nav.ts) caches the grids and links and calls these.
@@ -46,6 +47,7 @@ function linkMap(graph: LevelGraph): Map<number, Array<{ to: number; link: Stair
  * one mask per grid, indexed z * width + x. Start tiles are included even when they are not walkable.
  */
 export function reachableAll(graph: LevelGraph, starts: ReadonlyArray<Tile & { level: number }>, free?: (level: number) => FreeFn): Uint8Array[] {
+  if(graph.grids.some(g=>g.space))return reachStoreys(graph,starts,free);
   const grids = graph.grids;
   const g0 = grids[0];
   const masks = grids.map((g) => new Uint8Array(g.width * g.depth));
@@ -97,6 +99,7 @@ export interface MultiGoal extends Tile { level: number }
 export function findPathAll(
   graph: LevelGraph, from: MultiGoal, goals: readonly MultiGoal[], free: (level: number) => FreeFn,
 ): Tile[] | null {
+  if(graph.grids.some(g=>g.space))return routeStoreys(graph,from,goals,free);
   const grids = graph.grids;
   const g0 = grids[0];
   if (!g0) return null;

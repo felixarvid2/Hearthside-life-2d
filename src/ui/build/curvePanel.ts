@@ -1,6 +1,7 @@
 import { levelReach } from '../../world/structure';
 import { isFree } from '../../world/navgrid';
-import { computeRooms } from '../../world/rooms';
+import { floorArea as measuredArea } from '../../world/free/surfaces';
+import { computeRooms,roomAddress,roomArea,displayArea,roomOrigin } from '../../world/rooms';
 import { type Shell } from '../hud/shell';
 import { modal, toast } from '../kit/components';
 import { t, tr, h, box, row, field, btn, select, check, muted, heading, money } from '../book/kit';
@@ -37,7 +38,7 @@ export function curvePanel(sh: Shell) {
   const reach = levelReach(lot, api.content),
     grid = reach.grids[level];
   const rooms = computeRooms(lot, level).filter((r) => !r.outdoor);
-  const area = rooms.reduce((sum, r) => sum + r.tiles.length, 0);
+  const area = Math.round(rooms.reduce((sum, r) => sum + roomArea(r), 0)*100)/100;
   const blocked = rooms
     .flatMap((r) => r.tiles)
     .filter((p) => grid && isFree(grid, p.x, p.z) && !reach.masks[level]?.[p.z * lot.width + p.x]);
@@ -152,7 +153,7 @@ export function curvePanel(sh: Shell) {
       ),
     ),
   );
-  const floorArea = Object.keys(lot.floors).length;
+  const floorArea = Math.round(measuredArea(lot)*100)/100;
   const specialty = select(
     [
       ['', t('Vanlig bostad', 'Standard')],
@@ -182,7 +183,7 @@ export function curvePanel(sh: Shell) {
     ),
   );
   if (rooms.length) {
-    const code = (r: (typeof rooms)[number]) => [level, r.tiles[0].x, r.tiles[0].z, r.tiles.length].join('.');
+    const code=roomAddress;
     const chosen = s.journal?.arc.designs[lot.id]?.choice.study;
     const study = select(
       rooms.map((r) => [
@@ -191,17 +192,18 @@ export function curvePanel(sh: Shell) {
           '#' +
           r.id +
           ' · ' +
-          r.tiles.length +
+          displayArea(r) +
           ' m² · ' +
-          r.tiles[0].x +
+          Math.floor(roomOrigin(r).x) +
           ',' +
-          r.tiles[0].z,
+          Math.floor(roomOrigin(r).z),
       ]),
     );
     const ceiling = h('input', { type: 'color', value: '#ffe8ba' });
     const showColor = () => {
-      const tile = rooms.find((r) => r.id === +study.value)?.tiles[0];
-      ceiling.value = (tile && lot.ceilings?.[[level, tile.x, tile.z].join(':')]) || '#ffe8ba';
+      const room = rooms.find((r) => r.id === +study.value),tile=room?.tiles[0];
+      const shape=room?.rings&&lot.patches?.find(q=>q.level===level&&q.ceiling&&q.walls?.every(k=>room.sides.some(t=>t.wallId+'|'+t.side===k)));
+      ceiling.value = shape?.ceiling || (tile && lot.ceilings?.[[level, tile.x, tile.z].join(':')]) || '#ffe8ba';
     };
     study.addEventListener('change', showColor);
     showColor();

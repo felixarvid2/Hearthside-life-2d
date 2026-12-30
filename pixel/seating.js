@@ -1,3 +1,4 @@
+import {poseOf} from '../src/world/free/pose'
 import {bench,benchPlan} from './summer'
 import {rotatedSize} from '../src/core/geometry'
 import {seatMotion} from './quarter'
@@ -19,12 +20,12 @@ export function sitting(view, person, pos) {
   const r=(o.rot+view.r)%4
   const model=o.defId==='sun-lounger'?'chair-deck':o.defId
   const runs=SEAT_LAYERS[model]?.[slot.id]?.[r]
-  if(o.trim){
-    const t=o.trim,angle=(t.angle||0)*Math.PI/180,scale=t.size/100
-    const [tx,ty]=view.project(o.x+w/2+t.dx/100,o.z+d/2+t.dz/100)
-    const [px,py]=view.project(pos.x,pos.z)
-    const a=px-x+dx,b=py-y+dy-slot.height*30
-    return {o,slot,x:tx,y:ty,dx:tx-px+scale*(a*Math.cos(angle)-b*Math.sin(angle)),dy:ty-py+slot.height*30+scale*(b*Math.cos(angle)+a*Math.sin(angle)),r,runs,depth:ty,angle,scale}
+  if(o.pose||o.trim){
+    const t=poseOf(o,def.footprint)
+    const [tx,ty]=view.project(t.x,t.z,t.lift)
+    const sprite=view.furniture(o.defId,r,o.finishes,o.dyes,0,undefined,t)
+    return {o,slot:{...slot,height:slot.height*t.sy+t.lift},x:tx+dx,y:ty+dy,dx,dy,r,
+      runs:sprite.layers?.[slot.id]?.[view.r]??runs,depth:ty,sprite}
   }
   return {o,slot,x:x+dx,y:y+dy,dx,dy,r,runs,depth:y}
 }
@@ -35,7 +36,7 @@ export function foreground(view,seat) {
   if(plan){view.ctx.drawImage(bench(plan,seat.r).layer,seat.x-30,seat.y-44);return}
   if(!seat.runs?.length)return
   const {o,x,y,r,runs}=seat
-  const sprite=view.furniture(o.defId,r,o.finishes,o.dyes)
+  const sprite=seat.sprite||view.furniture(o.defId,r,o.finishes,o.dyes)
   let map=layers.get(sprite)
   if(!map)layers.set(sprite,map=new Map())
   let front=map.get(runs)
@@ -49,9 +50,5 @@ export function foreground(view,seat) {
     }
     map.set(runs,front)
   }
-  if(seat.scale){
-    const g=view.ctx
-    g.save();g.translate(x,y);g.rotate(seat.angle);g.scale(seat.scale,seat.scale)
-    g.drawImage(front,sprite.dx,sprite.dy);g.restore()
-  }else view.ctx.drawImage(front,x+sprite.dx,y+sprite.dy)
+  view.ctx.drawImage(front,x+sprite.dx,y+sprite.dy)
 }

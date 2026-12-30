@@ -1,3 +1,4 @@
+import { displayArea } from '../../world/rooms';
 import {available,arrived} from '../../life/cafePeople';
 import { fullName as role } from '../../core/state';
 import { followPupil } from './schoolDay';
@@ -1476,7 +1477,7 @@ function draw(b: Book, i: number) {
                   floorName(r.level)+' · #' +
                     r.id +
                     ' · ' +
-                    r.tiles.length +
+                    displayArea(r) +
                     ' m² · ' +
                     sw(access[v.rooms[roomCode(r)]] || access.open),
                   'biz.zone',

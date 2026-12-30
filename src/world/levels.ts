@@ -23,6 +23,11 @@ import { rotateCell } from '../core/geometry';
 import { edgeKey, parseTileKey, tileKey } from '../core/ids';
 import type { Tile } from '../core/nav';
 import type { Lot, PlacedObject } from '../core/types';
+import {supportIssues} from './free/bearing';
+import {floorShapes,measured,without,floorAt} from './free/surfaces';
+import {shapes} from './free/pose';
+import {boundaries} from './free/edges';
+import {point,distance2} from './free/math';
 import { computeRooms } from './rooms';
 import { edgeTiles } from './walls';
 
@@ -43,6 +48,8 @@ export function levelsInUse(lot: Lot): number {
   const bump = (l: number) => { if (Number.isFinite(l) && l > top) top = l; };
   for (const k of Object.keys(lot.floors)) bump(parseTileKey(k).level);
   for (const w of Object.values(lot.walls)) bump(w.level);
+  for (const w of Object.values(lot.strokes??{})) bump(w.level);
+  for (const w of lot.patches??[]) bump(w.level);
   for (const o of Object.values(lot.objects)) bump(o.level);
   for (const f of Object.values(lot.fences ?? {})) bump(f.level);
   for (const r of Object.values(lot.roofs ?? {})) bump(r.level);
@@ -58,7 +65,8 @@ export function syncLevels(lot: Lot): boolean {
 }
 
 /** True when anything stands above level 0 (the fast path of every rule below). */
-export function hasUpperContent(lot: Pick<Lot, 'floors' | 'walls' | 'objects'>): boolean {
+export function hasUpperContent(lot: Pick<Lot, 'floors' | 'walls' | 'objects' | 'strokes' | 'patches'>): boolean {
+  if(lot.patches?.some(p=>p.level>0)||Object.values(lot.strokes??{}).some(w=>w.level>0))return true;
   for (const k of Object.keys(lot.floors)) if (!k.startsWith('0:')) return true;
   for (const w of Object.values(lot.walls)) if (w.level > 0) return true;
   for (const o of Object.values(lot.objects)) if (o.level > 0) return true;
@@ -234,6 +242,7 @@ export function supportMap(lot: Lot, level: number, below?: ReturnType<typeof co
     if (r.outdoor) continue;
     for (const t of r.tiles) roomBelow[t.z * W + t.x] = 1;
   }
+  const supports=lot.strokes?boundaries(lot,lv).filter(e=>'points' in e.wall&&Math.abs(e.wall.height-SUPPORT_WALL_HEIGHT)<.05):[];
   // only a standard-height wall carries a floor: a half wall is too low and a tall one pokes through
   const wall = (dir: 'h' | 'v', x: number, z: number) => {
     const w = lot.walls[edgeKey(lv, dir, x, z)];
@@ -242,8 +251,8 @@ export function supportMap(lot: Lot, level: number, below?: ReturnType<typeof co
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
-      const onWall = wall('h', x, z) || wall('h', x, z + 1) || wall('v', x, z) || wall('v', x + 1, z);
-      const floored = roomBelow[i] === 1 && lot.floors[tileKey(lv, x, z)] !== undefined;
+      const onWall = supports.some(e=>distance2(point(x+.5,z+.5),e.a,e.b)<=.500001)||wall('h', x, z) || wall('h', x, z + 1) || wall('v', x, z) || wall('v', x + 1, z);
+      const floored = roomBelow[i] === 1 && !!floorAt(lot,lv,point(x+.5,z+.5));
       supported[i] = onWall || floored ? 1 : 0;
       anchor[i] = roomBelow[i] === 1 && supported[i] === 1 ? 1 : 0;
     }
@@ -278,6 +287,7 @@ export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): Le
   const holesOf = (l: number) => { let h = holes.get(l); if (!h) { h = stairHoles(lot, content, l); holes.set(l, h); } return h; };
   const mapOf = (l: number) => { let m = maps.get(l); if (!m) { m = supportMap(lot, l); maps.set(l, m); } return m; };
 
+  if(lot.patches?.length||lot.strokes)for(let level=1;level<MAX_LEVELS;level++)out.push(...supportIssues(lot,level,holesOf,BALCONY_REACH,SUPPORT_WALL_HEIGHT));
   for (const key of Object.keys(lot.floors).sort()) {
     const { level, x, z } = parseTileKey(key);
     if (level < 1) continue;
@@ -304,7 +314,7 @@ export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): Le
     }
     if (w.level < 1) continue;
     if (w.level >= MAX_LEVELS) { out.push({ kind: 'wall', level: w.level, key: w.id, text: 'That floor does not exist.' }); continue; }
-    const hasFloor = edgeTiles(w).some((t) => lot.floors[tileKey(w.level, t.x, t.z)] !== undefined);
+    const hasFloor = lot.patches?.some(f=>f.level===w.level&&f.finish)||edgeTiles(w).some((t) => lot.floors[tileKey(w.level, t.x, t.z)] !== undefined);
     if (!hasFloor) out.push({ kind: 'wall', level: w.level, key: w.id, text: 'An upper wall needs floor on at least one side.' });
   }
 
@@ -314,7 +324,8 @@ export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): Le
     if (!def) continue;
     if (def.layer === 'wall') continue; // hangs on a wall; the wall has its own rule
     const fp = footprintOf(o, def);
-    if (fp.some((t) => lot.floors[tileKey(o.level, t.x, t.z)] === undefined)) {
+    const precise=!!o.pose||!!o.trim||lot.patches?.some(f=>f.level===o.level&&f.finish);
+    if (precise?measured(without(shapes(o,def).map(r=>[r]),floorShapes(lot,o.level,holesOf(o.level))))>1e-5:fp.some((t) => lot.floors[tileKey(o.level, t.x, t.z)] === undefined)) {
       out.push({ kind: 'object', level: o.level, key: o.id, text: `The ${def.name} needs floor under it.` });
     }
   }
@@ -350,7 +361,7 @@ export function balconyWarnings(lot: Lot, content: Pick<ContentDB, 'objects'>): 
     const tiles = Object.keys(lot.floors).map(parseTileKey).filter((t) => t.level === level);
     if (tiles.length === 0) continue;
     const m = supportMap(lot, level);
-    const floored = (x: number, z: number) => lot.floors[tileKey(level, x, z)] !== undefined;
+    const floored = (x:number,z:number)=>!!floorAt(lot,level,point(x+.5,z+.5));
     const sides: Array<['n' | 'e' | 's' | 'w', number, number, 'h' | 'v', number, number]> = [];
     for (const t of tiles) {
       if (m.roomBelow[t.z * lot.width + t.x] === 1) continue; // not a balcony tile
@@ -392,8 +403,8 @@ export function levelSeeds(lot: Lot, content: Pick<ContentDB, 'objects'>, level:
 export function connectedLevels(lot: Lot, content: Pick<ContentDB, 'objects'>, from: number): Set<number> {
   const out = new Set<number>([from]);
   const links = stairLinks(lot, content).filter((l) =>
-    lot.floors[tileKey(l.head.level ?? l.level + 1, l.head.x, l.head.z)] !== undefined
-    && (l.level === 0 || lot.floors[tileKey(l.level, l.foot.x, l.foot.z)] !== undefined));
+    !!floorAt(lot,l.head.level??l.level+1,l.head.at??point(l.head.x+.5,l.head.z+.5))
+    && (l.level === 0 || !!floorAt(lot,l.level,l.foot.at??point(l.foot.x+.5,l.foot.z+.5))));
   for (let changed = true; changed;) {
     changed = false;
     for (const l of links) {

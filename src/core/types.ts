@@ -231,7 +231,50 @@ export type LotKind = 'residential' | 'venue';
 export type Rot = 0 | 1 | 2 | 3;
 export type EdgeDir = 'h' | 'v';
 
+/** Coordinates in metres relative to the lot origin. */
+export interface PointXZ { x: number; z: number }
+
+/** at and width are measured along the path, not along its chord. */
+export interface Inset extends Omit<Opening, 'wallId' | 'span'> {
+  boughtAt: GameMinutes;
+  at: number;
+  width: number;
+}
+
+/** Line, quadratic or cubic Bezier. Side B is to the left of the oriented line in x,z. */
+export interface Stroke {
+  id: Id;
+  level: number;
+  points: PointXZ[];
+  height: number;
+  sideA: FinishRef;
+  sideB: FinishRef;
+  insets: Inset[];
+  purchasePrice: Cents;
+  boughtAt: GameMinutes;
+}
+
+export interface FinishPatch {
+  walls?:string[];
+  level: number;
+  rings: PointXZ[][];
+  finish?: FinishRef;
+  ceiling?: string;
+}
+
+export interface FurniturePose extends PointXZ {
+  /** Centre position, absolute bearing (degrees), scale on local axes. */
+  angle: number;
+  sx: number;
+  sz: number;
+  sy: number;
+  lift: number;
+  flip: boolean;
+}
+
 export interface Lot {
+  strokes?: Record<Id, Stroke>;
+  patches?: FinishPatch[];
   basement?: {x:number; z:number; dx:number; dz:number};
   elevations?:Record<string,number>;
   ceilings?:Record<string,string>;
@@ -400,6 +443,7 @@ export interface Opening {
 }
 
 export interface PlacedObject {
+  pose?: FurniturePose;
   foldedBed?:boolean;
   trim?: {dx:number;dz:number;lift:number;size:number;flip:boolean;angle?:number;pattern?:string;ink?:string;pixels?:string};
   dyes?:Dyes;
@@ -775,7 +819,7 @@ export interface ActionInstance {
   target:
     | { kind: 'object'; objectId: Id; slotId: string | null }
     | { kind: 'person'; personId: Id }
-    | { kind: 'tile'; x: number; z: number; level: number }
+    | { kind: 'tile'; x: number; z: number; level: number; at?:PointXZ }
     | { kind: 'item'; itemId: Id }
     | { kind: 'self' };
   phase: ActionPhase;

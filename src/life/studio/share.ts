@@ -1,3 +1,4 @@
+import {barePose,geometry} from './contours';
 import type { ContentDB } from '../../content/types';
 import type { FinishRef, TilePos } from '../../core/types';
 import { fail, ref } from '../shared';
@@ -28,7 +29,7 @@ const bounds = (v: { x0: number; x1: number; z0: number; z1: number }) => ({
 export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
   if (!validBlueprint(db, a) || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(a.name)) return null;
   const plan: Blueprint = {
-    kind: a.kind,
+    ...geometry(a),kind: a.kind,
     name: a.name.trim(),
     width: a.width,
     depth: a.depth,
@@ -47,11 +48,11 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
       sideA: finish(w.sideA),
       sideB: finish(w.sideB),
     })),
-    openings: a.openings.map((o) => ({ ...sameEdge(o), defId: o.defId, flip: o.flip })),
+    openings: a.openings.map((o) => ({ ...sameEdge(o), defId: o.defId, flip: o.flip, ...([1,2,3].includes(o.trim??0)?{trim:o.trim}:{}) })),
     objects: a.objects.map((o) => ({
       ...pos(o),
-      defId: o.defId,
-      rot: o.rot,
+      ...(o.pose?{pose:barePose(o.pose)}:{}),defId:o.defId,
+      rot:o.rot,
       finishes: { ...o.finishes },
       ...(o.trim
         ? {

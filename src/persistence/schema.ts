@@ -1,3 +1,5 @@
+import { validContours } from '../life/studio/contours';
+import { validPose } from '../world/free/fit';
 // Versioned schema: migrations from older save versions and validation of a loaded world.
 //
 // Migrations are a registry keyed by the version they PRODUCE: `migrations[n]` turns data of schema n-1 into
@@ -485,6 +487,8 @@ export function fillFloorsDefaults(raw: Record<string, unknown>): void {
       let top = 0;
       const bump = (l: unknown) => { if (num(l) && l > top) top = l; };
       if (isRecord(lot.floors)) for (const k of Object.keys(lot.floors)) bump(Number(k.split(':')[0]));
+      if (isRecord(lot.strokes)) for(const w of Object.values(lot.strokes))if(isRecord(w))bump(w.level);
+      if (Array.isArray(lot.patches)) for(const p of lot.patches)if(isRecord(p))bump(p.level);
       if (isRecord(lot.walls)) for (const w of Object.values(lot.walls)) if (isRecord(w)) bump(w.level);
       if (isRecord(lot.objects)) for (const o of Object.values(lot.objects)) if (isRecord(o)) bump(o.level);
       const used = Math.min(3, Math.max(1, Math.floor(top) + 1));
@@ -522,7 +526,20 @@ export function validateWorld(state: WorldState, content: ContentDB): Validation
   const { errors, warnings } = validateStructure(state);
   if (errors.length > 0) return { errors, warnings, missing: [] };
   const c = new MissingCollector();
-  for (const [id, lot] of Object.entries(state.lots)) collectLotRefs(c, content, lot, `lots.${id}`);
+  for (const [id, lot] of Object.entries(state.lots)) {
+    try{
+      const lines=Object.values(lot.strokes??{});
+      const sane=(v:{id:string;purchasePrice:number;boughtAt:number})=>typeof v.id==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(v.id)&&Number.isSafeInteger(v.purchasePrice)&&v.purchasePrice>=0&&Number.isFinite(v.boughtAt);
+      if((lot.strokes!==undefined&&!isRecord(lot.strokes))||
+        !validContours(content,{width:lot.width,depth:lot.depth,strokes:lines,patches:lot.patches})||
+        !lines.every(w=>lot.strokes?.[w.id]===w&&sane(w)&&w.insets.every(sane))||
+        lot.patches?.some(p=>p.walls!==undefined&&(!Array.isArray(p.walls)||p.walls.some(t=>typeof t!=='string'))))
+        errors.push('Invalid free geometry in lot '+id);
+      for(const o of Object.values(lot.objects))if(o.pose!==undefined&&(!validPose(o.pose)||o.pose.x<0||o.pose.z<0||o.pose.x>lot.width||o.pose.z>lot.depth))
+        errors.push('Invalid object transform '+o.id);
+    }catch{errors.push('Invalid free geometry in lot '+id)}
+    collectLotRefs(c, content, lot, 'lots.'+id);
+  }
   for (const [id, hh] of Object.entries(state.households)) collectHouseholdRefs(c, content, hh, `households.${id}`);
   for (const [id, p] of Object.entries(state.people)) collectPersonRefs(c, content, p, `people.${id}`);
   for (const [id, item] of Object.entries(state.items)) collectItemRefs(c, content, item, `items.${id}`);

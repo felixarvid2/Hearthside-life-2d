@@ -1,0 +1,114 @@
+"""Draw, buy, walk through a door, and undo via the actual mobile web build."""
+from neighbourhood import open_game,load_live,click,errors,sync_playwright,which,expect
+
+def start(browser):
+    p=open_game(browser,True)
+    p.set_default_timeout(10000)
+    click(p,"Nytt spel")
+    p.get_by_text("Familjen Berg",exact=True).first.tap()
+    load_live(p)
+    p.evaluate("window.lot=()=>s.lots[s.activeLotId]")
+    return p
+
+def draw(p):
+    p.locator('.mode-btn[data-mode="build"]').tap()
+    p.wait_for_function("hearthside.game.mode()==='build'")
+    p.locator('.site-bar').get_by_text('Fribygge',exact=True).first.tap()
+    p.evaluate("""()=>{
+    const V=g.view
+    let m=V.worldToScreen(11.9,0,2.4)
+    V.zoomAt(2.15,m.x,m.y)
+    m=V.worldToScreen(11.9,0,2.4)
+    V.pan(191-m.x,275-m.y)
+    }""")
+    def loc(x,z):
+        a=p.evaluate("([x,z])=>g.view.worldToScreen(x,0,z)",[x,z]);return (a['x'],a['y'])
+    def tap(x,z):
+        p.touchscreen.tap(*loc(x,z))
+    def tool(k):
+        p.locator('.free-ribbon [data-tool="'+k+'"]').tap()
+    def confirm():
+        assert not p.locator('.free-actions button:nth-child(4)').is_disabled(),p.locator('.free-status').inner_text()
+        p.locator('.free-actions button:nth-child(4)').tap()
+    p.wait_for_timeout(620)
+    tool('room')
+    for a in [(10,.48),(14.37,.96),(13.8,3.54),(9.58,3.24)]:
+        tap(*a)
+    confirm()
+    assert p.evaluate('Object.keys(lot().strokes).length===4')
+    tool('door')
+    tap(11.86,.68)
+    confirm()
+    tool('window')
+    tap(9.8,1.9)
+    confirm()
+    tool('floor')
+    tap(12.1,2.3)
+    confirm()
+    assert p.evaluate('lot().patches.length===1 && Object.values(lot().strokes).flatMap(w=>w.insets).length===2')
+    for view in ['up','cutaway','down']:
+        p.evaluate("v=>g.view.setCutaway(v)",view)
+        p.wait_for_timeout(175)
+        assert not errors,errors
+    tool('curve')
+    p.mouse.move(*loc(10,4))
+    p.mouse.down()
+    p.mouse.move(*loc(13,4.35),steps=7)
+    p.mouse.up()
+    confirm()
+    assert p.evaluate("Object.values(lot().strokes).some(w=>w.points.length===3)")
+    p.locator('.free-actions button:nth-child(1)').tap()
+    p.wait_for_function("Object.keys(lot().strokes).length===4")
+    p.locator('.free-actions button:last-child').tap()
+    p.locator('.mode-btn[data-mode="live"]').tap()
+    p.wait_for_function("g.mode()==='live'")
+    result=p.evaluate("""()=>{
+    const pick=g.view.pick(...Object.values(g.view.worldToScreen(12.2,0,2.26)).slice(0,2),'live',false)
+    const who=g.selected()
+    const opt=g.options(who,pick).find(q=>q.interactionId==='goHere')
+    if(!opt)return {pick,failed:true}
+    const start=s.people[who].location
+    const r=g.queue(who,opt)
+    let visited=false
+    for(let t=0;t<270;t++){
+      hearthside.debug.step(1)
+      const {x,z}=s.people[who].location,at=pick.tile.at
+      if(Math.hypot(x-at.x,z-at.z)<.02){visited=true;break}
+    }
+    return {visited,r,at:pick.tile.at,now:s.people[who].location}
+    }""")
+    assert result.get("visited"),result
+    print("PASS touch-built polygon, window, door, floor, three camera modes, dragged arc, undo and precise walk")
+
+
+def buy(p):
+    p.locator('.mode-btn[data-mode="buy"]').tap()
+    p.wait_for_function("g.mode()==='buy'")
+    assert p.evaluate("""()=>{
+        window.stand=Object.values(lot().objects).find(o=>o.defId==='tv-stand-low')
+        return g.startMove(stand.id).ok
+    }""")
+    p.locator('.pose-controls button').nth(1).tap()
+    dialog=p.locator('.free-options')
+    for i,val in enumerate(('11.5','2.55','26')):
+        dialog.locator('input[type="number"]').nth(i).fill(val)
+    dialog.get_by_text('Visa',exact=True).tap()
+    p.wait_for_function('g.placement().pose?.angle===26')
+    p.wait_for_timeout(220)
+    assert p.evaluate('g.confirmPlacement().ok')
+    assert p.evaluate("""()=>{
+        const v=lot().objects
+        const tv=Object.values(v).find(o=>o.supportId===stand.id)
+        return tv.pose.angle===26&&v[stand.id].pose.angle===26
+    }""")
+    print("PASS free TV stand and child screen via measurement fields")
+
+if __name__=="__main__":
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=which('chromium'))
+        for test in (draw,buy):
+            p=start(browser)
+            test(p)
+            p.close()
+            assert not errors,errors
+        browser.close()

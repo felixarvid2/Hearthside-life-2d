@@ -1,3 +1,6 @@
+import {paintSurface,without,holeShapes,tileShapes,intersectsTile} from '../world/free/surfaces';
+import {lengthIn} from '../world/free/edges';
+import {roomAtPoint} from '../world/rooms';
 // Pure planning for build/buy operations: validation, the exact changes and their cost. Commands apply a
 // plan; previews show it. Nothing here mutates state.
 //
@@ -26,8 +29,8 @@ export interface Plan {
   tiles: Tile[];
 }
 
-export interface BuyRequest { defId: string; x: number; z: number; rot: Rot; level: number; finishes?: Record<string, string> }
-export interface Pose { x: number; z: number; rot: Rot; level: number }
+export interface BuyRequest { pose?:PlacedObject['pose']; defId: string; x: number; z: number; rot: Rot; level: number; finishes?: Record<string, string> }
+export interface Pose { pose?:PlacedObject['pose']; x: number; z: number; rot: Rot; level: number }
 
 /** Share of the purchase price returned when selling after the day of purchase. */
 export const RESALE_RATE = 0.8;
@@ -100,7 +103,7 @@ export function planBuy(state: WorldState, content: ContentDB, lotId: Id, househ
   if (!def) return { ...failPlan(`Unknown object "${req.defId}".`), ...base };
   const fin = resolveFinishes(def, req.finishes);
   if (!fin.ok) return { ...failPlan(fin.reason), ...base, def };
-  const v = validatePlacement(state, content, lotId, { defId: def.id, x: req.x, z: req.z, rot: req.rot, level: req.level });
+  const v = validatePlacement(state, content, lotId, { defId: def.id, x: req.x, z: req.z, rot: req.rot, level: req.level, pose:req.pose });
   const cost = chargeFor(state, def.price);
   const reasons = [...v.reasons];
   if (cost > access.hh.funds) reasons.push(NOT_ENOUGH);
@@ -118,10 +121,10 @@ export function planMove(state: WorldState, content: ContentDB, lotId: Id, objec
   if (!lot) return failPlan('Unknown lot.');
   const obj = lot.objects[objectId];
   if (!obj) return failPlan('That object is no longer here.');
-  if (obj.x === to.x && obj.z === to.z && obj.rot === to.rot && obj.level === to.level) return failPlan('It is already there.');
-  const blocked = supportBlockReason(state, content, lot, objectId) ?? stairChangeReason(state, content, lot, obj, to);
+  if (!obj.pose && !to.pose && obj.x === to.x && obj.z === to.z && obj.rot === to.rot && obj.level === to.level) return failPlan('It is already there.');
+  const blocked = (to.pose&&!itemsOnObject(state,lot,objectId).itemIds.length?null:supportBlockReason(state, content, lot, objectId)) ?? stairChangeReason(state, content, lot, obj, to);
   if (blocked) return failPlan(blocked);
-  const v = validatePlacement(state, content, lotId, { defId: obj.defId, x: to.x, z: to.z, rot: to.rot, level: to.level, ignoreObjectId: objectId });
+  const v = validatePlacement(state, content, lotId, { defId: obj.defId, x: to.x, z: to.z, rot: to.rot, level: to.level, pose:to.pose, ignoreObjectId: objectId });
   return { ok: v.ok, reasons: v.reasons, cost: 0, tiles: v.tiles, ...(v.supportId ? { supportId: v.supportId } : {}) };
 }
 
@@ -158,7 +161,7 @@ export function planPlaceFromInventory(state: WorldState, content: ContentDB, lo
   const entry = access.hh.inventory[index];
   if (!entry) return failPlan('Nothing is stored in that slot.');
   if (access.lot.objects[entry.object.id]) return failPlan('That object is already placed.');
-  const v = validatePlacement(state, content, lotId, { defId: entry.object.defId, x: to.x, z: to.z, rot: to.rot, level: to.level });
+  const v = validatePlacement(state, content, lotId, { defId: entry.object.defId, x: to.x, z: to.z, rot: to.rot, level: to.level, pose:to.pose });
   return { ok: v.ok, reasons: v.reasons, cost: 0, tiles: v.tiles, ...(v.supportId ? { supportId: v.supportId } : {}) };
 }
 
@@ -173,7 +176,7 @@ export interface WallChange { wallId: string; side: WallSide; before: FinishRef 
 export interface WallPaintPlan extends Plan { changes: WallChange[]; unitPrice: Cents; price: Cents }
 
 export interface FloorChange { key: string; x: number; z: number; before: FinishRef | null }
-export interface FloorPaintPlan extends Plan { changes: FloorChange[]; unitPrice: Cents; price: Cents }
+export interface FloorPaintPlan extends Plan { patches?:Lot['patches']; area?:number; changes: FloorChange[]; unitPrice: Cents; price: Cents }
 
 function checkDesign(designs: Record<string, SurfaceDesign>, finish: FinishRef, kind: string): SurfaceDesign | string {
   const design = designs[finish.designId];
@@ -192,28 +195,28 @@ export function planWallPaint(state: WorldState, content: ContentDB, lotId: Id, 
 
   let sides: Array<{ wallId: string; side: WallSide }>;
   if (target.kind === 'side') {
-    if (!lot.walls[target.wallId]) return { ...failPlan('There is no wall there.'), ...empty };
+    if (!lot.walls[target.wallId]&&!lot.strokes?.[target.wallId]) return { ...failPlan('There is no wall there.'), ...empty };
     if (target.side !== 'a' && target.side !== 'b') return { ...failPlan('Invalid wall side.'), ...empty };
     sides = [{ wallId: target.wallId, side: target.side }];
   } else {
     if (!hasLevel(lot, target.level) || !inLot(lot, target.tile.x, target.tile.z)) return { ...failPlan('That spot is not on the lot.'), ...empty };
-    const room = roomAt(computeRooms(lot, target.level), target.tile.x, target.tile.z);
+    const room = target.tile.at?roomAtPoint(computeRooms(lot,target.level),target.tile.at):roomAt(computeRooms(lot, target.level), target.tile.x, target.tile.z);
     sides = room ? room.sides : [];
     if (sides.length === 0) return { ...failPlan('No walls face that room.'), ...empty };
   }
 
   const changes: WallChange[] = [];
   for (const s of sides) {
-    const wall = lot.walls[s.wallId];
+    const wall = lot.walls[s.wallId]??lot.strokes?.[s.wallId];
     if (!wall) continue;
     const before = wallSideFinish(wall, s.side);
     if (!sameFinish(before, finish)) changes.push({ wallId: s.wallId, side: s.side, before: { ...before } });
   }
   if (changes.length === 0) return { ...failPlan('It already has that finish.'), ...empty };
-  const price = design.price * changes.length;
+  const price = Math.round(design.price*changes.reduce((m,c)=>m+lengthIn(lot,c.wallId),0));
   const cost = chargeFor(state, price);
   const reasons = cost > access.hh.funds ? [NOT_ENOUGH] : [];
-  const tiles = changes.map((c) => tileOnSide(lot.walls[c.wallId] as NonNullable<Lot['walls'][string]>, c.side)).filter((t) => inLot(lot, t.x, t.z));
+  const tiles = changes.filter(c=>lot.walls[c.wallId]).map((c) => tileOnSide(lot.walls[c.wallId] as NonNullable<Lot['walls'][string]>, c.side)).filter((t) => inLot(lot, t.x, t.z));
   return { ok: reasons.length === 0, reasons, cost, tiles, changes, unitPrice: design.price, price };
 }
 
@@ -235,8 +238,22 @@ export function planFloorPaint(state: WorldState, content: ContentDB, lotId: Id,
     tiles = target.tiles;
   } else {
     if (!inLot(lot, target.tile.x, target.tile.z)) return { ...failPlan('That spot is not on the lot.'), ...empty };
-    const room = roomAt(computeRooms(lot, target.level), target.tile.x, target.tile.z);
+    const room = target.tile.at?roomAtPoint(computeRooms(lot,target.level),target.tile.at):roomAt(computeRooms(lot, target.level), target.tile.x, target.tile.z);
     if (!room || room.outdoor) return { ...failPlan('Room fill only works inside a room.'), ...empty };
+    if(room.rings){
+      const holes=target.level?stairHoles(lot,content,target.level):new Set<string>();
+      const region=without([room.rings],holeShapes(holes));
+      const {patches,area,chargedArea}=paintSurface(lot,target.level,region,'finish',finish,room);
+      if(area<.00001)return {...failPlan('The stairs open up there.'),...empty};
+      if(chargedArea<.00001)return {...failPlan('It already has that floor.'),...empty};
+      if(target.level){
+        const issue=newLevelProblems(lot,{...lot,patches},content)[0];
+        if(issue)return {...failPlan(issue.text),...empty};
+      }
+      const price=Math.round(chargedArea*design.price),cost=chargeFor(state,price);
+      const reasons=cost>access.hh.funds?[NOT_ENOUGH]:[];
+      return {ok:!reasons.length,reasons,price,area,patches,cost,unitPrice:design.price,changes:[],tiles:room.tiles};
+    }
     tiles = room.tiles;
   }
   // Milestone 9: the stairwell above a staircase stays open
@@ -247,6 +264,9 @@ export function planFloorPaint(state: WorldState, content: ContentDB, lotId: Id,
     tiles = kept;
   }
 
+  // Repainting a grid square must also cut any vector material covering it.
+  const overlay = lot.patches?.some(q=>q.level===target.level&&q.finish)
+    ? paintSurface(lot,target.level,tileShapes(tiles),'finish') : undefined;
   const seen = new Set<string>();
   const changes: FloorChange[] = [];
   for (const t of tiles) {
@@ -254,7 +274,7 @@ export function planFloorPaint(state: WorldState, content: ContentDB, lotId: Id,
     if (seen.has(key)) continue;
     seen.add(key);
     const before = lot.floors[key];
-    if (!sameFinish(before, finish)) changes.push({ key, x: t.x, z: t.z, before: before ? { ...before } : null });
+    if (!sameFinish(before, finish)||overlay&&lot.patches?.some(p=>p.level===target.level&&p.finish&&intersectsTile(p.rings,t))) changes.push({ key, x: t.x, z: t.z, before: before ? { ...before } : null });
   }
   if (changes.length === 0) return { ...failPlan('It already has that floor.'), ...empty };
   // Milestone 9: an upper floor needs support (walls or rooms below it, or a balcony within reach)
@@ -267,5 +287,5 @@ export function planFloorPaint(state: WorldState, content: ContentDB, lotId: Id,
   const price = design.price * changes.length;
   const cost = chargeFor(state, price);
   const reasons = cost > access.hh.funds ? [NOT_ENOUGH] : [];
-  return { ok: reasons.length === 0, reasons, cost, tiles: changes.map((c) => ({ x: c.x, z: c.z })), changes, unitPrice: design.price, price };
+  return { ok: reasons.length === 0, reasons, cost, patches:overlay?.patches, tiles: changes.map((c) => ({ x: c.x, z: c.z })), changes, unitPrice: design.price, price };
 }

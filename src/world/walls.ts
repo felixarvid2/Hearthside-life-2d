@@ -88,12 +88,12 @@ export function edgeTiles(edge: Pick<Wall, 'dir' | 'x' | 'z'>): [Tile, Tile] {
 }
 
 /** Finish of one side of a wall. */
-export function wallSideFinish(wall: Wall, side: WallSide): FinishRef {
+export function wallSideFinish(wall: Pick<Wall,'sideA'|'sideB'>, side: WallSide): FinishRef {
   return side === 'a' ? wall.sideA : wall.sideB;
 }
 
 /** Sets the finish of one side (copies the ref so callers can reuse theirs). */
-export function setWallSideFinish(wall: Wall, side: WallSide, finish: FinishRef): void {
+export function setWallSideFinish(wall: Pick<Wall,'sideA'|'sideB'>, side: WallSide, finish: FinishRef): void {
   const ref = { ...finish };
   if (side === 'a') wall.sideA = ref; else wall.sideB = ref;
 }

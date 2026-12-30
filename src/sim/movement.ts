@@ -1,3 +1,4 @@
+import { exact,position } from '../world/free/pose';
 import {restricted} from '../life/square/model'
 // Walking: route planning through the NavProvider, per-tick movement at a fixed speed (diagonal steps
 // cover sqrt 2 tiles), bounded replanning when the way gets blocked, and freeing people who end up on
@@ -28,17 +29,25 @@ export function planRoute(ctx: SimCtx, p: Person, goals: Tile[], blocked?:Set<st
   const privateTiles=restricted(ctx.state,p,loc.lotId)
   if(privateTiles)blocked=new Set([...(blocked||[]),...privateTiles])
   const lot=ctx.state.lots[loc.lotId]
+  const start=ctx.nav.isClear?.(loc.lotId,loc.level,loc)!==undefined?exact(loc):tileOfLoc(loc);
   if(lot&&ctx.state.households[p.householdId]?.homeLotId!==lot.id){
     const doors=Object.entries(lot.openings)
-    if(doors.some(([,o])=>o.access)){
+    const lines=Object.values(lot.strokes??{});
+    if(doors.some(([,o])=>o.access)||lines.some(w=>w.insets.some(o=>o.access))){
       const visit=ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id)
       const staff=Object.values(ctx.state.journal?.trades||{}).some(t=>t.shops.some(x=>x.branch?.lot===lot.id&&x.branch.manager===p.firstName+' '+p.lastName))
-      const openings=Object.fromEntries(doors.filter(([,o])=>!o.access||o.guestKey===p.id||(o.access===1&&(visit||p.isNpc))||(o.access===3&&staff)))
-      const grids=Array.from({length:lot.levels},(_,i)=>buildNavGrid({...lot,openings},ctx.content,i))
-      return findPathAll({grids,links:usableLinks(grids,stairLinks(lot,ctx.content))},{...tileOfLoc(loc),level:loc.level},goals.map(t=>({...t,level:t.level??loc.level})),l=>(x,z)=>isFree(grids[l],x,z)&&!blocked?.has(cell({x,z,level:l})))
+      const permitted=(o:{access?:number;guestKey?:string})=>!o.access||o.guestKey===p.id||(o.access===1&&(visit||p.isNpc))||(o.access===3&&staff);
+      const openings=Object.fromEntries(doors.filter(([,o])=>permitted(o)));
+      const strokes=Object.fromEntries(lines.map(w=>[w.id,{...w,insets:w.insets.filter(permitted)}]));
+      const grids=Array.from({length:lot.levels},(_,i)=>buildNavGrid({...lot,openings,strokes},ctx.content,i));
+      return findPathAll({grids,links:usableLinks(grids,stairLinks(lot,ctx.content))},{...start,level:loc.level},
+        goals.map(t=>({...t,level:t.level??loc.level})),l=>{
+          const permit=(x:number,z:number)=>!blocked?.has(cell({x,z,level:l}));
+          return Object.assign((x:number,z:number)=>isFree(grids[l],x,z)&&permit(x,z),{permit});
+        });
     }
   }
-  return ctx.nav.findPath(loc.lotId, loc.level, tileOfLoc(loc), goals, {blocked});
+  return ctx.nav.findPath(loc.lotId, loc.level, start, goals, {blocked});
 }
 
 /**
@@ -51,8 +60,8 @@ export function routeFromPath(loc: { x: number; z: number; level?: number; rise?
   const here = { level: loc.level ?? 0, rise: loc.rise };
   const tags = tagWaypoints(here, path);
   const crossing = tags.some((t) => t.level !== undefined);
-  if (Math.abs(loc.x - cx) > EPS || Math.abs(loc.z - cz) > EPS) out.push(crossing ? { x: cx, z: cz, level: here.level } : { x: cx, z: cz });
-  path.forEach((t, i) => out.push({ x: t.x + 0.5, z: t.z + 0.5, ...tags[i]! }));
+  if (!path[0]?.at && (Math.abs(loc.x - cx) > EPS || Math.abs(loc.z - cz) > EPS)) out.push(crossing ? { x: cx, z: cz, level: here.level } : { x: cx, z: cz });
+  path.forEach((t, i) => out.push({ ...position(t), ...tags[i]! }));
   return out;
 }
 
@@ -119,22 +128,18 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
   const goals = goalTiles(ctx, p, goal);
   if (typeof goals === 'string') return { fail: goals };
   if (goals.length === 0) return { fail: unreachableText(goal) };
-  const goalSet = new Set(goals.map((g) => lvKey(g.level ?? loc.level, g)));
-
-  const last = a.route[a.route.length - 1];
-  if (last && !goalSet.has(lvKey(last.level ?? loc.level, { x: Math.floor(last.x), z: Math.floor(last.z) }))) a.route = [];
-
-  if (a.route.length === 0) {
-    const cur = tileOfLoc(loc);
-    if (!loc.rise && goalSet.has(lvKey(loc.level, cur))) {
-      const cx = cur.x + 0.5, cz = cur.z + 0.5;
-      if (Math.abs(loc.x - cx) <= EPS && Math.abs(loc.z - cz) <= EPS) { stopWalking(p, ctx); return 'arrived'; }
-      a.route = [{ x: cx, z: cz }];
-    } else {
-      const path = planRoute(ctx, p, goals);
-      if (!path) return { fail: unreachableText(goal) };
-      a.route = routeFromPath(loc, tileOfLoc(loc), path);
-    }
+  const reached=(q:{x:number;z:number;level?:number})=>goals.some(t=>{
+    const goal=position(t);
+    return (t.level??loc.level)===(q.level??loc.level)&&Math.abs(q.x-goal.x)<=EPS&&Math.abs(q.z-goal.z)<=EPS;
+  });
+  const last = a.route.at(-1);
+  if(last&&!reached(last))a.route=[];
+  if(!a.route.length){
+    if(!loc.rise&&reached(loc)){stopWalking(p,ctx);return 'arrived'}
+    const path=planRoute(ctx,p,goals);
+    if(!path)return {fail:unreachableText(goal)};
+    if(!path.length&&reached(loc)){stopWalking(p,ctx);return 'arrived'}
+    a.route=routeFromPath(loc,tileOfLoc(loc),path);
   }
 
   // An action can ask for another gait (a jog along the park track): `moveAnim` and `pace` in its data.
@@ -145,6 +150,11 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
   const traffic = cafeTraffic(ctx.state,loc.lotId)?occupiedTiles(ctx.state,loc.lotId,p.id):null
   while (budget > EPS && a.route.length > 0) {
     const wp = a.route[0]!;
+    if(!isStairStep(loc,wp)&&ctx.nav.isClear?.(loc.lotId,loc.level,loc,wp)===false){
+      a.route=[];
+      if(++a.replans>MAX_REPLANS)return {fail:blockedText(goal)};
+      return 'moving';
+    }
     if(traffic&&!claimStep(ctx.state,p,wp,traffic,loc.rise?[]:stairRun(a.route))){
       // Reroute from a floor, never from the middle of a flight. A person
       // already on the stairs keeps the lane until they reach the landing.
@@ -178,7 +188,7 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
         const from = { x: Math.floor(wp.x), z: Math.floor(wp.z) };
         const to = { x: Math.floor(nxt.x), z: Math.floor(nxt.z) };
         const toLevel = nxt.level ?? loc.level;
-        if (!isStairStep(loc, nxt) && (!ctx.nav.isWalkable(loc.lotId, toLevel, to.x, to.z) || !ctx.nav.canStep(loc.lotId, toLevel, from, to))) {
+        if (!isStairStep(loc, nxt) && !(ctx.nav.isClear?.(loc.lotId,toLevel,wp,nxt) ?? (ctx.nav.isWalkable(loc.lotId, toLevel, to.x, to.z) && ctx.nav.canStep(loc.lotId, toLevel, from, to)))) {
           a.replans += 1;
           a.route = [];
           if (a.replans > MAX_REPLANS) return { fail: blockedText(goal) };
@@ -194,9 +204,7 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
     }
   }
   if (a.route.length === 0) {
-    const cur = tileOfLoc(loc);
-    const cx = cur.x + 0.5, cz = cur.z + 0.5;
-    if (!loc.rise && goalSet.has(lvKey(loc.level, cur)) && Math.abs(loc.x - cx) <= EPS && Math.abs(loc.z - cz) <= EPS) {
+    if (!loc.rise && reached(loc)) {
       stopWalking(p, ctx);
       return 'arrived';
     }
@@ -219,7 +227,7 @@ export function unstick(ctx: SimCtx, p: Person): void {
   if (!loc || loc.posture === 'seated' || loc.posture === 'lying') return;
   if (loc.rise) settleOnStairs(ctx, p);
   const cur = tileOfLoc(loc);
-  if (ctx.nav.isWalkable(loc.lotId, loc.level, cur.x, cur.z)) return;
+  if (ctx.nav.isClear?.(loc.lotId,loc.level,loc) ?? ctx.nav.isWalkable(loc.lotId, loc.level, cur.x, cur.z)) return;
   const t = nearestWalkable(ctx, loc, cur);
   if (t) { loc.x = t.x + 0.5; loc.z = t.z + 0.5; return; }
   // Milestone 9: the floor they stood on is gone (an undo took the upper floor or the stairs away): they end up on the floor below
