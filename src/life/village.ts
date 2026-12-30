@@ -1,3 +1,4 @@
+import {collection,canPerform} from '../../pixel/stories/catalogue'
 import { booked } from '../sim/city/commitments'
 import { isVisitPending } from '../sim/visitors'
 import { task, type Job } from './chapter'
@@ -49,7 +50,7 @@ export type Village = {
   sky?: string;
   clearedAt?: number;
   curfew: number;
-  poses: Record<string, { scene: number; at: number; duration: number; variant: number; preview?: boolean }>;
+  poses: Record<string, { scene: number; at: number; duration: number; variant: number; preview?: boolean; phrase?: string }>;
 };
 export type VillageAction = {
   kind: 'village';
@@ -130,6 +131,7 @@ export function readVillage(s: WorldState, x?: Village): Village {
       r &&
       [r.at, r.scene, r.duration, r.variant].every(natural) &&
       r.scene < 100 &&
+      (r.phrase===undefined || r.preview===true && typeof r.phrase==='string' && collection.byId.has(r.phrase)) &&
       r.variant < 4 &&
       r.duration <= 180
     )
@@ -337,6 +339,15 @@ export function villageAction(c: LifeContext, a: VillageAction) {
       v[a.action] = n;
       if (a.action === 'visits' && !n) delete v.offers[h.id];
       return ok;
+    case 'rehearse': {
+      const phrase=collection.byId.get(id)
+      if(!phrase || !here(p,l.id) || !canPerform(phrase.scene,p.lifeStage) || p.carriedBy) return no
+      if(p.queue.some(a=>a.source!=='autonomy'&&!a.cancelRequested))return fail('Someone is busy or away.')
+      play(s,p.id,0,0,12)
+      v.poses[p.id].preview=true
+      v.poses[p.id].phrase=id
+      return ok
+    }
     case 'scene':
       if (n >= 100 || !here(p, l.id)) return no;
       play(s, p.id, n, side, 15);

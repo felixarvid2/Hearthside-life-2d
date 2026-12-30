@@ -1,3 +1,6 @@
+import {storyAt} from './stories/director'
+import {workAt,workSurface} from './stories/counter'
+import {drawPerformance,drawArms} from './stories/actor'
 import {foilPose,equipment as fencingKit} from './foil'
 import {inSpring} from '../src/world/baths'
 import {spaPose,spaDetails} from './baths'
@@ -157,6 +160,7 @@ export class GameView {
     this.g = el.getContext('2d', { alpha: false });
     this.hits = [];
     this.visible = new Map();
+    this.performances = new Map();
     this.dirty = true;
     this.resize();
   }
@@ -1193,7 +1197,7 @@ export class GameView {
     });
     this.visible.set(o.id, [x, Y]);
   }
-  person(p, t, s, chair) {
+  person(p, t, s, chair, surface) {
     const emergency=s.journal?.square?.alarms?.[t.lotId]?.people[p.id]
     const brigade=!!s.journal?.square?.responders?.[p.id]
     if(emergency&&p.queue.length)p={...p,queue:[]}
@@ -1338,9 +1342,11 @@ export class GameView {
     const slope=act?.data?.descent&&act.data.ready&&act.phase==='perform'?s.journal.chapters.jobs.find(j=>j.pending.includes(act.id))?.descent:null
     const hiking=act?.data?.chapter==='mountain.team'&&['route','perform','prepare'].includes(act.phase)
     const duel=foilPose(this,s,p,act,t,u,y,size,Math.sin(dir)<Math.cos(dir)?-1:1)
-    const scene=duel||spa|| (hiking?trekClip(act,m.still?0:this.clock):slope?snowClip(slope,m.still?0:this.clock):!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving))
+    const original=duel||spa|| (hiking?trekClip(act,m.still?0:this.clock):slope?snowClip(slope,m.still?0:this.clock):!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving))
+    const gesture=!duel&&!spa&&!hiking&&!slope&&!emergency&&!water&&!cosy&&!tucked&&!brigade&&storyAt(this,s,m,seat,original)
+    const scene=gesture||original
     if(scene?.relay)guideHands(this,s,p,m,scene,u+Math.round(dx),y+Math.round(dy),size*(Math.sin(dir)<Math.cos(dir)?-1:1))
-    if(scene&&act?.interactionId==='sit'&&scene.scene<=4){
+    if(!gesture&&scene&&act?.interactionId==='sit'&&scene.scene<=4){
       const o=this.lot.objects[act.target.objectId]
       if(o){
         const [sx,sy]=seatMotion(this,o)
@@ -1376,6 +1382,22 @@ export class GameView {
        snowKit(g,slope,scene,m.still?0:this.clock,false)
        drawClip(g,fig,p,scene,outfit,scene.seated,back,tattoos)
        snowKit(g,slope,scene,m.still?0:this.clock,true)
+    }else if(gesture){
+       if(surface){
+          const sign=Math.sin(dir)<Math.cos(dir)?-1:1
+          workAt(gesture,{x:(surface.x-u)*sign/size,y:(surface.y-y)/size})
+          if(surface.above){
+            const saved=g.getTransform()
+            surface.paint=()=>{
+               g.save()
+               g.setTransform(saved)
+               drawArms(g,p,gesture,outfit,tattoos)
+               g.restore()
+            }
+          }
+       }
+       drawPerformance(g,fig,p,gesture,outfit,back,tattoos)
+       this.performances.set(p.id,gesture.clip.id)
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back,tattoos)
     else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back,tattoos)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true,m,seat,water,back,scene)
@@ -1395,7 +1417,7 @@ export class GameView {
       }
     }
     if(brigade||emergency)equipment(g,brigade,emergency,back)
-    if(!spa&&!slope&&act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
+    if(!gesture&&!spa&&!slope&&act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
     g.restore();
     const pretend=act?.phase==='perform'&&['arc.friend','square.puppets'].includes(act.data?.chapter)
     if(p.lifeStage==='child'&&!sleep&&!water&&!this.menu&&!lying&&(pretend||details?.n.follow)&&Number.isInteger(details?.n.friendCard)){
@@ -1641,6 +1663,7 @@ export class GameView {
       s = this.displayed;
     this.hits = [];
     this.visible.clear();
+    this.performances.clear();
     // Smooth only the fraction between ticks. Pausing freezes the displayed beat.
     this.betweenTicks = this.lastMinute!==s.clock.minutes||this.opts.reducedMotion ? 0 :
       Math.min(.249,(this.betweenTicks||0)+dt*([0,1,4,15][speed]||0))
@@ -1897,7 +1920,13 @@ export class GameView {
       const shift = p.carriedBy?46:pos.posture === 'lying' || p.anim.id === 'shower' ? 26 : 2;
       const depth=this.project(pos.x,pos.z)[1]
       // Draw after this seat, but let a nearer desk, table or screen cover the lap.
-      add(chair?Math.max(chair.depth+0.1,depth+1):depth+shift, () => this.person(p,pos,s,chair));
+      const bodyDepth=chair?Math.max(chair.depth+0.1,depth+1):depth+shift
+      const surface=workSurface(this,p,pos)
+      if(surface&&surface.depth>bodyDepth){
+         surface.above=true
+         add(surface.depth+.6,()=>surface.paint?.())
+      }
+      add(bodyDepth, () => this.person(p,pos,s,chair,surface));
     }
     return contours;
   }

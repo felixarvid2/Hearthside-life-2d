@@ -1,3 +1,4 @@
+import {performances} from './performances'
 import {localOrGuest} from '../../sim/city/residents';
 import {
   h,
@@ -90,7 +91,7 @@ export const viewer: Page = {
     }
     function frame(now: number) {
       if (!canvas.isConnected) return;
-      if (now - last > 60) {
+      if (!out.hidden && now - last > 60) {
         if (!paused) at += Math.min(0.2, (now - last) / 1000);
         last = now;
         paint();
@@ -179,7 +180,7 @@ export const viewer: Page = {
       show(n, i);
     } else show(0, 0);
     requestAnimationFrame(frame);
-    return out;
+    return performances(b,out);
   },
 };
 export const village: Page = {

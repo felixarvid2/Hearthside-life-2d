@@ -1,3 +1,4 @@
+import {recipeList} from './recipeList'
 import {isGallery,caseNo,collections} from '../../life/square/museum'
 import {joinery} from '../../world/woodshop'
 import {artistLabel,artOf} from '../../world/handmade'
@@ -148,6 +149,15 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const compact = layout().compact;
     // Compact menu where nothing can be done: one line with the commonest reason instead of a wall of locked entries.
     const allOff = compact && options.length > 0 && options.every((o) => !o.enabled);
+    const showPicker = (heading:string, grid:HTMLElement) => {
+      const back = h('button', {type:'button', class:'ctx-item programmes-back', role:'menuitem',
+        onClick: () => open(personId, pick, at)}, '‹ ', t('Tillbaka','Back'));
+      el.replaceChildren(h('div', {class:'ctx-head'}, h('div', {class:'ctx-title',text:heading}), closeBtn),
+        h('div', {class:'ctx-body'},grid,back));
+      el.setAttribute('aria-label',heading);
+      reposition();
+      (grid.querySelector<HTMLButtonElement>('[aria-checked=true]') ?? grid.querySelector('button'))?.focus({preventScroll:true});
+    }
     const browse = (o: MenuOption) => {
       const token = readToken(o.token, o.interactionId);
       if (!token) return;
@@ -166,13 +176,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
           thumb, h('span', {text: label}));
         grid.append(button);
       }
-      const back = h('button', {type:'button', class:'ctx-item programmes-back', role:'menuitem',
-        onClick: () => open(personId, pick, at)}, '‹ ', t('Tillbaka','Back'));
-      el.replaceChildren(h('div', {class:'ctx-head'}, h('div', {class:'ctx-title',text:heading}), closeBtn),
-        h('div', {class:'ctx-body'},grid,back));
-      el.setAttribute('aria-label',heading);
-      reposition();
-      (grid.querySelector<HTMLButtonElement>('[aria-checked=true]') ?? grid.querySelector('button'))?.focus({preventScroll:true});
+      showPicker(heading,grid)
     };
     const itemButton = (o: MenuOption): HTMLButtonElement => {
       const b = h('button', { type: 'button', class: ['ctx-item', o.hint && 'has-hint'], role: 'menuitem', disabled: !o.enabled },
@@ -203,7 +207,11 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         const sec = h('div', { class: 'ctx-section', role: 'group', ariaLabel: part.label || g.label });
         if (part.label && (parts.length > 1 || g.id === 'social')) sec.appendChild(h('div', { class: 'ctx-section-label', text: part.label }));
         const on = part.items.filter((o) => o.enabled), off = part.items.filter((o) => !o.enabled);
-        for (const o of on) sec.appendChild(itemButton(o));
+        for (const o of on) {
+           sec.appendChild(itemButton(o))
+           const recipes=actor&&st&&!remote&&recipeList(api,st,actor,o,showPicker,t=>choose(personId,t))
+           if(recipes)sec.append(recipes)
+        }
         if (allOff) for (const o of off) sec.appendChild(itemButton(o));
         else if (off.length > 0) {
           // Unavailable entries keep their reasons but fold away on small screens so the usable ones stay in reach.
