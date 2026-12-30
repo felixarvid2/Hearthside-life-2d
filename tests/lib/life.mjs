@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents: ` export {scoreGame} from './src/life/square/outings'
+       export {ageUp,passAway,passAwayProblem} from './src/sim/aging'
+       export {distribute} from './src/life/square/bequests'
        export {spread} from "./src/life/square"
        export {client} from './src/life/square/design'
        export * from './src/sim/city/connections'

@@ -335,29 +335,6 @@ export function farmPage(v: View) {
           { options: people(heirs) },
         );
       }
-      act(
-        'will',
-        'Testamente|Will',
-        (_, id) => {
-          u.t.beneficiary = id;
-          u.t.signer = p.firstName;
-        },
-        { options: people(others.filter((a) => a.householdId !== home.id)) },
-      );
-      act(
-        'guard',
-        'Omsorg om barn och djur|Care for children and pets',
-        (_, id) => {
-          t.guard = id;
-        },
-        { options: people(heirs) },
-      );
-      show(
-        '✎ ' +
-          (s.people[u.t.beneficiary]?.firstName || '–') +
-          ' · ♥ ' +
-          (s.people[t.guard]?.firstName || '–'),
-      );
     }
     link('history', 'Släktträd|Family tree');
   }

@@ -48,7 +48,7 @@ export function heirs(s: WorldState, id: string) {
     (p) => p.id !== id && s.households[p.householdId],
   );
 }
-function keeper(s: WorldState, p: Person): Keeper {
+export function keeper(s: WorldState, p: Person): Keeper {
   return {
     personId: p.id,
     householdId: p.householdId,

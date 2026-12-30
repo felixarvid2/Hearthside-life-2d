@@ -1,3 +1,4 @@
+import {executeWill, outstanding} from './bequests'
 import {marketHours} from './fair'
 import {remember} from './testimony'
 import {atVenue} from '../venueContext'
@@ -176,6 +177,7 @@ function hour(c: LifeContext, day: number, hour: number) {
     const h = x.books[a.id];
     if (!h) continue;
     const { n, t } = h;
+    if(Object.keys(t).some(k=>k.startsWith("owed.")))outstanding(c,a,h)
     if (n.fire && now - n.fire >= 60) {
       const o = s.lots[t.kitchen]?.objects[t.fire];
       if (o) {
@@ -421,23 +423,12 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     for (const id of e.personIds) {
       const b = x.books[id];
       if (b) {
-        const target = s.people[b.t.beneficiary],
-          amount = Math.floor(
-            (hh.funds * ([10, 25, 50, 75, 100].includes(b.n.share) ? b.n.share : 25)) / 10000,
-          );
-        const gift = hh.inventory.findIndex((z) => z.object.id === b.t.bequest);
-        if (target && target.householdId !== hh.id && gift >= 0) {
-          const [asset] = hh.inventory.splice(gift, 1);
-          asset.object.ownerHouseholdId = target.householdId;
-          s.households[target.householdId].inventory.push(asset);
-        }
-        if (target && amount && target.householdId !== hh.id && pay(c, hh.id, -amount, 'Will'))
-          pay(c, target.householdId, amount, 'Inheritance');
+        executeWill(c,hh,id,b,h)
         for (let i = 0; i < 5; i++) if (b.n['goal' + i]) delete b.t['goal' + i];
         x.books['late.' + id] = b;
         delete x.books[id];
       }
-      if (h.t.leader === id)
+      if (!h.t.leader || h.t.leader === id || !hh.memberIds.includes(h.t.leader))
         h.t.leader =
           hh.memberIds.includes(h.t.heir) && isAdult(s.people[h.t.heir])
             ? h.t.heir
@@ -451,7 +442,11 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
         ? s.people[h.t.guard]
         : hh.memberIds.map((id) => s.people[id]).find(isAdult);
     if (guardian && guardian.householdId === hh.id && isAdult(guardian))
-      for (const pet of year(s, hh.id).pets) pet.owner = guardian.id;
+      for (const [i, pet] of year(s, hh.id).pets.entries()){
+        const appointed=s.people[h.t['animalCare.'+i]]
+        if(appointed?.householdId===hh.id&&isAdult(appointed))pet.owner=appointed.id
+        else if(!hh.memberIds.includes(pet.owner)||!s.people[pet.owner])pet.owner=guardian.id
+      }
   }
   if (!('personId' in e) || !s.people[e.personId]) return;
   const p = s.people[e.personId];

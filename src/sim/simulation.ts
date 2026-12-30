@@ -708,7 +708,7 @@ export class Simulation {
     const c=this.ctx()
     if(passAwayProblem(c,p))return false
     passAway(c,p)
-    return true
+    return !c.state.people[p.id]
   }
   welcomeSuccessor(actor:Person,guest:Person){return moveInNpc(this.ctx(),actor,guest)}
   welcomeBaby(id:Id,firstName:string,sex:'boy'|'girl') {return adopt(this.ctx(),id,{stage:'baby',firstName,sex},true,true)}

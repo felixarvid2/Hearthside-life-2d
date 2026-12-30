@@ -23,7 +23,7 @@ import { addMoodlet } from './mood';
 import { unstick } from './movement';
 import { addMemory } from './relationships';
 import { ensureSchool } from './school';
-import { dissolveHousehold } from './split';
+import { dissolveHousehold,moveInNpc,moveInProblem } from './split';
 
 export type AgeUpResult = { ok: true; stage: LifeStage } | { ok: false; reason: string };
 
@@ -160,18 +160,39 @@ export function dailyAging(ctx: SimCtx): void {
 }
 
 /** Why an elder cannot pass away now (they are the last grown-up with dependents, or the last member of the household the player runs). */
+// Only the guardian explicitly chosen for this household can join it.
+function guardianFor(ctx: Pick<SimCtx, 'state'>, p: Person) {
+  const s = ctx.state;
+  const guardian = s.people[s.journal?.square?.books[p.householdId]?.t.guard ?? ''];
+  if (guardian && !moveInProblem(ctx, p, guardian)) return guardian;
+}
 export function passAwayProblem(ctx: Pick<SimCtx, 'state'>, p: Person): string | null {
   const hh = ctx.state.households[p.householdId];
   if (!hh) return null;
   const others = hh.memberIds.map((id) => ctx.state.people[id]).filter((o): o is Person => !!o && o.id !== p.id);
   if (hh.id === ctx.state.activeHouseholdId && others.length === 0) return 'The last member of the household stays.';
-  if (others.some((o) => isDependentStage(o.lifeStage) || o.lifeStage === 'child') && !others.some((o) => isGrownStage(o.lifeStage))) return 'Somebody has to look after the children.';
+  if (others.some((o) => isDependentStage(o.lifeStage) || o.lifeStage === 'child') && !others.some((o) => isGrownStage(o.lifeStage)) && !guardianFor(ctx, p)) return 'Somebody has to look after the children.';
   return null;
 }
 
 /** An elder passes away peacefully: family members remember, and the person is removed from the world cleanly. */
 export function passAway(ctx: SimCtx, p: Person): void {
   const hh = householdOf(ctx, p);
+  if (hh) {
+    const others = hh.memberIds.filter(id => id !== p.id).map(id => ctx.state.people[id]).filter(Boolean);
+    const guard = guardianFor(ctx, p);
+    if (!others.some(o => isGrownStage(o.lifeStage))) {
+      const needsCare = others.some(o => isDependentStage(o.lifeStage) || o.lifeStage === 'child');
+      if (guard && others.length > 0) {
+        const before = hh.funds;
+        const joined = moveInNpc(ctx, p, guard);
+        if (!joined.length && needsCare) return;
+        // New savings belong to the incoming carers, not to the estate.
+        const will = ctx.state.journal?.square?.books[p.id];
+        if (will) will.n.careInflow = hh.funds - before;
+      } else if (needsCare) return;
+    }
+  }
   const playable = hh?.isPlayable === true;
   const family = new Set<string>(relativesOf(ctx.state, p.id).map((r) => r.person.id));
   for (const id of hh?.memberIds ?? []) if (id !== p.id) family.add(id);

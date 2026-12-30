@@ -1,3 +1,4 @@
+import {terms} from './bequests'
 import {displays} from './fair'
 import {localOrGuest} from '../../sim/city/residents';
 import { displayArea } from '../../world/rooms';
@@ -197,38 +198,7 @@ export function homeLife(v: View) {
       );
     }
   }
-  if (step === 26 && adult) {
-    const target = s.people[u.t.beneficiary];
-    show(
-      '✎ ' +
-        (target?.firstName || '–') +
-        ' · ' +
-        (u.n.share || 25) +
-        '% · $' +
-        Math.floor((home.funds * (u.n.share || 25)) / 10000),
-    );
-    act(
-      'shareWill',
-      'Andel av kassan|Share of funds',
-      (_, id) => {
-        u.n.share = +id;
-      },
-      { options: [10, 25, 50, 75, 100].map((a) => [String(a), a + '%']) },
-    );
-    if (target) {
-      const pool = home.inventory.filter((z) => !z.object.supportId);
-      if (pool.length)
-        act(
-          'bequest',
-          'Testamentera från förrådet|Bequeath stored furniture',
-          (_, id) => {
-            u.t.bequest = id;
-          },
-          { options: pool.map((z) => [z.object.id, db.objects[z.object.defId].name]) },
-        );
-      if (u.t.bequest) show('🎁 ' + u.t.bequest);
-    }
-  }
+  if (step === 26 && adult) terms(v)
   if (step === 27) {
     if (n.fire) show('🔥 ' + (n.burn || 1) + ' · 🚪 ' + (n.safeCount || 0) + ' / ' + home.memberIds.length);
     if (!n.fire && adult)

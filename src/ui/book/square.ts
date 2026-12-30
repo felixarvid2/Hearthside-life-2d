@@ -465,6 +465,10 @@ export const square: Page = {
         : a.options
           ? select(a.options.map(([id, text]) => [id, sw(text)]))
           : null;
+      if (input && a.key === 'shareWill') {
+        input.inputMode = 'decimal';
+        input.setAttribute('placeholder','25');
+      }
       const label =
         sw(a.title) + (a.cost ? ' · $' + a.cost : '') + (a.minutes ? ' · ' + a.minutes + ' min' : '');
       const button = btn(
