@@ -15,7 +15,7 @@ import { TICK_MINUTES } from '../core/clock';
 import { footprintTiles, facingDir } from '../core/geometry';
 import { newId } from '../core/ids';
 import { addFeed, transact } from '../core/state';
-import type { ActionInstance, Id, Person, WorldItem } from '../core/types';
+import type { ActionInstance, Id, Person, WorldItem, WorldState } from '../core/types';
 import type { ObjRef, SimCtx } from './context';
 import {
   clamp, insideFootprint, isStove, isTable, lotLoc, lotObjects, objectCenter, objectRef, tileOfLoc, dist,
@@ -60,25 +60,31 @@ export function recipeCost(p: Person, recipe: RecipeDef, portions: number = reci
   return Math.max(1, Math.round(recipe.cost * share * (1 - gardeningGroceries(p.skills.gardening?.level ?? 1)) * pantry));
 }
 
+// The family recipe is taught with the house keys. Only that recipe
+// is unlocked early. The new cook's own skill still governs the outcome.
+export function knowsRecipe(s: WorldState | undefined, p: Person, r: RecipeDef): boolean {
+  if (r.minCookingLevel <= (p.skills[COOKING_SKILL]?.level ?? 1)) return true;
+  const entry = s?.journal?.square?.books[p.id];
+  return !!entry?.n.pledgeNo && entry.t.recipe === r.id && !r.skill && !r.ingredient && r.status === 'ready';
+}
+
 /** Recipes the person can cook, best first (higher level requirement, then cheaper). Baking recipes have their
  *  own chain (sim/baking.ts) and are excluded here. */
 function cookableRecipes(ctx: SimCtx, p: Person): RecipeDef[] {
-  const level = p.skills[COOKING_SKILL]?.level ?? 1;
   return Object.values(ctx.content.recipes)
-    .filter((r) => r.status === 'ready' && !r.skill && !r.ingredient && r.minCookingLevel <= level)
+    .filter((r) => r.status === 'ready' && !r.skill && !r.ingredient && knowsRecipe(ctx.state, p, r))
     .sort((x, y) => y.minCookingLevel - x.minCookingLevel || x.cost - y.cost || (x.id < y.id ? -1 : 1));
 }
 
 /** The recipe this action cooks: data.recipeId when valid, else the best affordable one. */
 export function chooseRecipe(ctx: SimCtx, p: Person, a: ActionInstance): RecipeDef | string {
-  const level = p.skills[COOKING_SKILL]?.level ?? 1;
   const wanted = typeof a.data.recipeId === 'string' ? ctx.content.recipes[a.data.recipeId] : undefined;
   if (wanted?.skill) return 'That recipe is baked, not cooked.';
   if (wanted?.ingredient === 'fish' && a.data.charged !== true) {
     const loc = lotLoc(p);
     if (!loc || storedFish(ctx, loc.lotId, p.householdId).length === 0) return 'Needs a caught fish in the fridge.';
   }
-  if (wanted) return wanted.minCookingLevel <= level ? wanted : `Needs Cooking level ${wanted.minCookingLevel}.`;
+  if (wanted) return knowsRecipe(ctx.state, p, wanted) ? wanted : `Needs Cooking level ${wanted.minCookingLevel}.`;
   const list = cookableRecipes(ctx, p);
   if (list.length === 0) return 'No recipes known.';
   const funds = ctx.state.households[p.householdId]?.funds ?? 0;

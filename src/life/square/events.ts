@@ -1,3 +1,4 @@
+import {firstSales,heirBuild} from './deeds'
 import {exchangePulse} from './orbitWords'
 import {portPulse} from './guilds'
 import {succession} from './court'
@@ -236,6 +237,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       }
     }
     if(e.minutes%15===0)campPulse(c)
+    if(e.minutes%5===0)firstSales(s)
     if(Number.isInteger(e.minutes)){timeRules(c);contractPulse(c);liftQueue(c);outingQueue(c);festivalTick(c);portPulse(c);exchangePulse(c);tourTick(c);breakUpTables(s)}
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
@@ -253,6 +255,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     if (['walls', 'floors', 'all'].includes(e.what)) syncUnits(s, s.lots[e.lotId]);
     const a = book(x, e.lotId);
     const rev = add(a, 'revision');
+    heirBuild(c,s.lots[e.lotId])
     const author = s.people[c.builder || ''];
     if (c.builder || s.households[s.activeHouseholdId].homeLotId === e.lotId) {
       a.t['change.' + rev] = [

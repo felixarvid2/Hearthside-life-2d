@@ -148,7 +148,7 @@ export function runWeek(c: LifeContext, a: Choice) {
         diners.find((q) => q === p && adult(q) && free(s, q)) ||
         diners.find((q) => (adult(q) || q.lifeStage === 'teen') && free(s, q));
       if (!cook) return fail('Choose a free cook.');
-      const r = startDinner(c, cook.id, recipes(db, cook)[0]?.id);
+      const r = startDinner(c, cook.id, recipes(db, cook, s)[0]?.id);
       if (!r.ok) return r;
       const d = s.journal!.dinners.find((d) => d.householdId === active(s).id)!;
       d.diners = diners.map((q) => ({ personId: q.id, status: 'waiting' }));

@@ -183,7 +183,7 @@ function draw(b: Book, i: number) {
       ],
       hs.choice.sundayGuest,
     );
-    const food = select(recipes(b.api.content, p).map((r) => [r.id, tr(r.name)]));
+    const food = select(recipes(b.api.content, p, b.s).map((r) => [r.id, tr(r.name)]));
     const screens = select(
       Object.values(lot.objects)
         .filter((o) => b.api.content.objects[o.defId]?.interactions.includes('watchTv'))

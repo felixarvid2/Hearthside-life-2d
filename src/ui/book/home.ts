@@ -62,7 +62,7 @@ export const homeLife: Page = {
     function options() {
       const who = s.people[chef.value];
       const opts = who
-        ? recipes(api.content, who).map(
+        ? recipes(api.content, who, s).map(
             (r) =>
               [
                 r.id,

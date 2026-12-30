@@ -145,7 +145,7 @@ export function portPage(v: View) {
     },
     {
       cost: stage === 1 ? fee : 0,
-      group: stage === 2 && local ? [peer!] : [],
+      group: stage >= 1 && local ? [peer!] : [],
       goal: [point(16, 10), point(dock, 21), point(dock, 11)][stage],
     },
   );

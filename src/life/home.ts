@@ -1,9 +1,10 @@
+import {familyTable} from './square/deeds'
 import { atVenue } from './venueContext';
 import type { ContentDB } from '../content/types';
 import type { GameEvent } from '../core/events';
-import type { Person } from '../core/types';
+import type { Person, WorldState } from '../core/types';
 import { isCaregiverStage } from '../core/lifeStages';
-import { recipeCost, mealPortions } from '../sim/cooking';
+import { recipeCost, mealPortions, knowsRecipe } from '../sim/cooking';
 import {
   active,
   atHome,
@@ -75,13 +76,13 @@ export function dinnerValid(a: Dinner) {
     )
   );
 }
-export function recipes(db: ContentDB, p: Person) {
+export function recipes(db: ContentDB, p: Person, s?: WorldState) {
   return Object.values(db.recipes).filter(
     (r) =>
       r.status === 'ready' &&
       !r.ingredient &&
       !r.skill &&
-      r.minCookingLevel <= (p.skills.cooking?.level ?? 1),
+      knowsRecipe(s, p, r),
   );
 }
 function doChore(c: LifeContext, a: Chore) {
@@ -111,7 +112,7 @@ export function startDinner(c: LifeContext, personId: string, recipeId: string, 
     return fail('Choose a cook aged teen or older at home.');
   if (j.dinners.some((x) => x.householdId === hh.id && x.finished === undefined))
     return fail('A family meal is already in progress.');
-  const recipe = recipes(c.db, p).find((r) => r.id === recipeId);
+  const recipe = recipes(c.db, p, c.s).find((r) => r.id === recipeId);
   if (!recipe) return fail('Choose a known recipe.');
   const guests = guestIds
     .map((id) => s.people[id]!)
@@ -160,6 +161,7 @@ export function homeCommand(c: LifeContext, a: HomeCommand) {
 }
 function finish(c: LifeContext, d: Dinner) {
   d.finished = c.s.clock.minutes;
+  familyTable(c.s,d)
   for (const person of d.diners) if (person.status !== 'done') person.status = 'missed';
   note(
     c,

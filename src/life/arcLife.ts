@@ -144,7 +144,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         delete h.choice.weekly;
         return ok;
       }
-      if ((!isAdult(p) && p.lifeStage !== 'teen') || !recipes(c.db, p).some((r) => r.id === v)) return denied;
+      if ((!isAdult(p) && p.lifeStage !== 'teen') || !recipes(c.db, p, c.s).some((r) => r.id === v)) return denied;
       h.choice.weekly = p.id;
       h.choice.recipe = v;
       h.choice.diners = group.map((u) => u.id).join(',');
@@ -165,7 +165,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       const r = startDinner(
         c,
         p.id,
-        v || recipes(c.db, p)[0]?.id,
+        v || recipes(c.db, p, c.s)[0]?.id,
         guests.map((g) => g.id),
       );
       if (!r.ok) return r;

@@ -101,7 +101,7 @@ export function holidayCommand(c: LifeContext, a: HolidayCommand) {
     return ok;
   }
   const host = member(s, a.host);
-  if (!host || !isGrownStage(host.lifeStage) || !recipes(c.db, host).some((r) => r.id === a.recipe))
+  if (!host || !isGrownStage(host.lifeStage) || !recipes(c.db, host, c.s).some((r) => r.id === a.recipe))
     return fail('Choose an adult host who knows the recipe.');
   if (
     a.guests.some(

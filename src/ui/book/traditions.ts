@@ -113,7 +113,7 @@ export const traditions: Page = {
       const who = s.people[host.value];
       if (!who) return;
       const value = dish.value || edit?.recipe;
-      const opts = recipes(api.content, who).map((r) =>
+      const opts = recipes(api.content, who, s).map((r) =>
         h('option', {
           value: r.id,
           text: tr(r.name) + ' · ' + money(recipeCost(who, r, b.people.length + chosen().length)),

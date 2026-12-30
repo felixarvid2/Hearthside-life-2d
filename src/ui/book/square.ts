@@ -1,3 +1,4 @@
+import {archive} from './deeds'
 import {lantern,vocabulary} from "./port"
 import {addonEditor,description} from './addonEditor'
 import {workshop} from './woodshop'
@@ -246,7 +247,7 @@ export const square: Page = {
     const editBelow=b.live&&[45,46,47].includes(step)&&v.actions.some(a=>a.key!=='install')
     if (step >= 42 && step <= 49&&!editBelow) main.append(creators(b, v));
     if(step===47&&b.live&&b.target&&b.s.people[b.target])v.actions.sort((a,c)=>+c.key.endsWith('.'+b.target)-+a.key.endsWith('.'+b.target))
-    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):step===41?fieldNotes(b,v):[56,58].includes(step)?lantern(b,v):step===57?vocabulary(b,v):undefined
+    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):step===41?fieldNotes(b,v):[56,58].includes(step)?lantern(b,v):step===57?vocabulary(b,v):step===59?archive(b,v):undefined
     if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
@@ -298,7 +299,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || (step===55&&['reef','charge'].includes(a.key)) || step===51&&['controlEcho','release','visitBeyond','summon','teach','help','recall','attendHouse'].includes(a.key) || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','visitStars','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
+            (a.minutes || (step===55&&['reef','charge'].includes(a.key)) || step===51&&['controlEcho','release','visitBeyond','summon','teach','help','recall','attendHouse'].includes(a.key) || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['dish','visit','visitStars','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },
@@ -311,8 +312,8 @@ export const square: Page = {
           ? t('Välj ett sjukt djur eller ta emot en remiss.', 'Choose a sick animal or wait for a referral.')
           : step === 59
             ? t(
-                'Du behöver en annan vuxen i hushållet, ett kafé och ett känt recept.',
-                'You need another adult in your home, a café and a known recipe.',
+                'Du behöver en annan vuxen i hushållet, en verksamhet och ett känt recept.',
+                'You need another adult in your home, a business and a known recipe.',
               )
             : step === 1
               ? t('Bygg ett ledigt, slutet rum först.', 'Build an unassigned enclosed room first.')

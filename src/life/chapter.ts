@@ -193,7 +193,12 @@ export function task(
 ) {
   const { s } = c,
     j = s.journal!.chapters;
-  if (!who.length || new Set(who).size !== who.length || who.some((p) => !free(s, p)))
+  // A local employee having a meal can accept the next appointment.
+  // Leave their plate in the queue and wait for both people to arrive.
+  const afterMeal=(p:Person)=>p!==who[0]&&p.isNpc&&local(s,p)&&
+    (n===56||n===58)&&p.queue.every(a=>a.source==='autonomy'||a.cancelRequested||
+       a.source==='chain'&&a.interactionId==='eatMeal')
+  if (!who.length || new Set(who).size !== who.length || who.some((p) => !free(s, p)&&!afterMeal(p)))
     return fail('Someone is busy or away.');
   const slot=station?c.sim.nav.slotsOf(s.activeLotId,station).find(z=>z.kind==='use'):undefined
   if(station&&(!slot||!c.sim.cafeSeatFree(slot,'')||j.jobs.some(z=>z.station===station)))return fail('Already in use.')
@@ -201,6 +206,18 @@ export function task(
   const stations=bathLayout(key)
   const positions: TilePos[] = [];
   const approach = new Set<string>();
+  // Do not aim at an occupied workplace or send somebody to stand on a
+  // group already forming. Keep a last-resort route if the crowd can move.
+  for(const other of Object.values(s.people)){
+    const at=other.location
+    if(at.kind!=='lot'||at.lotId!==s.activeLotId||who.includes(other))continue
+    approach.add(tileKey(at.level,Math.floor(at.x),Math.floor(at.z)))
+    const action=other.queue[0]
+    if(action?.target.kind==='tile'&&action.interactionId==='chapterTask'&&!action.cancelRequested){
+       const g=action.target
+       approach.add(tileKey(g.level,g.x,g.z))
+    }
+  }
   for (const p of who) {
     const stationTile=marks?.[positions.length]||stations?.[positions.length]
     if(stations&&!stationTile)return fail('No free space nearby.')

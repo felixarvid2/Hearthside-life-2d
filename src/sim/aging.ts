@@ -15,7 +15,7 @@ import { isDependentStage, isGrownStage, isSchoolStage, nextStage, stageLength, 
 import { newId } from '../core/ids';
 import { addFeed, isProcessed, markProcessed } from '../core/state';
 import type { LifeStage, Outfit, OutfitCategory, Person } from '../core/types';
-import { abortQueue } from './actions';
+import { abortQueue, requestCancel } from './actions';
 import { returnHome } from './careers';
 import type { SimCtx } from './context';
 import { householdOf, lotLoc, setAnim } from './context';
@@ -79,6 +79,8 @@ export function migrateStage(ctx: SimCtx, p: Person, from: LifeStage, to: LifeSt
     const school = p.school as Person['school'];
     if (school) school.performance = carried;
   } else if (isSchoolStage(from) && p.householdId) {
+    for (const a of [...p.queue]) if (a.interactionId === 'goToSchool') requestCancel(ctx, p, a.id);
+    if (p.location.kind === 'offlot' && p.location.place === 'school') returnHome(ctx, p);
     addMemory(ctx.state, p, { kind: 'other', importance: 2, text: 'Finished school' });
   }
   // A job: children have none, and a teenager's part-time job ends on the way to young adulthood so they can pick a

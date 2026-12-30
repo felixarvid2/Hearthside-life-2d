@@ -1,0 +1,41 @@
+.family-deeds details {
+  padding: 9px 10px;
+  border: 2px solid #ac673a;
+  border-radius: 6px;
+  background: #ffe2ac;
+  color: #5a3038;
+}
+.family-deeds details > summary {
+  min-height: 32px;
+  cursor: pointer;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.family-deeds summary strong {
+  margin-right: 8px;
+}
+.house-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding-top: 6px;
+}
+.house-pair > div {
+  align-items: center;
+  gap: 1px;
+}
+.house-pair canvas {
+  width: min(100%, 122px);
+  height: auto;
+  image-rendering: pixelated;
+  border: 3px solid #7d5039;
+  box-shadow: 0 3px #8e573d77;
+}
+.house-pair strong {
+  font-size: 20px;
+}
+.family-deeds details[open] > .hb-stack {
+  padding-top: 6px;
+}

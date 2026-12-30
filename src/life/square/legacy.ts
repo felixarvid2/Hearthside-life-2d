@@ -1,3 +1,4 @@
+import {beginPledge,impression,firmAt,pledgeControls,signKeys,nextGeneration} from './deeds'
 import {otherSide} from './haunting'
 import {privateNews,succession} from './court'
 import {fencing} from './fencing'
@@ -118,13 +119,17 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
     const cafes = s.journal!.arc.cafes[home.id] || [],
       heirs = family.filter((a) => isAdult(a) && a !== p);
     const heir = s.people[h.t.heir],
-      cafe = h.n.businessIndex
+      {own,rest,shops}=firmAt(v),
+      cafe = h.t.shop ? undefined : h.n.businessIndex
         ? cafes.find((a, i) => i === h.n.businessIndex - 1 && a.name === h.t.business)
         : cafes.find((a) => a.name === h.t.business),
       recipe = db.recipes[h.t.recipe];
     const property = s.lots[home.homeLotId || ''];
     const revision = property ? book(x, property.id).n.revision || 0 : 0;
-    const ready = !!property && revision > h.n.startRev;
+    const updated=property&&h.t.promise?impression(property,db):undefined
+    const ready = !!property && revision > h.n.startRev && (h.n.baseDesign===undefined||updated?.version!==h.n.baseDesign);
+    const business=own||cafe
+    nextGeneration(v)
     show('★ ' + (h.n.generation || 1) + ' · ' + home.name + ' · ' + (property?.name || '–'));
     if (property) {
       const house = book(x, property.id);
@@ -156,6 +161,7 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
           h.t.founder = p.id;
           h.t.house = property.id;
           h.n.startRev = revision;
+          beginPledge(v,property)
           delete h.t.business;
           delete h.t.recipe;
           delete h.t.heir;
@@ -167,7 +173,7 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
     show(
       '✎ ' + h.t.promise,
       (ready ? '✓ ' : '□ ') + (property?.name || '–') + ' · ' + revision,
-      '→ ' + (heir?.firstName || '–') + ' · ' + (cafe?.name || '–') + ' · ' + (recipe?.name || '–'),
+      '→ ' + (heir?.firstName || '–') + ' · ' + (business?.name || '–') + ' · ' + (recipe?.name || '–'),
     );
     if (!ready) show('Bygg om ditt hem med hammaren.|Renovate your home with the hammer.');
     if (h.t.founder !== p.id && s.people[h.t.founder]?.householdId === home.id) {
@@ -216,7 +222,7 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
             }),
           { options: people(invited) },
         );
-      const here = friends.filter((q) => q.location.kind === 'lot');
+      const here = friends.filter((q) => q.location.kind === 'lot'&&q.location.lotId===lot.id);
       if (here.length) {
         show(
           'Den som flyttar in tar med sig sin andel av pengarna och medföljande barn.|Moving in brings a share of funds and dependent children.',
@@ -252,25 +258,36 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
       'firm',
       'Verksamhet|Business',
       (_, id) => {
+        if(id.startsWith('shop.')){
+           h.t.shop=id
+           h.t.business=shops.find(z=>z.index===+id.slice(5))!.shop.name
+           delete h.n.businessIndex
+           return
+        }
+        delete h.t.shop
         h.t.business = cafes[+id].name;
         h.n.businessIndex = Number(id) + 1;
       },
-      { options: cafes.map((a, i) => [String(i), a.name]) },
+      { options: [...cafes.map((a, i) => [String(i), a.name] as Option),...rest] },
     );
-    if (!cafes.length) link('cafe', 'Starta ett kafé|Start a café');
+    if (!cafes.length&&!rest.length) {
+      link('cafe', 'Starta ett kafé|Start a café')
+      link('shops','Starta ett företag|Open a business')
+    }
     act(
       'recipe',
       'Familjerecept|Family recipe',
       (_, id) => {
         h.t.recipe = id;
       },
-      { options: recipes(db, p).map((a) => [a.id, a.name]) },
+      { options: recipes(db, p, s).map((a) => [a.id, a.name]) },
     );
+    const token=pledgeControls(v)
     const valid =
+      (!h.t.token||!!token)&&
       heirs.includes(heir) && !(h.n.court && h.t.scandal) &&
       !s.journal!.chapters.jobs.some((j) => j.key === 'square.pass' && j.who[0] !== p.id) &&
-      cafe &&
-      !cafe.tabs.length &&
+      ((cafe&&!cafe.tabs.length&&!Object.keys(cafe.routes||{}).length)|| (own&&!own.branch?.customers?.length&&!own.branch?.clerks?.length&&!own.order))&&
       recipe &&
       ready &&
       h.t.house === home.homeLotId &&
@@ -280,10 +297,9 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
       'Överlämna nycklarna|Hand over the keys',
       9,
       () => {
-        if (!valid || !cafe) return fail('Check succession');
+        if (!valid || !business||!updated) return fail('Check succession');
         const next = book(x, heir.id);
-        cafe.manager = heir.id;
-        next.t.business = cafe.name;
+        next.t.business = business.name;
         next.t.recipe = recipe.id;
         next.t.house = lot.id;
         next.t.pledge = h.t.promise;
@@ -296,13 +312,17 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
         h.n.generation = (h.n.generation || 1) + 1;
         add(h, 'prestige', 5);
         add(h, 'unity', 5);
-        for (const pet of year(s).pets) pet.owner = heir.id;
+        for (const [i,pet] of year(s).pets.entries()){
+           const chosen=s.people[h.t['animalCare.'+i]]
+           pet.owner=chosen&&chosen.householdId===home.id&&isAdult(chosen)?chosen.id:heir.id
+        }
+        const deedNo=signKeys(v,heir,property,business,updated)
         bond(s, p, heir, 20);
-        h.t.last = [p.firstName + ' → ' + heir.firstName, property.name, cafe.name, recipe.name, h.t.promise]
+        h.t.last = [p.firstName + ' → ' + heir.firstName, property.name, business.name, recipe.name, h.t.promise]
           .join(' · ')
           .slice(0, 300);
         const deed = book(x, property.id);
-        deed.t['heir.' + h.n.generation] = ('D' + (day + 1) + ' · ' + h.t.last + ' · #' + revision).slice(
+        deed.t['heir.' + deedNo] = ('D' + (day + 1) + ' · ' + h.t.last + ' · #' + revision).slice(
           0,
           320,
         );
@@ -317,7 +337,7 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
         minutes: 40,
         group: heir ? [heir] : [],
         why: !valid
-          ? 'Välj arvinge, kafé och recept. Bygg om och avsluta öppna notor.|Choose heir, café and recipe. Renovate and settle open tabs.'
+          ? 'Välj arvinge, verksamhet och recept. Bygg om och avsluta öppna beställningar.|Choose heir, business and recipe. Renovate and settle open orders.'
           : '',
       },
     );
