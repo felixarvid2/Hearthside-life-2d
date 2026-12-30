@@ -84,14 +84,14 @@ export function recoverCraft(s: WorldState, x: Square) {
     }
   }
 }
-function busy(s: WorldState, o: PlacedObject) {
+export function busy(s: WorldState, o: PlacedObject) {
   return (
     Object.values(s.people).some((q) =>
       q.queue.some((a) => a.target.kind === 'object' && a.target.objectId === o.id),
     ) || !!s.journal?.chapters.jobs.some((j) => j.key.endsWith('.piece.' + o.id))
   );
 }
-function removeJewel(s: WorldState, a: WorkOfArt, id: string) {
+export function removeJewel(s: WorldState, a: WorkOfArt, id: string) {
   const t = s.journal!.square.books[a.wearer || '']?.t;
   if (t?.necklace === id) delete t.necklace;
   delete a.wearer;

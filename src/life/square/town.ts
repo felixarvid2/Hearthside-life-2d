@@ -1,5 +1,6 @@
 import {contract,assignedRooms} from './agreements'
 import { displayArea,roomOrigin } from '../../world/rooms';
+import {museumPrize} from './museum'
 import { donate } from './district';
 import { client } from './design';
 import { lotIsOpen, travelMinutes } from '../../world/neighbourhood';
@@ -364,14 +365,15 @@ export function townPage(v: View) {
       );
   }
   if (step === 8) {
-    show('Museum · ' + ['🌽', '🎭', '🐟'].filter((_, i) => town.n['find' + i]).length + '/3');
+
     for (const [i, name] of ['🌽', '🎭', '🐟'].entries()) {
       const key = 'find' + i;
-      show(name + ' × ' + (town.n[key] || 0) + ' · 🎒 ' + (h.n[key] || 0));
+
       if (h.n[key])
         act('give' + i, name + ' → 🏛', (c) => {
           add(h, key, -1);
           donate(v, i);
+          museumPrize(c);
           if (!town.n.award && [0, 1, 2].every((j) => town.n['find' + j])) {
             town.n.award = 1;
             for (const a of Object.values(s.households))

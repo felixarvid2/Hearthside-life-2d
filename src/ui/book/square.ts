@@ -1,3 +1,4 @@
+import {collection} from './collection'
 import {localPaper} from './paper'
 import {thermalPanel} from './air'
 import {board as agilityBoard} from './agility'
@@ -411,6 +412,8 @@ export const square: Page = {
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
     if(step===23)main.append(thermalPanel(b,v))
     if(step===18)main.append(agilityBoard(b,v))
+    const exhibition=step===8?collection(b,v):undefined
+    if(exhibition)main.append(exhibition.summary)
     const pieces=step===32?craftView(b,v):undefined
     if(pieces)main.append(pieces.before,pieces.after)
     const buttons = grid();
@@ -449,7 +452,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair'].includes(a.key))
+            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },
@@ -476,10 +479,12 @@ export const square: Page = {
         a.why ? muted(sw(a.why)) : a.options?.length === 0 ? muted(empty) : null,
       );
       if(a.piece&&pieces?.entries.has(a.piece))pieces.entries.get(a.piece)!.append(area)
+      else if(a.piece&&exhibition?.entries.has(a.piece))exhibition.entries.get(a.piece)!.append(area)
       else if (input) main.append(area);
       else buttons.append(area);
     }
     if (buttons.childElementCount) main.append(buttons);
+    if(exhibition)main.append(exhibition.intro)
     content.append(main);
     const entries = v.x.history
       .filter((z) => z.home === b.home.id)

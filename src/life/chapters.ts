@@ -1,3 +1,4 @@
+import {finishTour} from './square/museum'
 import {finishCall} from './village'
 import {calledTaxi} from './taxi'
 import {judge} from './square/fair'
@@ -64,6 +65,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if(job.key==='village.call')return finishCall(c,job)
   if(job.key==='taxi.call')return calledTaxi(c,job)
   if(job.key==='couple')return finishCouple(c,job)
+  if(job.key==='museum.tour')return finishTour(c,job)
   if(job.key==='fair.judge')return judge(c,job)
   if(job.key.startsWith('pet.'))return finishPet(c,job)
   if(job.key==='outing.square')return campResult(c,job)

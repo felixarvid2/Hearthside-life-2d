@@ -1,3 +1,5 @@
+import {civicHall} from '../../world/civicHalls'
+import {recordGift,museumView,museumPrize} from './museum'
 import {noisePage} from '../../sim/air/neighbours'
 import {localOrGuest} from '../../sim/city/residents';
 import type { WorldState, Person, Lot } from '../../core/types';
@@ -43,37 +45,7 @@ export function prepareSite(c: LifeContext, i: number) {
       placeChecked(s, db, l, { defId, x, z, rot: 0 }, name);
     }
     if (i === 0 || i === 3) {
-      buildHouse(
-        s,
-        db,
-        l,
-        {
-          ...STARTER_PLAN,
-          featureWalls: [],
-          furniture: STARTER_PLAN.furniture.filter((f) => f.x >= 10 && f.x < 13 && f.z < 10),
-        },
-        name,
-      );
-      for (const x of [6, 14, 17]) {
-        put(
-          i === 0 ? 'table-coffee' : x === 6 ? 'square-bowling' : x === 14 ? 'square-dj' : 'square-stage',
-          x,
-          5,
-        );
-        put('lamp-floor-round', x, 4);
-      }
-      put('sofa-tweed', 6, 11);
-      put('plant-potted', 5, 16);
-      put('table-dining-oak', 14, 14);
-      put('fridge-standard', 17, 14);
-      put('bookcase-open', 16, 10);
-      if (i === 0) {
-        put('table-coffee', 6, 14);
-        put('table-coffee', 12, 10);
-      } else {
-        put('square-studio', 12, 10);
-        put('square-wall', 17, 10);
-      }
+      buildHouse(s,db,l,civicHall(i===0),name);
     } else {
       const stone = { design: 'stone-pavers', palette: 0 };
       const path = finishFor(db, 'floor', stone);
@@ -340,38 +312,19 @@ export function district(v: View) {
     siteLink(v, 0);
     if (town.n.champ) show('🏆 ' + town.t.champ + ' · ' + town.n.champ);
     if (step === 8) {
-      for (const [id, rec] of Object.entries(x.books))
-        if (s.households[id])
-          for (let i = 0; i < 5; i++)
-            if (rec.n['museum' + i])
-              show(
-                ['🌽', '🎭', '🐟', '✦', '🏺'][i] +
-                  ' × ' +
-                  rec.n['museum' + i] +
-                  ' · ' +
-                  s.households[id].name +
-                  ' · ' +
-                  rec.t['museum' + i],
-              );
+      museumView(v)
+      const group=v.local.filter(q=>q.lifeStage!=='toddler')
+      if(group.includes(p)&&group.length>1){
+        if(town.t.site0!==lot.id)act('museumTrip','Familjeutflykt till museet|Family trip to the museum',c=>visitSite(c,0,group.map(q=>q.id)))
+        else if(home.homeLotId)act('museumBack','Åk hem tillsammans|Go home together',c=>c.sim.travel(group.map(q=>q.id),home.homeLotId!))
+      }
       for (const [i, key] of ['gem', 'relic'].entries())
         if (h.n[key])
-          act('gift' + i, ['✦', '🏺'][i] + ' → 🏛', () => {
+          act('gift' + i, ['✦', '🏺'][i] + ' → 🏛', (c) => {
             add(h, key, -1);
             donate(v, i + 3);
+            museumPrize(c);
           });
-      if (lot.id === town.t.site0)
-        for (let i = 0; i < 5; i++)
-          if (town.n['find' + i])
-            work(
-              'study' + i,
-              '⌕ ' + ['🌽', '🎭', '🐟', '✦', '🏺'][i],
-              43,
-              () => {
-                add(u, 'research');
-                p.needs.fun = clamp(p.needs.fun + 12);
-              },
-              { goal: point([6, 14, 17, 6, 12][i], [6, 6, 6, 15, 11][i]) },
-            );
     }
   }
   if (step === 9 && h.n.material >= 1)
@@ -383,6 +336,7 @@ export function district(v: View) {
 }
 export function donate(v: View, i: number) {
   const { town, h, p, s, day, home } = v;
+  recordGift(v,i)
   add(town, 'find' + i);
   add(h, 'museum' + i);
   h.n.donor = 1;

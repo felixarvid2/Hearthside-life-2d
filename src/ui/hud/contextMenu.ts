@@ -1,3 +1,4 @@
+import {isGallery,caseNo,collections} from '../../life/square/museum'
 import {artistLabel,artOf} from '../../world/handmade'
 import {activityList} from '../live/nearby'
 import {titleOf,iconOf} from '../live/apps'
@@ -68,6 +69,8 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         for (const lot of Object.values(st.lots)) {
           const o = lot.objects[pick.objectId];
           if (o) {
+            const index=caseNo(o)
+            if(lot.id===st.journal?.square.books.town?.t.site0&&index>=0&&st.journal?.square.books.town?.n['find'+index])return collections[index][+(document.documentElement.lang!=='sv')]
             const name = st.journal?.heirlooms.find(x=>x.objectId===o.id)?.name ?? (artistLabel(o,document.documentElement.lang!=='sv')||api.content.objects[o.defId]?.name||humanize(o.defId));
             // Condition shows in the title so a disabled "Broken" entry is easy to understand.
             return o.condition?.broken ? `${name} (broken)` : (o.condition?.dirt ?? 0) >= 0.6 ? `${name} (filthy)` : (o.condition?.dirt ?? 0) >= 0.35 ? `${name} (dirty)` : name;
@@ -238,7 +241,18 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
       const station=stations.find(z=>def==='square-'+z.id)
       const craft=artOf(object)
-      if(craft&&actor&&object&&world.journal){
+      const gallery=world.activeLotId===world.journal?.square.books.town?.t.site0&&isGallery(world,object)
+      if(gallery&&actor){
+        shortcut('8',t('Museets samling','Museum collection'),'star',id)
+        const a=spread(world,api.content,actor,8).actions.find(a=>a.piece===id&&a.minutes)
+        if(a)body.unshift(h('button',{class:'ctx-item',type:'button',role:'menuitem',dataset:{museum:a.key},onClick:()=>{
+           close()
+           const r=api.manage({kind:'square',step:8,key:a.key,personId:actor.id})
+           if(!r.ok)toast(localize(r.reason),'warning')
+        }},icon('search',20),optionLabel(a.title)+' · '+a.minutes+' min'))
+      }
+      if(!gallery&&craft&&actor&&object&&world.journal){
+        shortcut('8',t('Ställ ut på museet','Exhibit at the museum'),'star',id)
         shortcut('32',t('Mitt hantverk','My work'),'brush',id)
         const choices=spread(world,api.content,actor,32).actions.filter(a=>a.piece===id&&!a.input&&!a.options&&!a.why&&!a.key.startsWith('store.'))
         for(const a of choices.reverse()){
