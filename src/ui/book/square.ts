@@ -269,6 +269,7 @@ export const square: Page = {
         : a.options
           ? select(a.options.map(([id, text]) => [id, sw(text)]))
           : null;
+      if(input&&step===50&&a.key==='duel'&&b.target&&a.options?.some(q=>q[0]===b.target))input.value=b.target
       if(input&&step===39&&a.key.startsWith('snow')&&b.target?.startsWith('piste.')&&a.options?.some(q=>q[0]===b.target!.slice(6)))input.value=b.target.slice(6)
       if (input && a.key.startsWith('price.'))input.inputMode='numeric'
       if (input && a.key === 'shareWill') {
@@ -295,7 +296,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
+            (a.minutes || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },

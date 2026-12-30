@@ -11,6 +11,7 @@ import {finishCouple} from './couple'
 import { type Choice, type Chapters, chapters, syncJobs, stop } from './chapter';
 import {campResult} from './square/events'
 import {shiftFinished} from './square/work'
+import {scoreBout,fencingTick} from './square/fencing'
 import {resolveStory} from './square/moments'
 import {careerDone} from './square/vocations'
 import {finishSquare} from './square'
@@ -53,6 +54,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if (!k) return;
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
     syncJobs(c);
+    fencingTick(c);
     weekTick(c);
     campTick(c);
   }
@@ -81,6 +83,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if(job.key==='fair.judge')return judge(c,job)
   if(job.key.startsWith('pet.'))return finishPet(c,job)
   if(job.key==='outing.square')return campResult(c,job)
+  if(job.bout)return scoreBout(c,job)
   if(job.key==='creator.story')return resolveStory(c,job)
   if(job.key==='creator.shift')return careerDone(c,job)
   if(job.key==='shift.extra')return shiftFinished(c,job)

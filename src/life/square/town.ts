@@ -1,3 +1,4 @@
+import {gathering,listen} from './court'
 import {contract,assignedRooms} from './agreements'
 import { displayArea,roomOrigin } from '../../world/rooms';
 import {museumPrize} from './museum'
@@ -304,14 +305,14 @@ export function townPage(v: View) {
         for (const q of [...present, p]) {
           q.needs.hunger = 100;
           bond(s, p, q, 6);
-          book(x, q.id).t.secret = p.id;
         }
+        gathering(v,[...present,p])
       },
       { cost: 12, group: local.filter((q) => q !== p) },
     );
     if (u.t.secret)
       work('listen', 'Lyssna vid dörren|Listen at the door', 43, () => {
-        h.t.secret = u.t.secret;
+        listen(v)
       });
     if (p.lifeStage === 'child')
       for (const [i, title] of ['Hoppa hage|Hopscotch', 'Sandslott|Sandcastle', 'Gatukritor|Chalk'].entries())

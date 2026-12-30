@@ -1,3 +1,4 @@
+import {foilPose,equipment as fencingKit} from './foil'
 import {inSpring} from '../src/world/baths'
 import {spaPose,spaDetails} from './baths'
 import {trekClip,climbingKit} from './ridge'
@@ -1336,7 +1337,8 @@ export class GameView {
     else if (mood === 'sad') g.rotate(-0.05);
     const slope=act?.data?.descent&&act.data.ready&&act.phase==='perform'?s.journal.chapters.jobs.find(j=>j.pending.includes(act.id))?.descent:null
     const hiking=act?.data?.chapter==='mountain.team'&&['route','perform','prepare'].includes(act.phase)
-    const scene=spa|| (hiking?trekClip(act,m.still?0:this.clock):slope?snowClip(slope,m.still?0:this.clock):!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving))
+    const duel=foilPose(this,s,p,act,t,u,y,size,Math.sin(dir)<Math.cos(dir)?-1:1)
+    const scene=duel||spa|| (hiking?trekClip(act,m.still?0:this.clock):slope?snowClip(slope,m.still?0:this.clock):!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving))
     if(scene?.relay)guideHands(this,s,p,m,scene,u+Math.round(dx),y+Math.round(dy),size*(Math.sin(dir)<Math.cos(dir)?-1:1))
     if(scene&&act?.interactionId==='sit'&&scene.scene<=4){
       const o=this.lot.objects[act.target.objectId]
@@ -1361,6 +1363,8 @@ export class GameView {
         this.box(side*10-side*offset,-3+side*offset,5,4,p.appearance.skin)
         this.box(-11+side*5+side*offset,-4,6,5,extra?.choice.onesie||'#75b2cd')
       }
+    }else if(duel){
+       g.translate(duel.dx,0);drawClip(g,fig,p,scene,outfit,false,back,tattoos);fencingKit(g,duel,back)
     }else if(spa){
        drawClip(g,fig,p,scene,outfit,spa.seated,back,tattoos)
        spaDetails(g,spa,m.still?0:this.clock)

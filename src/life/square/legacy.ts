@@ -1,3 +1,5 @@
+import {privateNews,succession} from './court'
+import {fencing} from './fencing'
 import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import { signals, mystery } from './signals';
@@ -69,28 +71,10 @@ export function legacyPage(v: View) {
         h.n.court ? 'Avsluta hovlivet|Leave court' : 'Historiskt samhälle|Historic society',
         () => {
           h.n.court = +!h.n.court;
+          succession(s,h,home)
         },
       );
-    const source = s.people[h.t.secret];
-    if (source) show('✉ ' + source.firstName);
-    if (source && adult)
-      act('publish', 'Avslöja hemligheten|Reveal secret', () => {
-        add(h, 'prestige', -3);
-        add(h, 'unity', -2);
-        h.t.scandal = source.id;
-        if (source !== p) bond(s, p, source, -15);
-        log(s, home.id, p.firstName, '📢 ' + source.firstName + ' · ' + home.name);
-        for (const q of family) if (x.books[q.id]?.t.secret === source.id) delete x.books[q.id].t.secret;
-        delete h.t.secret;
-      });
-    if (h.t.scandal)
-      work('apology', 'Gör offentlig avbön|Public apology', 43, () => {
-        const q = s.people[h.t.scandal];
-        if (q && q !== p) bond(s, q, p, 10);
-        delete h.t.scandal;
-        add(h, 'unity', 2);
-        add(h, 'prestige', 1);
-      });
+    privateNews(v)
     if (h.n.court && adult) {
       const rank = Math.min(3, Math.max(0, Math.floor((h.n.prestige || 0) / 3)));
       show(['♙', '♞', '♜', '♛'][rank] + ' · ' + (h.t.title || p.lastName));
@@ -107,7 +91,7 @@ export function legacyPage(v: View) {
       const guests = others.filter(
         (q) =>
           q.householdId !== home.id &&
-          localOrGuest(s,q) && q.location.lotId!==lot.id && !isVisitPending(s, q.id) &&
+          !x.books[q.householdId]?.t.scandal && localOrGuest(s,q) && q.location.lotId!==lot.id && !isVisitPending(s, q.id) &&
           (x.books[q.householdId]?.n.prestige || 0) <= (rank + 1) * 3,
       );
       act(
@@ -133,19 +117,7 @@ export function legacyPage(v: View) {
         { cost: 50, why: h.n.patron === day + 1 ? '✓' : '' },
       );
     }
-    if ((h.n.magic || h.n.court) && adult) {
-      show(['♟', '♞', '♜', '♛'][Math.min(3, Math.floor((n.duel || 0) / 2))]);
-      work(
-        'duel',
-        'Fäktduell|Fencing duel',
-        55,
-        () => {
-          train('duel');
-          add(h, 'prestige');
-        },
-        { group: group.filter(isAdult).slice(0, 1), why: !group.some(isAdult) ? '2 × 18+' : '' },
-      );
-    }
+    if ((h.n.magic || h.n.court) && adult) fencing(v)
     return;
   }
   if (step === 59) {
@@ -301,7 +273,7 @@ export function legacyPage(v: View) {
       { options: recipes(db, p).map((a) => [a.id, a.name]) },
     );
     const valid =
-      heirs.includes(heir) &&
+      heirs.includes(heir) && !(h.n.court && h.t.scandal) &&
       !s.journal!.chapters.jobs.some((j) => j.key === 'square.pass' && j.who[0] !== p.id) &&
       cafe &&
       !cafe.tabs.length &&
@@ -326,6 +298,7 @@ export function legacyPage(v: View) {
         book(x, lot.id).t.steward = heir.id;
         household(s).choice.recipe = recipe.id;
         h.t.leader = h.t.guard = heir.id;
+        if(h.n.court){h.t.sovereign=heir.id;h.t.title=heir.firstName;delete h.t.regent;delete h.t.titled}
         h.n.generation = (h.n.generation || 1) + 1;
         add(h, 'prestige', 5);
         add(h, 'unity', 5);

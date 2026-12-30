@@ -1,3 +1,4 @@
+import {succession} from './court'
 import {storyEvent,timeRules} from './moments'
 import {contractPulse} from './vocations'
 import {outingQueue} from './resort'
@@ -178,6 +179,7 @@ function hour(c: LifeContext, day: number, hour: number) {
     const h = x.books[a.id];
     if (!h) continue;
     const { n, t } = h;
+    if(n.court)succession(s,h,a)
     if(Object.keys(t).some(k=>k.startsWith("owed.")))outstanding(c,a,h)
     if (hour === 12 && !n.pause)
       for (const { k, a: pack } of packs(h))
@@ -316,6 +318,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       for (const shop of s.journal!.arc.cafes[hh.id] || [])
         if (shop.manager === id) shop.manager = h.t.leader || undefined;
     }
+    succession(s,h,hh)
     for (const [i, id] of hh.memberIds.entries()) book(x, id).n.grief = 2 + (i % 4);
     const guardian =
       hh.memberIds.includes(h.t.guard) && isAdult(s.people[h.t.guard])
@@ -330,6 +333,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
   }
   if (!('personId' in e) || !s.people[e.personId]) return;
   const p = s.people[e.personId];
+  if(e.type==='birthday'&&x.books[p.householdId]?.n.court)succession(s,x.books[p.householdId],s.households[p.householdId])
   if(e.type==='action.finished'&&e.interactionId==='chapterTask')podium(c,p,e.actionId,e.result==='done')
   if (e.type === 'action.finished' && e.result === 'done' && e.interactionId.startsWith('practice.')) {
     const station = stations.find((a) => e.interactionId === 'practice.' + a.id);

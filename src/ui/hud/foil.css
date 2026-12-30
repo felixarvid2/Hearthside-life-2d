@@ -1,0 +1,45 @@
+.rider-kit.foil-kit {
+  background: #482e43;
+  border-color: #cd9f67;
+}
+.foil-kit .rider-actions button {
+  background: #6a4551;
+  font-size: 12px;
+}
+.foil-kit button:disabled {
+  opacity: 0.55;
+}
+.foil-kit [hidden] {
+  display: none;
+}
+.foil-scores:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  text-align: center;
+}
+.foil-scores span {
+  flex: 1;
+  background: #291c32;
+  border-radius: 4px;
+  padding: 3px;
+}
+.foil-scores .won {
+  background: #318075;
+}
+.foil-scores .lost {
+  background: #a14744;
+}
+.foil-scores .draw {
+  background: #796579;
+}
+.foil-kit .foil-tip {
+  text-align: center;
+  font:
+    600 13px/1.2 system-ui,
+    sans-serif;
+}
+@media (max-height: 420px) {
+  .foil-kit .foil-scores:not([hidden]) {
+    display: none;
+  }
+}

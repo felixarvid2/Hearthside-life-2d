@@ -1,3 +1,4 @@
+import {validBout,boutLength,type Bout} from '../world/fencing'
 import {bathLayout} from '../world/baths'
 import {validTrek,type Trek} from '../world/ridge'
 import {type Descent,validRun} from '../world/downhill'
@@ -40,6 +41,7 @@ export type Job = {
   started?: number;
   ascent?:Trek;
   descent?:Descent;
+  bout?:Bout;
   practice?:Practice;
   orbit?:FlightPlan;
   design?:string;
@@ -106,6 +108,7 @@ export function chapters(s: WorldState, x?: Chapters): Chapters {
       ) &&
       Number.isFinite(a.at) &&
       natural(a.duration) &&
+      (a.bout===undefined||(a.who.length===2&&a.who[0]!==a.who[1]&&a.key==='court.foil'&&a.duration===boutLength&&validBout(a.bout)))&&
       (a.ascent===undefined||(a.who.length>0&&validTrek(a.ascent)&&a.key==='mountain.team'))&&
       (a.descent===undefined||(a.who.length===1&&validRun(a.descent)&&a.key==='square.snow'+a.descent.sport))&&
       (a.practice===undefined||(['square.bow','square.round','square.plants'].includes(a.key)&&checkPractice(a.practice,a.who,s.lots[a.lot].width,s.lots[a.lot].depth))) &&
@@ -186,6 +189,7 @@ export function task(
   icon = 'family',
   station?:string,
   design?:string,
+  marks?:TilePos[],
 ) {
   const { s } = c,
     j = s.journal!.chapters;
@@ -198,7 +202,7 @@ export function task(
   const positions: TilePos[] = [];
   const approach = new Set<string>();
   for (const p of who) {
-    const stationTile=stations?.[positions.length]
+    const stationTile=marks?.[positions.length]||stations?.[positions.length]
     if(stations&&!stationTile)return fail('No free space nearby.')
     const next = stationTile?nearby(c,p,stationTile,positions,true):slot&&p===who[0]?where:nearby(c, p, where, positions,false,approach);
     if (!next) return fail('No clear path.');
