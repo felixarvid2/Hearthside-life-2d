@@ -23,6 +23,8 @@ const bundle = await build({
        export * from './src/life/square/ink'
        export * from './src/world/wildcards'
        export * from './src/life/square/cards'
+       export * from './src/world/flightPlan'
+       export * from './src/life/square/rocketry'
        export * from './src/world/tenpin'
        export * from './src/life/square/tenpin'
        export * from './src/life/square/museum'

@@ -179,39 +179,7 @@ export function leisurePage(v: View) {
   }
   if (step === 36) {
     signals(v);
-    show('🚀 ' + (h.n.rocket || 0) + '/3 · ✦ ' + (n.star || 0));
     activity('astro', 'Teleskop|Telescope', 69);
-    if (!h.n.rocket || h.n.rocket < 3)
-      work(
-        'build',
-        'Montera raket|Assemble rocket',
-        36,
-        () => {
-          add(h, 'rocket');
-        },
-        { cost: 45 },
-      );
-    else {
-      work(
-        'boost',
-        'Uppgradera|Upgrade',
-        38,
-        () => {
-          add(h, 'boost');
-        },
-        { cost: 18 },
-      );
-      work(
-        'space',
-        'Utforska|Explore',
-        83,
-        () => {
-          train('star');
-          if ((n.astro || 0) + (h.n.boost || 0) >= 3) add(h, 'gem');
-        },
-        { why: !n.astro ? '🔭' : '' },
-      );
-    }
   }
   if (step === 37) {
     act(

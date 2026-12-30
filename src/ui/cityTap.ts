@@ -212,6 +212,7 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     done(api.manage({kind:'square',step:13,key:'evidence',personId:id}))
     return true
   }
+  if(pick.kind==='rocket'){activities(sh,'36');return true}
   if(pick.kind==='festival'){activities(sh,'7');return true}
   if(pick.kind==='animal'){
     animalChoices(sh,pick.animalId)

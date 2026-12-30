@@ -1,3 +1,4 @@
+import {type FlightPlan,checkPlan} from '../world/flightPlan'
 import {readyAnimal} from '../sim/animals/tasks'
 import {tileKey} from '../core/ids';
 import {atVenue} from './venueContext';
@@ -32,6 +33,7 @@ export type Job = {
   at: number;
   duration: number;
   started?: number;
+  orbit?:FlightPlan;
   design?:string;
   station?:string;
 };
@@ -96,6 +98,8 @@ export function chapters(s: WorldState, x?: Chapters): Chapters {
       ) &&
       Number.isFinite(a.at) &&
       natural(a.duration) &&
+      (a.orbit===undefined||(a.key==='square.space'&&a.who.length>=1&&a.who.length<=4&&new Set(a.who).size===a.who.length&&
+        checkPlan(a.orbit,a.started===undefined?0:s.clock.minutes-a.started,s.lots[a.lot].width,s.lots[a.lot].depth,a.duration))) &&
       ref(a.key)
     )
       out.jobs.push(a);

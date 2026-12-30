@@ -1,3 +1,4 @@
+import {launch,command as flyCommand} from './rocketry'
 import {decode} from '../../world/tenpin'
 import {keepLane,launchValue} from './tenpin'
 import {festivalCommands} from './festival'
@@ -81,6 +82,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     s.journal!.chapters.jobs.some((j) => j.house === p.householdId && j.key === 'square.pass')
   )
     return fail('Handing over keys.');
+  if(a.step===36&&a.key==='steer'&&!end)return flyCommand(s,p,a.value??'')
   if(a.step===22&&!end&&['dismount','assist','stride','cue'].includes(a.key))return signal(s,p,a.key,a.value??'')?ok:fail('Wait until you approach the marker.')
   if(a.step===40&&a.key==='chart'&&!end){
     if(!a.value||!/^\d{1,2}$/.test(a.value)||+a.value>=35)return fail('Choose a chart location.')
@@ -116,6 +118,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
   const { home, h } = page;
   if (action.cost && home.funds < action.cost * 100) return fail('Not enough funds.');
   if (!end && action.minutes) {
+    if(a.step===36&&a.key==='space')return launch(c,page)
     const shared = [
       'slide',
       'shoes',

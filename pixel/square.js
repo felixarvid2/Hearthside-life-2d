@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {padScene} from './rocket'
 import {flags} from './flags'
 const edge = '#4e2d38',
   cream = '#fff0c8';
@@ -136,29 +137,7 @@ export function yard(view, s, lot, add) {
   if (view.level) return;
   flags(view,s,lot,add,t)
   districtArt(view, s, lot, add, t, b, records.books.town);
-  if (b?.n.rocket && (lot.id === records.books.town?.t.site4 || home.homeLotId === lot.id)) {
-    const station = lot.id === records.books.town?.t.site4;
-    const [rx, base] = view.project(station ? 12 : 2.5, station ? 8 : lot.depth - 5);
-    const flight = Object.values(s.people)
-      .map((q) => q.queue[0])
-      .find((a) => a?.phase === 'perform' && a.data?.chapter === 'square.space');
-    const lift =
-      flight && !view.opts.reducedMotion
-        ? Math.round(Math.sin(Math.PI * Math.min(1, flight.elapsed / (flight.duration || 1))) * 140)
-        : 0;
-    add(base, () => {
-      const ry = base - lift;
-      patch(rx - 15, base - 3, 30, 5, '#635569');
-      if (lift)
-        for (let j = 0; j < 12; j++) r(rx - 5 + j * 0.4, ry + j - 1, 11 - j, 2, j % 2 ? '#ff8b38' : cream);
-      patch(rx - 9, ry - 8, 20, 8, '#b44b47');
-      patch(rx - 6, ry - 11 * b.n.rocket, 14, 11 * b.n.rocket - 3, cream);
-      if (b.n.rocket >= 3) {
-        patch(rx - 4, ry - 26, 10, 10, '#4e9aaf');
-        for (let j = 0; j < 7; j++) r(rx - j + 1, ry - 39 + j, j * 2, 1, '#b34147');
-      }
-    });
-  }
+  padScene(view,s,lot,add,t)
   if (records.books.town?.t.harbour === lot.id) {
     // The trade counters fly a different pennant for each guild.
     for (const east of [false, true]) {

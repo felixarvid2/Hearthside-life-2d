@@ -1,3 +1,4 @@
+import {launchPanel} from './rocketry'
 import {sendBall,fullRack} from '../../world/tenpin'
 import {beforeThrow} from './tenpin'
 import type { WorldState, Person } from '../../core/types';
@@ -233,24 +234,8 @@ export function outing(v: View) {
     }
   }
   if (step === 36) {
-    const here = siteLink(v, 4);
-    if (here)
-      for (const [k, goal] of [
-        ['build', point(12, 9)],
-        ['space', point(12, 9)],
-        ['boost', point(16, 7)],
-      ] as const)
-        if (a(k)) a(k)!.goal = goal;
-    if (a('boost') && !(n.astro || n.findings)) a('boost')!.why = '🔭';
-    if (a('space')) {
-      const f = a('space')!.run;
-      a('space')!.run = (c, id) => {
-        f(c, id);
-        h.t.flight = p.firstName + ' · D' + (day + 1);
-        add(h, 'flight');
-      };
-    }
-    if (h.t.flight) show('🚀 ' + h.t.flight);
+    siteLink(v,4,true)
+    launchPanel(v,storm)
   }
   if (step === 37 && h.t.site) {
     const l = s.lots[h.t.site];

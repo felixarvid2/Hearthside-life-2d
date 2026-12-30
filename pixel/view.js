@@ -1,3 +1,4 @@
+import {airborne} from '../src/world/flightPlan'
 import {tuckIn} from './duvet'
 import {canopy} from './canopy';
 import {sculpt} from './miniatures';
@@ -1191,6 +1192,15 @@ export class GameView {
       act = p.queue[0],
       moving = t.posture === 'walking' || act?.phase === 'route',
       walk = moving && !this.opts.reducedMotion ? [0, 1, 0, 2][Math.floor(this.clock * 9) % 4] : 0;
+    if(act?.data?.chapter==='square.space'&&act.phase==='perform'&&act.data.ready){
+      const job=s.journal.chapters.jobs.find(j=>j.orbit&&j.pending.includes(act.id))
+      if(job?.started!==undefined&&airborne(s.clock.minutes-job.started,job.duration)){
+        const pad=job.orbit.pad
+        const [px,py]=this.project(pad.x+.5,pad.z+.5)
+        this.visible.set(p.id,[px,py-32])
+        return
+      }
+    }
     const wet =
       act?.data?.prevOutfit !== undefined &&
       ['takeBath', 'takeShower', 'swimInPool', 'relaxInPool'].includes(act.interactionId) &&

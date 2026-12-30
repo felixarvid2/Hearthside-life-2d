@@ -41,6 +41,7 @@ export function chapterAction(c: LifeContext, a: Choice) {
     return fail('Invalid choice.');
   return a.page === 'week' ? runWeek(c, a) : a.page === 'shop' ? runShop(c, a) : runCamp(c, a);
 }
+import {missionResult} from './square/rocketry'
 export function chapterEvent(c: LifeContext, e: GameEvent) {
   const k = c.s.journal?.chapters;
   if (!k) return;
@@ -65,6 +66,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if(job.key==='village.call')return finishCall(c,job)
   if(job.key==='taxi.call')return calledTaxi(c,job)
   if(job.key==='couple')return finishCouple(c,job)
+  if(job.key==='square.space'&&job.orbit)return missionResult(c,job)
   if(job.key==='museum.tour')return finishTour(c,job)
   if(job.key==='fair.judge')return judge(c,job)
   if(job.key.startsWith('pet.'))return finishPet(c,job)

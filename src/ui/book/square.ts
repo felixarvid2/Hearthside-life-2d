@@ -451,7 +451,7 @@ export const square: Page = {
             { kind: 'square', step, key: a.key, personId: b.p.id, value: input?.value || '',station:a.station },
             a.minutes ? t('Tillagd i kön', 'Queued') : undefined,
           );
-          if(success&&(/^agility[0-9]+$/.test(a.key)||step===22&&['ride','race'].includes(a.key))){
+          if(success&&(/^agility[0-9]+$/.test(a.key)||step===22&&['ride','race'].includes(a.key)||step===36&&['build','bringRocket','boost','space'].includes(a.key))){
              b.close()
              b.api.view.focusPerson(b.p.id)
              return

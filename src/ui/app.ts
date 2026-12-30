@@ -513,6 +513,7 @@ export function createUI(api: GameAPI, root: HTMLElement): { destroy(): void } {
 
   cleanups.push(api.events.onAny((e: GameEvent) => {
     switch (e.type) {
+      case 'tick': hud.onTick(); break;
       case 'state.replaced':
         ctx.close();
         closePanels();
