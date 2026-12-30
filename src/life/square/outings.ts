@@ -1,3 +1,4 @@
+import {liftPass} from './piste'
 import {launchPanel} from './rocketry'
 import {sendBall,fullRack} from '../../world/tenpin'
 import {beforeThrow} from './tenpin'
@@ -239,6 +240,7 @@ export function outing(v: View) {
   }
   if (step === 39) {
     const here = siteLink(v, 1, true);
+    liftPass(v)
     show(sky + ' · ' + local.map((q) => q.firstName + ' ⚡' + Math.round(q.needs.energy)).join(' · '));
     if (!h.n.gear)
       act(

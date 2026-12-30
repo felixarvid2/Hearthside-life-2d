@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {mountain} from './piste'
 import {rangeScene} from './woodland'
 import {campScene} from './camps'
 import {padScene} from './rocket'
@@ -317,20 +318,7 @@ function districtArt(view, s, lot, add, t, b, town) {
     }
   }
   if (lot.id === town.t.site1) {
-    for (const [i, start] of [6, 9, 12].entries()) {
-      for (let j = 0; j < 10; j++) {
-        const tx = start + Math.floor(Math.sin(j * 0.5)),
-          tz = 4 + j;
-        view.tile(tx, tz, 3, 1, j % 2 ? '#eaf6ff' : '#e0f0f8');
-        if (j % 3) continue;
-        const [x, y] = view.project(tx + (j % 2 ? 2.75 : 0.25), tz);
-        add(y, () => {
-          r(x, y - 22, 2, 22, edge);
-          patch(x, y - 22, 11, 8, ['#338369', '#3562af', '#b84045'][i]);
-          r(x + 2, y - 20, 2, 4, cream);
-        });
-      }
-    }
+    mountain(view,s,lot,add,t)
     view.tile(15, 11, 5, 3.8, '#7a615a');
     view.tile(15.25, 11.25, 4.5, 3.3, '#5bbbbd', '#cae7d5');
     for (let i = 0; i < 12; i++) {

@@ -1,5 +1,6 @@
 // Camera distances and every lot share the simulator's metre. A change of
 // active address only rebases local input coordinates, never the town.
+import {elevation} from '../piste'
 import { cityOf, worldPoint, BLOCK } from '../../src/world/city/blocks';
 import {voyage} from '../../src/world/city/shore'
 import { passenger, sample } from '../../src/world/city/itinerary';
@@ -40,7 +41,7 @@ export function personPoint(s, city, p, now) {
         ...worldPoint(plot, d),
         lotId: d.lotId,
         level: d.level,
-        height:(plot.lift||0)+storey(d.level) + (d.rise || 0),
+        height:(plot.lift||0)+storey(d.level) + (d.rise || elevation(s,d)),
       };
   }
   const route = passageFor(s, p.id);

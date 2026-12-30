@@ -26,6 +26,8 @@ const bundle = await build({
        export {agenda} from './src/life/calendar'
        export * from './src/world/campRoute'
        export * from './src/life/square/camps'
+       export * from './src/world/downhill'
+       export * from './src/life/square/piste'
        export * from './src/world/woodland'
        export * from './src/life/square/forest'
        export * from './src/world/flightPlan'

@@ -2,6 +2,7 @@
 // computer, reading, outfits) and the behavior registry. Cooking, travel and social behaviors live in
 // cooking.ts, travel.ts and social.ts.
 
+import {glide} from './slalom'
 import { housekeeping } from './city/staff';
 import { projectCheck, workOnProject } from './workday';
 import { sameScreen, screenContent } from '../content/programmes';
@@ -838,9 +839,10 @@ function buildRegistry(): Record<string, Behavior> {
              !job.who.every(id=>['adult','youngAdult','elder'].includes(ctx.state.people[id]?.lifeStage)))return 'Activity cancelled.'
           return {...walk,goal:{kind:'slot',slot,objectId:bed,label:'bed'},posture:'lying',performAnim:'idle',duration:{kind:'fixed',minutes:job.duration},rates:a.data.ready?{fun:24,social:32}:{}}
         }
-        return {...walk, posture:a.data.chapter==='campSleep'||a.data.chapter==='outing.rest'?'lying':'standing', performAnim:'interact', duration:{kind:'fixed', minutes:Math.min(480,Math.max(1,Number(a.data.minutes)||1))}}
+        return {...walk, posture:a.data.chapter==='campSleep'||a.data.chapter==='outing.rest'?'lying':'standing', performAnim:'interact', duration:{kind:'fixed', minutes:a.data.descent?120:Math.min(480,Math.max(1,Number(a.data.minutes)||1))}}
       },
       tick(ctx,p,a){
+        if(a.data.ready&&a.data.descent)return glide(ctx,p,a)
         if(a.data.ready&&(a.data.chapter==='campSleep'||a.data.chapter==='outing.rest'))p.needs.energy=Math.min(100,p.needs.energy+0.055)
         if(!a.data.ready){
           if(!ctx.state.journal?.chapters.jobs.some(j=>j.pending.includes(a.id)))return 'Activity cancelled.'

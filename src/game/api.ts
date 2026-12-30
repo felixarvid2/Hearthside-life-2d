@@ -113,6 +113,7 @@ export type PickResult = (
   | { kind: 'person'; personId: Id }
   | { kind: 'object'; objectId: Id }
   | { kind: 'animal'; animalId: Id }
+  | { kind: 'piste'; lotId:Id; grade:number }
   | { kind: 'range'; lotId:Id }
   | { kind: 'tents'; lotId:Id }
   | { kind: 'rocket'; lotId:Id }

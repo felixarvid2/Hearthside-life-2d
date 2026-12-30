@@ -1,0 +1,64 @@
+.rider-kit.ski-kit {
+  background: #324457;
+  border-color: #94b1bb;
+}
+.rider-kit.ski-kit button {
+  background: #495774;
+  border-color: #8296ac;
+}
+.rider-kit.ski-kit button[aria-pressed='true'] {
+  background: #e5f7fb;
+  color: #2d3452;
+}
+.rider-kit.ski-kit button[hidden],
+.ski-kit [hidden] {
+  display: none;
+}
+.rider-kit.ski-kit .rider-actions button:not(:last-child) {
+  font-size: 21px;
+}
+.ski-kit .ski-track:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  padding-top: 1px;
+}
+.ski-kit .ski-track span {
+  flex: 1;
+  background: #1f313e;
+  border-radius: 4px;
+  color: #caddee;
+  padding: 4px;
+  text-align: center;
+}
+.ski-kit .ski-track span[data-now='true'] {
+  background: #fac659;
+  color: #532734;
+}
+.ski-kit .ski-track span.clean {
+  background: #3d8068;
+}
+.ski-kit .ski-track span.wide,
+.ski-kit .ski-track span.miss {
+  background: #b5534a;
+}
+.ski-note {
+  font:
+    700 13px/1.2 system-ui,
+    sans-serif;
+  text-align: center;
+  padding: 2px;
+}
+.rider-kit.ski-kit .rider-actions button:disabled {
+  opacity: 0.68;
+}
+@media (max-height: 420px) {
+  .rider-kit.ski-kit:not([hidden]) {
+    width: min(415px, 100% - var(--safe-r) - var(--safe-l) - 14px);
+  }
+  .rider-kit.ski-kit .ski-track {
+    display: none;
+  }
+  .rider-kit.ski-kit .rider-actions button {
+    min-height: 36px;
+  }
+}

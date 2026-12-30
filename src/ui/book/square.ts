@@ -435,6 +435,7 @@ export const square: Page = {
         : a.options
           ? select(a.options.map(([id, text]) => [id, sw(text)]))
           : null;
+      if(input&&step===39&&a.key.startsWith('snow')&&b.target?.startsWith('piste.')&&a.options?.some(q=>q[0]===b.target!.slice(6)))input.value=b.target.slice(6)
       if (input && a.key.startsWith('price.'))input.inputMode='numeric'
       if (input && a.key === 'shareWill') {
         input.inputMode = 'decimal';
@@ -453,7 +454,7 @@ export const square: Page = {
             { kind: 'square', step, key: a.key, personId: b.p.id, value: input?.value || '',station:a.station },
             a.minutes ? t('Tillagd i kön', 'Queued') : undefined,
           );
-          if(success&&(/^agility[0-9]+$/.test(a.key)||step===22&&['ride','race'].includes(a.key)||step===36&&['build','bringRocket','boost','space'].includes(a.key))){
+          if(success&&(/^agility[0-9]+$/.test(a.key)||step===39&&a.key.startsWith('snow')||step===22&&['ride','race'].includes(a.key)||step===36&&['build','bringRocket','boost','space'].includes(a.key))){
              b.close()
              b.api.view.focusPerson(b.p.id)
              return

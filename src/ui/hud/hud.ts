@@ -1,6 +1,7 @@
 import {currentTable,tallyRounds} from '../../life/square/cards'
 import {activities} from '../live/phone'
 import {alarmStrip} from './alarm'
+import {skiControls} from './slalom'
 import {cockpit} from './cockpit'
 import {reins} from './reins'
 import {toast} from '../kit/components'
@@ -255,10 +256,11 @@ export function createHud(sh: Shell): Hud {
   const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>match.dataset.card?activities(sh,'30',undefined,{person:match.dataset.card}):activities(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const alarm=alarmStrip(sh)
+  const slalom=skiControls(sh)
   const ship=cockpit(sh)
   const horseback=reins(sh)
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, alarm.el, ship.el, horseback.el, vitals.el, rail.el,match,streetNotice);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, alarm.el,slalom.el, ship.el, horseback.el, vitals.el, rail.el,match,streetNotice);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -414,6 +416,7 @@ export function createHud(sh: Shell): Hud {
     alarm.update(mode==='live'?st:null)
     horseback.update(mode==='live'?st:null)
     ship.update(mode==='live'?st:null)
+    slalom.update(mode==='live'?st:null)
     const route = st && mode === 'live' && journey(st)
     boat.hidden=!(st&&mode==='live'&&!route&&st.journal?.square?.books.town?.t.site2===st.activeLotId)
     if(st&&!boat.hidden){
@@ -546,11 +549,12 @@ export function createHud(sh: Shell): Hud {
   // Refresh interactive controls on the next painted frame when in use.
   let controlsFrame=0
   const onTick=()=>{
-    if(controlsFrame||mode!=='live'||ship.el.hidden&&horseback.el.hidden)return
+    if(controlsFrame||mode!=='live'||ship.el.hidden&&horseback.el.hidden&&slalom.el.hidden)return
     controlsFrame=requestAnimationFrame(()=>{
        controlsFrame=0
        const live=mode==='live'?api.state():null
        ship.update(live)
+       slalom.update(live)
        horseback.update(live)
     })
   }
@@ -567,7 +571,7 @@ export function createHud(sh: Shell): Hud {
     onSpeed,
     onTick,
     onCamera,
-    onSelection: () => { ship.update(mode==='live'?api.state():null); updateTrip();rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
+    onSelection: () => { slalom.update(mode==='live'?api.state():null); ship.update(mode==='live'?api.state():null); updateTrip();rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
     onPortraits: () => strip.refreshPortraits(),
     markFeedSeen: () => { feedSeen = api.state()?.feed.at(-1)?.id ?? ''; refresh(); },
     setOpenPanel: (kind) => {

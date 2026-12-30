@@ -1,3 +1,4 @@
+import {type Descent,validRun} from '../world/downhill'
 import {type Practice,checkPractice} from '../world/woodland'
 import {rangeClosed} from './square/forest'
 import {type FlightPlan,checkPlan} from '../world/flightPlan'
@@ -35,6 +36,7 @@ export type Job = {
   at: number;
   duration: number;
   started?: number;
+  descent?:Descent;
   practice?:Practice;
   orbit?:FlightPlan;
   design?:string;
@@ -101,6 +103,7 @@ export function chapters(s: WorldState, x?: Chapters): Chapters {
       ) &&
       Number.isFinite(a.at) &&
       natural(a.duration) &&
+      (a.descent===undefined||(a.who.length===1&&validRun(a.descent)&&a.key==='square.snow'+a.descent.sport))&&
       (a.practice===undefined||(['square.bow','square.round','square.plants'].includes(a.key)&&checkPractice(a.practice,a.who,s.lots[a.lot].width,s.lots[a.lot].depth))) &&
       (a.orbit===undefined||(a.key==='square.space'&&a.who.length>=1&&a.who.length<=4&&new Set(a.who).size===a.who.length&&
         checkPlan(a.orbit,a.started===undefined?0:s.clock.minutes-a.started,s.lots[a.lot].width,s.lots[a.lot].depth,a.duration))) &&
@@ -233,6 +236,10 @@ export function stop(c: LifeContext, job: Job) {
   const jobs = c.s.journal!.chapters.jobs;
   if (!jobs.includes(job)) return;
   jobs.splice(jobs.indexOf(job), 1);
+  if(job.descent){
+    const l=c.s.people[job.who[0]]?.location
+    if(l?.kind==='lot'&&l.lotId===job.lot)delete l.rise
+  }
   suit(atVenue(c,job.house,job.lot),job,false)
   for (const who of job.who)
     for (const a of [...(c.s.people[who]?.queue || [])])
