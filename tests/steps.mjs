@@ -4,6 +4,7 @@ const bundle = await build({
   stdin: {
     contents:
       [
+        'world/placement',
         'world/free/steps',
         'world/free/math',
         'world/free/pose',
@@ -244,3 +245,37 @@ const raised = api.cleanPlan(db, api.captureHouse(lot, db, 'Dungen'));
 assert(raised.platforms.length === 1);
 ok(api.propose(site, db, api.rotatePlan(db, raised), p(2, 2)));
 console.log('PASS saved platforms and diagonal stairs align with real openings through four plan rotations');
+
+// Turn every catalogue model away from a grid line and keep its centre,
+// well, top, bottom and intermediate poses in the very same local basis.
+const stairs = Object.values(db.objects).filter((d) => d.stair);
+assert(stairs.length >= 14);
+other.levels = 2;
+other.patches = [{ level: 1, rings: [corners(1, 1, 16, 15)], finish }];
+for (const d of stairs) {
+  const pose = { x: 7.51, z: 6.57, sx: 1.28, sz: 1.03, sy: 1, flip: true, angle: 31.2, lift: 0 };
+  const req = { defId: d.id, level: 0, ...api.place(pose, d.footprint, other.width, other.depth) };
+  other.objects = {};
+  ok(api.validatePlacement(site, db, other.id, req));
+  other.objects = { incline: { ...req, id: 'incline', condition: { broken: false, dirt: 0 }, finishes: {} } };
+  const [link] = api.stairLinks(other, db);
+  const { w, d: depth } = d.footprint;
+  assert.equal(link.cells.length, 17);
+  assert.equal(link.foot.at !== undefined, true);
+  const area = api.measured(api.floorShapes(other, 1));
+  roughly(area, 240 - w * depth * pose.sx * pose.sz, 0.0001);
+  const nav = new LotNav(() => site, db);
+  assert(buildNavGrid(other, db, 1).space.hit(pose));
+  const climb = nav.findPath(other.id, 0, link.foot, [link.head]);
+  assert(climb?.length && climb.filter((t) => t.rise > 0).length === 17, d.id);
+  for (const t of link.cells) {
+    const q = api.worldToLocal(pose, d.footprint, t.at);
+    assert(q.x >= 0 && q.z >= 0 && q.x <= w && q.z <= depth, d.id);
+  }
+  assert(nav.findPath(other.id, 1, link.head, [link.foot])?.length, d.id);
+}
+console.log(
+  'PASS',
+  stairs.length,
+  'straight, spiral and landing models, stretched, turned and mirrored, exact stairwell area and travel',
+);

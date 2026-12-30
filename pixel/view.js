@@ -1,3 +1,4 @@
+import {sculpt} from './miniatures';
 import {footHeight,holesOnFloor,terrace,stepDraft} from './steps';
 import {contains,point} from '../src/world/free/math';
 import {carried,supported} from '../src/world/free/fit';
@@ -6,7 +7,7 @@ import { sketches } from '../src/building/sketch';
 import { trace,guideGrid,preview as freePreview,surfaces,contourScene,freeWalls,sunlight,clipLamp} from './contours';
 import {pixelMesh,printSurface} from './mesh';
 import {footprint,poseOf,localToWorld} from '../src/world/free/pose';
-import {actionProps,characterDetails,yard,stationImage} from './square'
+import {actionProps,characterDetails,yard} from './square'
 import {roofDraft} from '../src/building/roofDraft'
 import {summer,details,bag,bench,benchPlan} from './summer'
 import {sitting,foreground} from './seating'
@@ -26,7 +27,6 @@ import { currentOutfit, outfitFor } from '../src/characters/outfits';
 import { rotatedSize } from '../src/core/geometry';
 import { parseEdgeKey } from '../src/core/ids';
 import { TERRAIN_PAINTS, ROOF_FINISHES } from '../src/content/exterior';
-import {cornerStair, gameTable} from './hobbies'
 const V = (x, z, r) =>
   [
     [x, z],
@@ -148,20 +148,16 @@ export class GameView {
     this.atlas = g.getImageData(0, 0, c.width, c.height).data;
     this.loaded = true;
   }
-  furniture(id, r, finish = {}, dyes, frame=0, rails, pose) {
-    const key = (pose?this.r+':'+[pose.angle,pose.sx,pose.sz,pose.sy,Number(pose.flip)].join('_')+':':'') + id + r + ':'+frame+ (rails?rails.tiles+rails.stops+rails.alternate:'')+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
+  furniture(id, r, finish = {}, dyes, frame=0, rails, pose, design) {
+    const key = (design?JSON.stringify(design):'') + (pose?this.r+':'+[pose.angle,pose.sx,pose.sz,pose.sy,Number(pose.flip)].join('_')+':':'') + id + r + ':'+frame+ (rails?rails.tiles+rails.stops+rails.alternate:'')+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
     if (this.sprites.has(key)) return this.sprites.get(key);
-    if(id.startsWith('square-')){
-      const out=stationImage(id.slice(7),r,frame,dyes)
-      this.sprites.set(key,out);return out
-    }
-    if(id==='stair-landing'){
-      const out=cornerStair(r,dyes)
-      this.sprites.set(key,out);return out
-    }
-    if(id==='model-railway'||id==='billiard-table'){
-      const out=gameTable(id==='model-railway',r,frame,dyes,rails)
-      this.sprites.set(key,out);return out
+    if(design||id.startsWith('square-')||['stair-landing','stair-straight-basic','model-railway','billiard-table','picnic-blanket','snowman','kite','pot-handmade'].includes(id)){
+      const out=sculpt(this.content.objects[id],pose,pose?this.r:r,frame,dyes,rails,design,finish)
+      if(out){
+        if(this.sprites.size>950)this.sprites.clear()
+        this.sprites.set(key,out)
+        return out
+      }
     }
     const custom = images['prop-' + id];
     if (custom) {
@@ -979,7 +975,7 @@ export class GameView {
       return a?.phase==='perform'&&(a.target.objectId===o.id||a.data?.chapter==='square.bowl'&&o.defId==='square-bowling')
     })
     const design=benchPlan(this,o)
-    const img = design?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape),
+    const img = design&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       if(shape)this.poly(footprint(o,def.footprint).map(p=>this.project(p.x+.05,p.z+.05)),'#672f2d42');
@@ -996,7 +992,13 @@ export class GameView {
       const sign=r%2?-1:1
       g.save()
       g.translate(X+img.c.width/2,Y+img.c.height/2)
-      g.transform(scale*1.35,sign*scale*.675,0,1.55,0,0)
+      if(shape){
+        const rad=(shape.angle+this.r*90)*Math.PI/180
+        const u=Math.cos(rad),v=-Math.sin(rad)
+        const width=scale*1.35*(shape.flip?-1:1)*shape.sx
+        if(Math.abs(u-v)>.02)g.transform(width*(u-v),width*(u+v)/2,0,1.55*shape.sy,0,0)
+        else g.scale(.05,1.55*shape.sy)
+      }else g.transform(scale*1.35,sign*scale*.675,0,1.55,0,0)
       this.box(-8,-8,16,16,'#582c21')
       this.box(-7,-7,14,14,o.defId==='picture-portrait-gilt'?'#ffcd68':'#ffedcb')
       for(let i=0;i<144;i++)this.box(i%12-6,Math.floor(i/12)-6,1,1,'#'+trim.pixels.slice(i*6,i*6+6))

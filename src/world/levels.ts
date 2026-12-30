@@ -1,5 +1,6 @@
 import {staircase,stepCount} from './free/steps';
 import {exact} from './free/pose';
+import {fittedStair} from './free/catalogueStairs';
 // Milestone 9: floors. Levels 0-4, support rules for upper floors, walls and furniture, balconies, staircases and the
 // floor holes they cut. Pure data and functions; nothing here mutates a lot except syncLevels.
 //
@@ -127,6 +128,7 @@ function stairPathCells(def: ObjectDef): Array<[number, number]>[] {
 /** The geometry of a placed stair (null when the definition is not a stair). */
 export function stairGeometry(obj: PlacedObject, def: ObjectDef | undefined): StairGeometry | null {
   if (!def?.stair) return null;
+  if(obj.pose)return fittedStair(obj,def);
   const spec = def.stair;
   const at = (cx: number, cz: number): Tile => {
     const r = rotateCell(cx, cz, def.footprint, obj.rot);
@@ -208,7 +210,7 @@ export function stairHoles(lot: Lot, content: Pick<ContentDB, 'objects'>, level:
   const out = new Set<string>();
   if (level < 1) return out;
   for (const o of Object.values(lot.objects)) {
-    if (o.level !== level - 1) continue;
+    if (o.level !== level - 1||o.pose) continue;
     const g = stairGeometry(o, content.objects[o.defId]);
     if (g) for (const t of g.footprint) out.add(`${t.x},${t.z}`);
   }

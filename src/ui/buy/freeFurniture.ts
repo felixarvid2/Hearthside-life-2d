@@ -35,6 +35,7 @@ export function poseControls(api: GameAPI) {
         lift = numeric(0, 2.8, q.lift);
       const flip = h('input', { type: 'checkbox' });
       flip.checked = q.flip;
+      if(d.stair){height.disabled=lift.disabled=true;w.min='0.7';depth.min='0.7'}
       const dims = h('strong');
       const size = () => {
         const span = [
@@ -101,7 +102,7 @@ export function poseControls(api: GameAPI) {
   return {
     controls,
     update(p: PlacementState) {
-      controls.hidden = !api.freePlacement || !!api.content.objects[p.defId]?.stair;
+      controls.hidden = !api.freePlacement;
       slider.hidden = !p.pose;
       free.setAttribute('aria-pressed', String(!!p.pose));
       if (p.pose) {

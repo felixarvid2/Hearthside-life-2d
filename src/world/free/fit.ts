@@ -1,4 +1,5 @@
-import {crossesTier,slopeObstacles} from './steps';
+import { stairGeometry, MAX_LEVELS } from '../levels';
+import { crossesTier, slopeObstacles, wellShapes } from './steps';
 import type { ContentDB, ObjectDef } from '../../content/types';
 import type { Lot, PlacedObject, FurniturePose, WorldState } from '../../core/types';
 import type { PlacementRequest, PlacementResult } from '../placement';
@@ -17,6 +18,7 @@ import {
   distance2,
   EPS,
   inside,
+  intersect,
   mix,
   overlaps,
   point,
@@ -120,6 +122,49 @@ export function fits(
   if (!def || (req.pose && !validPose(req.pose))) return fail('Invalid furniture dimensions.');
   const level = req.level,
     fp = def.footprint;
+  if (def.stair && obj.pose) {
+    if (level + 1 >= MAX_LEVELS || (lot.basement && level + 2 >= MAX_LEVELS))
+      return fail('There is no floor above for the stairs to reach.');
+    if (obj.pose.lift !== 0 || obj.pose.sy !== 1 || Math.min(obj.pose.sx, obj.pose.sz) < 0.7)
+      return fail('Keep a walkable stair width and the full storey height.');
+    const well = footprint(obj, fp),
+      geo = stairGeometry(obj, def)!;
+    for (const o of Object.values(lot.objects)) {
+      const d = db.objects[o.defId];
+      if (o.level === level + 1 && o.id !== obj.id && d && shapes(o, d).some((q) => overlaps(well, q)))
+        return fail('Clear the ' + d.name + ' on the floor above first.');
+    }
+    const upper = boundaries(lot, level + 1, db),
+      lower = boundaries(lot, level, db);
+    if (upper.some((e) => cuts(well, e.a, e.b)))
+      return fail('A wall on the floor above runs through the stairwell.');
+    if (wellShapes(lot, level + 1).some((q) => overlaps(well, q[0])) && !moving?.pose)
+      return fail('There is already a stairwell here.');
+    for (const u of Object.values(state.people)) {
+      const q = u.location;
+      if (q.kind === 'lot' && q.lotId === lot.id && q.level === level + 1 && sweepOverlap(well, q, BODY))
+        return fail(u.firstName + ' is standing there.');
+    }
+    const test = { ...lot, objects: { ...lot.objects, [obj.id]: obj } };
+    const bottom = buildNavGrid(test, db, level),
+      top = buildNavGrid(test, db, level + 1);
+    let usable = false;
+    for (const h of geo.links) {
+      const a = position(h.foot),
+        b = position(h.head);
+      if ([a, b].some((q) => q.x < BODY || q.z < BODY || q.x > lot.width - BODY || q.z > lot.depth - BODY))
+        return fail('The stairs need space for both landings.');
+      if (!bottom.space?.clear(a)) continue;
+      if (lower.some((e) => !e.door && intersect(e.a, e.b, a, position(h.cells[0])))) continue;
+      if (upper.some((e) => !e.door && intersect(e.a, e.b, b, position(h.cells.at(-1)!)))) continue;
+      if (!top.space?.clear(b)) {
+        if (top.space?.hit(b) !== '__void__') continue;
+        warnings.push('The top of the stairs needs a floor above.');
+      }
+      usable = true;
+    }
+    if (!usable) return fail('Keep the stairs clear.');
+  }
   const group = [obj, ...(moving ? carried(lot, db, moving, obj) : [])];
   const other = Object.values(lot.objects).filter(
     (o) => o.level === level && !group.some((x) => x.id === o.id),
@@ -130,8 +175,14 @@ export function fits(
     const d = db.objects[o.defId],
       q = footprint(o, d.footprint),
       polys = shapes(o, d);
-    if(['floor','rug'].includes(d.layer)&&polys.some(q=>crossesTier(lot,level,q)||slopeObstacles(lot,level).some(a=>overlaps(a,q))))return fail('Keep the stairs clear.');
+    if (
+      ['floor', 'rug'].includes(d.layer) &&
+      polys.some((q) => crossesTier(lot, level, q) || slopeObstacles(lot, level).some((a) => overlaps(a, q)))
+    )
+      return fail('Keep the stairs clear.');
     if (o.pose && !validPose(o.pose)) return fail('Invalid furniture dimensions.');
+    if (level > 0 && wellShapes(lot, level).some((cut) => polys.some((shape) => overlaps(shape, cut[0]))))
+      return fail('The stairs open up there.');
     const cells = covered(q);
     if (o === obj) tiles.push(...cells);
     if (q.some((v) => v.x < -EPS || v.z < -EPS || v.x > lot.width + EPS || v.z > lot.depth + EPS))

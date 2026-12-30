@@ -94,8 +94,7 @@ export function validatePlacement(state: WorldState, content: ContentDB, lotId: 
   if (!Number.isInteger(req.x) || !Number.isInteger(req.z)) return fail('Objects snap to whole tiles.');
 
   if(req.pose||needsSpace(lot,req.level)){
-    if(def.stair){
-      if(req.pose)return fail('Use the stair handles to resize a staircase.');
+    if(def.stair&&!req.pose){
       stairChecks(content,lot,req,def,reasons,warnings);
       if(reasons.length)return fail(reasons[0]);
     }

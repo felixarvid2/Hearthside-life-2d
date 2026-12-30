@@ -957,7 +957,8 @@ export class GameCore {
     const p=this.place,world=this.world;
     if(!p||!world)return;
     const def=this.content.objects[p.defId],lot=world.lots[world.activeLotId];
-    if(!def||def.stair||!lot)return;
+    if(!def||!lot)return;
+    if(pose&&def.stair)pose={...pose,lift:0,sy:1};
     if(!pose){this.setPlacement({...p,pose:undefined});return}
     if(!validPose(pose)||Math.abs(pose.x)>lot.width*2||Math.abs(pose.z)>lot.depth*2)return;
     const placed=place(pose,def.footprint,lot.width,lot.depth);

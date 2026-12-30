@@ -147,10 +147,34 @@ def buy(p):
     }""")
     print("PASS free TV stand and child screen via measurement fields")
 
+def catalogue(p):
+    result=p.evaluate(r"""()=>{
+        let v=g.gameView;
+        const flat=[],empty=[],missing=[],badMotion=[];
+        for (const d of Object.values(g.content.objects)){
+          const id=d.id;
+          const images=[];
+          for(const angle of [0,27.32,65]){
+            let f=v.furniture(id,0,{},null,0,null,{sx:1,sz:1,sy:1,angle})
+            if(!f.mask.some(c=>c)) empty.push(id)
+            if(d.slots.some(a=>a.posture==='seated'&&!f.layers?.[a.id]?.[v.r]))missing.push(id)
+            images.push(f.c.toDataURL())
+          }
+          if(new Set(images).size<2)flat.push(id)
+          if(['model-railway','billiard-table','square-bowling','square-stage','square-dj','square-lab','square-stars','square-studio','square-laundry'].includes(id)){
+            const take=frame=>v.furniture(id,0,{},null,frame,null,{sx:1,sz:1,sy:1,angle:27.32}).c.toDataURL()
+            if(new Set([take(0),take(2),take(6),take(8)]).size<3)badMotion.push(id)
+          }
+        }
+        return {count:Object.keys(g.content.objects).length,flat,empty,missing,badMotion}
+    }""")
+    assert result['count']>=594 and not any(result[k] for k in ('flat','empty','missing','badMotion')),result
+    print('PASS',result['count'],'catalogue models, three bearings, seat masks and moving parts')
+
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'))
-        for test in (draw,buy,steps):
+        for test in (catalogue,draw,buy,steps):
             p=start(browser)
             test(p)
             p.close()

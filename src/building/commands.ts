@@ -36,10 +36,10 @@ export function emit(ctx: CommandContext, lotId: Id, what: LotWhat): void {
 interface CutFloor { key: string; floor: FinishRef }
 
 /** The floor of the level above that a staircase of `defId` at this pose opens up (empty for other objects). */
-function stairwellCut(ctx: CommandContext, lotId: Id, defId: string, pose: { x: number; z: number; rot: Rot; level: number }): CutFloor[] {
+function stairwellCut(ctx: CommandContext, lotId: Id, defId: string, pose: { x: number; z: number; rot: Rot; level: number; pose?:PlacedObject['pose'] }): CutFloor[] {
   const lot = ctx.state.lots[lotId];
   const def = ctx.content.objects[defId];
-  if (!lot || !def?.stair) return [];
+  if (!lot || !def?.stair || pose.pose) return [];
   const out: CutFloor[] = [];
   for (const t of stairFootprint(def, pose.x, pose.z, pose.rot)) {
     const key = tileKey(pose.level + 1, t.x, t.z);

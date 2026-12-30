@@ -1,6 +1,9 @@
 // Match simulation events to the small sequences that make up an activity.
 // All timing is in game minutes. Saving/loading, pausing and camera changes cannot
 // advance the choreography. Drawing a pose must never complete an action.
+import { poseOf, shapes, place, localToWorld } from '../src/world/free/pose';
+import { overlaps, cuts } from '../src/world/free/math';
+import { boundaries } from '../src/world/free/edges';
 import { clip, pairs, ages } from './gestures';
 import { marketDay } from '../src/life/village';
 import { isOutdoors } from '../src/sim/weather';
@@ -282,6 +285,18 @@ export function activityClip(view, s, m, seat, moving) {
 // or a neighbouring object. Never change routing or the furniture's saved tile.
 export function seatOffset(view, o) {
   if (!o) return 1;
+  if (o.pose||o.trim||view.lot.strokes) {
+    const lot=view.lot,db=view.content;
+    const def=db.objects[o.defId],fp=def.footprint,p=poseOf(o,fp);
+    const walls=boundaries(lot,o.level);
+    const others=Object.values(lot.objects).filter(q=>q.id!==o.id&&q.level===o.level&&db.objects[q.defId]?.layer==='floor').flatMap(q=>shapes(q,db.objects[q.defId]));
+    for(const pull of [1,.75,.5,.25]){
+      const push={...p,...localToWorld(p,fp,fp.w/2,fp.d/2-.29*pull/p.sz)}
+      const body=shapes(place(push,fp,lot.width,lot.depth),def);
+      if(!body.some(q=>q.some(v=>v.x<0||v.z<0||v.x>lot.width||v.z>lot.depth)||walls.some(w=>cuts(q,w.a,w.b))||others.some(t=>overlaps(q,t))))return pull;
+    }
+    return 0;
+  }
   const [dx, dz] = [
     [0, -1],
     [-1, 0],

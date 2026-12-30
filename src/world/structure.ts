@@ -439,7 +439,7 @@ function connectivity(state: WorldState, content: ContentDB, lot: Lot, virtual: 
  * would lose their way to the lot entry. Null when it is fine or the object is not a staircase.
  */
 export function stairChangeReason(
-  state: WorldState, content: ContentDB, lot: Lot, obj: PlacedObject, to?: { x: number; z: number; rot: PlacedObject['rot']; level: number },
+  state: WorldState, content: ContentDB, lot: Lot, obj: PlacedObject, to?: { x: number; z: number; rot: PlacedObject['rot']; level: number; pose?:PlacedObject['pose'] },
 ): string | null {
   const def = content.objects[obj.defId];
   const geo = stairGeometry(obj, def);
@@ -451,7 +451,7 @@ export function stairChangeReason(
     }
   }
   const objects = { ...lot.objects };
-  if (to) objects[obj.id] = { ...obj, ...to }; else delete objects[obj.id];
+  if (to) objects[obj.id] = { ...obj, ...to, pose:to.pose }; else delete objects[obj.id];
   const stranded = strandedPerson(state, content, lot, { ...lot, objects }, obj.level + 2);
   return stranded ? `${stranded.firstName} would be stuck on another floor. Leave a way down first.` : null;
 }

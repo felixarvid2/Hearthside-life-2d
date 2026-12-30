@@ -218,6 +218,10 @@ export function seatMotion(view, o) {
   const pull =
     Math.sin(Math.PI * Math.min(1, Math.max(0, phase) / Math.min(3, (a.duration || 160) * 0.22))) *
     seatOffset(view, o);
+  if(o.pose||o.trim){
+    const a=((o.pose?.angle??(o.rot*90+(o.trim?.angle||0)))+view.r*90)*Math.PI/180
+    return [r(7*(Math.cos(a)-Math.sin(a))*pull),r(-3.5*(Math.cos(a)+Math.sin(a))*pull)]
+  }
   const [x, y] = [
     [1, -1],
     [-1, -1],

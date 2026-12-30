@@ -1,5 +1,6 @@
 // A flight is defined by the risers, not by an object pivot. Its walkable
 // landings, step count, collision prism and image all use these measures.
+import { wells } from './catalogueStairs';
 import type { Lot, Platform, Steps } from '../../core/types';
 import {
   add,
@@ -20,7 +21,7 @@ import {
   type Point,
 } from './math';
 
-type Terrain = Pick<Lot, 'platforms' | 'flights'>;
+type Terrain = Pick<Lot, 'platforms' | 'flights'> & Partial<Pick<Lot, 'objects'>>;
 type Shape = Point[][];
 export const RISER = 0.18;
 export const TREAD = 0.26;
@@ -68,10 +69,14 @@ export function slopeAt(lot: Terrain, level: number, p: Point) {
   return lot.platforms?.some((a) => a.level === level && a.stairs.some((s) => fraction(s, p) !== undefined));
 }
 export function wellShapes(lot: Terrain, level: number) {
-  return (lot.flights ?? []).filter((f) => f.level + 1 === level).map((f) => [staircase(f).shape]);
+  return [
+    ...wells(lot, level),
+    ...(lot.flights ?? []).filter((f) => f.level + 1 === level).map((f) => [staircase(f).shape]),
+  ];
 }
 export function hasSteps(lot: Terrain, level: number) {
   return (
+    wells(lot, level).length > 0 ||
     lot.platforms?.some((p) => p.level === level) ||
     lot.flights?.some((s) => s.level === level || s.level + 1 === level)
   );

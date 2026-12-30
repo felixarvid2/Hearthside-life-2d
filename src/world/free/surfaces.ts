@@ -1,4 +1,4 @@
-import {wellShapes} from './steps';
+import { wellShapes } from './steps';
 // Planar surfaces are disjoint layers. Vector paint cuts a hole in the
 // previous material. This also keeps area, stair openings and refunds exact
 // after a room has acquired a partition or an internal courtyard.
@@ -133,7 +133,7 @@ export function floorShapes(lot: Lot, level: number, holes?: Set<string>) {
     ...tileShapes(cells),
     ...(lot.patches ?? []).filter((p) => p.level === level && p.finish).map((p) => p.rings),
   ]);
-  return without(floors,[...(holes?.size?holeShapes(holes):[]),...wellShapes(lot,level)]);
+  return without(floors, [...(holes?.size ? holeShapes(holes) : []), ...wellShapes(lot, level)]);
 }
 export const holeShapes = (holes: Set<string>) =>
   tileShapes(
@@ -143,7 +143,12 @@ export const holeShapes = (holes: Set<string>) =>
     }),
   );
 export function floorArea(lot: Lot) {
-  if (!lot.flights?.length&&!lot.patches?.some((p) => p.finish)) return Object.keys(lot.floors).length;
+  if (
+    !lot.flights?.length &&
+    !Object.values(lot.objects ?? {}).some((o) => o.pose && o.defId.startsWith('stair-')) &&
+    !lot.patches?.some((p) => p.finish)
+  )
+    return Object.keys(lot.floors).length;
   let total = 0;
   for (let i = 0; i < lot.levels; i++) total += measured(floorShapes(lot, i));
   return Math.round(total * 10000) / 10000;

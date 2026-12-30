@@ -23,7 +23,7 @@ export function sitting(view, person, pos) {
   if(o.pose||o.trim){
     const t=poseOf(o,def.footprint)
     const [tx,ty]=view.project(t.x,t.z,t.lift)
-    const sprite=view.furniture(o.defId,r,o.finishes,o.dyes,0,undefined,t)
+    const sprite=view.furniture(o.defId,r,o.finishes,o.dyes,0,undefined,t,benchPlan(view,o))
     return {o,slot:{...slot,height:slot.height*t.sy+t.lift},x:tx+dx,y:ty+dy,dx,dy,r,
       runs:sprite.layers?.[slot.id]?.[view.r]??runs,depth:ty,sprite}
   }
@@ -33,7 +33,7 @@ export function sitting(view, person, pos) {
 const layers=new WeakMap()
 export function foreground(view,seat) {
   const plan=benchPlan(view,seat.o)
-  if(plan){view.ctx.drawImage(bench(plan,seat.r).layer,seat.x-30,seat.y-44);return}
+  if(plan&&!seat.sprite){view.ctx.drawImage(bench(plan,seat.r).layer,seat.x-30,seat.y-44);return}
   if(!seat.runs?.length)return
   const {o,x,y,r,runs}=seat
   const sprite=seat.sprite||view.furniture(o.defId,r,o.finishes,o.dyes)

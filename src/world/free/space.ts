@@ -1,4 +1,4 @@
-import {edgesOfTier,hasSteps,staircase} from './steps';
+import { edgesOfTier, hasSteps, staircase, wellShapes } from './steps';
 import type { ContentDB } from '../../content/types';
 import type { Lot } from '../../core/types';
 import type { NavGrid, GridOverrides } from '../navgrid';
@@ -137,7 +137,9 @@ export class Space {
 
 export function needsSpace(lot: Lot, level: number) {
   return (
-    hasSteps(lot,level)||Object.keys(lot.elevations??{}).some(k=>k.startsWith(level+':'))||hasContours(lot, level) ||
+    hasSteps(lot, level) ||
+    Object.keys(lot.elevations ?? {}).some((k) => k.startsWith(level + ':')) ||
+    hasContours(lot, level) ||
     Object.values(lot.objects).some((o) => o.level === level && (o.pose || o.trim)) ||
     !!lot.patches?.some((p) => p.level === level && p.finish)
   );
@@ -197,28 +199,38 @@ export function buildSpace(g: NavGrid, lot: Lot, db: ContentDB, opts: GridOverri
   }
   // Outdoor earth handles interpolate to a slope. Do not route a walker
   // over a sharp bank higher than two increments without a landing.
-  if(lot.elevations){
-    const high=(x:number,z:number)=>lot.elevations![level+':'+x+':'+z]??0;
-    for(let i=0;i<W;i++)for(let j=0;j<D;j++)for(const [x,z] of [[1,0],[0,1]]){
-      if(Math.abs(high(i,j)-high(i+x,j+z))<=2)continue;
-      if(lot.floors[tileKey(level,i,j)]&&lot.floors[tileKey(level,i+x,j+z)])continue;
-      space.edge('__bank__',point(i+x,j+z),point(i+1,j+1),false,false);
+  if (lot.elevations) {
+    const high = (x: number, z: number) => lot.elevations![level + ':' + x + ':' + z] ?? 0;
+    for (let i = 0; i < W; i++)
+      for (let j = 0; j < D; j++)
+        for (const [x, z] of [
+          [1, 0],
+          [0, 1],
+        ]) {
+          if (Math.abs(high(i, j) - high(i + x, j + z)) <= 2) continue;
+          if (lot.floors[tileKey(level, i, j)] && lot.floors[tileKey(level, i + x, j + z)]) continue;
+          space.edge('__bank__', point(i + x, j + z), point(i + 1, j + 1), false, false);
+        }
+  }
+  for (const platform of lot.platforms ?? [])
+    if (platform.level === level) {
+      for (const edge of edgesOfTier(platform)) space.edge(platform.id, edge.a, edge.b, false, false);
+      for (const run of platform.stairs) {
+        const step = staircase(run);
+        guide(step.foot);
+        guide(step.head);
+        for (let i = 0, k = Math.ceil(step.length / 0.3); i <= k; i++) guide(step.vertex(i / k, 0));
+      }
     }
-  }
-  for(const platform of lot.platforms??[])if(platform.level===level){
-    for(const edge of edgesOfTier(platform))space.edge(platform.id,edge.a,edge.b,false,false);
-    for(const run of platform.stairs){
-      const step=staircase(run);
-      guide(step.foot);guide(step.head);
-      for(let i=0,k=Math.ceil(step.length/.3);i<=k;i++)guide(step.vertex(i/k,0));
+  for (const flight of lot.flights ?? [])
+    if (flight.level === level || flight.level + 1 === level) {
+      const step = staircase(flight);
+      if (flight.level === level) space.block(flight.id, step.shape);
+      guide(flight.level === level ? step.foot : step.head);
     }
-  }
-  for(const flight of lot.flights??[])if(flight.level===level||flight.level+1===level){
-    const step=staircase(flight);
-    if(flight.level===level)space.block(flight.id,step.shape);
-    guide(flight.level===level?step.foot:step.head);
-  }
-  const slab = level > 0 && (lot.patches?.some((p) => p.level === level && p.finish)||lot.flights?.some(s=>s.level===level-1));
+  const slab =
+    level > 0 &&
+    (lot.patches?.some((p) => p.level === level && p.finish) || wellShapes(lot, level).length > 0);
   if (slab) space.floor(floorShapes(lot, level, stairHoles(lot, db, level)));
   // The grid already knows about water, voids, roof headroom, stairs and hypothetical placements.
   for (let i = 0; i < W * D; i++) {
