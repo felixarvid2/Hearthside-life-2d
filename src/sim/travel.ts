@@ -1,3 +1,5 @@
+import {cityOf} from '../world/city/blocks'
+import {approachSpots} from './city/assembly'
 import {livesHere,localOrGuest,neighbourTrip} from './city/residents';
 // Moving around and leaving the lot: goHere, goToWork, leaveLot (visitors going home), and the phone
 // interactions that reach people off-lot (phoneInvite schedules a visit, phoneChat keeps in touch).
@@ -44,6 +46,19 @@ function entryGoal(ctx: SimCtx, p: Person): Step['goal'] | string {
   const loc = lotLoc(p);
   const lot = loc ? ctx.state.lots[loc.lotId] : undefined;
   if (!loc || !lot) return `${p.firstName} isn't on a lot.`;
+  const event=p.queue[0]?.data.trip
+  if(event){
+    const who=ctx.state.schedule.find(e=>e.occurrence===event)?.data?.personIds
+    const party=typeof who==='string'?who.split(','):[]
+    const i=party.indexOf(p.id)
+    if(i>0){
+      const site=cityOf(ctx.state).plots.get(lot.id)
+      const spot=site&&approachSpots(ctx,site,party.length,party)[i]
+      const tile=spot&&{x:Math.floor(spot.x),z:Math.floor(spot.z),level:lot.entry.level}
+      if(tile&&ctx.nav.findPath(lot.id,loc.level,tileOfLoc(loc),[tile]))
+        return {kind:'tile',tile,label:'street'}
+    }
+  }
   return { kind: 'tile', tile: { x: lot.entry.x, z: lot.entry.z, level: lot.entry.level }, label: 'street' };
 }
 
@@ -160,7 +175,8 @@ export function departForTrip(ctx: SimCtx, p: Person, a: ActionInstance): void {
   const lotId = typeof a.data.lotId === 'string' ? a.data.lotId : undefined;
   const until = typeof a.data.arriveAt === 'number' ? a.data.arriveAt : ctx.now;
   abortQueue(ctx, p, null, a.id);
-  p.location = { kind: 'offlot', place: 'errand', ...(lotId ? { lotId } : {}), since: ctx.now, until, transit: true };
+  const {lotId:from,x,z,level,rise}=lotLoc(p)!;
+  p.location = { kind: 'offlot', place: 'errand', ...(lotId ? { lotId } : {}), since: ctx.now, until, transit: true, boarding:{lotId:from,x,z,level,rise} };
   p.thought = null;
   setAnim(p, 'idle', ctx.now);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });

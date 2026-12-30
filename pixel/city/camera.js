@@ -49,6 +49,10 @@ export function personPoint(s, city, p, now) {
     return { ...q, trip: route.id };
   }
   if (p.location.transit) {
+    const wait=p.location.boarding
+    const site=wait&&city.plots.get(wait.lotId)
+    if(site&&Number.isFinite(wait.x)&&Number.isFinite(wait.z))
+       return {...worldPoint(site,wait),lotId:site.id,level:wait.level,height:storey(wait.level)+(wait.rise||0),waiting:true,ready:true}
     const trip = s.schedule.find(
       (e) => e.kind === 'travelArrive' && String(e.data?.personIds).split(',').includes(p.id),
     );

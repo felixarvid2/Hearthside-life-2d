@@ -12,7 +12,8 @@ import {
   timePlan,
   sample,
 } from '../../world/city/itinerary';
-import { attach, exitPath, passageFor } from './connections';
+import {gather,retrace} from './assembly';
+import { attach, passageFor } from './connections';
 import { reserve, conflict } from './rightOfWay';
 import { cell, occupiedTiles } from '../cafeTraffic';
 
@@ -32,7 +33,9 @@ export function launch(ctx: SimCtx, owner: string, people: Person[], course: Cir
     return;
   const source = people[0].location;
   if (source.kind !== 'lot') return;
-  const lead = exitPath(ctx, plot, source);
+  const party=gather(ctx,plot,plot,{people:people.map(p=>p.id),exact:source})
+  const lead=party.lead!
+  if(!lead?.length)return
   const path = streetPlan(city, {
     from: plot,
     to: plot,
@@ -90,7 +93,7 @@ export function launch(ctx: SimCtx, owner: string, people: Person[], course: Cir
   for (const p of people) {
     takeOffLot(ctx, p, { kind: 'offlot', place: 'errand', lotId: plot.id, since: start, until: route.end });
   }
-  attach(s, route);
+  attach(s, party.join(route));
   return e;
 }
 // If the family turns around, retrace an already navigable path to shore
@@ -111,7 +114,7 @@ export function turnBack(s: WorldState, event: ScheduledEvent) {
   const end = reverse.at(-1)!.at;
   if (end >= r.end || end <= now) return;
   const other = Object.values(s.passages ?? {}).filter((v) => v !== r);
-  const back = reserve({ ...r, start: now, end, stops: reverse }, other);
+  const back = reserve({ ...r, approaches:undefined,start: now, end, stops: reverse }, other);
   if (back.end >= r.end) return;
   if (back.start > now) {
     back.start = now;
@@ -124,19 +127,21 @@ export function turnBack(s: WorldState, event: ScheduledEvent) {
     const l = s.people[id]?.location;
     if (l?.kind === 'offlot') l.until = back.end;
   }
+  const plot=cityOf(s).plots.get(back.to)
+  if(plot)retrace(plot,r,back)
   attach(s, back);
 }
 export function disembark(ctx: SimCtx, r: Passage) {
   const s = ctx.state,
     plot = cityOf(s).plots.get(r.to);
   if (!plot) return;
-  const at = localPoint(plot, r.stops.at(-1)!);
   const entry = plot.lot.entry;
   const spots = entrySpots(ctx, plot.lot, r.people.length + 4);
   for (const id of r.people) {
     const p = s.people[id],
       loc = p?.location;
     if (loc?.kind !== 'offlot' || loc.lotId !== r.to) continue;
+    const at=localPoint(plot,r.approaches?.[id]?.arrive?.at(-1)??r.stops.at(-1)!);
     const busy = occupiedTiles(s, plot.id, id);
     let landed = false;
     for (let d = 0; d <= 4 && !landed; d++)

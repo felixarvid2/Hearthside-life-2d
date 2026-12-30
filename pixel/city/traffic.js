@@ -583,8 +583,8 @@ export function traffic(f) {
     if (loc)
       one(f, null, [p], {
         ...loc,
-        x: loc.x + (++wait % 2 ? 1 : -1) * Math.ceil(wait / 2) * 0.73,
-        z: loc.z + 0.65,
+        x: loc.ready ?loc.x:loc.x + (++wait % 2 ? 1 : -1) * Math.ceil(wait / 2) * 0.73,
+        z: loc.ready ?loc.z:loc.z + 0.65,
         moving: false,
       });
   }

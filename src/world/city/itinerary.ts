@@ -67,7 +67,9 @@ export type Passage = {
     | 'retail'
     | 'tour';
   target?: Target;
-  helm?: { owner:string; goal:Point; returning:boolean; crewed:boolean; run:number };
+  // Per-person segments meet the party on the pavement and fan out on arrival.
+  approaches?: Record<string, { leave?: Stop[]; arrive?: Stop[] }>;
+  helm?: { owner: string; goal: Point; returning: boolean; crewed: boolean; run: number };
   publicRun?: PublicRun;
   ticket?: Ticket;
   changes?: Ticket[];
@@ -298,10 +300,16 @@ export function sample(stops: Stop[], t: number) {
 // People walking in company form a staggered pair of files, facing the
 // next step on their own path. Riders share the same actual vehicle.
 export function passenger(route: Passage, now: number, i: number) {
+  const personal = route.approaches?.[route.people[i]];
+  if (personal?.leave && now <= personal.leave.at(-1)!.at) return sample(personal.leave, now);
+  if (personal?.arrive && now >= personal.arrive[0].at) return sample(personal.arrive, now);
+  return formation(route, now, i);
+}
+export function formation(route: Passage, now: number, i: number) {
   const a = sample(route.stops, now);
   if (vehicle(a.by) || waterborne(a.by) || route.people.length < 2) return a;
   const t = (now - route.start) / (route.end - route.start || 1);
-  const spread = clamp(Math.min(t, 1 - t) * 16);
+  const spread = route.approaches ? 1 : clamp(Math.min(t, route.stand ? 1 : 1 - t) * 16);
   const pair = a.by !== CYCLE;
   const trail = (pair ? Math.floor(i / 2) * 0.75 : i * 1.95) * spread;
   let foot = point(a.x, a.z),
@@ -339,6 +347,26 @@ function validTicket(t: Ticket, lo: number, hi: number) {
     t.end <= hi
   );
 }
+function validWalk(r: Passage, a: Stop[]) {
+  return (
+    Array.isArray(a) &&
+    a.length >= 2 &&
+    a.length <= 4096 &&
+    a.every(
+      (t, i) =>
+        t &&
+        t.by === WALKING &&
+        Number.isFinite(t.x) &&
+        Number.isFinite(t.z) &&
+        Number.isFinite(t.at) &&
+        Math.max(Math.abs(t.x), Math.abs(t.z)) < 6500 &&
+        t.at >= r.start &&
+        t.at <= r.end &&
+        (t.height === undefined || (Number.isFinite(t.height) && Math.abs(t.height) < 24)) &&
+        (!i || a[i - 1].at <= t.at),
+    )
+  );
+}
 export function validPassage(r: Passage) {
   return (
     !!r &&
@@ -354,12 +382,28 @@ export function validPassage(r: Passage) {
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&
-    (r.purpose==='sailing'?(
-       !!r.helm && typeof r.helm.owner==='string' && r.helm.owner.length<=100 &&
-       !!r.helm.goal&&Number.isFinite(r.helm.goal.x)&&Number.isFinite(r.helm.goal.z)&&
-       Number.isInteger(r.helm.run) && typeof r.helm.returning==='boolean' &&
-       typeof r.helm.crewed==='boolean' && r.helm.crewed===!!r.people.length
-    ): !r.helm) &&
+    (!r.approaches ||
+      (typeof r.approaches === 'object' &&
+        Object.entries(r.approaches).every(
+          ([id, a]) =>
+            r.people.includes(id) &&
+            a &&
+            (!a.leave || (validWalk(r, a.leave) && a.leave[0].at === r.start)) &&
+            (!a.arrive || (validWalk(r, a.arrive) && a.arrive.at(-1)!.at === r.end)) &&
+            (!a.leave || !a.arrive || a.leave.at(-1)!.at <= a.arrive[0].at),
+        ))) &&
+    (r.purpose === 'sailing'
+      ? !!r.helm &&
+        typeof r.helm.owner === 'string' &&
+        r.helm.owner.length <= 100 &&
+        !!r.helm.goal &&
+        Number.isFinite(r.helm.goal.x) &&
+        Number.isFinite(r.helm.goal.z) &&
+        Number.isInteger(r.helm.run) &&
+        typeof r.helm.returning === 'boolean' &&
+        typeof r.helm.crewed === 'boolean' &&
+        r.helm.crewed === !!r.people.length
+      : !r.helm) &&
     (!r.publicRun ||
       (r.purpose === 'vehicle' &&
         typeof r.publicRun.line === 'string' &&

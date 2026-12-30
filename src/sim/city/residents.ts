@@ -1,3 +1,4 @@
+import {approachSpots} from './assembly';
 import { disembark } from './paddling';
 // Every resident is a real Person. Do not copy a character into a separate
 // street roster. A location, shift, passenger list and queue always share ids.
@@ -42,8 +43,9 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
         : [];
     }),
   );
+  const gate=throughGate&&cityOf(s).plots.get(lot.id)
   const spots = throughGate
-    ? entrySpots(ctx, lot, people.length + 6)
+    ? gate?approachSpots(ctx,gate,people.length,people.map(p=>p.id)):entrySpots(ctx, lot, people.length + 6)
     : scatterSpots(
         ctx,
         lot,

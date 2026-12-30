@@ -656,6 +656,8 @@ export type PersonLocation =
     until: GameMinutes | null;
     /** Milestone 7: travelling to `lotId`, arriving at `until`. */
     transit?: boolean;
+    /** Position at a shared stop before the rest of the party is ready. */
+    boarding?: {lotId:Id;x:number;z:number;level:number;rise?:number};
   };
 
 /** Posture decides which navigation/occupancy rules apply. Seated/lying people do not occupy their approach tile. */

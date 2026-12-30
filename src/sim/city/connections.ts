@@ -1,15 +1,16 @@
+import { exitPath, gather, type Departure } from './assembly';
+export { exitPath } from './assembly';
 import type { WorldState, Person, Lot, ScheduledEvent } from '../../core/types';
 import type { SimCtx } from '../context';
 import { addFeed } from '../../core/state';
-import { type Point, point, dist, near, mix, clamp } from '../../world/free/math';
-import { BLOCK, cityOf, keepAddresses, worldPoint, type Plot, type City } from '../../world/city/blocks';
+import { type Point, point } from '../../world/free/math';
+import { BLOCK, cityOf } from '../../world/city/blocks';
 import {
   type Passage,
   type Target,
   streetPlan,
   timePlan,
   sample,
-  distance,
   validPassage,
   publicMode,
   quayX,
@@ -22,7 +23,6 @@ import {
   CANOE,
   approach,
 } from '../../world/city/itinerary';
-import type { StreetPoint } from '../../world/city/itinerary';
 import { reserve } from './rightOfWay';
 import { withTransfers } from './interchange';
 import { lineJourney, rideTo } from './boarding';
@@ -43,6 +43,7 @@ export function clearJourney(s: WorldState, id: string) {
   for (const [key, r] of Object.entries(moving)) {
     if (!r.people.includes(id)) continue;
     r.people = r.people.filter((p) => p !== id);
+    if (r.approaches) delete r.approaches[id];
     if (!r.people.length) delete moving[key];
   }
 }
@@ -78,8 +79,11 @@ export function cleanJourneys(s: WorldState) {
         'retail',
       ].includes(p.purpose) ||
       p.people.some((id) => !s.people[id] || seen.has(id)) ||
-      (p.helm&&(!s.households[p.helm.owner]||p.id!=='sail:'+p.helm.owner||p.to!==s.journal?.square?.books.town?.t.site2)) ||
-      (!p.people.length && p.purpose !== 'vehicle' && p.purpose!=='sailing')
+      (p.helm &&
+        (!s.households[p.helm.owner] ||
+          p.id !== 'sail:' + p.helm.owner ||
+          p.to !== s.journal?.square?.books.town?.t.site2)) ||
+      (!p.people.length && p.purpose !== 'vehicle' && p.purpose !== 'sailing')
     )
       continue;
     for (const id of p.people) seen.add(id);
@@ -89,28 +93,6 @@ export function cleanJourneys(s: WorldState) {
 }
 // Imported designs can have a recessed entry. Use real local navigation up
 // to the parcel boundary before joining the road.
-type Departure = Point & { level?: number; rise?: number };
-export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure) {
-  const { lot } = site,
-    a = lot.entry;
-  const src = exact ? { x: Math.floor(exact.x), z: Math.floor(exact.z), at: exact } : a;
-  const first = exact?.level ?? a.level;
-  const height = (l: number, r = 0) => (l === 4 ? -3 : l * 3) + r;
-  const at: StreetPoint = exact
-    ? { ...worldPoint(site, exact), height: height(first, exact.rise) }
-    : site.entry;
-  if (!exact && a.z === lot.depth - 1) return [at];
-  const goal = { x: a.x, z: lot.depth - 1, level: a.level };
-  const steps = ctx.nav.findPath(lot.id, first, src, [goal]);
-  if (!steps) return [at, site.entry];
-  const out = [at];
-  for (const p of steps)
-    out.push({
-      ...worldPoint(site, p.at ?? point(p.x + 0.5, p.z + 0.5)),
-      height: height(p.level ?? first, p.rise),
-    });
-  return out;
-}
 type Create = {
   id: string;
   people: string[];
@@ -134,13 +116,12 @@ export function planPassage(ctx: SimCtx, o: Create) {
     from = city.plots.get(o.from),
     to = city.plots.get(o.to);
   if (!from || !to) return;
-  const lead = o.origin ? undefined : exitPath(ctx, from, o.exact);
-  const tail = o.finish ? undefined : exitPath(ctx, to).reverse();
+  const { lead, tail, join } = gather(ctx, from, to, o);
   if (o.publicUntil && (o.mode === BUS || o.mode === FERRY) && !o.finish) {
     const leg = rideTo(ctx, o, { lead, tail }, o.mode, o.publicUntil);
     if (leg) {
       leg.purpose = o.purpose;
-      return leg;
+      return join(leg);
     }
   }
   // A local shuttle is used for a booking without a public connection.
@@ -220,11 +201,11 @@ export function planPassage(ctx: SimCtx, o: Create) {
     for (let j = 1; j <= 6; j++) {
       const stops = timePlan(path, o.start + ((end - o.start) * j) / 14, end);
       const next = reserve({ ...r, start: stops[0].at, stops }, traffic);
-      if (next.end === end) return next;
+      if (next.end === end) return join(next);
       if (next.end < ready.end) ready = next;
     }
   }
-  return ready;
+  return join(ready);
 }
 function assignEnd(s: WorldState, e: ScheduledEvent, at: number) {
   if (e.at === at) return;
@@ -365,21 +346,19 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
       a = city.plots.get(from),
       b = city.plots.get(to);
     if (a && b) {
+      const party = gather(ctx, a, b, base);
       const ticket = (d.network ? withTransfers : lineJourney)(
         ctx,
         base,
         { board: d.board, line: d.line },
-        {
-          lead: origin ? undefined : exitPath(ctx, a),
-          tail: exitPath(ctx, b).reverse(),
-        },
+        party,
       );
       if (ticket) {
         d.line = ticket.ticket!.line;
         d.depart = ticket.ticket!.start;
         d.arrive = ticket.ticket!.end;
         assignEnd(s, e, ticket.end);
-        return attach(s, ticket);
+        return attach(s, party.join(ticket));
       }
     }
     // A demolished halt or a disconnected line must not leave the family

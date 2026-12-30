@@ -37,10 +37,12 @@ export function leaveDesk(ctx: SimCtx, p: Person) {
 }
 export function leavePost(ctx: SimCtx, p: Person) {
   if (p.location.kind === 'lot') return;
+  const seat=p.location.post;
+  const standFrom=seat?.back?{x:seat.x,z:seat.z,level:seat.level,rise:seat.rise}:undefined
   leaveDesk(ctx, p);
   const d = p.location.post;
   delete p.location.post;
-  return d;
+  return d&&standFrom?{...d,standFrom}:d;
 }
 export function beginPost(ctx: SimCtx, p: Person, lot: Lot, type: Post['type'], exact?: Mark) {
   const l = p.location;

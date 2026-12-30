@@ -119,7 +119,7 @@ function ride(
     },
   };
   const exact=leavePost(ctx,riders[0])??bodyOf(riders[0]);
-  for(const person of riders.slice(1))leavePost(ctx,person);
+
   if(from!==to){
     const street=planPassage(ctx,{id:e.occurrence,from,to,start:ctx.now,end,strict:true,mode,
       people:riders.map(q=>q.id),exact:exact?.lotId===from?exact:undefined,
@@ -129,9 +129,10 @@ function ride(
       attach(s,street);
     }
   }
+  for(const person of riders.slice(1))leavePost(ctx,person);
   k.rides.push(e);
   for (const p of riders) {
-    if(leg==='meet'&&p.location.kind==='lot')takeOffLot(ctx,p,{kind:'offlot',place:'errand',lotId:to,since:ctx.now,until:end});
+    if((leg==='meet'||leg==='back'&&others.includes(p))&&p.location.kind==='lot')takeOffLot(ctx,p,{kind:'offlot',place:'errand',lotId:to,since:ctx.now,until:end});
     else{
       p.location = { kind: 'offlot', place: 'errand', lotId: to, since: ctx.now, until: end };
       ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
@@ -175,14 +176,6 @@ export function schoolBack(ctx: SimCtx, p: Person) {
   if (b?.child === p.id && !b.done && Math.floor(b.at / 1440) === Math.floor(ctx.now / 1440)) {
     const helper = s.people[b.helper];
     if (helper && !passageFor(s,helper.id) && canMeet(helper) && helper.location.lotId === l.id && s.lots[b.to]) {
-      if (helper.location.kind === 'lot')
-        takeOffLot(ctx, helper, {
-          kind: 'offlot',
-          place: 'errand',
-          since: ctx.now,
-          until: b.end,
-          lotId: l.id,
-        });
       companions.push(helper);
       dest = b.to;
       b.started = ctx.now;
@@ -242,7 +235,15 @@ export function advanceSchoolTrips(ctx: SimCtx) {
           q.location.until = b.at;
           if(s.lots[k.school])beginPost(ctx,q,s.lots[k.school],'pickup');
         }
-      } else arrive(ctx, q, String(d.lotId));
+      } else if(d.leg!=='back')arrive(ctx, q, String(d.lotId));
+    }
+    if(d.leg==='back'){
+      const arrived=String(d.personIds).split(',').map(id=>s.people[id]).filter(q=>q?.location.kind==='offlot'&&q.location.place==='errand')
+      const destination=s.lots[String(d.lotId)]
+      if(destination){
+        for(const q of arrived)leavePost(ctx,q)
+        placeResidents(ctx,destination,arrived,true)
+      }else for(const q of arrived)arrive(ctx,q,String(d.lotId))
     }
     if (d.leg === 'back' && p) {
       const b = k.weeks[p.householdId]?.pickup;
