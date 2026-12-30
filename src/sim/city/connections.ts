@@ -2,7 +2,7 @@ import type { WorldState, Person, Lot, ScheduledEvent } from '../../core/types';
 import type { SimCtx } from '../context';
 import { addFeed } from '../../core/state';
 import { type Point, point, dist, near, mix, clamp } from '../../world/free/math';
-import { cityOf, keepAddresses, worldPoint, type Plot, type City } from '../../world/city/blocks';
+import { BLOCK, cityOf, keepAddresses, worldPoint, type Plot, type City } from '../../world/city/blocks';
 import {
   type Passage,
   type Target,
@@ -12,6 +12,8 @@ import {
   distance,
   validPassage,
   publicMode,
+  quayX,
+  VAN,
   WALKING,
   BUS,
   CYCLE,
@@ -22,7 +24,8 @@ import {
 } from '../../world/city/itinerary';
 import type { StreetPoint } from '../../world/city/itinerary';
 import { reserve } from './rightOfWay';
-import { lineJourney } from './boarding';
+import { withTransfers } from './interchange';
+import { lineJourney, rideTo } from './boarding';
 
 export const travellers = (e: ScheduledEvent) =>
   typeof e.data?.personIds === 'string' ? e.data.personIds.split(',').filter(Boolean) : [];
@@ -121,6 +124,7 @@ type Create = {
   exact?: Departure;
   fast?: boolean;
   strict?: boolean;
+  publicUntil?: number;
 };
 export function planPassage(ctx: SimCtx, o: Create) {
   const s = ctx.state,
@@ -130,16 +134,34 @@ export function planPassage(ctx: SimCtx, o: Create) {
   if (!from || !to) return;
   const lead = o.origin ? undefined : exitPath(ctx, from, o.exact);
   const tail = o.finish ? undefined : exitPath(ctx, to).reverse();
-  const path = streetPlan(city, {
+  if (o.publicUntil && (o.mode === BUS || o.mode === FERRY) && !o.finish) {
+    const leg = rideTo(ctx, o, { lead, tail }, o.mode, o.publicUntil);
+    if (leg) {
+      leg.purpose = o.purpose;
+      return leg;
+    }
+  }
+  // A local shuttle is used for a booking without a public connection.
+  // Reserve the smaller body instead of inventing a second city bus.
+  const mode =
+    o.mode === BUS && !['journey', 'school', 'pickup'].includes(o.purpose)
+      ? o.people.length > 1
+        ? VAN
+        : o.purpose === 'visit'
+          ? CYCLE
+          : CAR
+      : o.mode;
+  const spec = {
     from,
     to,
     lead,
     tail,
-    mode: o.mode,
+    mode,
     origin: o.origin,
     finish: o.finish,
     canoe: o.mode === CANOE,
-  });
+  };
+  const path = streetPlan(city, spec);
   if (!path) return;
   const length = path.reduce((n, v) => n + v.weight, 0);
   const estimate = Math.ceil(Math.max(2, Math.min(49, length / (o.fast ? 10 : 5.7) + 0.75)) * 4) / 4;
@@ -151,7 +173,7 @@ export function planPassage(ctx: SimCtx, o: Create) {
     to: to.id,
     start: o.start,
     end,
-    mode: o.mode,
+    mode,
     purpose: o.purpose,
     stops: timePlan(path, o.start, end),
     ...(o.target ? { target: o.target } : {}),
@@ -159,6 +181,37 @@ export function planPassage(ctx: SimCtx, o: Create) {
   };
   const traffic = Object.values(s.passages ?? {}).filter((p) => !p.stand || p.end > o.start);
   let ready = reserve(r, traffic);
+  if (ready.end > end + 1.5 && mode === FERRY && !o.origin && !o.finish && from.island !== to.island) {
+    // When a scheduled ship is moored, walk to the adjacent pier or use
+    // the next landing. The walk and crossing still share one timetable.
+    const a = quayX(from.curb.x),
+      b = quayX(to.curb.x);
+    const step = (Math.sign(b - a) || 1) * BLOCK;
+    for (const [origin, destination] of [
+      [a + step, b],
+      [a, b - step],
+      [a + step, b - step],
+      [a - step, b],
+      [a, b + step],
+    ]) {
+      if (
+        Math.min(origin, destination) < city.west * BLOCK ||
+        Math.max(origin, destination) > (city.east + 1) * BLOCK
+      )
+        continue;
+      const alternate = streetPlan(city, { ...spec, wharves: { origin, destination } });
+      if (!alternate) continue;
+      const cost = alternate.reduce((n, q) => n + q.weight, 0);
+      if (cost > length * 1.6) continue;
+      const due = o.strict
+        ? end
+        : Math.max(end, o.start + Math.ceil(4 * (cost / (o.fast ? 10 : 5.7) + 0.75)) / 4);
+      if (due >= ready.end) continue;
+      const other = reserve({ ...r, end: due, stops: timePlan(alternate, o.start, due) }, traffic);
+      if (other.end < ready.end) ready = other;
+      if (ready.end === end) break;
+    }
+  }
   if (ready.end !== r.end && o.strict) {
     // A ferry or school bell is a fixed appointment. Seek a departure
     // slot on the same road, retaining the agreed arrival minute.
@@ -166,6 +219,7 @@ export function planPassage(ctx: SimCtx, o: Create) {
       const stops = timePlan(path, o.start + ((end - o.start) * j) / 14, end);
       const next = reserve({ ...r, start: stops[0].at, stops }, traffic);
       if (next.end === end) return next;
+      if (next.end < ready.end) ready = next;
     }
   }
   return ready;
@@ -309,7 +363,7 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
       a = city.plots.get(from),
       b = city.plots.get(to);
     if (a && b) {
-      const ticket = lineJourney(
+      const ticket = (d.network ? withTransfers : lineJourney)(
         ctx,
         base,
         { board: d.board, line: d.line },
@@ -330,6 +384,7 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
     // stranded. Continue along the regular route and update the trip chip.
     delete d.line;
     delete d.board;
+    delete d.network;
     addFeed(s, ctx.events, 'info', 'That line has changed. Taking a direct route.', base.people[0]);
   }
   const required = planPassage(ctx, base);

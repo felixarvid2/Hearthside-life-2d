@@ -59,6 +59,7 @@ export type Passage = {
   target?: Target;
   publicRun?: PublicRun;
   ticket?: Ticket;
+  changes?: Ticket[];
   stand?: boolean;
   arrival?: 'home' | 'visiting' | 'work' | 'school';
   appointment?: string;
@@ -113,6 +114,7 @@ export type RouteSpec = {
   tail?: Point[];
   // A boat expedition or bus depot can start at the gate itself.
   dock?: boolean;
+  wharves?: { origin: number; destination: number };
 };
 export function streetPlan(city: City, spec: RouteSpec) {
   const { mode, from, to } = spec,
@@ -159,8 +161,8 @@ export function streetPlan(city: City, spec: RouteSpec) {
   go(a);
   if (side(a) !== side(b) || mode === FERRY || spec.canoe) {
     const sail = spec.canoe ? CANOE : FERRY;
-    const one = wharf(a, quayX(a.x)),
-      two = wharf(b, quayX(b.x));
+    const one = wharf(a, spec.wharves?.origin ?? quayX(a.x)),
+      two = wharf(b, spec.wharves?.destination ?? quayX(b.x));
     if (!street(a, one.gate, WALKING)) return;
     go(one.pier);
     pause(sail, 2.4);
@@ -252,6 +254,29 @@ export function passenger(route: Passage, now: number, i: number) {
   if (pair) foot = add(foot, mul(left(a.direction), (i % 2 ? 0.34 : -0.34) * spread));
   return { ...a, x: foot.x, z: foot.z };
 }
+export function tickets(r: Passage): Ticket[] {
+  return r.ticket ? [r.ticket, ...(r.changes ?? [])] : [];
+}
+export function boardingAt(r: Passage, t: number) {
+  if (!r.ticket) return;
+  if (t <= r.ticket.end) return r.ticket;
+  return r.changes?.find((q) => q.end >= t);
+}
+export function aboard(r: Passage, t: number) {
+  const part = boardingAt(r, t);
+  return part && t > part.start ? part : undefined;
+}
+function validTicket(t: Ticket, lo: number, hi: number) {
+  return (
+    !!t &&
+    [t.run, t.line, t.board, t.exit].every((x) => typeof x === 'string' && x.length < 192) &&
+    Number.isFinite(t.start) &&
+    Number.isFinite(t.end) &&
+    t.end > t.start &&
+    t.start >= lo &&
+    t.end <= hi
+  );
+}
 export function validPassage(r: Passage) {
   return (
     !!r &&
@@ -273,16 +298,12 @@ export function validPassage(r: Passage) {
         r.publicRun.line.length < 48 &&
         Number.isFinite(r.publicRun.departure) &&
         ['bus', 'ferry', 'traffic', 'post', 'lorries'].includes(r.publicRun.service))) &&
-    (!r.ticket ||
-      (typeof r.ticket.run === 'string' &&
-        typeof r.ticket.line === 'string' &&
-        typeof r.ticket.board === 'string' &&
-        typeof r.ticket.exit === 'string' &&
-        Number.isFinite(r.ticket.start) &&
-        Number.isFinite(r.ticket.end) &&
-        r.ticket.end > r.ticket.start &&
-        r.start <= r.ticket.start &&
-        r.ticket.end <= r.end)) &&
+    (!r.ticket || validTicket(r.ticket, r.start, r.end)) &&
+    (!r.changes ||
+      (r.ticket &&
+        Array.isArray(r.changes) &&
+        r.changes.length < 8 &&
+        r.changes.every((t, i, legs) => validTicket(t, i ? legs[i - 1].end : r.ticket!.end, r.end)))) &&
     Array.isArray(r.stops) &&
     r.stops.length >= 2 &&
     r.stops.length <= 4096 &&

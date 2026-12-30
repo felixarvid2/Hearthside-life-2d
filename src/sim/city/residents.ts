@@ -155,6 +155,7 @@ export function neighbourTrip(
   to: string,
   arrival: 'home' | 'visiting',
   exact?: { x: number; z: number },
+  dueBack = false,
 ) {
   const s = ctx.state,
     start = ctx.now;
@@ -169,6 +170,7 @@ export function neighbourTrip(
     mode: streetMode(s, p, from, to),
     fast: true,
     purpose: 'neighbour',
+    publicUntil: start + (dueBack ? 12 : arrival === 'home' ? 43 : 32),
   });
   if (!r) return;
   r.arrival = arrival;

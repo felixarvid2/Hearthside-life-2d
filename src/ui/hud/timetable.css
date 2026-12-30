@@ -64,3 +64,20 @@
     flex-wrap: wrap;
   }
 }
+.departures .interchange > summary {
+  background: #394d62;
+  color: #fff4d1;
+  cursor: pointer;
+  padding: 14px 10px;
+}
+.departures .interchange .row-btn-sub {
+  white-space: normal;
+  text-wrap: pretty;
+  font-size: .81rem;
+  color: #705043;
+}
+.hud .member.is-travelling .member-name {
+  background: #1b5449;
+  color: #ffeaab;
+  font-variant-numeric: tabular-nums;
+}

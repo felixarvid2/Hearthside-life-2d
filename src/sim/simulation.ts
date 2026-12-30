@@ -164,9 +164,9 @@ export class Simulation {
   inviteTo(people:Person[],to:string,purpose:'cafe'|'tour'|'event',at?:number){
     return inviteTo(this.ctx(),people,to,purpose,at);
   }
-  sendCamperHome(p: Person){
+  sendCamperHome(p: Person, dueBack=false){
     const c=this.ctx(),loc=lotLoc(p),home=c.state.households[p.householdId]?.homeLotId;
-    if(home&&loc&&neighbourTrip(c,p,loc.lotId,home,'home',loc))return;
+    if(home&&loc&&neighbourTrip(c,p,loc.lotId,home,'home',loc,dueBack))return;
     takeOffLot(c,p,homeLocation(c.state,p,c.now))
   }
   syncGuests(){syncGuests(this.ctx())}

@@ -1,5 +1,6 @@
 import {
   passenger,
+  aboard,
   vehicle,
   waterborne,
   CYCLE,
@@ -581,14 +582,13 @@ export function traffic(f) {
     onboard = new Map();
   const rides = Object.values(s.passages ?? {});
   for (const r of rides) {
-    const t = r.ticket;
-    if (!t || !s.passages[t.run] || now <= t.start || now > t.end) continue;
+    const t = aboard(r, now);
+    if (!t || !s.passages[t.run]) continue;
     onboard.set(t.run, [...(onboard.get(t.run) ?? []), ...r.people]);
   }
   for (const trip of rides) {
     if (trip.publicRun && (now < trip.start || now > trip.end)) continue;
-    if (trip.ticket && onboard.has(trip.ticket.run) && now > trip.ticket.start && now <= trip.ticket.end)
-      continue;
+    if (trip.ticket && onboard.has(aboard(trip, now)?.run)) continue;
     const people = (onboard.get(trip.id) ?? trip.people).map((id) => s.people[id]).filter(Boolean);
     if (!people.length && trip.purpose !== 'vehicle') continue;
     for (const p of people) present.add(p.id);

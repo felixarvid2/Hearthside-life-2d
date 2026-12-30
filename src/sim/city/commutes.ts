@@ -32,6 +32,7 @@ export function commute(ctx: SimCtx, p: Person, shift: ShiftWindow, from?: strin
     end: start + duration,
     people: [p.id],
     purpose: 'job',
+    publicUntil: Math.max(start + duration, shift.start),
     exact,
     strict: true,
   });
@@ -91,6 +92,7 @@ export function commuteHome(ctx: SimCtx, p: Person) {
     origin: returning,
     mode,
     purpose: 'return',
+    publicUntil: ctx.now + 40,
     fast: true,
   });
   if (!travel) {

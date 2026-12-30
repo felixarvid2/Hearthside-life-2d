@@ -1,3 +1,4 @@
+import { boardingAt } from '../../world/city/itinerary';
 import { t as localText } from '../book/text'
 import { openBook } from '../book/book';
 import { actionRail } from './actionRail';
@@ -387,7 +388,9 @@ export function createHud(sh: Shell): Hud {
       rudder.forEach((b,i)=>b.disabled=[!x,!z,z===4,x===6][i])
     }
     const show = !!route && following(route.event)
-    const k=route ? [route.event.occurrence,route.event.data?.walk,route.event.data?.stopX,route.arrival,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
+    const riding=route && st ? st.passages?.[route.event.occurrence] : undefined
+    const leg=riding && st && boardingAt(riding,st.clock.minutes)
+    const k=route ? [leg?.line,route.event.occurrence,route.event.data?.walk,route.event.data?.stopX,route.arrival,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
     if(k===lastTrip)return
     lastTrip=k
     junction.hidden=!(route&&show&&route.event.data?.walk===true)
@@ -415,9 +418,10 @@ export function createHud(sh: Shell): Hud {
       const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):street?
         localText('På gatan vid ','Street by ')+route.to.name:(route.from.name)+' → '+route.to.name
       const choice=show&&route.events.at(-1)!==route.event ? localText('Nästa resa','Next trip') : show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
-      const ticket=route.event.data?.line,departure=route.event.data?.depart
+      const ticket=leg?.line ?? (riding?.ticket ? '' : route.event.data?.line)
+      const departure=leg?.start ?? route.event.data?.depart
       const wait=ticket&&typeof departure==='number'&&st&&st.clock.minutes<departure
-      const mode=ticket?ticket+(wait?' '+formatClock(departure)+' →':' ·'):localText(sv,en)+' ·'
+      const mode=ticket?ticket+(wait?' '+formatClock(departure)+' →':' ·'):riding?.ticket?localText('Går','Walking')+' ·':localText(sv,en)+' ·'
       const caption=mode+' '+route.arrival+' · '+choice
       setText(tripTitle,title)
       setText(tripSub,caption)

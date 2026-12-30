@@ -1,3 +1,4 @@
+import { connectionsFrom } from './interchange';
 import { sharedLine } from '../../world/city/lines';
 import type { LineChoice } from './boarding';
 import type { SimCtx } from '../context';
@@ -75,7 +76,10 @@ export function direct(ctx: SimCtx, action: StreetMove) {
       (goal.personId && !s.people[goal.personId]))
   )
     return fail('Choose a street address.');
-  const transit = action.transit && sharedLine(s, action.transit.board, id, action.transit.line);
+  const next = action.transit?.network
+    ? connectionsFrom(s, action.transit.board, now, action.transit.line).get(id)?.legs[0]?.exit
+    : id;
+  const transit = action.transit && next && sharedLine(s, action.transit.board, next, action.transit.line);
   if (action.transit && (!transit || !!finish || !!trip || transit.origin.plot.island !== source.island))
     return fail('Choose a street address.');
   if (!trip || !d) {
@@ -90,11 +94,21 @@ export function direct(ctx: SimCtx, action: StreetMove) {
         }))
     )
       return fail('Choose who goes.');
+    const cottage = s.journal?.coast.trips[s.activeHouseholdId];
+    if (
+      cottage &&
+      !cottage.aboard &&
+      cottage.lot === id &&
+      cottage.people.some((id) => s.people[id] && !members.includes(id))
+    )
+      return fail('Choose who goes.');
     const res = startTrip(ctx, members, id, { street: !!finish, walking: !!finish || action.walk });
     if (!res.ok) return res;
+    if (cottage && cottage.lot === id) cottage.aboard = true;
     const event = travelFor(s, who.id)!;
     if (transit && event.data) {
       event.data.mode = transit.line.mode;
+      event.data.network = !!action.transit?.network;
       event.data.board = transit.origin.id;
       event.data.line = transit.line.code;
     }

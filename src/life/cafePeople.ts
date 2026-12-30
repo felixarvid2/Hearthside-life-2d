@@ -143,6 +143,9 @@ function moveInRoom(c: LifeContext) {
   const all = Object.values(s.people);
   if (!roles.size && !all.some((p) => p.cafeVisit)) return;
   const shops = s.journal!.arc.cafes[owner] || [];
+  const leave = (p: Person) => sim.sendCamperHome(
+    p, shops.some(cafe=>cafe.tabs.some(t=>t.guest===p.id && t.paused!==undefined))
+  );
   const stairs = stairLinks(lot, c.db);
   const landings = new Set(stairs.flatMap((l) => [key(l.foot), key(l.head)]));
   for (const p of all) {
@@ -167,7 +170,7 @@ function moveInRoom(c: LifeContext) {
       sim.cafeSeat(p);
       delete p.cafeVisit;
       if (p.householdId !== owner && p.location.kind === 'lot' && p.location.lotId === visit.lot)
-        sim.sendCamperHome(p);
+        leave(p);
       continue;
     }
     if ((!role && !visit) || sim.cafeBusy(p)) continue;
@@ -223,7 +226,7 @@ function moveInRoom(c: LifeContext) {
         if (!role) {
           sim.cafeSeat(p);
           delete p.cafeVisit;
-          sim.sendCamperHome(p);
+          leave(p);
 
           continue;
         }
@@ -248,7 +251,7 @@ function moveInRoom(c: LifeContext) {
       goal = path?.at(-1) || lot.entry;
     if (!role && !active.crossing && (key(from) === key(goal) || (active.waiting || 0) > 48)) {
       delete p.cafeVisit;
-      sim.sendCamperHome(p);
+      leave(p);
       continue;
     }
     if (Number.isInteger(now)) continue;

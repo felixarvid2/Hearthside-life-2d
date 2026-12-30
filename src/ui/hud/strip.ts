@@ -1,3 +1,5 @@
+import { passageFor } from '../../sim/city/connections';
+import { boardingAt } from '../../world/city/itinerary';
 import {fullName} from '../../core/state'
 // Household strip: one portrait per member with mood ring, selection and away badge.
 // Tap selects (and centres the camera); tapping the selected portrait again opens the person panel.
@@ -104,13 +106,16 @@ export function createStrip(sh: Shell): Strip {
       if (!p) continue;
       const mood = api.mood(v.id);
       const tone = moodTone(mood.value);
+      const trip = st && p.location.kind==='offlot' ? passageFor(st,p.id) : undefined;
+      const leg = trip && st && boardingAt(trip,st.clock.minutes);
       const away = awayText(p, st);
       const selected = sel === v.id;
-      const sig = `${selected}|${tone}|${mood.label}|${away?.label ?? ''}|${away?.back ?? ''}`;
+      const sig = `${trip?.end}|${leg?.line}|${selected}|${tone}|${mood.label}|${away?.label ?? ''}|${away?.back ?? ''}`;
       if (sig === v.sig) continue;
       v.sig = sig;
       toggleClass(v.btn, 'is-selected', selected);
-      toggleClass(v.btn, 'is-away', !!away);
+      toggleClass(v.btn, 'is-away', !!away && !trip && !(p.location.kind==='offlot' && p.location.post));
+      toggleClass(v.btn, 'is-travelling', !!trip);
       v.btn.setAttribute('aria-pressed', String(selected));
       v.ring.dataset.tone = tone;
       v.badge.hidden = !away;
@@ -118,7 +123,7 @@ export function createStrip(sh: Shell): Strip {
       const want = kind ? awayIconName(kind) : 'briefcase';
       if (want !== v.badgeIcon) { v.badgeIcon = want; v.badge.replaceChildren(icon(want, 14)); }
       // away: the badge shows why, the name line shows the return time (the full text is in the label)
-      setText(v.name, away?.at ? away.at : p.nickname||p.firstName);
+      setText(v.name, leg?.line || (trip && !trip.stand ? formatClock(trip.end) : away?.at || p.nickname||p.firstName));
       const label = `${fullName(p)}, mood ${mood.label}${away ? `, ${away.label.toLowerCase()}${away.back ? `, ${away.back.toLowerCase()}` : ''}` : ''}${selected ? ', selected. Press again for details' : ''}`;
       v.btn.setAttribute('aria-label', label);
       v.btn.title = label;

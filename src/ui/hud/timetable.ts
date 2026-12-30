@@ -1,8 +1,10 @@
+import { openBook } from '../book/book';
 import type { Shell } from './shell';
 import type { Person } from '../../core/types';
 import { cityOf } from '../../world/city/blocks';
 import { lineMap } from '../../world/city/lines';
 import { FERRY } from '../../world/city/itinerary';
+import { connectionsFrom } from '../../sim/city/interchange';
 import { departures } from '../../sim/city/services';
 import { formatClock } from '../../core/clock';
 import { rowButton } from '../kit/controls';
@@ -54,6 +56,27 @@ export function timetable(sh: Shell, p: Person, lotId: string, onlyLine?: string
     present.append(select);
   }
   m.body.append(present);
+  const depart = (id: string, line: string, network = false) => {
+    const result = api.manage({
+      kind: 'streetMove',
+      personId: p.id,
+      lotId: id,
+      transit: { board: lotId, line, network },
+      together: [...picked],
+    });
+    if (!result.ok && result.reason === 'Book the ferry first.') {
+      m.close();
+      openBook(sh, s.journal?.chapters?.island === id ? 'camp' : 'coast', id);
+      return;
+    }
+    if (!result.ok) {
+      toast(result.reason, 'warning', 2600);
+      sh.sound('error');
+      return;
+    }
+    m.close();
+    sh.sound('tap');
+  };
   let any = false;
   for (const line of lines) {
     const times = departures(s, line, lotId, s.clock.minutes, 5);
@@ -80,27 +103,35 @@ export function timetable(sh: Shell, p: Person, lotId: string, onlyLine?: string
         const row = rowButton({
           title: destination.name,
           trailing: formatClock(origin.close) + ' → ' + formatClock(e.open),
-          onClick: () => {
-            const result = api.manage({
-              kind: 'streetMove',
-              personId: p.id,
-              lotId: id,
-              transit: { board: lotId, line: line.code },
-              together: [...picked],
-            });
-            if (!result.ok) {
-              toast(result.reason, 'warning', 2600);
-              sh.sound('error');
-              return;
-            }
-            m.close();
-            sh.sound('tap');
-          },
+          onClick: () => depart(id, line.code),
         });
         row.dataset.exit = id;
         lane.append(row);
       }
     m.body.append(lane);
+  }
+  const transfers = [...connectionsFrom(s, lotId, s.clock.minutes, onlyLine).values()].filter(
+    (o) => o.legs.length > 1,
+  );
+  if (transfers.length) {
+    const section = h('details', { class: 'departure-line interchange' });
+    const summary = h('summary', { text: t('Med byte', 'With transfers') + ' · ' + transfers.length });
+    section.append(summary);
+    for (const { legs, stop, at } of transfers) {
+      const via = legs
+        .slice(1)
+        .map((o) => s.lots[o.board]?.name)
+        .filter(Boolean);
+      const row = rowButton({
+        title: s.lots[stop].name,
+        subtitle: legs.map((q) => q.line).join(' → ') + ' · ' + t('via ', 'via ') + via.join(', '),
+        trailing: formatClock(legs[0].start) + ' → ' + formatClock(at),
+        onClick: () => depart(stop, legs[0].line, true),
+      });
+      row.dataset.transfer = stop;
+      section.append(row);
+    }
+    m.body.append(section);
   }
   m.body.append(
     h('p', {

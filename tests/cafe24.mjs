@@ -167,6 +167,14 @@ for (let i = 0; i < 78; i++) {
 assert(crossed);
 assert.equal(person(guest.id).cafeVisit.seatObj, 'chair1');
 assert.equal(person(host.id).cafeVisit.seatObj, 'chair0');
+// A crossing can delay one party. The minimum stay starts on arrival.
+const guestTab=cafe().tabs.find(t=>t.guest===guest.id);
+assert(guestTab && guestTab.away>0);
+const missing=5-(s.clock.minutes-guestTab.start-guestTab.away);
+if(missing>0) {
+  assert(!biz('out',{other:guest.id}).ok);
+  step(Math.ceil(missing*4)/4);
+}
 ok(biz('out', { other: guest.id }));
 step(25);
 leftCafe(guest.id);
