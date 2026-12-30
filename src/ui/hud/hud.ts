@@ -135,13 +135,21 @@ export function createHud(sh: Shell): Hud {
   tripChip.append(track)
   tripChip.addEventListener('click', () => {
     const st=api.state(),route=st&&journey(st)
-    if(route){toggleJourney(route.event,st!);lastTrip='';updateTrip();sh.sound('toggle')}
+    if(route){
+      toggleJourney(route.event,st!)
+      if(!following(route.event)){
+        const present=journey(st!)
+        const lot=st!.lots[st!.activeLotId]
+        if(!present||!following(present.event))api.view.focusPlot(lot.id)
+      }
+      lastTrip='';updateTrip();sh.sound('toggle')
+    }
   });
   const junction=h('select',{class:'sq-junction text-input',ariaLabel:localText('Ändra mål','Change destination')})
   junction.hidden=true
   junction.addEventListener('pointerdown',e=>e.stopPropagation())
   junction.onchange=()=>{
-    const r=api.manage({kind:'square',step:6,key:'turn',value:junction.value,personId:junction.dataset.who||''})
+    const r=api.manage({kind:'streetMove',walk:true,lotId:junction.value,personId:junction.dataset.who||''})
     if(!r.ok)tripSub.textContent=r.reason
     junction.selectedIndex=0
   }
@@ -153,8 +161,8 @@ export function createHud(sh: Shell): Hud {
       const st=api.state(),route=st&&journey(st)
       if(!st||!route?.event.data?.walk)return
       const dest=nearby(st,route.event)[i]
-      if(!dest||dest.id===route.to.id)return
-      const res=api.manage({kind:'square',step:6,key:'turn',value:dest.id,personId:route.people[0].id})
+      if(!dest||dest.id===route.to.id&&route.event.data?.stopX===undefined)return
+      const res=api.manage({kind:'streetMove',walk:true,lotId:dest.id,personId:route.people[0].id})
       if(!res.ok)tripSub.textContent=res.reason
     }})
     steer.append(b)
@@ -379,7 +387,7 @@ export function createHud(sh: Shell): Hud {
       rudder.forEach((b,i)=>b.disabled=[!x,!z,z===4,x===6][i])
     }
     const show = !!route && following(route.event)
-    const k=route ? [route.event.occurrence,route.event.data?.walk,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
+    const k=route ? [route.event.occurrence,route.event.data?.walk,route.event.data?.stopX,route.arrival,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
     if(k===lastTrip)return
     lastTrip=k
     junction.hidden=!(route&&show&&route.event.data?.walk===true)
@@ -387,7 +395,7 @@ export function createHud(sh: Shell): Hud {
     if(route&&st&&!junction.hidden){
       nearby(st,route.event).forEach((l,i)=>{
         const b=directions[i]
-        b.disabled=!l||l.id===route.to.id
+        b.disabled=!l||l.id===route.to.id&&route.event.data?.stopX===undefined
         b.title=l?.name||'–'
         b.setAttribute('aria-label',(i===1?localText('Gå in','Enter'):localText('Gå till','Walk to'))+' · '+b.title)
         if(i===1)setText(b,'⌂ '+b.title)
@@ -403,7 +411,9 @@ export function createHud(sh: Shell): Hud {
     if(route){
       const canoe=route.event.data?.canoe
       const [sv,en]=(canoe?'Kanot|Canoe':route.event.data?.leg&&route.mode===1?'Skolbuss|School bus':routeModes[route.mode]).split('|')
-      const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):(route.from.name)+' → '+route.to.name
+      const street=route.event.data?.stopX!==undefined
+      const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):street?
+        localText('På gatan vid ','Street by ')+route.to.name:(route.from.name)+' → '+route.to.name
       const choice=show&&route.events.at(-1)!==route.event ? localText('Nästa resa','Next trip') : show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
       const caption=localText(sv,en)+' · '+route.arrival+' · '+choice
       setText(tripTitle,title)

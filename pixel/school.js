@@ -37,6 +37,7 @@ export function schoolyard(v, s, lot, add) {
       for (let i = 0; i <= r; i++)
         box(x + i * Math.sin(a * 2 * Math.PI), y - 52 - i * Math.cos(a * 2 * Math.PI), 2, 2, ink);
   });
+  if(v.cityPart)return;
   const seats = Object.values(lot.objects).filter((o) => o.defId === 'chair-desk');
   const pupils = Object.values(s.people)
     .filter((p) => p.location.place === 'school' && (!p.location.lotId || p.location.lotId === lot.id))

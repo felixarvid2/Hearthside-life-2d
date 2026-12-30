@@ -57,7 +57,7 @@ export function direct(ctx: SimCtx, action: StreetMove) {
     goal &&
     (!Number.isInteger(goal.level) ||
       goal.level < 0 ||
-      goal.level >= plot.lot.levels ||
+      (goal.level >= plot.lot.levels && !(goal.level === 4 && !!plot.lot.basement)) ||
       !Number.isInteger(goal.x) ||
       !Number.isInteger(goal.z) ||
       goal.x < 0 ||
@@ -66,6 +66,8 @@ export function direct(ctx: SimCtx, action: StreetMove) {
       goal.z >= plot.lot.depth ||
       (goal.at && !(Math.floor(goal.at.x) === goal.x && Math.floor(goal.at.z) === goal.z)) ||
       (goal.objectId && !plot.lot.objects[goal.objectId]) ||
+      (goal.itemId && s.items[goal.itemId]?.lotId !== id) ||
+      (goal.actor && goal.actor !== who.id) ||
       (goal.personId && !s.people[goal.personId]))
   )
     return fail('Choose a street address.');

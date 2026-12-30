@@ -73,6 +73,13 @@ assert.equal(s.people[kid].location.place, 'school');
 until(2470);
 assert.equal(s.people[kid].location.lotId, home);
 assert.equal(s.journal.family.stays.length, 0);
+if(s.people[parent].location.kind!=='lot'){
+  assert(!kin('recipe',{other:parent,value:'Äppelkaka'}).ok);
+  const ride=Object.values(s.passages).find(r=>r.people.includes(parent));
+  assert(ride?.purpose==='return'&&ride.to===home);
+  until(ride.end+1);
+}
+assert.equal(s.people[parent].location.lotId,home);
 ok(kin('recipe', { other: parent, value: 'Äppelkaka' }));
 console.log('PASS family, school and recipe');
 const biz = (action, index = 0, choice = 0, value = '') =>

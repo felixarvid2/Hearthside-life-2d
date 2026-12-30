@@ -316,10 +316,20 @@ export class Simulation {
   }
 
   /** Context-menu entries (with disabled reasons) for a person and a target. */
-  options(personId: Id, target: ActionInstance['target']): InteractionOption[] {
-    const ctx = this.ctx();
-    const p = ctx.state.people[personId];
-    return p ? optionsFor(ctx, p, target) : [];
+  options(personId: Id, target: ActionInstance['target'],destination?:Id): InteractionOption[] {
+    const ctx = this.ctx(),s=ctx.state;
+    const p = s.people[personId];
+    if(!p)return [];
+    if(!destination||p.location.kind==='lot'&&p.location.lotId===destination)return optionsFor(ctx,p,target);
+    // Inspect the same menu at the far doorway, without relocating the
+    // resident, reserving a seat or modifying their current action.
+    const lot=s.lots[destination];
+    if(!lot||lot.buildSiteFor||target.kind==='self')return [];
+    const {x,z,level}=lot.entry;
+    const visitor:Person={...p,queue:[],location:{kind:'lot',lotId:lot.id,x:x+.5,z:z+.5,level,posture:'standing',facing:0}};
+    const state={...s,activeLotId:lot.id,people:{...s.people,[p.id]:visitor}};
+    return optionsFor({...ctx,state},visitor,target)
+      .filter(o=>o.interactionId!=='giveGift'&&o.target.kind!=='self');
   }
 
   /**

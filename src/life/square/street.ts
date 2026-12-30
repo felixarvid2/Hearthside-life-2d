@@ -1,37 +1,34 @@
 import type { WorldState, ScheduledEvent } from '../../core/types';
-export function street(s: WorldState) {
-  const j = s.journal!;
-  return Object.values(s.lots)
-    .filter(
-      (l) =>
-        !l.buildSiteFor &&
-        !j.coast.lots.includes(l.id) &&
-        l.id !== j.chapters.island &&
-        l.id !== j.chapters.school &&
-        l.id !== j.square?.books.town?.t.site2 &&
-        l.id !== j.square?.books.town?.t.harbour,
-    )
-    .sort(
-      (a, b) =>
-        (a.map?.x || 0) - (b.map?.x || 0) || (a.map?.y || 0) - (b.map?.y || 0) || a.id.localeCompare(b.id),
-    );
-}
-export function position(s: WorldState, e: ScheduledEvent, sub = 0) {
-  const d = e.data!,
-    road = street(s),
-    start = Number(d.start);
-  const x =
-    typeof d.street === 'number'
-      ? d.street
-      : Math.max(
-          0,
-          road.findIndex((l) => l.id === d.fromLotId),
-        );
-  const end = road.findIndex((l) => l.id === d.lotId);
-  const f = Math.max(0, Math.min(1, (s.clock.minutes + sub - start) / Math.max(1, e.at - start)));
-  return { x: x + (end - x) * f, road, dir: end >= x ? 1 : -1 };
-}
-export function nearby(s: WorldState, e: ScheduledEvent) {
-  const { road, x } = position(s, e);
-  return [road[Math.ceil(x - 0.01) - 1], road[Math.round(x)], road[Math.floor(x + 0.01) + 1]];
+import { cityOf } from '../../world/city/blocks';
+import { sample } from '../../world/city/itinerary';
+import { sub, unit, dist } from '../../world/free/math';
+
+// Sort the next choices by the current heading on the actual pavement.
+// A pause at a zebra crossing has the direction of the next walking leg.
+export function nearby(s: WorldState, event: ScheduledEvent) {
+  const city = cityOf(s),
+    from = city.plots.get(String(event.data?.fromLotId)),
+    to = city.plots.get(String(event.data?.lotId));
+  if (!from || !to) return [];
+  const route = s.passages?.[event.occurrence];
+  const at = route && sample(route.stops, s.clock.minutes);
+  const q = at ?? from.curb;
+  const d = at?.direction ?? unit(sub(to.curb, from.curb));
+  const sites = [...city.plots.values()].filter(
+    (p) => !p.lot.buildSiteFor && p.island === from.island && p.id !== s.journal?.chapters.school,
+  );
+  const ranked = sites
+    .map((p) => {
+      const v = sub(p.curb, q),
+        distance = dist(p.curb, q);
+      return { p, distance, front: v.x * d.x + v.z * d.z, side: v.z * d.x - v.x * d.z };
+    })
+    .sort((a, b) => a.distance - b.distance || a.p.id.localeCompare(b.p.id));
+  const close = ranked.shift();
+  const towards = (side: number) => {
+    const score = (r: (typeof ranked)[number]) =>
+      r.distance - Math.max(0, r.front) * 0.21 + Math.max(0, -r.front) * 0.5;
+    return ranked.filter((r) => side * r.side > 0.04).sort((a, b) => score(a) - score(b))[0]?.p.lot;
+  };
+  return [towards(-1), close?.p.lot, towards(1)];
 }

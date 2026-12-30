@@ -112,10 +112,11 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const options = api.options(personId, pick);
     const st = api.state();
     const actor = st?.people[personId];
+    const remote=pick.lotId&&st?.lots[pick.lotId]&&(actor?.location.kind!=='lot'||actor.location.lotId!==pick.lotId)?st.lots[pick.lotId]:undefined;
     if(pick.kind==='person'&&st?.journal?.village.road.some(r=>r.id===pick.personId)&&st.people[pick.personId]?.location.kind==='offlot'){
       close();openBook(sh,'village',pick.personId);return
     }
-    const object = pick.kind === 'object' && st ? st.lots[st.activeLotId]?.objects[pick.objectId] : undefined;
+    const object = pick.kind === 'object' && !remote && st ? st.lots[st.activeLotId]?.objects[pick.objectId] : undefined;
     const atMirror = object && api.content.objects[object.defId]?.tags.includes('mirror');
     const changeHair = actor && actor.lifeStage !== 'baby' && actor.householdId === st?.activeHouseholdId &&
       (atMirror || (pick.kind === 'person' && pick.personId === personId));
@@ -127,8 +128,8 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     if (!current) opener = currentOpener();
     current = { personId, pick, ...(at ? { at } : {}) };
     armed = false;
-    if (pick.kind === 'person' || pick.kind === 'object' || pick.kind === 'item') api.view.reveal(pick); // small or off-screen: bring it into view
-    const title = targetTitle(pick);
+    if (!remote && (pick.kind === 'person' || pick.kind === 'object' || pick.kind === 'item')) api.view.reveal(pick); // small or off-screen: bring it into view
+    const title = targetTitle(pick)+(remote?' · '+remote.name:'');
     const closeBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-icon ctx-close', ariaLabel: 'Close menu', title: 'Close menu' }, icon('close', 20));
     closeBtn.addEventListener('click', () => { close(); sh.sound('close'); });
     const sections: HTMLElement[] = [];
@@ -221,7 +222,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       shortcut('camp','Tallskär','map')
       shortcut('week',t('Familjeveckan','Family week'),'family',pick.personId)
     }
-    if(pick.kind==='object'){
+    if(!remote&&pick.kind==='object'){
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
       const station=stations.find(z=>def==='square-'+z.id)
       if(station)shortcut('square',t('Livet vid torget','Life on the square'),'book',String(station.chapter))
@@ -242,7 +243,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       else shortcut('details24',t('Min stil','My style'),'person')
       body.push(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'village',pick.personId)}},icon('social',20),t('Kvartersliv','Neighbourhood life')))
     }
-    if(pick.kind==='object'){
+    if(!remote&&pick.kind==='object'){
       const state=api.state(),id=pick.objectId,def=state?.lots[state.activeLotId].objects[id]?.defId
       if(def==='billiard-table'||def==='model-railway'){
         const train=def==='model-railway'
@@ -250,7 +251,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       }
     }
     el.replaceChildren(
-      h('div', { class: 'ctx-head' }, h('div', { class: 'ctx-title' }, h('span', { class: 'ctx-target', text: title }), actor && !(pick.kind === 'person' && pick.personId === personId) ? h('span', { class: 'ctx-actor', text: `as ${actor.firstName}` }) : null), closeBtn),
+      h('div', { class: 'ctx-head' }, h('div', { class: 'ctx-title' }, h('span', { class: 'ctx-target', text: title }), actor && !(pick.kind === 'person' && pick.personId === personId) ? h('span', { class: 'ctx-actor', text: t('Som ', 'as ')+actor.firstName }) : null), closeBtn),
       h('div', { class: 'ctx-body' }, ...body),
     );
     el.setAttribute('aria-label', `Actions${title ? ` for ${title}` : ''}`);

@@ -21,6 +21,9 @@ export type Target = {
   level: number;
   at?: Point;
   objectId?: string;
+  itemId?: string;
+  actor?: string;
+  data?: import('../../sim/types').ActionData;
   interactionId?: string;
   personId?: string;
 };

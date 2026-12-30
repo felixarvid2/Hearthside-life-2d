@@ -43,7 +43,9 @@ with sync_playwright() as pw:
         }""",mode)
         expect(chip).to_be_visible()
         for phase in [0.07,0.5,0.93]:
-            p.evaluate('f=>advance(begin+(end-begin)*f)',phase)
+            # The last person to reach the door can delay departure. A
+            # crossing occupied by a resident can also change the ETA.
+            p.evaluate('f=>{advance(begin+(end-begin)*f);if(trip())end=trip().at}',phase)
             p.wait_for_timeout(340)
             assert not errors,errors
             assert not p.get_by_text('Något gick fel',exact=True).is_visible(),p.locator('body').inner_text()[-600:]
@@ -51,7 +53,7 @@ with sync_playwright() as pw:
             p.screenshot(path=out/f'route-{mode}-{phase}.png')
             if phase==0.5:
                 arrival=p.evaluate("new Date(end*60000).toISOString().slice(11,16)")
-                assert arrival in chip.inner_text()
+                assert arrival in chip.inner_text(), (arrival, chip.inner_text(), p.evaluate('trip()'))
                 assert p.evaluate("house().memberIds.every(i=>!s.people[i].location.transit || s.people[i].location.until===end)")
                 pressed=chip.get_attribute("aria-pressed")
                 assert pressed=='true'

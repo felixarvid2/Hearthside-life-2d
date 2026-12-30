@@ -1,4 +1,5 @@
 import {openBook} from './book/book'
+import {cityTap} from './cityTap'
 // World input on #game-canvas: pointer events (with capture) go through the pure InputMachine
 // (src/ui/input/machine.ts); its effects become GameAPI calls depending on the mode.
 //   live:  tap a household member to select them (tap again: their own menu), tap another person, an object or
@@ -126,6 +127,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
     const st = api.state();
     if (!st) return;
     const sel = api.selected();
+    if(cityTap(sh,pick,at,()=>ripple(at)))return;
     const needSelection = () => { toast('Select one of your household first: tap a portrait.', 'info', 2600); sh.sound('error'); };
     switch (pick.kind) {
       case 'person': {

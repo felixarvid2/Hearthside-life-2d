@@ -7,7 +7,8 @@ import {seatMotion} from './quarter'
 // clicked (TV, book, meal, desk). A bath or toilet uses its own primary slot.
 export function sitting(view, person, pos) {
   if(pos.posture!=='seated') return
-  const data=person.cafeVisit?.seatObj?person.cafeVisit:person.queue[0]?.data
+  const assigned=person.location.post?.slot;
+  const data=assigned?{seatObj:assigned.objectId,seatSlot:assigned.slotId}:person.cafeVisit?.seatObj?person.cafeVisit:person.queue[0]?.data
   if(!data)return
   const o=view.lot.objects[data.seatObj || data.useObj]
   if(!o)return

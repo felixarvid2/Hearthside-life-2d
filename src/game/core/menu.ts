@@ -1,7 +1,7 @@
 // Live-mode context menus: maps what the player picked to a simulation target and sim options to UI menu
 // entries. The menu token carries the exact request ({ interactionId, target, data }) back to queue().
 
-import type { ActionInstance, Lot } from '../../core/types';
+import type { ActionInstance, Lot, WorldState } from '../../core/types';
 import type { ActionData, InteractionOption } from '../../sim/types';
 import { tileOnSide } from '../../world/walls';
 import type { MenuOption, PickResult } from '../api';
@@ -11,6 +11,7 @@ export interface MenuToken {
   interactionId: string;
   target: ActionInstance['target'];
   data?: ActionData;
+  destination?: string;
 }
 
 /**
@@ -28,7 +29,7 @@ export function targetForPick(pick: PickResult, lot: Lot | undefined): ActionIns
       const t = wall ? tileOnSide(wall, pick.side) : pick.tile;
       return { kind: 'tile', ...t, level: pick.level };
     }
-    case 'none': return null;
+    case 'address': case 'street': case 'none': return null;
   }
 }
 
@@ -51,5 +52,31 @@ export function readToken(token: unknown, interactionId: string): MenuToken | nu
   const target = t.target as { kind?: unknown } | undefined;
   if (!target || typeof target !== 'object' || !TARGET_KINDS.has(String(target.kind))) return null;
   if (t.data !== undefined && (typeof t.data !== 'object' || t.data === null)) return null;
-  return { interactionId: t.interactionId, target: t.target as ActionInstance['target'], ...(t.data ? { data: { ...t.data } } : {}) };
+  return { interactionId: t.interactionId, target: t.target as ActionInstance['target'], ...(typeof t.destination==='string'?{destination:t.destination}:{}), ...(t.data ? { data: { ...t.data } } : {}) };
+}
+// Keep a reference to the intended action through travel. Look up the
+// address again before walking and let the normal action gate check arrival.
+export function intentAt(s:WorldState,actor:string,choice:MenuToken):import('../../world/city/itinerary').Target|undefined{
+  const lot=choice.destination&&s.lots[choice.destination];
+  if(!lot)return;
+  const t=choice.target;
+  const q={actor,interactionId:choice.interactionId,data:choice.data};
+  switch(t.kind){
+    case 'tile':return {...q,x:t.x,z:t.z,level:t.level??0,at:t.at};
+    case 'object':{
+      const o=lot.objects[t.objectId];
+      if(o)return {...q,x:o.x,z:o.z,level:o.level,objectId:o.id};
+      break;
+    }
+    case 'item':{
+      const a=s.items[t.itemId];
+      if(a?.lotId===lot.id)return {...q,x:Math.floor(a.position.x),z:Math.floor(a.position.z),level:a.position.level,itemId:a.id};
+      break;
+    }
+    case 'person':{
+      const loc=s.people[t.personId]?.location;
+      if(loc?.kind==='lot'&&loc.lotId===lot.id)return {...q,x:Math.floor(loc.x),z:Math.floor(loc.z),level:loc.level,personId:t.personId};
+      break;
+    }
+  }
 }

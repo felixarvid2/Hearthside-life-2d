@@ -49,7 +49,7 @@ import type {
 } from './api';
 import { AutosavePolicy } from './core/autosave';
 import { BuildTools } from './core/build';
-import { readToken, targetForPick, toMenuOption } from './core/menu';
+import { readToken, targetForPick, toMenuOption, intentAt } from './core/menu';
 import { evaluatePaint, finishAt, paintCommand, paintTargetFor, sameFinish, type PaintHighlight } from './core/paint';
 import { evaluatePlacement, isUnchangedMove, placementCommand } from './core/placement';
 import { emptySlots, NO_STORAGE, toSlotInfo } from './core/saves';
@@ -528,8 +528,16 @@ export class GameCore {
   options(personId: Id, pick: PickResult): MenuOption[] {
     const state = this.world;
     if (!state || !state.people[personId]) return [];
-    const target = targetForPick(pick, state.lots[state.activeLotId]);
-    return target ? this.sim.options(personId, target).map(toMenuOption) : [];
+    const address=pick.lotId??state.activeLotId;
+    const target = targetForPick(pick, state.lots[address]);
+    if(!target)return [];
+    const loc=state.people[personId].location;
+    const remote=pick.lotId&&(loc.kind!=='lot'||loc.lotId!==address)?address:undefined;
+    return this.sim.options(personId,target,remote).map(o=>{
+      const choice=toMenuOption(o);
+      if(remote)choice.token={...(choice.token as object),destination:remote};
+      return choice;
+    });
   }
 
   queue(personId: Id, option: MenuOption): Result {
@@ -540,6 +548,11 @@ export class GameCore {
     if (t.interactionId === 'giveGift' && t.data?.gift === undefined && t.target.kind === 'person') {
       this.events.emit({ type: 'ui.request', what: 'giveGift', personId, targetId: t.target.personId });
       return OK;
+    }
+    const loc=this.world.people[personId]?.location;
+    if(t.destination&&!(loc?.kind==='lot'&&loc.lotId===t.destination)){
+      const target=intentAt(this.world,personId,t);
+      return target?this.sim.direct({kind:'streetMove',personId,lotId:t.destination,target}):fail('That choice is no longer available.');
     }
     const r = this.sim.queue(personId, { ...t, source: 'player' });
     return r.ok ? OK : fail(r.reason);

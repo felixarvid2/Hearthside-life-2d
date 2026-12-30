@@ -62,18 +62,20 @@ export function createStrip(sh: Shell): Strip {
         if (person.career?.shift?.status === 'atWork' && api.content.careers[person.career.careerId]?.active) {
           if (api.selected()!==p.id) api.select(p.id);
           sh.closePanels();
+          api.view.focusPerson(p.id);
           sh.showAwayCard(p.id,btn);
           return;
         }
         if (api.selected() === p.id) {
           sh.hideAwayCard();
+          if(person.location.kind==='offlot')api.view.focusPerson(p.id);
           if (sh.isPanelOpen('person')) { sh.closePanels(); sh.sound('close'); }
           else { sh.openPanel('person', { personId: p.id }); sh.sound('open'); }
         } else {
           api.select(p.id);
           sh.sound('select');
-          // Somebody off the active lot cannot be centred: a card says where they are and offers to go there.
-          if (person.location.kind === 'lot') { sh.hideAwayCard(); api.view.focusPerson(p.id); }
+          api.view.focusPerson(p.id);
+          if (person.location.kind === 'lot') sh.hideAwayCard();
           else if (!sh.isPanelOpen('person')) sh.showAwayCard(p.id, btn);
           if (sh.isPanelOpen('person')) sh.openPanel('person', { personId: p.id });
         }

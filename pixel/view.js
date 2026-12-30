@@ -13,7 +13,8 @@ import {roofDraft} from '../src/building/roofDraft'
 import {summer,details,bag,bench,benchPlan} from './summer'
 import {sitting,foreground} from './seating'
 import {broadcasts,drawScreen} from './screens'
-import {followRoad} from './journey'
+import {drawCity,cityPick,cityPan,moveReference,focusResident,clearCity,cityCamera} from './city/scene';
+import {bodyOf,postOf} from '../src/world/city/body';
 import {outside,seatMotion,activityClip,drawClip,umbrella,relay,guideHands} from './quarter'
 import {dayPart,phase} from '../src/life/arc'
 import { computeMood } from '../src/sim/mood';
@@ -28,6 +29,7 @@ import { currentOutfit, outfitFor } from '../src/characters/outfits';
 import { rotatedSize } from '../src/core/geometry';
 import { parseEdgeKey } from '../src/core/ids';
 import { TERRAIN_PAINTS, ROOF_FINISHES } from '../src/content/exterior';
+const wallImages=new Map();
 const V = (x, z, r) =>
   [
     [x, z],
@@ -115,13 +117,14 @@ export class GameView {
     },
     pan: (dx, dy) => {
       const a = this.inverse(dx, dy);
+      if(this.inCity){cityPan(this,-a[0],-a[1]);return;}
       this.x = clamp(this.x - a[0], -2, this.lot.width + 2);
       this.z = clamp(this.z - a[1], -2, this.lot.depth + 2);
       this.dirty = true;
     },
     zoomAt: (f, x, y) => {
       const a = this.groundPointAt(x, y);
-      this.zoom = clamp(this.zoom * f, 0.48, 4.2);
+      this.zoom = clamp(this.zoom * f, this.inCity ? .245 : .48, 4.2);
       this.resize();
       const b = this.groundPointAt(x, y);
       if (a && b) {
@@ -320,6 +323,8 @@ export class GameView {
     g.imageSmoothingEnabled = false;
     const sample = Object.assign(Object.create(GameView.prototype), {
       loaded: true,
+      canvas:c,
+      inCity:false,
       dirty: true,
       content: this.content,
       opts: this.opts,
@@ -349,9 +354,15 @@ export class GameView {
     return c;
   }
   setWorld(w, force) {
+    const sameWorld=w===this.displayed;
     this.displayed = w;
     const lot = w?.lots[w.activeLotId];
     if (lot !== this.lot || force) {
+      if(sameWorld&&this.inCity&&lot&&this.lot&&lot.id!==this.lot.id){
+        moveReference(this,lot);
+        this.lot=lot;this.dirty=true;return;
+      }
+      if(!sameWorld)clearCity(this);
       this.lot = lot;
       this.level = 0;
       this.bubbles.clear();
@@ -389,6 +400,9 @@ export class GameView {
     this.dirty = true;
   }
   setActiveLevel(l) {
+    if(this.inCity&&this.level!==l&&this.cityState&&!this.following){
+      this.cityState.follow='';this.cityState.lock=false;
+    }
     this.level = clamp(l, 0, 4);
     this.dirty = true;
   }
@@ -459,6 +473,7 @@ export class GameView {
     return { drawCalls: this.hits.length, triangles: 0, geometries: 0, textures: this.sprites.size };
   }
   dispose() {
+    clearCity(this);
     this.sprites.clear();
     this.thumbs.clear();
   }
@@ -473,13 +488,28 @@ export class GameView {
     this.dirty = true;
   }
   personPosition(id) {
-    const t = this.displayed?.people[id]?.location;
-    return t?.kind === 'lot' && t.lotId === this.lot?.id ? t : null;
+    const t = bodyOf(this.displayed?.people[id]);
+    return t && t.lotId === this.lot?.id ? t : null;
   }
   personLevel(id) {
     return this.personPosition(id)?.level ?? null;
   }
+  focusPlot(id){
+    if(!this.inCity||!this.cityFrame)return;
+    const plot=this.cityFrame.city.plots.get(id);
+    if(!plot)return;
+    cityPan(this,0,0);
+    const here=this.cityFrame.plot;
+    this.x=plot.x+plot.lot.width/2-here.x;
+    this.z=plot.z+plot.lot.depth/2-.8-here.z;
+    this.zoom=Math.max(.93,this.zoom);
+    this.dirty=true;
+  }
+  focusResident(id) {
+    return this.inCity&&focusResident(this,id);
+  }
   focusOn(x, z, close) {
+    if(this.inCity)cityPan(this,0,0);
     this.x = x;
     this.z = z;
     if (close) this.zoom = Math.max(this.zoom, 1.55);
@@ -536,12 +566,13 @@ export class GameView {
     if(this.lot?.elevations)y+=this.terrainHeight(x,z)
     if(this.lot?.platforms?.length)y+=footHeight(this,x,z)
     const [u, v] = V(x - this.x, z - this.z, this.r);
-    return [Math.round((u - v) * 24), Math.round((u + v) * 12 - y * 30)];
+    return [Math.round((u - v) * 24), Math.round((u + v) * 12 - y * 30+(this.shiftY||0))];
   }
   inverse(dx, dy) {
     return V((dy / 24 + dx / 48) / this.scale, (dy / 24 - dx / 48) / this.scale, (4 - this.r) % 4);
   }
   groundPointAt(x, y) {
+    y-=(this.shiftY||0)*this.scale;
     let [u, v] = this.inverse(x - this.cx, y - this.cy);
     if(this.lot?.elevations)for(let i=0;i<5;i++){
       const dy=this.terrainHeight(this.x+u,this.z+v)*30*this.scale
@@ -578,12 +609,16 @@ export class GameView {
     const key = p.personId || p.objectId || p.itemId || p.wallId;
     const anchor = this.visible.get(key);
     if (anchor) return this.screen(...anchor);
+    if(p.tile&&p.lotId&&this.cityFrame){
+       const child=this.cityFrame.picks.find(e=>e.plot.id===p.lotId)?.view;
+       if(child)return child.worldToScreen(p.tile.at?.x??p.tile.x+.5,0,p.tile.at?.z??p.tile.z+.5);
+    }
     if(p.tile?.at)return this.worldToScreen(p.tile.at.x,0,p.tile.at.z);
     if (p.tile) return this.worldToScreen(p.tile.x + 0.5, 0, p.tile.z + 0.5);
     return null;
   }
   pick(x, y, mode, cycle) {
-    if(this.following && mode==='live')return {kind:'none'}
+    if(this.inCity&&mode==='live')return cityPick(this,x,y,cycle);
     const u = (x - this.cx) / this.scale,
       v = (y - this.cy) / this.scale;
     const hits = this.hits
@@ -662,17 +697,19 @@ export class GameView {
         }
   }
 
-  background() {
+  background(compact=false) {
     // Cache the lot at native resolution. Reuse it across animation ticks and zoom.
     const lot = this.lot,
-      base = canvas(2048, 1400),
+      span=lot.width+lot.depth,
+      w=compact?span*24+96:2048,h=compact?span*12+220:1400,
+      base = canvas(w,h),
       g = base.getContext('2d');
     this.ctx = g;
     this.deckLevel=0;
-    g.translate(1024, 700);
+    g.translate(w/2,h/2);
     g.imageSmoothingEnabled = false;
     const [u, v] = this.project(lot.width / 2, lot.depth / 2);
-    if (!this.isolated) {
+    if (!this.isolated&&!compact) {
       for (let i = -4; i <= 4; i++)
         for (let j = -3; j <= 3; j++) g.drawImage(images.meadow, u + i * 512, v + j * 512);
       const clearing = 24 * Math.max(lot.width, lot.depth) + 24;
@@ -692,15 +729,15 @@ export class GameView {
       }
     }
     if (Object.values(this.displayed?.journal?.city?.cellars || {}).includes(lot.id)) {
-      this.box(-1024, -700, 2048, 1400, '#493039');
+      if(!compact)this.box(-1024, -700, 2048, 1400, '#493039');
       this.tile(0, 0, lot.width, lot.depth, '#654444', '#a06546');
       for (let i = 0; i < lot.depth; i++)
         for (let j = 0; j < lot.width; j++) if ((i + j) % 2 === 0) this.tile(i, j, 1, 1, '#694947');
     }
     if(lot.basement&&this.level===4){
-      this.box(-1024,-700,2048,1400,'#493039')
+      if(!compact)this.box(-1024,-700,2048,1400,'#493039')
       this.tile(0,0,lot.width,lot.depth,'#654444','#a06546')
-    }else if (this.level > 0) {
+    }else if (this.level > 0&&!compact) {
       // Ground the selected storey in the rest of the house. Each lower floor is
       // drawn just once per camera/lot change, with its own picking buffers.
       const lower = Object.assign(Object.create(this), {
@@ -867,6 +904,51 @@ export class GameView {
       }
       return;
     }
+    // Draw the pixel-by-pixel joinery once. Picking, ivy, interior fades
+    // and signs remain live, even when two walls share the same face.
+    const custom=opening&&this.displayed?.journal?.evening?.legacy.signs[opening.id];
+    if(!custom&&u-a===24&&Math.abs(v-b)===12&&height<=180){
+      const key=[col,height,sign,f?.pattern,high,opening?.defId,opening?.trim,w.defId].join('|');
+      let stamp=wallImages.get(key);
+      const ox=10,oy=height+20;
+      if(!stamp){
+         stamp=canvas(44,height+42);
+         const target=Object.create(this);
+         target.ctx=stamp.getContext('2d');
+         target.wallFace(ox,oy,ox+24,oy+sign*12,w,opening,fence,f,sign,col,height,high);
+         if(wallImages.size>=320)wallImages.delete(wallImages.keys().next().value);
+         wallImages.set(key,stamp);
+      }
+      this.ctx.drawImage(stamp,a-ox,b-oy);
+    }else this.wallFace(a,b,u,v,w,opening,fence,f,sign,col,height,high);
+    if(fence)return;
+    if (high && !opening && hash(x, z) % 5 === 0) {
+      const h = b - height;
+      for (let j = 0; j < 4; j++)
+        for (let k = 0; k < 3 + (hash(x + j, z) % 6); k++) {
+          const cx = a + j * 4,
+            cy = h + k * 3 + j * 2 * sign;
+          this.box(cx, cy, 1, 4, '#236249');
+          this.box(cx + (k % 2 ? 1 : -2), cy, 3, 2, k % 3 ? '#5ea541' : '#379047');
+        }
+    }
+    const pick = {
+      kind: 'wall',
+      wallId: w.id,
+      level: w.level,
+      side,
+      tile: { x: x - Number(!hor && !forward), z: z - Number(hor && !forward) },
+    };
+    this.hits.push({
+      p: pick,
+      test: (i, j) => {
+        const t = b + (i - a) * sign * 0.5 - j;
+        return i >= a && i <= u && t >= 0 && t <= height;
+      },
+    });
+    this.visible.set(w.id, [(a + u) / 2, (b + v) / 2 - height]);
+  }
+  wallFace(a,b,u,v,w,opening,fence,f,sign,col,height,high){
     const base = (l, h, n, c) => {
       for (let i = l; i < h; i++) this.box(a + i, b + Math.floor(i / 2) * sign - n[1], 1, n[1] - n[0] + 1, c);
     };
@@ -958,31 +1040,6 @@ export class GameView {
     base(0, 24, [height - 2, height], '#8a493b');
     base(0, 24, [height, height + 2], '#ffcc7b');
     this.line(a, b - height - 3, u, v - height - 3, '#65332c');
-    if (high && !opening && hash(x, z) % 5 === 0) {
-      const h = b - height;
-      for (let j = 0; j < 4; j++)
-        for (let k = 0; k < 3 + (hash(x + j, z) % 6); k++) {
-          const cx = a + j * 4,
-            cy = h + k * 3 + j * 2 * sign;
-          this.box(cx, cy, 1, 4, '#236249');
-          this.box(cx + (k % 2 ? 1 : -2), cy, 3, 2, k % 3 ? '#5ea541' : '#379047');
-        }
-    }
-    const pick = {
-      kind: 'wall',
-      wallId: w.id,
-      level: w.level,
-      side,
-      tile: { x: x - Number(!hor && !forward), z: z - Number(hor && !forward) },
-    };
-    this.hits.push({
-      p: pick,
-      test: (i, j) => {
-        const t = b + (i - a) * sign * 0.5 - j;
-        return i >= a && i <= u && t >= 0 && t <= height;
-      },
-    });
-    this.visible.set(w.id, [(a + u) / 2, (b + v) / 2 - height]);
   }
   object(o, ghost = false) {
     const def = this.content.objects[o.defId];
@@ -1148,14 +1205,14 @@ export class GameView {
           ? outfitFor(p, 'athletic')
           : currentOutfit(p);
     if(!wet&&!sleep&&z.clubUntil>now)outfit=outfitFor(p,['everyday','athletic','formal'][z.clubStyle||0])
-    if (act?.interactionId === 'goToWork') outfit = outfitFor(p, 'work');
+    if (act?.interactionId === 'goToWork'||['shop','work'].includes(postOf(p)?.type)||t.job) outfit = outfitFor(p, 'work');
     if (!wet && !sleep && s.journal?.years?.[p.householdId]?.partyUntil > s.clock.minutes)
       outfit = outfitFor(p, 'formal');
     if (
       !wet &&
       !sleep &&
       ['rain', 'snow'].includes(s.weather?.current) &&
-      !this.lot.floors['0:' + Math.floor(t.x) + ':' + Math.floor(t.z)]
+      (this.onRoad||!this.lot.floors['0:' + Math.floor(t.x) + ':' + Math.floor(t.z)])
     ) {
       const coat = p.outfits.outfits.everyday.find((o) => o.layers.outer)?.layers.outer;
       outfit = {
@@ -1488,24 +1545,52 @@ export class GameView {
         this.focusOn(9.5+bx,22.5+bz,false)
       }
     }else this.lastBoatCell=null
-    if (this.dirty) this.background();
     const g = (this.ctx = this.g),
       lot = this.lot,
       s = this.displayed;
     this.hits = [];
     this.visible.clear();
-    this.onAir=broadcasts(s,lot)
     // Smooth only the fraction between ticks. Pausing freezes the displayed beat.
     this.betweenTicks = this.lastMinute!==s.clock.minutes||this.opts.reducedMotion ? 0 :
       Math.min(.249,(this.betweenTicks||0)+dt*([0,1,4,15][speed]||0))
     this.lastMinute=s.clock.minutes
-    this.precise=Object.values(lot.objects).some(o=>o.level===this.level&&(o.pose||o.trim));
-    this.following=mode==='live'&&!this.menu&&!this.grid&&!this.isolated&&!!s.schedule&&followRoad(this,s,dt,speed)
-    if(this.following)return
+
+    const live=mode==='live'&&!this.menu&&!this.grid&&!this.isolated&&!!s.schedule&&!!s.lots;
+    if(live){
+      this.inCity=true;
+      drawCity(this,dt,speed);
+      this.drawBubbles();
+      return;
+    }
+    if(this.inCity){
+       const recenter=Math.abs(this.x-lot.width/2)>lot.width/2+2||Math.abs(this.z-lot.depth/2)>lot.depth/2+2;
+       this.inCity=false;
+       this.shiftY=0;
+       if(recenter)this.frameLot();
+       this.zoom=Math.max(.48,this.zoom);
+       this.resize();
+       this.dirty=true;
+    }
+    this.following=false;
+    if (this.dirty) this.background();
+    this.ctx=g;
     g.setTransform(this.scale, 0, 0, this.scale, this.cx, this.cy);
     const island=s.journal?.square?.books.town?.t.site2===lot.id||s.journal?.square?.books.town?.t.harbour===lot.id||!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
     if (!this.isolated) this.box(-4000, -4000, 8000, 8000, island?'#4faebd':'#91be52');
     g.drawImage(this.bg, -1024, -700);
+
+    const queue=[];
+    const contours=this.queueLot(mode,dt,speed,queue);
+    queue.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
+    this.drawTop(mode);
+    this.weather([{view:this,contours}]);
+    this.drawBubbles();
+  }
+  queueLot(mode,dt,speed,queue) {
+    const lot=this.lot,s=this.displayed,g=this.ctx;
+    this.onAir=broadcasts(s,lot);
+    this.precise=Object.values(lot.objects).some(o=>o.level===this.level&&(o.pose||o.trim));
+    const island=s.journal?.square?.books.town?.t.site2===lot.id||s.journal?.square?.books.town?.t.harbour===lot.id||!!s.journal?.coast?.lots.includes(lot.id)||s.journal?.chapters?.island===lot.id
     const contours=contourScene(this);
     if(!this.grid)sunlight(this,contours);
     if(this.grid||mode==='build'||mode==='buy')guideGrid(this);
@@ -1518,7 +1603,7 @@ export class GameView {
         this.tile(a+.09,b+.08+j*.16,.82,.13,j%2?'#a36742':'#efb672','#613737',this.level?j*.08:0)
       }
     }
-    if(island&&!this.level){
+    if(island&&!this.level&&!this.cityPart){
       for(const [x,z,w,d] of [[-60,-60,lot.width+120,60],[-60,lot.depth,lot.width+120,60],[-60,0,60,lot.depth],[lot.width,0,60,lot.depth]])this.tile(x,z,w,d,'#57bbcc')
       for(let i=0;i<800;i++){
         const a=i%4,b=(i*19.73)%(lot.width+22)-11,c=hash(i,8)%30+1
@@ -1537,11 +1622,10 @@ export class GameView {
             this.box(x, y, 6 + (i % 4), 1, '#cffdf6');
           }
       }
-    const queue = [],
-      add = (z, fn) => queue.push([z, fn]);
+    const add=(z,fn)=>queue.push([z,fn]);
     summer(this,s,lot,add)
     if(mode==='live')outside(this,s,lot,add,island)
-    const focus=s.people?.[this.selected]?.location
+    const focus=bodyOf(s.people?.[this.selected])
     const centre=mode==='live'&&this.walls==='cutaway'&&focus?.kind==='lot'&&focus.lotId===lot.id&&focus.level===this.level?this.project(focus.x,focus.z):null
     const fadeMode=document.documentElement.dataset.fade
     const blend=this.opts.reducedMotion||fadeMode==='instant'?1:1-Math.exp(-dt*(fadeMode==='slow'?3:10))
@@ -1560,8 +1644,8 @@ export class GameView {
     for (const w of [...Object.values(lot.walls), ...Object.values(lot.fences || {})]) {
       if (w.level !== this.level) continue;
       const f = w.dir === 'h',
-        depth = this.project(w.x + (f ? 0.5 : 0), w.z + (f ? 0 : 0.5))[1];
-      const x=this.project(w.x+(f ? .5 : 0),w.z+(f?0:.5))[0]
+        [x,depth] = this.project(w.x + (f ? 0.5 : 0), w.z + (f ? 0 : 0.5));
+      if(this.inCity&&this.cityPart&&!w.path&&w.corner===undefined&&!this.cityFrame.visible(x,depth,50,125))continue;
       add(depth,()=>occlusion(w.id,x,depth,32,55,()=>this.wall(w,openings[w.id],!!w.defId)))
     }
     for (const o of Object.values(lot.objects)) {
@@ -1571,16 +1655,17 @@ export class GameView {
       if (!def) continue;
       const { w, d } = rotatedSize(def.footprint, o.rot);
       const centre=poseOf(o,def.footprint);
-      let depth = this.project(centre.x,centre.z)[1];
+      let [x,depth] = this.project(centre.x,centre.z);
+      const side=25*(w+d)*(o.pose?.scale||o.trim?.size||1);
+      if(this.inCity&&this.cityPart&&!this.cityFrame.visible(x,depth,side+76,side+150+Math.abs(o.pose?.lift||0)*30))continue;
       if (o.defId.includes('rug') || o.defId === 'picnic-blanket' || def.layer === 'rug') depth = -1000;
       if (o.supportId) depth += 13;
       if(/plant|tree|bookcase|wardrobe|cabinet|fridge/.test(o.defId)){
-        const x=this.project(centre.x,centre.z)[0]
         add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
       }else add(depth, () => this.object(o));
     }
     if(mode==='live')yard(this,s,lot,add)
-    const carriedPlates=new Set((s.journal?.arc?.cafes[s.activeHouseholdId]||[]).flatMap(shop=>Object.values(shop.routes||{}).map(r=>r.plate)))
+    const carriedPlates=new Set(Object.values(s.journal?.arc?.cafes||{}).flat().flatMap(shop=>Object.values(shop.routes||{}).map(r=>r.plate)))
     for (const it of Object.values(s.items)) {
       if(carriedPlates.has(it.id))continue
       const t = it.position;
@@ -1606,8 +1691,8 @@ export class GameView {
       }
     }
     if(mode==='live'&&s.journal?.arc){
-      for(const shop of s.journal.arc.cafes[s.activeHouseholdId]||[]){
-      if(lot.id!==(shop.lot||s.households[s.activeHouseholdId]?.homeLotId))continue
+      for(const [owner,shops] of Object.entries(s.journal.arc.cafes))for(const shop of shops){
+      if(lot.id!==(shop.lot||s.households[owner]?.homeLotId))continue
       const staff=Object.entries(shop.routes||{}).map(([guest,r])=>({guest,walk:r.path,start:r.start,job:r.job}))
       for(const tab of [...shop.tabs,...staff]){
         const person=s.people[tab.guest],loc=person?.location
@@ -1648,47 +1733,8 @@ export class GameView {
       }
     }
     }
-    // Customers follow the public path to the counter, queuing a tile apart.
-    for(const [hid,t] of Object.entries(s.journal?.trades||{})){
-      for(const shop of t.shops){
-        const b=shop.branch
-        if(!b?.arrival||b.lot!==lot.id||!b.path.length||b.closed)continue
-        if(b.customers){
-          for(const guest of b.customers){
-            const person=s.people[guest.id],walk=guest.walk
-            if(!person||person.location.kind==='lot'||!walk.length)continue
-            const time=s.clock.minutes
-            const progress=Math.min(1,(time-guest.at+10)/10,(guest.end-time)/10)
-            if(progress<0)continue
-            const n=progress*(walk.length-1),lo=walk[Math.floor(n)],hi=walk[Math.ceil(n)]
-            if(!lo||!hi||lo.level!==this.level)continue
-            const [x,y]=this.project(lo.x+.5+(hi.x-lo.x)*(n%1),lo.z+.5+(hi.z-lo.z)*(n%1))
-            add(y,()=>{
-              const fig=avatar(person.appearance,currentOutfit(person),this.opts.reducedMotion||progress===1?0:[0,1,0,2][Math.floor(this.clock*9)%4],guest.paid,false,false,guest.paid?'joy':'',person.lifeStage)
-              this.oval(x,y,10,4,'#35293255');g.drawImage(fig,x-20,y-50)
-              if(guest.paid){this.box(x+5,y-14,10,12,'#784736');this.box(x+6,y-13,8,10,'#edbb73');this.box(x+8,y-16,4,2,'#633937')}
-            })
-          }
-          continue
-        }
-        const guests=Object.values(s.people).filter(p=>p.householdId!==hid&&p.location.kind!=='lot'&&p.lifeStage==='adult'&&p.location.place!=='work')
-        const elapsed=s.clock.minutes-b.arrival
-        const count=Math.min(guests.length,shop.stock,shop.ad>Math.floor(s.clock.minutes/1440)?4:2)
-        for(let i=0;i<count;i++){
-          const p=guests[(i+shop.sales)%guests.length],end=b.path.length-1
-          const t=elapsed-i*2,progress=t<0?(10+t)/10:t<17?1:1-(t-17)/10
-          if(progress<0)continue
-          const idx=Math.max(0,progress*(end-i)),a=b.path[Math.floor(idx)],z=b.path[Math.ceil(idx)]
-          if(!a||!z||a.level!==this.level)continue
-          const f=idx%1,[x,y]=this.project(a.x+.5+f*(z.x-a.x),a.z+.5+f*(z.z-a.z))
-          add(y,()=>{const fig=avatar(p.appearance,currentOutfit(p),this.opts.reducedMotion||progress===1?0:[0,1,0,2][Math.floor(this.clock*9)%4],t<0,false,false,'',p.lifeStage)
-            this.oval(x,y,10,4,'#35293255');g.drawImage(fig,x-20,y-50)
-          })
-        }
-      }
-    }
     this.menuPerson = null;
-    const home = s.households?.[s.activeHouseholdId];
+    const home = s.households?.[lot.ownerHouseholdId]||s.households?.[s.activeHouseholdId];
     const story = s.journal?.years?.[home?.id];
     if (story && this.level === 0 && (lot.id === home.homeLotId||island&&s.journal.coast.festival>s.clock.minutes)) {
       if(!island)story.pets.forEach((pet, i) => {
@@ -1734,14 +1780,14 @@ export class GameView {
       const prev = this.poses.get(p.id);
       let pos = { ...t };
       const chair=sitting(this,p,pos)
-      if (prev && !chair && !this.opts.reducedMotion && Math.hypot(prev.x - t.x, prev.z - t.z) < 1.9) {
+      if (prev && prev.lotId===t.lotId && !chair && !this.opts.reducedMotion && Math.hypot(prev.x - t.x, prev.z - t.z) < 1.9) {
         const k = Math.exp(-18 * dt);
         pos.x += k * (prev.x - t.x);
         pos.z += k * (prev.z - t.z);
         if(t.level===prev.level&&(prev.rise||t.rise))pos.rise=(t.rise||0)+k*((prev.rise||0)-(t.rise||0));
       }
       this.poses.set(p.id, pos);
-      if(prev&&!chair&&!this.opts.reducedMotion&&speed){
+      if(prev&&prev.lotId===t.lotId&&!chair&&!this.opts.reducedMotion&&speed){
         const angle=prev.facing-t.facing
         pos.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.exp(-14*dt)
       }
@@ -1750,8 +1796,10 @@ export class GameView {
       // Draw after this seat, but let a nearer desk, table or screen cover the lap.
       add(chair?Math.max(chair.depth+0.1,depth+1):depth+shift, () => this.person(p,pos,s,chair));
     }
-    queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
-
+    return contours;
+  }
+  drawTop(mode) {
+    const lot=this.lot,s=this.displayed,g=this.ctx;
     if (this.walls==='up'&&!this.roofs&&!this.roofEdit&&lot.ceilings) {
       for(const [key,color] of Object.entries(lot.ceilings)){
         const [floor,x,z]=key.split(':').map(Number)
@@ -1817,11 +1865,9 @@ export class GameView {
       for(const [,o] of byDepth.sort((a,b)=>a[0]-b[0]))this.object(o,true);
     }
     if(mode==='build'||mode==='buy'){stepDraft(this,sketches.get(s));freePreview(this)}
-    const hour = (s.clock.minutes / 60) % 24;
-    if (!this.menu && !this.grid) {
-      const night = clamp(Math.max((hour - 17) / 4, (7 - hour) / 2), 0, 1);
-      if (night) {
-        this.box(-3000, -3000, 6000, 6000, 'rgba(40,28,92,' + night * 0.49 + ')');
+  }
+  lamplight(contours) {
+    const lot=this.lot,g=this.ctx;
         for (let o of Object.values(lot.objects))
           if (o.level === this.level && o.defId.includes('lamp')) {
             g.save();
@@ -1834,21 +1880,41 @@ export class GameView {
             this.box(a - 70, b - 70, 140, 140, grad);
             g.restore();
           }
+  }
+  weather(layers,streetLights) {
+    const s=this.displayed,g=this.ctx;
+    const rx=Math.ceil(this.canvas.width/this.scale)+16,ry=Math.ceil(this.canvas.height/this.scale)+16;
+    const hour = (s.clock.minutes / 60) % 24;
+    if (!this.menu && !this.grid) {
+      const night = clamp(Math.max((hour - 17) / 4, (7 - hour) / 2), 0, 1);
+      if (night) {
+        this.box(-rx,-ry,2*rx,2*ry, 'rgba(40,28,92,' + night * 0.49 + ')');
+        for(const entry of layers)entry.view.lamplight(entry.contours);
+        streetLights?.(night);
       }
       const weather = s.weather?.current;
       if (this.opts.weatherEffects && ['snow', 'rain'].includes(weather)) {
         const snow = weather === 'snow';
-        this.box(-2500, -2500, 5000, 5000, snow ? '#ffffff44' : '#26386322');
-        for (let i = 0; i < 350; i++)
-          this.box(
-            ((i * 97) % 1093) - 546,
-            ((i * 351 + this.clock * (snow ? 42 : 225)) % 741) - 370,
-            2,
-            snow ? 2 : 6,
-            '#efffffaa',
-          );
+        this.box(-rx,-ry,2*rx,2*ry, snow ? '#ffffff44' : '#26386322');
+        const ratio=Math.max(.56,Math.min(1.7,this.scale));
+        const count=clamp(Math.round(this.canvas.width*this.canvas.height/2380),150,760);
+        const t=this.opts.reducedMotion?0:this.clock;
+        g.save();
+        g.setTransform(1,0,0,1,0,0);
+        const w=this.canvas.width+12,h=this.canvas.height+12;
+        for(let i=0;i<count;i++){
+          const speed=(snow?42:225)*ratio*(.72+(hash(i,8)%57)*.01);
+          const x=((.004+hash(i,29)*.001)*w-t*(snow?8:28)*ratio+w*20000)%w-6;
+          const y=(hash(i,77)*.001*h+t*speed)%h-6;
+          const b=Math.max(1,Math.round((i%3?1.5:2.2)*ratio));
+          this.box(x+(snow?Math.sin(t*1.7+i)*3:0),y,b,snow?b:3*b,i%3?'#efffff91':'#efffffbd');
+        }
+        g.restore();
       }
     }
+  }
+  drawBubbles(){
+    const g=this.ctx;
     g.setTransform(1, 0, 0, 1, 0, 0);
     for (const [id, b] of this.bubbles) {
       if (b.end < this.clock) {

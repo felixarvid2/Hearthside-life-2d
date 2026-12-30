@@ -749,6 +749,7 @@ export class MockGame implements GameAPI {
     cutaway: (): CutawayMode => this.cut,
     setCutaway: (mode: CutawayMode): void => { this.log('setCutaway', mode); this.cut = mode; this.emit('camera'); },
     reveal: (): void => {},
+    focusPlot: () => {},
     focusPerson: (personId: Id): void => {
       this.log('focusPerson', personId);
       const loc = this.world?.people[personId]?.location;

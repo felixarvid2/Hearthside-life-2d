@@ -280,10 +280,10 @@ export function outside(view, s, lot, add, island) {
     };
   const entry = lot.entry;
   const sides = [entry.z, lot.width - entry.x, lot.depth - entry.z, entry.x];
-  const edge = sides.indexOf(Math.min(...sides)),
+  const edge = view.cityPart?2:sides.indexOf(Math.min(...sides)),
     length = edge % 2 ? lot.depth : lot.width;
   const street = (x, d) =>
-    [
+    view.cityPart?[x,lot.depth+(d<1.6?d:-(d-1.6)*.64)]:[
       [x, -d],
       [lot.width + d, x],
       [x, lot.depth + d],
@@ -326,7 +326,7 @@ export function outside(view, s, lot, add, island) {
       if (!island) nature(68, 1, 5.2);
     }
   }
-  if (!island) {
+  if (!island&&!view.cityPart) {
     strip(0.02, 1.35, wet ? '#b3a797' : '#e2cb9e');
     strip(1.35, 3.8, wet ? '#6c737b' : '#94877e');
     strip(1.35, 1.44, '#fbebc1');
@@ -400,7 +400,7 @@ export function outside(view, s, lot, add, island) {
         });
       }
     }
-  } else {
+  } else if(!view.cityPart){
     const vessel = Object.values(j.coast.trips).some(
       (tr) => Math.abs(now - tr.start) < 50 || Math.abs(now - tr.back) < 50,
     );

@@ -4,6 +4,10 @@ import { formatClock } from '../core/clock';
 
 // Camera preference belongs to this particular occurrence, never the saved world.
 const minimised = new WeakSet<ScheduledEvent>();
+export function followEvent(trip:ScheduledEvent,show:boolean){
+  if(show)minimised.delete(trip);
+  else minimised.add(trip);
+}
 export const following = (trip: ScheduledEvent) => !minimised.has(trip);
 const selected = new WeakMap<WorldState, ScheduledEvent>();
 export function toggleJourney(trip: ScheduledEvent, s?: WorldState) {

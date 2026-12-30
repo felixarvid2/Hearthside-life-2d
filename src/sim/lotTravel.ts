@@ -4,6 +4,7 @@ import {placeResidents} from './city/residents';
 import {clearJourney,travelFor,passageFor,onStreet,syncDeparture,eventGoal,travellers} from './city/connections';
 import {sample} from '../world/city/itinerary';
 import {walkInTile} from './travel';
+import {requestReason} from './options';
 
 import { transport } from './journey'
 import { minuteOfDay } from '../core/clock';
@@ -200,13 +201,16 @@ export function completeTrip(ctx: SimCtx, e: ScheduledEvent): void {
   const r = activateLot(ctx, lotId, arrivals, !e.data?.background);
   const task=ride?.target??eventGoal(e);
   if(r.ok)for(const p of arrivals){
-    if(task){
-       const target=task.objectId&&lot.objects[task.objectId]&&task.interactionId?
+    if(task&&(!task.actor||task.actor===p.id)){
+       const target=task.objectId?
          {kind:'object' as const,objectId:task.objectId,slotId:null}:
-         task.personId&&state.people[task.personId]&&task.interactionId?
-         {kind:'person' as const,personId:task.personId}:
+         task.personId? {kind:'person' as const,personId:task.personId}:
+         task.itemId? {kind:'item' as const,itemId:task.itemId}:
          {kind:'tile' as const,x:task.x,z:task.z,level:task.level,at:task.at};
-       insertAction(ctx,p,makeAction(ctx,p,{interactionId:target.kind==='tile'?'goHere':task.interactionId!,target},'player'));
+       const req={interactionId:task.interactionId??'goHere',target,data:task.data};
+       const reason=requestReason(ctx,p,req,false);
+       if(reason){addFeed(state,ctx.events,'warning',reason,p.id);continue;}
+       insertAction(ctx,p,makeAction(ctx,p,req,'player'));
     }else if(!p.queue.length&&e.data?.walk){
        const tile=walkInTile(ctx,p);
        if(tile)insertAction(ctx,p,makeAction(ctx,p,{interactionId:'goHere',target:{kind:'tile',x:tile.x,z:tile.z,at:tile.at,level:lot.entry.level}},'schedule'));

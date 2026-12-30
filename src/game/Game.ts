@@ -112,7 +112,7 @@ export class Game implements GameAPI {
           break;
         case 'lot.activated':
           // another lot is in detail now: show it and frame it
-          if (isWorldMode(core.mode())) { this.framedWorld = null; this.roomHighlight = null; this.showCoreWorld(false); }
+          if (isWorldMode(core.mode())) { this.roomHighlight = null; this.showCoreWorld(false); }
           break;
         case 'lot.changed': if (live) { v.lotChanged(); if (this.roomHighlight) this.drawRoomHighlight(); } break;
         case 'item.changed': if (live) v.itemsChanged(); break;
@@ -606,7 +606,12 @@ export class Game implements GameAPI {
       roofsVisible: () => v().getRoofsVisible(),
       setRoofsVisible: (on: boolean) => { v().setRoofsVisible(on); this.emit('camera'); },
       setRoofEdit: (on: boolean) => { v().setRoofEdit(on); this.emit('camera'); },
+      focusPlot: (id) => {
+        v().focusPlot(id);
+        this.emit('camera');
+      },
       focusPerson: (id) => {
+        if(v().focusResident(id)){this.emit('camera');return;}
         const p = v().personPosition(id);
         const level = v().personLevel(id);
         if (level !== null) this.setLevel(level);

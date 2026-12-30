@@ -181,6 +181,24 @@ function assignEnd(s: WorldState, e: ScheduledEvent, at: number) {
     if (a) a.data.arriveAt = at;
   }
 }
+// The scheduled event survives a save while the family is still inside.
+// Preserve only the primitive action parameters understood by the queue.
+function actionParameters(d: Record<string, unknown>, strip = '') {
+  return Object.fromEntries(
+    Object.entries(d)
+      .filter(
+        ([name, v]) =>
+          name.startsWith(strip) &&
+          /^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(name.slice(strip.length)) &&
+          (v === null ||
+            typeof v === 'boolean' ||
+            (typeof v === 'string' && v.length < 1024) ||
+            Number.isFinite(v)),
+      )
+      .slice(0, 32)
+      .map(([name, v]) => [name.slice(strip.length), v]),
+  ) as import('../types').ActionData;
+}
 export function eventGoal(e: ScheduledEvent): Target | undefined {
   const d = e.data;
   if (!d || typeof d.goalX !== 'number' || typeof d.goalZ !== 'number') return;
@@ -192,6 +210,9 @@ export function eventGoal(e: ScheduledEvent): Target | undefined {
     level: Number(d.goalLevel ?? 0),
     at: point(x, z),
     ...(typeof d.goalObject === 'string' ? { objectId: d.goalObject } : {}),
+    ...(typeof d.goalActor === 'string' ? { actor: d.goalActor } : {}),
+    ...(typeof d.goalItem === 'string' ? { itemId: d.goalItem } : {}),
+    data: actionParameters(d, 'arg_'),
     ...(typeof d.goalPerson === 'string' ? { personId: d.goalPerson } : {}),
     ...(typeof d.goalAction === 'string' ? { interactionId: d.goalAction } : {}),
   };
@@ -204,6 +225,9 @@ export function setEventGoal(e: ScheduledEvent, t?: Target, finish?: Point) {
     'goalLevel',
     'goalObject',
     'goalPerson',
+    'goalActor',
+    'goalItem',
+    ...Object.keys(d).filter((k) => k.startsWith('arg_')),
     'goalAction',
     'stopX',
     'stopZ',
@@ -217,6 +241,11 @@ export function setEventGoal(e: ScheduledEvent, t?: Target, finish?: Point) {
   d.goalX = t.at?.x ?? t.x + 0.5;
   d.goalZ = t.at?.z ?? t.z + 0.5;
   d.goalLevel = t.level;
+  if (t.actor) d.goalActor = t.actor;
+  if (t.itemId) d.goalItem = t.itemId;
+  if (t.data)
+    for (const [name, value] of Object.entries(actionParameters(t.data)))
+      if (value !== null) d['arg_' + name] = value;
   if (t.objectId) d.goalObject = t.objectId;
   if (t.personId) d.goalPerson = t.personId;
   if (t.interactionId) d.goalAction = t.interactionId;
@@ -276,6 +305,12 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
   };
   const required = planPassage(ctx, base);
   if (!required) return;
+  // Local pavement stops last as long as their path. There is no
+  // neighbourhood travel minimum for a few metres outside the gate.
+  if(finish){
+    assignEnd(s,e,required.end);
+    return attach(s,required);
+  }
   const at = Math.max(e.at, left + Math.min(14, (required.end - left) * 0.62));
   const route = planPassage(ctx, { ...base, end: at });
   if (!route) return;

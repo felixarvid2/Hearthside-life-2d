@@ -109,13 +109,16 @@ export type CutawayMode = 'up' | 'cutaway' | 'down';
 export type Result = { ok: true } | { ok: false; reason: string };
 
 /** What is under a screen point. Walls report the side facing the camera. */
-export type PickResult =
+export type PickResult = (
   | { kind: 'person'; personId: Id }
   | { kind: 'object'; objectId: Id }
   | { kind: 'item'; itemId: Id }
   | { kind: 'wall'; wallId: string; side: 'a' | 'b'; tile: Tile; level: number }
   | { kind: 'floor'; tile: Tile; level: number }
-  | { kind: 'none' };
+  | { kind: 'street'; at:{x:number;z:number} }
+  | { kind: 'address'; lotId:Id }
+  | { kind: 'none' }
+) & { lotId?:Id; cityLevel?:number; street?:boolean };
 
 /** One context-menu entry (mirrors sim InteractionOption). */
 export interface MenuOption {
@@ -569,6 +572,7 @@ export interface GameAPI {
     setRoofsVisible?(on: boolean): void;
     /** A roof tool is open: roofs show whatever the wall mode is. */
     setRoofEdit?(on: boolean): void;
+    focusPlot(lotId:Id): void;
     focusPerson(personId: Id): void;
     /**
      * Milestone 9 (optional: the dev mocks omit them). The floor being viewed and worked on (0-2): floors above it are hidden,
