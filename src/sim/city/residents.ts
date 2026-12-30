@@ -1,3 +1,4 @@
+import { disembark } from './paddling';
 // Every resident is a real Person. Do not copy a character into a separate
 // street roster. A location, shift, passenger list and queue always share ids.
 import type { WorldState, Person, Lot, PersonLocation } from '../../core/types';
@@ -183,6 +184,10 @@ export function doorstep(ctx: SimCtx) {
     if (r.stand || r.end > ctx.now || r.purpose === 'journey') continue;
     delete s.passages![r.id];
     const lot = s.lots[r.to];
+    if (r.purpose === 'paddle') {
+      disembark(ctx, r);
+      continue;
+    }
     for (const id of r.people) {
       const person = s.people[id];
       if (!person || person.location.kind !== 'offlot') continue;

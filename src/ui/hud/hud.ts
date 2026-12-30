@@ -415,7 +415,10 @@ export function createHud(sh: Shell): Hud {
       const canoe=route.event.data?.canoe
       const [sv,en]=(canoe?'Kanot|Canoe':route.event.data?.leg&&route.mode===1?'Skolbuss|School bus':routeModes[route.mode]).split('|')
       const street=route.event.data?.stopX!==undefined
-      const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):street?
+      const title=canoe?(route.event.data?.turning?localText('Tillbaka till bryggan','Returning to the pier'):
+        route.event.data?.course==='shelter'?localText('Tallskär · Skyddade viken','Tallskär · Sheltered bay'):
+        route.event.data?.course==='tour'?localText('Tallskär · Guidning','Tallskär · Guided tour'):
+        localText('Tallskär · Runt udden','Tallskär · Around the headland')):street?
         localText('På gatan vid ','Street by ')+route.to.name:(route.from.name)+' → '+route.to.name
       const choice=show&&route.events.at(-1)!==route.event ? localText('Nästa resa','Next trip') : show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
       const ticket=leg?.line ?? (riding?.ticket ? '' : route.event.data?.line)

@@ -13,6 +13,15 @@ export const WALKING = 0,
   STEPS = 5,
   CANOE = 6,
   VAN = 7;
+// The broad family boat uses paired seats, and a longer keel for large parties.
+// Share measurements with both the renderer and the swept collision envelope.
+export function hull(count: number) {
+  const tandem = count > 3,
+    rows = tandem ? Math.ceil(count / 2) : count;
+  const length = Math.max(2.45, 0.64 + rows * 0.57),
+    width = tandem ? 0.95 : 0.54;
+  return { length, width, tandem, rows };
+}
 export type StreetPoint = Point & { height?: number };
 export type Stop = StreetPoint & { by: number; at: number; call?: string };
 export type PublicRun = {
@@ -109,6 +118,8 @@ export type RouteSpec = {
   origin?: Point;
   finish?: Point;
   canoe?: boolean;
+  circuit?: 'shelter' | 'headland' | 'tour';
+  returnTo?: StreetPoint;
   // Optional paths to a recessed gate and from it back to the in-lot entry.
   lead?: Point[];
   tail?: Point[];
@@ -170,9 +181,58 @@ export function streetPlan(city: City, spec: RouteSpec) {
     go(one.lane, sail);
     if (side(a) === side(b) && Math.abs(one.lane.x - two.lane.x) < 2) {
       const sign = side(a) ? -1 : 1;
-      go(add(one.lane, point(6, 5 * sign)), sail);
-      go(add(one.lane, point(1, 7 * sign)), sail);
-      go(add(one.lane, point(-5, 4 * sign)), sail);
+      if (spec.circuit) {
+        const run =
+          spec.circuit === 'shelter'
+            ? [
+                [-6, -1],
+                [-13, -2.5],
+                [-18, -0.5],
+                [-19.5, 2],
+                [-16, 4.2],
+                [-8, 4.6],
+                [2, 2.4],
+                [4, 0.3],
+              ]
+            : spec.circuit === 'tour'
+              ? [
+                  [-4, -2],
+                  [-14, -3],
+                  [-25, 0.6],
+                  [-34, 5],
+                  [-30, 8],
+                  [-15, 9],
+                  [-6, 7],
+                  [6, 9],
+                  [14, 7],
+                  [18, 2],
+                  [13, -1],
+                  [6, -2],
+                ]
+              : [
+                  [-5, 1.3],
+                  [-8, 7.5],
+                  [-4, 11],
+                  [4, 12.5],
+                  [14, 11],
+                  [23, 7],
+                  [25, 3],
+                  [21, 1],
+                  [9, 2],
+                  [4, -1],
+                ];
+        const dir = one.lane.x + 27 > city.east * BLOCK ? -1 : 1;
+        const buoys = run.map(([x, z]) => add(one.lane, point(dir * x, sign * z)));
+        const course = turnCorners([one.lane, ...buoys, one.lane], 2.65);
+        for (const [i, p] of course.entries()) {
+          go(p, sail);
+          if (i === Math.floor(course.length * 0.53)) pause(sail, 8);
+        }
+      } else {
+        go(add(one.lane, point(6, 5 * sign)), sail);
+        go(add(one.lane, point(1, 7 * sign)), sail);
+        go(add(one.lane, point(-5, 4 * sign)), sail);
+      }
     }
     go(two.lane, sail);
     go(two.float, sail);
@@ -183,7 +243,7 @@ export function streetPlan(city: City, spec: RouteSpec) {
   } else if (!between(a, b, mode)) return;
   go(b);
   if (spec.tail) stretch(spec.tail, WALKING);
-  go(finish);
+  go(spec.returnTo ?? finish);
   if (path.length === 1) pause(WALKING, 0.1);
   return path;
 }

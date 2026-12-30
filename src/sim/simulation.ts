@@ -1,3 +1,4 @@
+import { launch,type Circuit } from './city/paddling';
 import {operate} from './city/services';
 import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
@@ -163,6 +164,9 @@ export class Simulation {
   classmate(p:Person,accept:(o:Person)=>boolean){return findPeer(this.ctx(),p,undefined,accept)}
   inviteTo(people:Person[],to:string,purpose:'cafe'|'tour'|'event',at?:number){
     return inviteTo(this.ctx(),people,to,purpose,at);
+  }
+  castOff(owner:string,people:Person[],course:Circuit,minutes:number) {
+    return launch(this.ctx(),owner,people,course,minutes);
   }
   sendCamperHome(p: Person, dueBack=false){
     const c=this.ctx(),loc=lotLoc(p),home=c.state.households[p.householdId]?.homeLotId;

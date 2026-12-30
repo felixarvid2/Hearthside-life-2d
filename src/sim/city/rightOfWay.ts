@@ -10,6 +10,7 @@ import {
   BUS,
   VAN,
   CANOE,
+  hull,
   sample,
 } from '../../world/city/itinerary';
 import { type Point, dist, sub, dot, mix, clamp, near } from '../../world/free/math';
@@ -25,7 +26,7 @@ const radius = (p: Passage, by: number) =>
         : 2.2
     : waterborne(by)
       ? by === CANOE
-        ? 2.62
+        ? Math.hypot(hull(p.people.length).length, hull(p.people.length).width) + 0.1
         : 4.29
       : by === CYCLE
         ? 0.9
@@ -57,7 +58,7 @@ function shape(p: Passage, i: number) {
         : by === CYCLE
           ? [0.81, 0.37]
           : by === CANOE
-            ? [2.48, 0.58]
+            ? [hull(p.people.length).length + 0.03, hull(p.people.length).width + 0.04]
             : waterborne(by)
               ? [3.93, 1.58]
               : [1.93, 0.91];

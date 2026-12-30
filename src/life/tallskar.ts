@@ -1,3 +1,5 @@
+import { turnBack } from '../sim/city/paddling';
+import { atVenue } from './venueContext';
 import {localOrGuest} from '../sim/city/residents';
 import {passageFor} from '../sim/city/connections';
 import type { WorldState, TilePos, ScheduledEvent, OutfitCategory } from '../core/types';
@@ -374,7 +376,7 @@ export function runCamp(c: LifeContext, a: Choice) {
         (windy(s) && !n)
       )
         return fail('Choose the sheltered route or return the equipment.');
-      const r = job('Canoe', 83, n ? 50 : 35, k.pier);
+      const r = job('Canoe', 83, 2, k.pier);
       if (!r.ok) return r;
       if (!charge(-15)) {
         stopKey(c, 'campCanoe');
@@ -383,6 +385,11 @@ export function runCamp(c: LifeContext, a: Choice) {
       return ok;
     }
     case 'cancel':
+      if (k.paddle && s.passages?.[k.paddle.occurrence]) {
+        turnBack(s,k.paddle);
+        delete k.booking;
+        return ok;
+      }
       stopKey(c, 'campCanoe');
       stopKey(c, 'campTour');
       delete k.booking;
@@ -508,11 +515,27 @@ export function campFinish(c: LifeContext, j: Job) {
       task(c, who, 'campArrive', 16, 5, k.sites[j.n]);
       break;
     case 'campCanoe':
+      if(j.duration===2) {
+        k.paddle=c.sim.castOff(j.house,who,j.n?'shelter':'headland',j.n?48:33);
+        if(!k.paddle) {
+          transact(s,c.events,j.house,1500,'family','Tallskär');
+          note(c,'Tour cancelled.');
+        }
+        return;
+      }
       delete k.paddle;
       task(c, who, 'campRest', 67, 10, shore);
       break;
     case 'campTour': {
       if (!k.booking) return;
+      if(j.n&&j.duration===2) {
+        k.paddle=c.sim.castOff(j.house,who,'tour',43);
+        if (!k.paddle) {
+          delete k.booking;
+          note(c,'Tour cancelled.');
+        }
+        return;
+      }
       transact(s, c.events, j.house, (65 + (k.bread ? 12 : 0) - (j.n ? 10 : 0)) * 100, 'sale', 'Tallskär');
       if (k.bread) for (const p of who) p.needs.hunger = 100;
       k.tours++;
@@ -574,7 +597,26 @@ export function campFinish(c: LifeContext, j: Job) {
   }
   for (const p of who) p.needs.fun = Math.min(100, p.needs.fun + 12);
 }
+// The last step ashore, not the camera address, settles a guided outing.
+// Old saves may still have the earlier on-site chapter action running.
+function landings(c:LifeContext){
+  const s=c.s,ch=s.journal!.chapters;
+  for(const [owner,k] of Object.entries(ch.camps)){
+    const e=k.paddle;
+    if(!e||s.passages?.[e.occurrence])continue;
+    if(ch.jobs.some(j=>j.house===owner&&(j.key==='campCanoe'||(j.key==='campTour'&&j.n))))continue;
+    delete k.paddle;
+    if(!e.data?.course||e.data.turning||!k.trip||!s.households[owner])continue;
+    const ids=String(e.data.personIds).split(',');
+    if(!ids.length||ids.some(id=>s.people[id]?.location.kind!=='lot'||s.people[id].location.lotId!==ch.island))continue;
+    const guided=e.data.course==='tour';
+    campFinish(atVenue(c,owner,ch.island),{key:guided?'campTour':'campCanoe',house:owner,
+      lot:ch.island,at:Number(e.data.start),who:ids,pending:[],duration:guided?43:33,
+      id:guided?k.guide:'',n:guided?1:0});
+  }
+}
 export function campTick(c: LifeContext) {
+  landings(c);
   const s = c.s,
     now = s.clock.minutes,
     ch = s.journal!.chapters,
@@ -585,6 +627,10 @@ export function campTick(c: LifeContext) {
     home = active(s).homeLotId!,
     via = s.journal!.coast.lots[0],
     arrived = t.people.every((id) => local(s, s.people[id]));
+  if (t.phase === 'stay' && l.id!==ch.island && (k.paddle || t.people.some(id=>s.people[id]?.location.lotId===ch.island))) {
+    c=atVenue(c,s.activeHouseholdId,ch.island);
+    return runCampsite(c,k);
+  }
   if (t.phase === 'stay' && l.id !== ch.island && !s.schedule.some((e) => e.kind === 'travelArrive')) {
     dry(c, t);
     settle(c, k);
@@ -635,23 +681,11 @@ export function campTick(c: LifeContext) {
     return;
   }
   if (l.id !== ch.island) return;
+  runCampsite(c,k);
+}
+function runCampsite(c:LifeContext,k:Camp){
+  const s=c.s,ch=s.journal!.chapters,now=s.clock.minutes,l=s.lots[ch.island],t=k.trip!;
   const jobs = ch.jobs.filter((j) => j.house === s.activeHouseholdId);
-  const canoe = jobs.find((j) => j.key === 'campCanoe' || (j.key === 'campTour' && j.n));
-  if (canoe?.started && !k.paddle)
-    k.paddle = {
-      kind: 'custom',
-      occurrence: 'canoe:' + canoe.started,
-      at: canoe.started + canoe.duration,
-      data: {
-        fromLotId: l.id,
-        lotId: l.id,
-        personIds: canoe.who.join(','),
-        start: canoe.started,
-        mode: 4,
-        canoe: true,
-      },
-    };
-  if (!canoe) delete k.paddle;
   const book = k.booking;
   if (book && now >= book.at && !jobs.some((j) => j.key === 'campTour')) {
     const guide = s.people[k.guide],
@@ -672,7 +706,7 @@ export function campTick(c: LifeContext) {
         who,
         'campTour',
         book.kind ? 83 : 68,
-        45,
+        book.kind ? 2 : 45,
         book.kind ? k.pier : woods,
         k.guide,
         book.kind,
@@ -684,7 +718,7 @@ export function campTick(c: LifeContext) {
   }
   if (
     book &&
-    book.at === Number.MAX_SAFE_INTEGER &&
+    !k.paddle && book.at === Number.MAX_SAFE_INTEGER &&
     !ch.jobs.some((j) => j.key === 'campTour' && j.house === s.activeHouseholdId)
   )
     delete k.booking;

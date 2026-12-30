@@ -123,6 +123,9 @@ function onTheMove(sh: Shell, p: Person, other: Person, done: (r: Result) => boo
       },
     }),
   );
+  if (route?.purpose==='paddle' && s.journal?.chapters?.camps[s.activeHouseholdId]?.paddle?.occurrence===route.id) {
+    rows.append(rowButton({icon:'map',title:t('Kanottur','Canoe trip'), onClick:()=>{m.close();openBook(sh,'camp');}}));
+  }
   if (lot && other !== p) {
     rows.append(
       rowButton({

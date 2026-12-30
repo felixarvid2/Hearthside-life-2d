@@ -834,6 +834,17 @@ export const campPage: Page = {
       );
       return root;
     }
+    if(k.paddle?.data && s.passages?.[k.paddle.occurrence]) {
+      const paddlers=s.passages[k.paddle.occurrence].people;
+      const title=k.paddle.data.turning?t('Tillbaka till bryggan','Returning to the pier'):
+        k.paddle.data.course==='tour'?t('Guidad paddling','Guided tour'):
+        k.paddle.data.course==='shelter'?t('Skyddade viken','Sheltered bay'):t('Runt udden','Around the headland');
+      root.append(panel(heading(title,'map'),
+        row(...paddlers.map(id=>portrait(s.people[id])),tag(t('I land ','Ashore ')+dateTime(k.paddle.at))),
+        row(btn(t('Följ kanoten','Follow the canoe'),()=>{b.close();b.api.view.focusPerson(paddlers[0]);},'center'),
+          !k.paddle.data.turning && button(t('Vänd tillbaka','Turn back'),'cancel',undefined,true,'undo'))));
+      return root;
+    }
     root.append(
       row(
         button(

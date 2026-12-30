@@ -1,3 +1,4 @@
+import { canoe as drawCanoe } from './canoe';
 import {
   passenger,
   aboard,
@@ -8,6 +9,7 @@ import {
   BUS,
   VAN,
   CANOE,
+  hull,
   STEPS,
 } from '../../src/world/city/itinerary';
 import { avatar } from '../figures';
@@ -364,8 +366,9 @@ function vessel(f, q, people) {
   const b = makeBody(f, { ...q, height: (q.height || 0) + bob });
   const { p, box, face, line, near, front, x, y } = b;
   const canoe = q.by === CANOE,
-    w = canoe ? 0.54 : 1.55,
-    l = canoe ? 2.45 : 3.88,
+    craft = hull(people.length),
+    w = canoe ? craft.width : 1.55,
+    l = canoe ? craft.length : 3.88,
     h = canoe ? 0.54 : 0.86;
   const deck = [
     [-l, 0],
@@ -386,31 +389,7 @@ function vessel(f, q, people) {
   }
   face(path, canoe ? '#e79355' : '#f8e3ae');
   if (canoe) {
-    for (let i = 0; i < people.length; i++) {
-      const a = -l + 0.95 + ((l * 2 - 1.95) * (i + 0.5)) / people.length;
-      box(a - 0.19, a + 0.19, -w, w, 0.44, 0.55, '#ac5934', sun);
-      const [tx, ty] = p(a, 0, h),
-        rower = people[i];
-      const fig = avatar(
-        rower.appearance,
-        currentOutfit(rower),
-        0,
-        front < 0,
-        false,
-        false,
-        '',
-        rower.lifeStage,
-      );
-      v.ctx.drawImage(fig, 0, 0, 40, 40, tx - 18, ty - 35, 36, 36);
-      v.box(tx - 8, ty - 17, 16, 12, '#d94c30');
-      v.box(tx - 8, ty - 14, 16, 3, sun);
-      const d = Math.sin(t * 4 + i),
-        lo = p(a + 0.5 * d, -0.88, 0.18 + 0.14 * d),
-        hi = p(a - 0.56 * d, 0.83, 1.3 - 0.14 * d);
-      v.line(...lo, ...hi, edge);
-      v.line(lo[0], lo[1] - 1, hi[0], hi[1] - 1, '#ffb961');
-      v.oval(...lo, 5, 3, copper);
-    }
+    drawCanoe(f, b, craft, people, q.moving ? t : 0);
   } else {
     box(-l + 1.25, l - 1.42, -w + 0.46, w - 0.46, h, h + 0.65, '#c54d3a', '#f7a353', '#9c3a36');
     box(-l + 1.28, l - 1.48, -w + 0.51, w - 0.51, h + 0.65, h + 1.33, '#417482', ocean, '#6198ac');
@@ -439,9 +418,8 @@ function vessel(f, q, people) {
       const [u, z] = p(-l + 0.7 - n * 2.8, sign * (w * 0.64 + n * 0.75), 0);
       v.box(u, z, 4 + (i % 7), 1.5, i % 3 ? '#d7faff' : '#8de4dd');
     }
-  return [x, y - (canoe ? 61 : 114)];
+  return [x, y - (canoe ? 71 : 114)];
 }
-const copper = '#aa5b34';
 function key(f, people, q, point, object) {
   const { v } = f,
     [x, y] = point;

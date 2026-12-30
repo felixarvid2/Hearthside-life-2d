@@ -185,7 +185,7 @@ def parallel(p):
     for i in [1,0]:
         p.locator('.member').nth(i).tap()
         p.wait_for_function('v.following && v.cityState.follow===g.selected()')
-        assert js("document.querySelector('.hud-trip').innerText.includes(s.lots[g.selected()===id?to1:to2].name)")
+        p.wait_for_function("document.querySelector('.hud-trip').innerText.includes(s.lots[g.selected()===id?to1:to2].name)")
         shot(p,'follow'+str(i))
     assert js('walkUntil(()=>!ride()&&!Object.values(s.passages).some(r=>r.people.includes(kid)))')[1]
     assert js("actor.location.lotId===to1 && s.people[kid].location.lotId===to2 && s.activeLotId===to1")
@@ -201,23 +201,24 @@ def parallel(p):
         assert max(gap[:3])<2 and gap[-1]>=0,(w,h,gap)
     print("PASS both portraits and the journal fit in 13 landscape and portrait viewports",flush=True)
 
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=which('chromium'))
-    p=open_game(browser,True)
-    p.set_default_timeout(12000)
-    try:
-        start(p)
-        touch(p)
-        p.close()
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=which('chromium'))
         p=open_game(browser,True)
         p.set_default_timeout(12000)
-        start(p)
-        transit(p)
-        p.close()
-        p=open_game(browser,True)
-        p.set_default_timeout(12000)
-        start(p)
-        parallel(p)
-    finally:
-        shot(p,'last')
-        browser.close()
+        try:
+            start(p)
+            touch(p)
+            p.close()
+            p=open_game(browser,True)
+            p.set_default_timeout(12000)
+            start(p)
+            transit(p)
+            p.close()
+            p=open_game(browser,True)
+            p.set_default_timeout(12000)
+            start(p)
+            parallel(p)
+        finally:
+            shot(p,'last')
+            browser.close()
