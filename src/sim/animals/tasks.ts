@@ -1,4 +1,5 @@
 import type { WorldState } from '../../core/types';
+import { assigned } from '../../world/pasture';
 import type { Job } from '../../life/chapter';
 import { type Drive, type Creature, companion, herd, animalId } from './body';
 
@@ -37,11 +38,13 @@ export function matchAnimal(
       return { a: companion(s, patient.slice(0, dot), Number(patient.slice(dot + 1))), task: 'exam' };
     }
   }
-  const care = /^square\.(care|tend|henCare)(\d+)$/.exec(j.key);
+  const care = /^square\.(care|tend|henCare)(\d+)(?:\.(\d+))?$/.exec(j.key);
   if (care && j.n >= 20 && j.n <= 22) {
     const hen = care[1] === 'henCare';
     return {
-      a: s.animals?.[animalId(j.house, hen ? 'hen' : herd[Number(care[2])], hen ? Number(care[2]) : 0)],
+      a: s.animals?.[
+        animalId(j.house, hen ? 'hen' : herd[Number(care[2])], hen ? Number(care[2]) : Number(care[3] ?? 0))
+      ],
       task: 'care',
     };
   }
@@ -64,6 +67,8 @@ export function readyAnimal(s: WorldState, j: Job) {
     Math.hypot(a.x - l.x, a.z - l.z) > 1.78
   )
     return false;
+  const pen = match.task === 'care' && assigned(s.journal?.square.books[a.house], s.lots[a.lotId], a.species);
+  if (pen && (!pen.contains(a) || !pen.contains(l) || l.level !== 0)) return false;
   const t = a.course?.target;
   if (
     j.key === 'pet.agility' &&

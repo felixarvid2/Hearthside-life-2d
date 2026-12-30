@@ -54,7 +54,8 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
     finish: 'asphalt-shingle',
     palette: {} as Record<string, string>,
     fenceMode: 'run' as FenceMode,
-    fenceShape: 'run' as 'run' | 'rect',
+    fenceShape: 'run' as 'run' | 'rect' | 'pen',
+    side: 'auto' as 'auto'|'n'|'s'|'e'|'w',
     fence: 'picket-white',
     gate: 'gate-picket',
     variant: {} as Record<string, number>,
@@ -91,7 +92,7 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
           const defId = st.fenceMode === 'gate' ? st.gate : st.fence;
           if (!ex().fences[defId]) return null;
           return st.fenceMode === 'run'
-            ? { kind: 'fence', defId, variant: st.variant[defId] ?? 0, shape: st.fenceShape }
+            ? { kind: 'fence', defId, variant: st.variant[defId] ?? 0, shape: st.fenceShape,...(st.fenceShape==='pen'?{gate:st.gate,side:st.side==='auto'?undefined:st.side}:{}) }
             : { kind: 'fence', defId, variant: st.variant[defId] ?? 0 };
         }
       case 'garden':
@@ -226,25 +227,33 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
     onChange: (v) => { st.fenceMode = v; api.sound('tap'); choose(); },
   });
   fenceMode.el.classList.add('bb-seg-tight');
-  const fenceShape = segmented<'run' | 'rect'>({
+  const fenceShape = segmented<'run' | 'rect'|'pen'>({
     label: 'Fence shape',
     value: st.fenceShape,
-    options: [{ id: 'run', label: 'Run or L', icon: 'fence' }, { id: 'rect', label: 'Rectangle', icon: 'move' }],
+    options: [{ id: 'run', label: 'Run or L', icon: 'fence' }, { id: 'rect', label: 'Rectangle', icon: 'move' },{id:'pen',label:t('Fålla','Pen'),icon:'fence'}],
     onChange: (v) => { st.fenceShape = v; api.sound('tap'); choose(); },
   });
   fenceShape.el.classList.add('bb-seg-tight');
+  const panelGate=segmented<typeof st.side>({
+    label:t('Grindens sida','Gate side'),value:'auto',options:[
+      {id:'auto',label:t('Auto','Auto')},{id:'n',label:'↗'},{id:'e',label:'↘'},{id:'s',label:'↙'},{id:'w',label:'↖'}],
+    onChange:v=>{st.side=v;choose()}
+  })
+  panelGate.el.classList.add('bb-seg-tight')
   const fenceHost = h('div', { class: 'bb-ext-host bb-ext-fences' });
   const variants = h('div', { class: 'bb-palettes', role: 'radiogroup', ariaLabel: 'Fence colour' });
   const varName = h('span', { class: 'bb-swatch-name' });
   const varField = h('div', { class: 'field bb-pal-field' }, h('div', { class: 'field-label' }, 'Colour ', varName), variants);
   const fenceNote = h('p', { class: 'bb-note bb-muted' });
-  const fenceSection = h('section', { class: 'bb-tool-section', ariaLabel: 'Fences and gates', dataset: { section: 'fence' } }, fenceMode.el, fenceShape.el, fenceHost, varField, fenceNote);
+  const fenceSection = h('section', { class: 'bb-tool-section', ariaLabel: 'Fences and gates', dataset: { section: 'fence' } }, fenceMode.el, fenceShape.el,panelGate.el, fenceHost, varField, fenceNote);
   const fenceGrids = {} as Record<'fence' | 'gate', CardGrid<FenceDef> | null>;
   fenceGrids.fence = null; fenceGrids.gate = null;
 
   function renderFence(): void {
     const remove = st.fenceMode === 'remove';
     fenceMode.set(st.fenceMode);
+    panelGate.el.hidden=st.fenceMode!=='run'||st.fenceShape!=='pen'
+    panelGate.set(st.side)
     fenceShape.el.hidden = remove;
     fenceHost.hidden = remove; varField.hidden = remove;
     if (remove) { setText(fenceNote, touch() ? 'Tap a fence or gate, then confirm to take it down. Refunded like walls.' : 'Click a fence or gate to take it down. Refunded like walls.'); return; }
@@ -280,6 +289,9 @@ export function createExteriorTools(deps: ExteriorDeps): ExteriorTools {
     }));
     setText(varName, `- ${sel.name}`);
     const loopTip = touch() ? ' Rectangle draws a loop.' : ' Shift draws a loop.';
+    if(st.fenceShape==='pen'&&kind==='fence'){
+      setText(fenceNote,t('Dra ett staket med grind. Välj djur i familjeboken.','Drag a fence with a gate. Assign animals in the family book.'));return
+    }
     setText(fenceNote, `${cur.name}: ${formatMoney(cur.price)}${kind === 'gate' ? ' per gate. A gate replaces the fence on the tapped edge and people can walk through it.' : ` per metre. Drag a run or an L.${loopTip} Fences block the way, gates do not. Upstairs they work as balcony railings.`}`);
   }
 

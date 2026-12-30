@@ -20,6 +20,7 @@ import {dayPart,phase} from '../src/life/arc'
 import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
 import {motion,pose,tableFrame,clubStand} from './motion'
+import {rail,bodies as gateBodies} from './rails'
 import {localAnimals} from './animals'
 import { dressingRoom } from './studio.js';
 import models from './models.json';
@@ -839,6 +840,7 @@ export class GameView {
     this.dirty = false;
   }
   wall(w, opening, fence = false) {
+    if(fence&&rail(this,w))return
     const hor = w.dir === 'h',
       x = w.x,
       z = w.z;
@@ -1635,6 +1637,7 @@ export class GameView {
     }
     freeWalls(this,contours,add,occlusion);
     const openings = {};
+    this.gateBodies=mode==='live'&&lot.fences?gateBodies(this,s,lot):null
     for (const o of Object.values(lot.openings)) openings[o.wallId] = o;
     for (const w of [...Object.values(lot.walls), ...Object.values(lot.fences || {})]) {
       if (w.level !== this.level) continue;

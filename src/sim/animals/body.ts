@@ -100,11 +100,6 @@ export function begin(a: Creature, task: Drive, now: number, minutes: number) {
 }
 export function occupied(ctx: SimCtx, a: Creature) {
   const b = occupiedTiles(ctx.state, a.lotId, a.id);
-  for (const other of Object.values(ctx.state.animals ?? {})) {
-    if (other === a || other.lotId !== a.lotId || other.bound) continue;
-    b.add(cell(other));
-    if (other.route.length) b.add(cell(other.route[0], other.level));
-  }
   b.delete(cell(a));
   return b;
 }
@@ -257,8 +252,14 @@ export function restoreAnimals(ctx: SimCtx, loading = false) {
       if (b.t[species]) {
         const count = Math.max(1, Math.min(8, b.n[species] || 1));
         for (let i = 0; i < count; i++) {
-          const born = i ? Math.floor(ctx.now / 1440) : b.n[species + 'born'] || 0;
-          const a = populate(ctx, lot, h.id, species, i, b.t[species] + (i ? ' ' + (i + 1) : ''), born);
+          const born = i
+            ? (b.n[species + 'born' + i] ?? Math.floor(ctx.now / 1440))
+            : b.n[species + 'born'] || 0;
+          const name = b.t[species + 'name' + i] ?? b.t[species] + (i ? ' ' + (i + 1) : '');
+          const fresh = !s.animals?.[animalId(h.id, species, i)];
+          const a = populate(ctx, lot, h.id, species, i, name, born);
+          a.name = name;
+          if (fresh) a.health = b.n[species + 'health'] ?? 90;
           used.add(a.id);
         }
       }

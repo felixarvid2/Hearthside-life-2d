@@ -6,6 +6,7 @@ import {restricted} from '../life/square/model'
 // a blocked tile after a build change.
 
 import {insertAction,makeAction} from './queue'
+import { makeRoom } from './animals/path'
 import { obstacle,occupiedTiles, claimStep, stairRun, cell } from './cafeTraffic'
 import { TICK_MINUTES } from '../core/clock';
 import { facingTo } from '../core/geometry';
@@ -222,7 +223,7 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
             if(!a.route.length){stopWalking(p,ctx);return 'arrived'}
           }else if(other&&!a.data.sidestep&&!passingBay(ctx,p,a,loc,traffic,other)){
             giveWay(ctx,other,a,traffic,loc)
-          }
+          }else if(!other)makeRoom(ctx,loc,a.route)
         }
         if(waits>48||a.data.sidestep&&waits>3)return {fail:blockedText(goal)}
       }

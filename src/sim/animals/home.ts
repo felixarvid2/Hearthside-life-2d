@@ -10,6 +10,7 @@ import { cell } from '../cafeTraffic';
 import { type Creature, type Drive, begin, family, petAt, randomFor, restoreAnimals } from './body';
 import { reach, rim, walk, advance, explore } from './path';
 import { boarding, matchAnimal } from './tasks';
+import { assigned } from '../../world/pasture';
 import { transfer } from './travel';
 
 type Session = { job: Job; task: Drive; variation?: string };
@@ -50,6 +51,42 @@ function interested(ctx: SimCtx, a: Creature, session: Session) {
     if (variation !== undefined) a.goal = variation;
     else delete a.goal;
     begin(a, task, ctx.now, 0);
+  }
+  // Meet the handler inside the enclosure. Following her approach in
+  // real time would lure the whole herd back out through its own gate.
+  const pen = task === 'care' && assigned(book(ctx.state, a), ctx.state.lots[a.lotId], a.species);
+  if (task === 'care') {
+    const t = p.queue.find((q) => q.id === id)?.target;
+    if (!t || t.kind !== 'tile' || (pen && (!pen.contains(t) || t.level !== 0))) return;
+    const meet = { ...position(t), level: t.level };
+    const here = a.level === t.level && (!pen || pen.contains(a));
+    const coming = p.queue[0]?.id === id ? p.queue[0].route : [];
+    const path = new Set(coming.map((q) => cell(q, l.level)));
+    const threshold = (q: Parameters<typeof cell>[0]) =>
+      !!(pen && pen.area > 2 && pen.gates.some((g) => cell(g.inside) === cell(q)));
+    if (
+      here &&
+      !threshold(a) &&
+      !path.has(cell(a)) &&
+      cell(a) !== cell(t) &&
+      reach(ctx, a.lotId, a, meet, 1.76)
+    ) {
+      a.route = [];
+      a.facing = Math.atan2(meet.x - a.x, meet.z - a.z);
+      a.posture = 'standing';
+      return;
+    }
+    if (!a.route.length && ctx.now >= a.change) {
+      const spots = rim(ctx, a.lotId, meet).filter((q) => !pen || pen.contains(q));
+      const interior = spots.filter((q) => !path.has(cell(q)) && !threshold(q));
+      if (!(interior.length && walk(ctx, a, interior, task, 0.75)) && !walk(ctx, a, spots, task, 0.75, true))
+        a.change = ctx.now + 1;
+      if (pen && here && a.route.some((q) => q.level || !pen.contains(q))) {
+        a.route = [];
+        a.change = ctx.now + 1;
+      }
+    }
+    return;
   }
   const station = a.course?.target;
   if (
@@ -147,7 +184,11 @@ function pulse(a: Creature, now: number) {
   const calm = ['sleep', 'wait', 'wash', 'rest', 'graze'].includes(a.task) && !a.route.length;
   const strain = a.task === 'race' || a.task === 'ride';
   a.energy = clamp(a.energy + (nap ? 0.42 : calm ? 0.06 : strain ? -0.46 : -0.115), 0, 100);
-  a.hunger = clamp(a.hunger + (meal ? 10 : a.task === 'graze' ? 0.18 : nap ? -0.018 : -0.071), 0, 100);
+  a.hunger = clamp(
+    a.hunger + (meal ? 10 : a.task === 'graze' ? (a.hunger < 50 ? 0.65 : 0.18) : nap ? -0.018 : -0.071),
+    0,
+    100,
+  );
   a.mood = clamp(
     a.mood +
       (a.term || a.task === 'play' || a.task === 'walk' ? 0.62 : a.hunger < 20 ? -0.25 : nap ? 0.02 : -0.038),
@@ -165,6 +206,34 @@ function reception(ctx: SimCtx, a: Creature, lot: Lot) {
 }
 function roam(ctx: SimCtx, a: Creature, lot: Lot) {
   const seed = randomFor(a, 'graze');
+  const field = assigned(book(ctx.state, a), lot, a.species);
+  const hour = ctx.now % 1440;
+  if (!field || (!a.level && field.contains(a))) {
+    if (a.energy < 22 || ((hour < 325 || hour >= 1290) && a.energy < 99)) {
+      begin(a, 'sleep', ctx.now, 15 + (seed % 14));
+      a.posture = 'lying';
+      return;
+    }
+    if (a.hunger < 46) {
+      begin(a, 'graze', ctx.now, 12 + (seed % 8));
+      return;
+    }
+  }
+  if (field) {
+    const inside = !a.level && field.contains(a);
+    const open = field.tiles.filter((t) => ctx.nav.isWalkable(lot.id, 0, t.x, t.z) && cell(a) !== cell(t));
+    if (open.length && (!inside || seed % 4 !== 0)) {
+      const offset = seed % open.length;
+      const choices = open.slice(offset).concat(open.slice(0, offset));
+      const goal = inside ? choices.slice(0, 1) : choices;
+      if (walk(ctx, a, goal, 'wander', 2 + (seed % 5))) {
+        if (!inside || a.route.every((t) => !t.level && field.contains(t))) return;
+        a.route = [];
+      }
+    }
+    begin(a, inside ? 'graze' : 'wait', ctx.now, inside ? 3 + (seed % 7) : 1);
+    return;
+  }
   if (seed % 4 === 0) {
     begin(a, 'graze', ctx.now, 4 + (seed % 9));
     return;

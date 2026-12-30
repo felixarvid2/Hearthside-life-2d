@@ -2,7 +2,8 @@ import {remember} from './testimony'
 import {atVenue} from '../venueContext'
 import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
-import { heatCost, farmDay, householdTick, accident } from './homeLife';
+import {careDay} from './farmyard'
+import { heatCost, householdTick, accident } from './homeLife';
 import { cafeRooms, roomCode } from '../cafe';
 import { syncUnits, noise, civicDay } from './district';
 import { stations } from '../../content/square';
@@ -96,10 +97,13 @@ function daily(c: LifeContext, day: number) {
     const { n, t } = h,
       lot = s.lots[a.homeLotId || ''];
     neighbours(c, a, h, day);
-    farmDay(h, day);
+    careDay(s,a.id,h,day);
     if (n.hatch && day >= n.hatch) {
       n.hatch = 0;
+      const i=h.n.hen
+      h.n['henborn'+i]=day
       add(h, 'hen');
+      c.sim.syncAnimals()
       log(s, a.id, a.name, '🐣');
     }
     if (t.hamster) {

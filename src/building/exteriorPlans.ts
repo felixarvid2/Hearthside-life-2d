@@ -44,7 +44,9 @@ export interface RoofSpec { styleId: string; pitch?: number; ridge?: EdgeDir; fi
 
 export type ExteriorRequest =
   /** Fence or gate design along edges (a run, or one edge for a gate). */
-  | { kind: 'fence'; level: number; edges: EdgeRef[]; defId: string; variant?: number }
+  | { kind: 'fence'; level: number; edges: EdgeRef[]; defId: string; variant?: number
+      gate?: EdgeRef & {defId:string}
+    }
   | { kind: 'eraseFence'; level: number; edges: EdgeRef[] }
   /** A roof over the tile rectangle [x0, x1) x [z0, z1) (vertex coordinates), resting on `level`. */
   | { kind: 'roof'; level: number; rect: RoofRect; spec: RoofSpec; edit?:string }
@@ -220,6 +222,28 @@ function planFence(state: WorldState, content: ContentDB, lot: Lot, req: Extract
   const d = newDraft(level, def?.kind === 'gate' ? 'Place gate' : 'Build fence', 'There is already a fence there.');
   if (!def || def.status !== 'ready') { d.reasons.push('That fence design is not available.'); return d; }
   if (!hasLevel(lot, level)) { d.reasons.push('That floor does not exist.'); return d; }
+  if(req.gate){
+    const g=req.gate
+    if(level!==0||def.kind!=='fence'||!isGateDef(g.defId)||
+       !req.edges.some(e=>keyOf(e,level)===keyOf(g,level))||!['h','v'].includes(g.dir)){
+      d.reasons.push('Choose a gate on the boundary.')
+      return d
+    }
+    const rails=planFence(state,content,lot,{...req,gate:undefined,edges:req.edges.filter(e=>keyOf(e,0)!==keyOf(g,0))})
+    const entrance=planFence(state,content,lot,{kind:'fence',level,edges:[g],defId:g.defId})
+    rails.reasons.push(...entrance.reasons)
+    rails.highlight.newEdges.push(...entrance.highlight.newEdges)
+    rails.highlight.existingEdges.push(...entrance.highlight.existingEdges)
+    rails.highlight.blocked.push(...entrance.highlight.blocked)
+    rails.diff.fences.push(...entrance.diff.fences)
+    rails.counts.gates+=entrance.counts.gates
+    rails.measure.lengthM++
+    rails.label='Build a paddock'
+    rails.measure.text=rails.measure.lengthM+' m · '+def.name
+    rails.charge+=entrance.charge
+    rails.refund+=entrance.refund
+    return rails
+  }
   const variant = fenceVariant(def, req.variant ?? 0).id;
   const variantIndex = Math.max(0, def.variants.findIndex((v) => v.id === variant));
   const edges = req.edges;
@@ -447,6 +471,12 @@ export function planExterior(state: WorldState, content: ContentDB, lotId: Id, h
   const conflicts: BuildConflict[] = [];
   if (d.diff.fences.length > 0) {
     const virtual = virtualExteriorLot(lot, d.diff);
+    if(req.kind==='fence'&&req.gate){
+      const sites=edgeTiles(req.gate)
+      const reach=levelReach(virtual,content,1)
+      if(sites.some(a=>!inLot(virtual,a.x,a.z)||reach.masks[0]?.[a.z*virtual.width+a.x]!==1))
+         reasons.push('Leave both sides of the gate clear.')
+    }
     const stranded = strandedPerson(state, content, lot, virtual, level + 1);
     if (stranded) {
       reasons.push(`${stranded.firstName} would be shut in. Leave a gate or a gap.`);
@@ -514,6 +544,24 @@ export function fenceRectRequest(level: number, a: Point, b: Point, defId: strin
   if (r.x1 === r.x0 && r.z1 === r.z0) return { ok: false, reason: 'Drag to size the fence loop.' };
   if (r.x1 === r.x0 || r.z1 === r.z0) return fenceRunRequest(level, a, b, defId, variant);
   return { ok: true, request: { kind: 'fence', level, edges: rectPerimeter(r), defId, variant } };
+}
+
+// A paddock is one paid command. Gate, rails and any replaced sections share
+// one preview, one reachability check and one reversible ledger entry.
+export function penRequest(lot:Lot,a:Point,b:Point,defId:string,variant=0,gate='gate-picket',side?:'n'|'s'|'w'|'e'):ExteriorBuilt{
+  const box=normalizeRect(a,b),{x0,z0,x1,z1}=box
+  if(x1-x0<2||z1-z0<2)return {ok:false,reason:'Make the pen at least two metres wide and deep.'}
+  if(x0<0||x1>lot.width||z0<0||z1>lot.depth)return {ok:false,reason:'Fences have to stay on the lot.'}
+  const run=fenceRectRequest(0,a,b,defId,variant)
+  if(!run.ok||run.request.kind!=='fence')return run
+  const x=Math.floor((x0+x1-1)/2),z=Math.floor((z0+z1-1)/2)
+  const possible:{n:EdgeRef;s:EdgeRef;w:EdgeRef;e:EdgeRef}={n:{dir:'h',x,z:z0},s:{dir:'h',x,z:z1},w:{dir:'v',x:x0,z},e:{dir:'v',x:x1,z}}
+  const edge=side?possible[side]:Object.values(possible)
+    .filter(e=>edgeTiles(e).every(q=>inLot(lot,q.x,q.z)))
+    .sort((a,b)=>Math.hypot(a.x-lot.entry.x,a.z-lot.entry.z)-Math.hypot(b.x-lot.entry.x,b.z-lot.entry.z))[0]
+  if(!edge)return {ok:false,reason:'Leave both sides of the gate clear.'}
+  run.request.gate={...edge,defId:gate}
+  return run
 }
 
 /** A gate on one edge (it replaces a fence there, or stands on its own). */

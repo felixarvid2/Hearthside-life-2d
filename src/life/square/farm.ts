@@ -1,3 +1,4 @@
+import {attend,consume} from './farmyard'
 import { type View, type Entry, add, book, clamp, bond, pay, log } from './model';
 import { isAdult } from '../../core/relations';
 import { currentWeather } from '../../sim/weather';
@@ -56,10 +57,11 @@ export function farmPage(v: View) {
         act(
           'new' + k,
           name,
-          (_, id) => {
+          (c, id) => {
             t[k] = id;
             n[k] = 1;
             n[k + 'born'] = day;
+            c.sim.syncAnimals()
           },
           { input: 'Namn|Name', cost: [12, 90, 75, 30, 30, 120][i] },
         );
@@ -67,35 +69,20 @@ export function farmPage(v: View) {
         show(
           product + ' ' + t[k] + ' × ' + n[k] + ' · ' + (day - n[k + 'born']) + ' d · ' + (n[product] || 0),
         );
-        work(
-          'care' + i,
-          '♥ ' + t[k],
-          93,
-          () => {
-            n[k + 'care'] = day + 1;
-            add(h, product, n[k]);
-            const q = ['🥚', '🥛', '🧶'].indexOf(product);
-            if (q >= 0) {
-              n['quality' + q] = clamp((n[k + 'health'] ?? 90) + (n.feed ? 5 : 0) + (t['pen' + k] ? 5 : 0));
-              t['source' + q] = t['origin' + k] = t[k] + ' · ' + lot.name + ' · D' + (day + 1);
-            }
-            train('ranch');
-          },
-          { cost: n[k] * 2, why: n[k + 'care'] === day + 1 ? '✓' : '' },
-        );
+        attend(v,i,product)
       }
     }
     show('🥚 ' + (n['🥚'] || 0) + ' · 🥛 ' + (n['🥛'] || 0) + ' · 🧶 ' + (n['🧶'] || 0));
     if (n['🥚'] || n['🥛'])
       work('breakfast', 'Gårdsfrukost|Farm breakfast', 5, () => {
-        add(h, n['🥚'] ? '🥚' : '🥛', -1);
+        consume(h,n['🥚']?'🥚':'🥛');
         p.needs.hunger = 100;
       });
   }
   if (step === 20) {
     if (n['🥚'] && !n.hatch && n.hen < 8)
       act('hatch', 'Ruva ett ägg|Incubate egg', () => {
-        add(h, '🥚', -1);
+        consume(h,'🥚');
         n.hatch = day + 2;
       });
     if (n.hatch) show('🐣 D' + (n.hatch + 1));
@@ -113,7 +100,7 @@ export function farmPage(v: View) {
   if (step === 21) {
     if (n['🧶'])
       work('knit', 'Sticka halsduk|Knit scarf', 36, () => {
-        add(h, '🧶', -1);
+        consume(h,'🧶');
         add(h, 'scarves');
         train('knit');
       });

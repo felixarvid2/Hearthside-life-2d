@@ -13,17 +13,9 @@ import { siteLink } from './district';
 import { currentWeather } from '../../sim/weather';
 import { year } from '../year';
 import { wear } from '../week';
+import {consume,housing} from './farmyard'
 import { point } from '../chapter';
 export const stock = ['hen', 'cow', 'llama', 'goat', 'sheep', 'horse'];
-export function farmDay(h: Entry, day: number) {
-  for (const k of stock)
-    if (h.t[k]) {
-      const food = h.n.feed || 0;
-      const care = h.n[k + 'care'] === day;
-      h.n[k + 'health'] = clamp((h.n[k + 'health'] ?? 90) + (care ? 5 : food ? 1 : -12));
-      if (food) add(h, 'feed', -1);
-    }
-}
 export function heatCost(h: Entry, s: WorldState) {
   const outside = climate(s)[0];
   const shared = h.n.heat ? Math.ceil(Math.abs(h.n.heat - outside) / 3) : 0;
@@ -75,41 +67,22 @@ export function homeLife(v: View) {
     for (const [i, k] of stock.entries())
       if (t[k] && step === (i === 0 ? 20 : i === 5 ? 22 : 21)) {
         show(t[k] + ' ♥ ' + (n[k + 'health'] ?? 90) + ' · ' + (t['origin' + k] || '–'));
-        if (!t['pen' + k])
-          work(
-            'pen' + i,
-            'Bygg fålla · ' + t[k] + '|Build pen · ' + t[k],
-            36,
-            () => {
-              t['pen' + k] = lot.id;
-              add(h, 'pens');
-            },
-            { cost: 35 },
-          );
-        if (n[k + 'health'] < 70)
-          work(
-            'tend' + i,
-            '✚ ' + t[k],
-            93,
-            () => {
-              n[k + 'health'] = clamp(n[k + 'health'] + 25);
-            },
-            { cost: 6 },
-          );
+        housing(v,i)
       }
     for (const [i, product] of ['🥚', '🥛', '🧶'].entries())
       if (n[product]) {
         const price = Math.max(2, Math.ceil((n['quality' + i] || 60) / 10));
         act('produce' + i, product + ' → $' + price, (c) => {
-          add(h, product, -1);
-          pay(c, home.id, price, 'Farm · ' + t['source' + i]);
+          const item=consume(h,product)
+          if(item)pay(c,home.id,price,'Farm · '+item.source)
         });
         if (n.showDay !== day + 1)
           work('fair' + i, '🏆 ' + product, 55, (c) => {
             n.showDay = day + 1;
-            add(h, product, -1);
-            const score = (n['quality' + i] || 60) + (u.n.ranch || 0);
-            log(s, home.id, p.firstName, '🏆 ' + t['source' + i] + ' · ' + score);
+            const item=consume(h,product)
+            if(!item)return
+            const score = item.quality + (u.n.ranch || 0);
+            log(s, home.id, p.firstName, '🏆 '+item.source+' · '+score);
             if (score >= 90) {
               pay(c, home.id, 55, 'County fair');
               add(h, 'prestige');
@@ -122,7 +95,7 @@ export function homeLife(v: View) {
         'Äggpannkakor|Egg pancakes',
         5,
         () => {
-          add(h, '🥚', -1);
+          consume(h,'🥚');
           for (const q of local) q.needs.hunger = 100;
         },
         { group: local.filter((q) => q !== p) },

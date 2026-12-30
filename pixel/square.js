@@ -82,53 +82,6 @@ export function characterDetails(g, b, form, t, front = false) {
     }
   }
 }
-export function animal(g, name, x, y, t, age,a,walking) {
-  const { patch, r } = brush(g);
-  g.save();
-  g.translate(Math.round(x), Math.round(y));
-  const step = walking?Math.round(Math.sin(t * 7)*2):0,
-    hen = name === 'hen',
-    horse = name === 'horse',
-    cow = name === 'cow',
-    fluffy = name === 'sheep' || name === 'llama';
-  const color = hen ? '#e49545' : horse ? '#a95f3a' : fluffy ? '#fff0c6' : cow ? '#f7eaca' : '#c59166';
-  if ((horse && age < 3) || name === 'goat' || name === 'sheep' || (hen && age < 2)) g.scale(0.73, 0.73);
-  r(-10, 0, 22, 2, '#35421b60');
-  if (hen) {
-    for (const i of [-3, 2]) r(i, -4, 1, 5, edge);
-    patch(-7, -11, 13, 9, color);
-    patch(-5, -9, 7, 5, '#fee193');
-    if(!walking&&a.task==='graze')g.translate(1,Math.round((1+Math.sin(t*5))*4))
-    patch(1, -15 + step, 8, 9, color);
-    r(3, -16 + step, 4, 2, '#c42d33');
-    r(6, -12 + step, 1, 2, edge);
-    r(9, -10 + step, 3, 2, '#faca3c');
-  } else {
-    for (const i of [-9, -5, 4, 8]) {
-      patch(i, -10, 4, 10 + Math.sign(i) * step, color);
-      r(i, -2 + Math.sign(i) * step, 4, 2, edge);
-    }
-    patch(-14, -18 + step, 6, 12, color);
-    patch(-11, -19, 23, 14, color);
-    if (cow) {
-      patch(-10, -17, 8, 7, edge);
-      patch(0, -12, 6, 6, edge);
-    }
-    if (fluffy) for (let i = 0; i < 3; i++) r(-9 + i * 6, -20, 5, 3, cream);
-    if(!walking&&a.task==='graze')g.translate(2,Math.round((1+Math.sin(t*2))*5))
-    const high = horse || name === 'llama' ? 8 : 2;
-    patch(4, -17 - high, 7, 10 + high, color);
-    if (horse) r(3, -25, 4, 12, edge);
-    g.translate(0, step - high);
-    patch(3, -21, 5, 7, color);
-    patch(11, -22, 4, 7, color);
-    patch(5, -18, 12, 11, color);
-    patch(10, -12, 10, 6, cow ? '#e79b8a' : '#d6a676');
-    r(13, -15, 2, 3, edge);
-    r(16, -10, 1, 1, edge);
-  }
-  g.restore();
-}
 export function yard(view, s, lot, add) {
   const records = s.journal?.square,
     home = s.households?.[lot.ownerHouseholdId] || Object.values(s.households||{}).find(x=>x.homeLotId===lot.id)||s.households?.[s.activeHouseholdId],

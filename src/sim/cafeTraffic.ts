@@ -91,6 +91,14 @@ export function occupiedTiles(s: WorldState, lot: string, except?: string) {
     } else if (Math.abs((loc.x % 1) - 0.5) > 0.00001 || Math.abs((loc.z % 1) - 0.5) > 0.00001)
       blocked.add(cell(route[0], loc.level));
   }
+  if(s.animals)for(const a of Object.values(s.animals)){
+    if(a.id===except||a.bound||a.lotId!==lot)continue
+    blocked.add(cell(a))
+    if(a.route.length&&a.posture==='walking'){
+      blocked.add(cell(a.route[0],a.level))
+      if(a.rise)for(const q of stairRun(a.route))blocked.add(cell(q,a.level))
+    }
+  }
   if (s.cleaners)
     for (const r of Object.values(s.cleaners)) {
       if (r.lotId !== lot || r.docked || r.id === except) continue;

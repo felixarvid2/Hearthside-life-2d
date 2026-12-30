@@ -217,7 +217,7 @@ export type BuildTool =
   // Milestone 9 exterior (building/exteriorPlans.ts). `fence` is a drag: one run, an L, or (shape 'rect', or Shift while dragging)
   // the four sides of a rectangle as a loop; a gate design is placed on the tapped edge.
   // `roof` is a dragged rectangle ('rect') or the whole house at once ('auto'); `terrain` paints one tile or a dragged rectangle.
-  | { kind: 'fence'; defId: string; variant?: number; shape?: 'run' | 'rect' }
+  | { kind: 'fence'; defId: string; variant?: number; shape?: 'run' | 'rect' | 'pen';gate?:string;side?:'n'|'s'|'w'|'e' }
   | { kind: 'eraseFence' }
   | { kind: 'roof'; shape: 'rect' | 'auto'; spec: RoofToolSpec }
   | { kind: 'eraseRoof' }

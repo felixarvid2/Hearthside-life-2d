@@ -1,4 +1,5 @@
 import { type Creature, type Drive, begin, occupied, family, randomFor } from './body';
+import { assigned } from '../../world/pasture';
 import type { SimCtx } from '../context';
 import type { Tile } from '../../core/nav';
 import type { Lot } from '../../core/types';
@@ -54,6 +55,35 @@ export function walk(ctx: SimCtx, a: Creature, goals: Tile[], task: Drive, minut
   delete a.blocked;
   begin(a, task, ctx.now, minutes);
   return true;
+}
+// Only clear a corridor for a genuine crossing. A pet in a consultation
+// or a horse performing a manoeuvre keeps its place.
+export function makeRoom(
+  ctx: SimCtx,
+  visitor: { lotId: string; level: number; x: number; z: number },
+  route: Tile[],
+) {
+  const s = ctx.state;
+  if (!s.animals || !route.length) return;
+  const front = cell(route[0], visitor.level);
+  const a = Object.values(s.animals).find((a) => !a.bound && a.lotId === visitor.lotId && cell(a) === front);
+  if (
+    !a ||
+    a.rise ||
+    a.course ||
+    a.term ||
+    a.task === 'ride' ||
+    a.task === 'race' ||
+    (a.route.length && cell(a.route[0], a.level) !== cell(visitor) && !a.waiting)
+  )
+    return;
+  const field = assigned(s.journal?.square.books[a.house], s.lots[a.lotId], a.species);
+  const avoid = new Set(route.slice(0, 4).map((t) => cell(t, visitor.level)));
+  avoid.add(cell(visitor));
+  const spots = rim(ctx, a.lotId, a).filter(
+    (q) => !avoid.has(cell(q)) && (!field || !field.contains(a) || field.contains(q)),
+  );
+  if (spots.length) walk(ctx, a, spots, 'wander', 2);
 }
 export function advance(ctx: SimCtx, a: Creature) {
   const b = occupied(ctx, a);

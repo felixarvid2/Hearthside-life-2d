@@ -2,7 +2,7 @@
 // copy at home, in a clinic, or on the actual transport service.
 import { rotate } from './city/camera';
 import { passenger, vehicle, waterborne } from '../src/world/city/itinerary';
-import { animal } from './square';
+import { stockSprite } from './stock';
 import { petAt } from '../src/sim/animals/body';
 import { petSprite } from './companions';
 const edge = '#482638';
@@ -19,7 +19,7 @@ function stamp(view, s, a, x, y, dx, dz, walking) {
   g.translate(Math.round(x), Math.round(y));
   g.scale(u - v < 0 ? -1 : 1, 1);
   if (!pet) {
-    animal(g, a.species, 0, 0, t, age, a, walking);
+    stockSprite(g, a, age, t, walking, u, v);
     g.restore();
     return;
   }

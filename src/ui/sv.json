@@ -7085,5 +7085,11 @@
   "Choose a free walker with a clear path to the park.": "Välj en ledig person som kan gå till parken.",
   "Already on the way home.": "Redan på väg hem.",
   "Course full.": "Banan är full.",
-  "Choose an obstacle.": "Välj ett hinder."
+  "Choose an obstacle.": "Välj ett hinder.",
+  "Build a paddock": "Bygg en fålla",
+  "Build a pen at ground level.": "Bygg fållan på markplan.",
+  "Choose a gate on the boundary.": "Välj en grind i staketet.",
+  "Leave both sides of the gate clear.": "Lämna plats på båda sidor om grinden.",
+  "Make the pen at least two metres wide and deep.": "Fållan ska vara minst två meter bred och två meter djup.",
+  "Choose a larger pen.": "Välj en större fålla."
 }
