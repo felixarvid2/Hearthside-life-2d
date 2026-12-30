@@ -415,10 +415,10 @@ export class Game implements GameAPI {
   listSaves(): Promise<SaveSlotInfo[]> { return this.core.listSaves(); }
   latestSave(): Promise<SaveSlotInfo | null> { return this.core.latestSave(); }
   saveTo(slotId: string, name: string): Promise<Result> { return this.core.saveTo(slotId, name); }
-  loadFrom(slotId: string,revision?:number): Promise<Result & { report?: string[] }> { return this.core.loadFrom(slotId,revision); }
+  loadFrom(slotId: string,revision?:number,noExtras?:boolean): Promise<Result & { report?: string[] }> { return this.core.loadFrom(slotId,revision,noExtras); }
   deleteSave(slotId: string): Promise<Result> { return this.core.deleteSave(slotId); }
   exportWorld(): string | null { return this.core.exportWorld(); }
-  importWorld(json: string): Promise<Result & { report?: string[] }> { return this.core.importWorld(json); }
+  importWorld(json: string,noExtras?:boolean): Promise<Result & { report?: string[] }> { return this.core.importWorld(json,noExtras); }
 
   // ---- time ----
 

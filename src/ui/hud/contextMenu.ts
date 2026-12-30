@@ -226,7 +226,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       fold.open = false;
       body = [fold];
     }
-    const target=object?.id
+    const target=pick.kind==='person'?pick.personId:object?.id
     const shortcuts=new Set<string>()
     const shortcut=(key:string,label:string,glyph:string,focus?:string)=>{
       shortcuts.add(key)

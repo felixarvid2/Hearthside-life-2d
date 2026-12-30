@@ -1,0 +1,53 @@
+.addon-panel,
+.addon-panel .hb-stack,
+.addon-panel .text-input,
+.addon-panel .hb-field,
+.addon-panel .hb-grid,
+.addon-fold {
+  min-width: 0;
+  max-width: 100%;
+}
+.addon-panel .hb-row > .hb-field {
+  flex: 1 1 120px;
+}
+.addon-panel .hb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.addon-panel .hb-row {
+  align-items: end;
+}
+.addon-panel [hidden] {
+  display: none;
+}
+.addon-panel .addon-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.addon-panel {
+  container-type: inline-size;
+}
+@container (max-width:275px) {
+  .addon-panel .addon-week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.addon-week .hb-check {
+  flex: 1 1 30px;
+  flex-direction: column-reverse;
+  justify-content: center;
+  min-height: 46px;
+  padding: 4px 1px;
+  font-size: 13px;
+  border: 1px solid #99502f68;
+  border-radius: 6px;
+}
+.addon-week .hb-check:has(:checked) {
+  background: #5db79540;
+  box-shadow: inset 0 -3px #348060;
+}
+.addon-fold summary {
+  cursor: pointer;
+  padding: 10px 0;
+}

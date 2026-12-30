@@ -1,3 +1,5 @@
+import {storyEvent,timeRules} from './moments'
+import {contractPulse} from './vocations'
 import {outingQueue} from './resort'
 import {liftQueue} from './piste'
 import {campPulse} from './camps'
@@ -179,7 +181,7 @@ function hour(c: LifeContext, day: number, hour: number) {
     if(Object.keys(t).some(k=>k.startsWith("owed.")))outstanding(c,a,h)
     if (hour === 12 && !n.pause)
       for (const { k, a: pack } of packs(h))
-        if (pack.type === 'rule' && enabled(h, pack.name))
+        if (pack.type === 'rule' && !pack.moment && enabled(h, pack.name))
           for (const id of a.memberIds) {
             const p = s.people[id];
             p.needs.energy = clamp(p.needs.energy + 1 + pack.level);
@@ -250,7 +252,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       }
     }
     if(e.minutes%15===0)campPulse(c)
-    if(Number.isInteger(e.minutes)){liftQueue(c);outingQueue(c);festivalTick(c);tourTick(c);breakUpTables(s)}
+    if(Number.isInteger(e.minutes)){timeRules(c);contractPulse(c);liftQueue(c);outingQueue(c);festivalTick(c);tourTick(c);breakUpTables(s)}
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
     if (e.minutes % 5 === 0) {heatStep(s,c.db); streetSounds(s,c.db); householdTick(c, now);}
@@ -262,6 +264,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
     hour(c, day, Math.floor(now / 60) % 24);
     return;
   }
+  storyEvent(c,e)
   if (e.type === 'lot.changed' && s.lots[e.lotId]) {
     if (['walls', 'floors', 'all'].includes(e.what)) syncUnits(s, s.lots[e.lotId]);
     const a = book(x, e.lotId);

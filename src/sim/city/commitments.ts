@@ -15,6 +15,7 @@ export function togetherNow(s: WorldState, p: Person) {
 export function booked(s: WorldState, p: Person, lead = 0) {
   const j = s.journal;
   if (!j) return false;
+  if(j.square?.books[p.id]?.t.dispatch||j.square?.books[p.id]?.t.shiftReturn)return true
   if (j.square?.crowd?.[p.id]||(j.square?.books[p.id]?.n.forestUntil||0)>s.clock.minutes)return true;
   if (j.square?.cards&&Object.values(j.square.cards).some(q=>!q.done&&(q.id===p.id||q.other===p.id)))return true;
   const ride=j.taxis?.[p.householdId]

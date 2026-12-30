@@ -1,109 +1,29 @@
+import { storyPage } from './moments';
+import { careerPage } from './vocations';
 import { type View, type Entry, add, book, clamp, bond, pay, log, clean } from './model';
-import {readShape,type Shape,type Frame,frames} from '../../world/woodshop'
+import type { Frame } from '../../world/woodshop';
 import { makePlacedObject } from '../../world/objects';
 import { agenda } from '../calendar';
 import { peekRel } from '../../sim/relationships';
 import { fail } from '../shared';
 import { isAdult } from '../../core/relations';
-export { familyTemplate,settleFamily,type Place } from './familyFile'
-export const bases = [
-  'chair-dining-oak',
-  'chair-dining-cushion',
-  'armchair-lounge',
-  'sofa-tweed',
-  'bench-garden',
-];
-export const kinds = ['chair','furniture', 'job', 'social', 'wish', 'rule', 'ink'];
-import {inkPattern,keepDesign} from './ink'
-export { inkPattern }
-export type Pack = {
-  format: 'hearthside-addon';
-  version: 1;
-  type: string;
-  name: string;
-  author: string;
-  tag: string;
-  level: number;
-  pattern: string;
-  revision?: number;
-  dependency?: string;
-  license?: string;
-  scope?: string;
-  days?: string;
-  hour?: number;
-  shape?:Shape;
-  base?: string;
-  colour?: string;
-  branch?: string;
-  answer?: string;
-  cost?: number;
-};
-export function parsePack(text: string): Pack | undefined {
-  try {
-    const obj = JSON.parse(text);
-    if (
-      obj?.format !== 'hearthside-addon' ||
-      obj.version !== 1 ||
-      !kinds.includes(obj.type) ||
-      !clean(obj.name, 36) ||
-      !obj.name.trim() ||
-      !clean(obj.author, 32) ||
-      !clean(obj.tag, 32) ||
-      ![0, 1, 2, 3].includes(obj.level) ||
-      (obj.revision !== undefined &&
-        (!Number.isInteger(obj.revision) || obj.revision < 1 || obj.revision > 999)) ||
-      (obj.license !== undefined && !['use', 'remix', 'credit'].includes(obj.license)) ||
-      (obj.dependency !== undefined && (!clean(obj.dependency, 36) || obj.dependency === obj.name)) ||
-      (obj.scope !== undefined && !['all', 'teen', 'adult', 'friend'].includes(obj.scope)) ||
-      (obj.days !== undefined && !/^[0-6]{0,7}$/.test(obj.days)) ||
-      (obj.hour !== undefined && (!Number.isInteger(obj.hour) || obj.hour < 6 || obj.hour > 20)) ||
-      (obj.branch !== undefined && !clean(obj.branch, 28)) ||
-      (obj.answer !== undefined && !clean(obj.answer, 36)) ||
-      (obj.type==='furniture'&&(!frames.includes(obj.base)||!readShape(obj.base,obj.shape)||
-          obj.scope==='friend'||!Number.isInteger(obj.cost)||obj.cost<40||obj.cost>2000))||
-      (obj.type === 'chair' &&
-        (!bases.includes(obj.base) ||
-          !/^#[0-9a-f]{6}$/i.test(obj.colour) ||
-          !Number.isInteger(obj.cost) ||
-          obj.cost < 40 ||
-          obj.cost > 2000)) ||
-      (obj.type === 'ink' && (!clean(obj.pattern,1024) || !inkPattern.test(obj.pattern)))
-    )
-      return;
-    return {
-      format: 'hearthside-addon',
-      version: 1,
-      type: obj.type,
-      name: obj.name,
-      author: obj.author,
-      tag: obj.tag,
-      level: obj.level,
-      pattern: obj.type === 'ink' ? obj.pattern : '',
-      revision: obj.revision ?? 1,
-      license: obj.license ?? 'use',
-      dependency: obj.dependency || '',
-      scope: obj.scope || 'all',
-      ...(obj.type === 'job' ? { days: obj.days || '', hour: obj.hour ?? 9, branch: obj.branch || '★' } : {}),
-      ...(obj.type==='furniture'?{base:obj.base,cost:obj.cost,shape:readShape(obj.base,obj.shape)}:{}),
-      ...(obj.type === 'chair' ? { base: obj.base, colour: obj.colour, cost: obj.cost } : {}),
-      ...(obj.type === 'social' ? { answer: obj.answer || '✓' } : {}),
-    };
-  } catch {
-    return;
-  }
-}
-export const packs = (b: Entry) =>
-  Object.entries(b.t)
-    .filter(([k]) => /^pack\d+$/.test(k))
-    .flatMap(([k, v]) => {
-      const a = parsePack(v);
-      return a ? [{ k, a }] : [];
-    });
-export function enabled(b: Entry, name: string, seen: string[] = []): boolean {
-  if (b.n.pause || seen.includes(name)) return false;
-  const found = packs(b).find((o) => o.a.name === name);
-  return !!found && !b.n[found.k] && (!found.a.dependency || enabled(b, found.a.dependency, [...seen, name]));
-}
+export { familyTemplate, settleFamily, type Place } from './familyFile';
+import {
+  parsePack,
+  packs,
+  enabled,
+  installPack,
+  muted,
+  toggle,
+  revisionList,
+  restoreVersion,
+  removePack,
+  meets,
+  reason,
+  type Pack,
+} from './addons';
+export * from './addons';
+import { inkPattern, keepDesign } from './ink';
 export function studioPage(v: View, end = false, startedAt?: number) {
   const {
     step,
@@ -133,44 +53,33 @@ export function studioPage(v: View, end = false, startedAt?: number) {
     link('library', 'Ritningar|Blueprints');
     link('share', 'Dela ett hus|Share a house');
   }
-  if (step === 44 || step === 15||step===32)
+  if (step === 44 || step === 15 || step === 32)
     act('motif', 'Spara motiv|Save motif', (_, value) => {
       if (!inkPattern.test(value)) return fail('Invalid pattern');
-      keepDesign(h,value);
+      keepDesign(h, value);
     });
   if (step === 48)
     act(
       'addons',
-      h.n.pause ? 'Aktivera tillägg|Enable add-ons' : 'Pausa alla tillägg|Pause all add-ons',
+      muted(h) ? 'Aktivera tillägg|Enable add-ons' : 'Pausa alla tillägg|Pause all add-ons',
       () => {
-        h.n.pause = +!h.n.pause;
+        toggle(h);
       },
     );
   if (step < 44) return;
   const installed = packs(h);
   act('install', 'Lägg till|Install', (_, value) => {
     const a = parsePack(value);
-    if (!a || JSON.stringify(a).length > 2048 || value.length > 2048)
-      return fail('Invalid add-on or library full.');
-    const old = installed.find((b) => b.a.name === a.name);
-    if (old) {
-      if (old.a.author !== a.author || a.type !== old.a.type || (old.a.revision || 1) >= (a.revision || 1))
-        return fail('Already installed.');
-      h.t['previous.' + old.k] = h.t[old.k];
-      h.t[old.k] = JSON.stringify(a);
-      log(s, home.id, p.firstName, a.name + ' · v' + a.revision);
-      return;
-    }
-    if (installed.length >= 32) return fail('Library full.');
-    const k = 'pack' + add(h, 'serial');
-    h.t[k] = JSON.stringify(a);
-    if (a.type === 'ink') keepDesign(h,a.pattern);
+    if (!a || JSON.stringify(a).length > 8192) return fail('Invalid add-on or library full.');
+    if (!installPack(h, a)) return fail(installed.length >= 32 ? 'Library full.' : 'Already installed.');
+    log(s, home.id, p.firstName, a.name + ' · v' + a.revision);
+    if (a.type === 'ink') keepDesign(h, a.pattern);
   });
   for (const { k, a } of installed) {
     if (
       ![48, 49].includes(step) &&
       !(
-        (step === 45 && ['rule','chair','furniture'].includes(a.type)) ||
+        (step === 45 && ['rule', 'chair', 'furniture'].includes(a.type)) ||
         (step === 46 && a.type === 'job') ||
         (step === 47 && ['social', 'wish'].includes(a.type)) ||
         (step === 44 && a.type === 'ink')
@@ -187,35 +96,41 @@ export function studioPage(v: View, end = false, startedAt?: number) {
           a.license +
           (a.dependency ? ' → ' + a.dependency + (enabled(h, a.dependency) ? ' ✓' : ' ⚠') : ''),
       );
-      if (h.t['previous.' + k])
+      const versions = revisionList(h, k);
+      if (versions.length > 1) {
+        const earlier = parsePack(h.t['previous.' + k]);
         act('rollback.' + k, '↶ ' + a.name, () => {
-          const prev = h.t['previous.' + k];
-          if (!parsePack(prev)) return fail('Invalid add-on');
-          h.t['previous.' + k] = h.t[k];
-          h.t[k] = prev;
+          if (!earlier || !restoreVersion(h, k, earlier.revision!)) return fail('Invalid add-on');
         });
+        act(
+          'version.' + k,
+          '↔ ' + a.name,
+          (_, value) => {
+            if (!restoreVersion(h, k, +value)) return fail('Invalid add-on');
+          },
+          {
+            options: versions
+              .filter((z) => z.revision !== a.revision)
+              .map((z) => [String(z.revision), 'v' + z.revision]),
+          },
+        );
+      }
       act('disable.' + k, (h.n[k] ? '○ ' : '✓ ') + a.name, () => {
         h.n[k] = +!h.n[k];
       });
       act('remove.' + k, '✕ ' + a.name, () => {
-        delete h.t[k];
-        delete h.t['previous.' + k];
-        delete h.n[k];
+        removePack(h, k);
       });
     }
-    if (!enabled(h, a.name)) {
-      if (step !== 48) show('⏸ ' + a.name + ' · ' + (a.dependency || '28.9'));
+    const problem = reason(h, a);
+    if (problem) {
+      show('⏸ ' + a.name + ' · ' + problem);
       continue;
     }
-    if (
-      (a.scope === 'adult' && !adult) ||
-      (a.scope === 'teen' && !adult && p.lifeStage !== 'teen') ||
-      ['baby', 'toddler'].includes(p.lifeStage)
-    )
-      continue;
-    if ((a.type === 'chair'||a.type==='furniture') && a.base && a.cost) {
+    if (!meets(p, a)) continue;
+    if ((a.type === 'chair' || a.type === 'furniture') && a.base && a.cost) {
       const def = db.objects[a.base];
-      if (!def || a.type==='chair'&&!def.slots.some((z) => z.kind === 'sit')) {
+      if (!def || (a.type === 'chair' && !def.slots.some((z) => z.kind === 'sit'))) {
         show('⚠ ' + a.base);
         continue;
       }
@@ -240,14 +155,19 @@ export function studioPage(v: View, end = false, startedAt?: number) {
             { x: 0, z: 0, level: 0, rot: 0 },
             { ownerHouseholdId: home.id, purchasePrice: a.cost! * 100 },
           );
-          if(a.shape){
-             obj.joinery={name:a.name,scope:a.scope==='adult'?'adult':a.scope==='teen'?'teen':'all',frame:a.base as Frame,shape:a.shape}
-             obj.dyes={body:a.shape.primary,detail:a.shape.accent}
-          }else obj.dyes = { body: a.colour!, detail: '#ffd395' };
+          if (a.shape) {
+            obj.joinery = {
+              name: a.name,
+              scope: a.scope === 'adult' ? 'adult' : a.scope === 'teen' ? 'teen' : 'all',
+              frame: a.base as Frame,
+              shape: a.shape,
+            };
+            obj.dyes = { body: a.shape.primary, detail: a.shape.accent };
+          } else obj.dyes = { body: a.colour!, detail: '#ffd395' };
           home.inventory.push({ object: obj, storedAt: now });
           const world = book(x, 'town');
-          if(!obj.joinery)world.t['piece.' + obj.id] = a.name;
-          if(!obj.joinery)world.t['age.' + obj.id] = a.scope || 'all';
+          if (!obj.joinery) world.t['piece.' + obj.id] = a.name;
+          if (!obj.joinery) world.t['age.' + obj.id] = a.scope || 'all';
           log(s, home.id, p.firstName, a.name + ' → ⌂');
         },
         { cost: a.cost },
@@ -255,8 +175,16 @@ export function studioPage(v: View, end = false, startedAt?: number) {
     }
     if (a.type === 'ink')
       act('set.' + k, '✎ ' + a.name, () => {
-        keepDesign(h,a.pattern);
+        keepDesign(h, a.pattern);
       });
+    if (a.moment) {
+      storyPage(v, k, a);
+      continue;
+    }
+    if (a.type === 'job' && a.career) {
+      careerPage(v, k, a);
+      continue;
+    }
     if (a.type === 'job' && (adult || p.lifeStage === 'teen')) {
       const xp = (u.n.experience || 0) + (u.n[id] || 0);
       const full = !!a.days;

@@ -1,3 +1,4 @@
+import {withoutAddons} from '../life/square/addons'
 import { place,poseOf } from '../world/free/pose';
 import {itemsOnObject} from '../world/objects';
 import {fits,validPose} from '../world/free/fit';
@@ -416,12 +417,13 @@ export class GameCore {
     return r.ok ? OK : fail(r.error);
   }
 
-  async loadFrom(slotId: string,revision?:number): Promise<Result & { report?: string[] }> {
+  async loadFrom(slotId: string,revision?:number,noExtras?:boolean): Promise<Result & { report?: string[] }> {
     if (!this.saves) return fail(NO_STORAGE);
     if (!isSlotId(slotId)) return fail(`"${slotId}" is not a save slot.`);
     const r = revision===undefined?await this.saves.load(slotId, this.content):await this.saves.loadRevision(slotId,revision,this.content);
     if (!r.ok) return fail(r.error);
-    this.enterWorld(r.state, loadedSpeed(r.state));
+    this.enterWorld(r.state, noExtras?0:loadedSpeed(r.state));
+    if(noExtras)withoutAddons(r.state);
     const report = [...(r.recovered ? [r.recovered.message] : []), ...describeReport(r.report)];
     return report.length > 0 ? { ok: true, report } : OK;
   }
@@ -437,14 +439,15 @@ export class GameCore {
   exportWorld(): string | null { return this.world ? exportWorldJson(this.savedWorld()!, this.now()) : null; }
 
   /** Imports an exported world and plays it (stored saves are not touched). */
-  async importWorld(json: string): Promise<Result & { report?: string[] }> {
+  async importWorld(json: string,noExtras?:boolean): Promise<Result & { report?: string[] }> {
     const r = importWorldJson(json, this.content);
     if (!r.ok) {
       const [first, second] = r.errors;
       const reason = first && second && first.endsWith(':') ? `${first} ${second}` : first ?? 'The file could not be imported.';
       return { ok: false, reason, report: r.errors };
     }
-    this.enterWorld(r.state, loadedSpeed(r.state));
+    this.enterWorld(r.state, noExtras?0:loadedSpeed(r.state));
+    if(noExtras)withoutAddons(r.state);
     const report = describeReport(r.report);
     return report.length > 0 ? { ok: true, report } : OK;
   }

@@ -118,13 +118,13 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
       add('taxi village calendar feelings details24 together week');
       if (isAdult(p)) add('heart beginnings year work bank 12 shops 26');
       if (p.school) add('class afterSchool teens');
-      add('routines outings camp coast 6 history');
+      add('routines outings camp coast 6 history 46 47');
     } else if (q) {
       if (isAdult(q) && isAdult(p)) add('heart year kinship beginnings');
       if (q.lifeStage === 'teen') add('teens class afterSchool week');
       if (q.lifeStage === 'child') add('class week afterSchool 30');
       if (q.lifeStage === 'baby') add('nursery beginnings week');
-      add('village together kinship 5 calendar 4 50');
+      add('village together kinship 5 calendar 4 47 50');
     }
   } else if (pick.kind === 'wall') add('23 3 atelier 1 2 materials plans 27');
   else if (pick.kind === 'item') add('pantry homeLife week 35 cafe');

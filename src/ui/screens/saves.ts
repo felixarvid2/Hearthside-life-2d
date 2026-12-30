@@ -128,6 +128,7 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
   const { api } = sh;
   const m = modal({ title: 'Load game', wide: true });
   m.el.classList.add('saves-modal');
+  const noExtras=h('input',{type:'checkbox'})
   const render = async () => {
     loadingInto(m);
     const slots = await fetchSlots(sh);
@@ -164,10 +165,11 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
         h('div', { class: 'slot-actions' }, del, older, load));
     });
     setChildren(m.body,
+      h('label',{class:'hb-check'},noExtras,t('Starta med tilläggen avstängda den här gången','Open with add-ons disabled for this session')),
       rows.length ? h('ol', { class: 'slot-list' }, ...rows) : h('div', { class: 'pp-empty' }, icon('load', 22), h('p', { text: 'No saved games yet.' })),
       h('div', { class: 'backup-box' }, icon('import', 22),
         h('div', { class: 'backup-text' }, h('strong', { text: 'Have a backup file?' }), h('span', { text: 'Import a world you downloaded earlier.' })),
-        button({ label: 'Import a world file', icon: 'import', small: true, onClick: () => { void importWorldFile(sh, () => m.close()); } })),
+        button({ label: 'Import a world file', icon: 'import', small: true, onClick: () => { void importWorldFile(sh, () => m.close(),noExtras.checked); } })),
       !opts.fromMenu && api.state() ? backupBox(sh) : null,
     );
   };
@@ -179,7 +181,7 @@ export async function openLoadDialog(sh: Shell, opts: { fromMenu: boolean }): Pr
     }
     const done = busyOverlay('Loading…');
     let r: Awaited<ReturnType<typeof api.loadFrom>>;
-    try { r = await api.loadFrom(s.slotId,revision); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Unknown error.' }; }
+    try { r = await api.loadFrom(s.slotId,revision,noExtras.checked); } catch (err) { r = { ok: false, reason: err instanceof Error ? err.message : 'Unknown error.' }; }
     done();
     if (!r.ok) {
       sh.sound('error');
@@ -225,7 +227,7 @@ export async function exportWorldFile(sh: Shell): Promise<void> {
   }
 }
 
-export async function importWorldFile(sh: Shell, onImported?: () => void): Promise<void> {
+export async function importWorldFile(sh: Shell, onImported?: () => void, noExtras=false): Promise<void> {
   const { api } = sh;
   const input = h('input', { type: 'file', attrs: { accept: '.json,application/json' }, style: { display: 'none' } });
   document.body.appendChild(input);
@@ -262,7 +264,7 @@ export async function importWorldFile(sh: Shell, onImported?: () => void): Promi
       extras=readExtras(api.content,data.creatorShelves);
       if(!extras)throw new Error(t('Filen innehåller ogiltiga favoritlooks eller rumsstilar.','The file contains invalid looks or room styles.'));
     }
-    r = await api.importWorld(text);
+    r = await api.importWorld(text,noExtras);
     if(r.ok&&data?.postcard)api.setSpeed(0);
   } catch (err) {
     r = { ok: false, reason: err instanceof Error ? err.message : 'The file could not be read.' };

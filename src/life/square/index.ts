@@ -116,7 +116,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     (a.station!==undefined&&(!ref(a.station)||a.station!==action.station))||
     action.link ||
     action.why ||
-    !clean(value, a.key === 'install' ? 2048 : a.key==='motif'?1024:320) ||
+    !clean(value, a.key === 'install' ? 8192 : a.key==='motif'?1024:320) ||
     (action.input && (!value.trim() || value.length > 36)) ||
     (action.options && !action.options.some((o) => o[0] === value)&&!(a.step===31&&a.key==='bowl'&&decode(value)))
   )

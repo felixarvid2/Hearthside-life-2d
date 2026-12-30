@@ -1,3 +1,4 @@
+import {scheduledShift} from './square/addons'
 import {campSchedule} from '../world/campRoute'
 import type { ContentDB } from '../content/types';
 import type { WorldState } from '../core/types';
@@ -28,6 +29,7 @@ export interface Appointment {
   end?: number;
   people: string[];
   label?: string;
+  contract?:string;
   amount?: number;
 }
 /** Recalculate instead of storing copies. A change of career, lifespan or guest list is immediately visible. */
@@ -50,6 +52,8 @@ export function agenda(s: WorldState, db: ContentDB, day: number) {
 
   for (const p of members(s)) {
     const people = [p.id];
+    const custom=scheduledShift(s,p,day)
+    if(custom)list.push(custom)
     const record=s.journal?.square?.books[p.id]
     for(const [j,[hour,...days]] of slots.entries()){
       const job=db.careers[record?.t['job'+j]||'']

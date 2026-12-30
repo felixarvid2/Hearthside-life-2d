@@ -70,7 +70,7 @@ import { optionsFor, requestReason } from './options';
 import { insertAction, isStarted, makeAction } from './queue';
 import { decayRelationships, syncBonds } from './relationships';
 import { RESERVING_PHASES, Reservations, reservationKeys } from './reservations';
-import { recentUses } from './social';
+import { recentUses, resolveSocial, socialRequirementReason } from './social';
 import { dailyDropIn, ensureDepartures, ensureFirstVisit, processSchedule } from './visitors';
 import { moveHousehold, movePreview, switchHousehold, switchPreview } from './households';
 import type { MoveOptions } from './households';
@@ -189,6 +189,19 @@ export class Simulation {
   cafeDishes(lot:string,x:number,z:number,n:number,level=0,owner?:string,at?:{x:number;z:number}){
     const c=this.ctx()
     return addDirtyDishes(c,lot,level,null,at?.x??x+.5,at?.z??z+.5,n,'cafe',owner??c.state.activeHouseholdId)
+  }
+  // A community conversation may supply text and bounded friendship only.
+  // Age checks, acceptance, memories and diminishing returns stay in the social simulation.
+  storyReply(p:Person,q:Person,key:string,yes:string,no:string,points:number,finish=false){
+    const c=this.ctx(),base=c.content.socials.chat
+    const blocked=socialRequirementReason(c,p,q,base)
+    if(blocked)return {blocked,accepted:false}
+    if(!finish)return {blocked:null,accepted:false}
+    const friendship=Math.max(0,Math.min(6,points))
+    const success={...base.success,actor:{...base.success.actor,friendship},target:{...base.success.target,friendship}}
+    const accepted=resolveSocial(c,p,q,{...base,id:'story.'+key,success,
+      lines:{success:['{b} · '+yes],failure:['{b} · '+no]}})
+    return {blocked:null,accepted}
   }
   practice(p:Person,id:string,xp:number){addSkillXp(this.ctx(),p,id,xp)}
   classmate(p:Person,accept:(o:Person)=>boolean){return findPeer(this.ctx(),p,undefined,accept)}

@@ -11,6 +11,8 @@ import {finishCouple} from './couple'
 import { type Choice, type Chapters, chapters, syncJobs, stop } from './chapter';
 import {campResult} from './square/events'
 import {shiftFinished} from './square/work'
+import {resolveStory} from './square/moments'
+import {careerDone} from './square/vocations'
 import {finishSquare} from './square'
 import {arcDone} from './arcLife'
 import { runWeek, weekTick, weekDone, validWeek } from './week';
@@ -79,6 +81,8 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if(job.key==='fair.judge')return judge(c,job)
   if(job.key.startsWith('pet.'))return finishPet(c,job)
   if(job.key==='outing.square')return campResult(c,job)
+  if(job.key==='creator.story')return resolveStory(c,job)
+  if(job.key==='creator.shift')return careerDone(c,job)
   if(job.key==='shift.extra')return shiftFinished(c,job)
   if(job.key.startsWith('square.'))return finishSquare(c,job)
   if (/^(arc\.|first\.|ball$|friends$)/.test(job.key)) return arcDone(c,job)

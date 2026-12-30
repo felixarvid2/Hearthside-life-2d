@@ -1,3 +1,4 @@
+import {addonEditor,description} from './addonEditor'
 import {workshop} from './woodshop'
 import {fieldNotes} from './ruins'
 import {forestDay} from './forestDay'
@@ -33,7 +34,7 @@ import {
 } from './kit';
 import { spread } from '../../life/square';
 import { type View, type Option } from '../../life/square/model';
-import { bases, parsePack, packs, type Pack } from '../../life/square/studio';
+import { parsePack, packs, type Pack } from '../../life/square/studio';
 import { writeJson, readButton, safeName } from './studio/files';
 import {familyShare} from './familyShare'
 import { miniature } from './studio/board';
@@ -99,129 +100,7 @@ function creators(b: Book, v: View) {
      const entries=parseItems(b,[{data,author:'',tag:'',license:'use'}])
      if(entries.length)void keep(b,entries,'Min familj')
   }))
-  if (step >= 45 && step <= 47) {
-    const name = textInput('', 36),
-      author = textInput('', 32),
-      tags = textInput('', 32);
-    const list: Option[] =
-      step === 45
-        ? [
-            ['rule', '⚡ ' + t('Vila', 'Rest')],
-            ['chair', t('Egen sittmöbel', 'Custom seating')],
-          ]
-        : step === 46
-          ? [['job', t('Uppdrag', 'Contract')]]
-          : [
-              ['wish', t('Önskan', 'Wish')],
-              ['social', t('Umgås', 'Social')],
-            ];
-    const type = select(list),
-      level = select([0, 1, 2, 3].map((i) => [String(i), String(i)]));
-    const scope = select([
-      ['all', t('Alla', 'All')],
-      ['teen', '13+'],
-      ['adult', '18+'],
-      ...(step === 47 ? [['friend', t('Vänner', 'Friends')] as Option] : []),
-    ]);
-    const revision = textInput('1', 3),
-      dependency = textInput('', 36),
-      terms = select([
-        ['use', t('Endast användning', 'Use only')],
-        ['credit', t('Ange skapare', 'Credit required')],
-        ['remix', t('Får ändras', 'Remix allowed')],
-      ]);
-    const base = select(bases.map((id) => [id, tr(b.api.content.objects[id].name)]));
-    const colour = textInput('#338a76', 7);
-    colour.type = 'color';
-    const cost = textInput('120', 4),
-      extra = box(),
-      days = select([
-        ['', t('Frilans', 'Freelance')],
-        ['01234', t('Mån–fre · 18+', 'Mon–Fri · 18+')],
-        ['024', '1/3/5 · 18+'],
-        ['56', '6/7 · 18+'],
-      ]),
-      hour = select([6, 8, 9, 10, 12, 14].map((n) => [String(n), String(n).padStart(2, '0') + ':00'])),
-      branch = textInput('Chef', 28),
-      answer = textInput('✓', 36);
-    const update = () => {
-      const d = b.api.content.objects[base.value];
-      extra.replaceChildren();
-      if (type.value === 'chair')
-        extra.append(
-          field(t('Grundform', 'Base'), base),
-          field(t('Färg', 'Colour'), colour),
-          field('$ 40–2000', cost),
-          line(
-            d.footprint.w + ' × ' + d.footprint.d + ' · 🪑 ' + d.slots.filter((q) => q.kind === 'sit').length,
-          ),
-          muted(
-            t('Tillverka möbeln nedan och placera från förrådet.', 'Craft below and place from storage.'),
-          ),
-        );
-      if (type.value === 'job')
-        extra.append(
-          field(t('Arbetsdagar', 'Shifts'), days),
-          field(t('Start', 'Start'), hour),
-          field(t('Karriärgren', 'Career path'), branch),
-        );
-      if (type.value === 'social') extra.append(field(t('Ja-svar', 'Accept reply'), answer));
-    };
-    type.onchange = base.onchange = update;
-    update();
-    area.append(
-      panel(
-        heading(title(step), 'build'),
-        field(t('Typ', 'Type'), type),
-        field(t('Namn', 'Name'), name),
-        field(t('Skapare', 'Creator'), author),
-        field(t('Taggar', 'Tags'), tags),
-        extra,
-        field(t('Målgrupp', 'Audience'), scope),
-        field(t('Revision', 'Revision'), revision),
-        field(t('Kräver paket', 'Requires add-on'), dependency),
-        field(t('Villkor', 'Licence'), terms),
-        field(step === 46 ? t('Erfarenhet som krävs', 'Experience needed') : t('Styrka', 'Strength'), level),
-        muted(
-          step === 46
-            ? t(
-                'Frilans tar 90 minuter. Schemalagda pass tar 7,5 timmar och kräver en vuxen.',
-                'Freelance takes 90 minutes. Scheduled shifts take 7.5 hours and require an adult.',
-              )
-            : step === 45
-              ? t('Viloregeln ger energi vid 12:00.', 'The rest rule gives energy at 12:00.')
-              : t('Önskningar kan uppfyllas en gång per dag.', 'Wishes may be fulfilled once per day.'),
-        ),
-        btn(
-          t('Skapa tillägg', 'Create add-on'),
-          () =>
-            install({
-              format: 'hearthside-addon',
-              version: 1,
-              type: type.value,
-              scope: scope.value,
-              revision: +revision.value,
-              dependency: dependency.value,
-              license: terms.value,
-              base: base.value,
-              cost: +cost.value,
-              colour: colour.value,
-              days: days.value,
-              hour: +hour.value,
-              branch: branch.value,
-              answer: answer.value,
-              name: name.value,
-              tag: tags.value,
-              author: author.value,
-              level: +level.value,
-              pattern: '',
-            }),
-          'build',
-          true,
-        ),
-      ),
-    );
-  }
+  if(step>=45&&step<=47)area.append(addonEditor(b,v,title(step),install))
   if (step >= 44) {
     const search = textInput('', 50),
       list = box();
@@ -232,8 +111,9 @@ function creators(b: Book, v: View) {
           continue;
         list.append(
           row(
-            tag(a.name),
+            tag(a.name+' · v'+a.revision),
             muted(a.author + ' · ' + a.tag),
+            description(b,a),
             btn(
               t('Exportera', 'Export'),
               () => void writeJson(b, safeName(a.name) + '.json', JSON.stringify(a)),
@@ -248,7 +128,7 @@ function creators(b: Book, v: View) {
     area.append(
       panel(
         heading(t('Mina tillägg', 'My add-ons')),
-        readButton(b, t('Läs tillägg', 'Read add-on'), 2048, (text) => {
+        readButton(b, t('Läs tillägg', 'Read add-on'), 8192, (text) => {
           const a = parsePack(text);
           if (!a) {
             b.message(t('Ogiltigt tillägg', 'Invalid add-on'), true);
@@ -257,6 +137,7 @@ function creators(b: Book, v: View) {
           preview.replaceChildren(
             heading(a.name),
             line(a.author + ' · ' + a.type + ' · ' + a.tag + ' ★ ' + a.level),
+            description(b,a),
             btn(t('Lägg till', 'Install'), () => install(a)),
           );
         }),
@@ -361,7 +242,9 @@ export const square: Page = {
           ),
         );
     }
-    if (step >= 42 && step <= 49) main.append(creators(b, v));
+    const editBelow=b.live&&[45,46,47].includes(step)&&v.actions.some(a=>a.key!=='install')
+    if (step >= 42 && step <= 49&&!editBelow) main.append(creators(b, v));
+    if(step===47&&b.live&&b.target&&b.s.people[b.target])v.actions.sort((a,c)=>+c.key.endsWith('.'+b.target)-+a.key.endsWith('.'+b.target))
     const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):step===41?fieldNotes(b,v):undefined
     if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
@@ -412,7 +295,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
+            (a.minutes || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },
@@ -444,6 +327,7 @@ export const square: Page = {
       else buttons.append(area);
     }
     if (buttons.childElementCount) main.append(buttons);
+    if(editBelow)main.append(creators(b,v))
     if(exhibition)main.append(exhibition.intro)
     content.append(main);
     const entries = v.x.history
