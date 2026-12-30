@@ -113,9 +113,6 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const st = api.state();
     const actor = st?.people[personId];
     const remote=pick.lotId&&st?.lots[pick.lotId]&&(actor?.location.kind!=='lot'||actor.location.lotId!==pick.lotId)?st.lots[pick.lotId]:undefined;
-    if(pick.kind==='person'&&st?.journal?.village.road.some(r=>r.id===pick.personId)&&st.people[pick.personId]?.location.kind==='offlot'){
-      close();openBook(sh,'village',pick.personId);return
-    }
     const object = pick.kind === 'object' && !remote && st ? st.lots[st.activeLotId]?.objects[pick.objectId] : undefined;
     const atMirror = object && api.content.objects[object.defId]?.tags.includes('mirror');
     const changeHair = actor && actor.lifeStage !== 'baby' && actor.householdId === st?.activeHouseholdId &&

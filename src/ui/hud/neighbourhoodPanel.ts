@@ -14,6 +14,7 @@ import {
   awayFromHome, defaultTravellers, eventsAt, eventWhen, hoursLine, keepTravellers, lotActions, lotIconName, lotMarks, lotSections, lotStatus, mapSummary,
   furnitureChoices, moveSummary, peopleLine, pinPosition, tenureText, travellers, travelLine, tripView, type Traveller,
 } from './neighbourhoodModel';
+import { lineChoice } from './timetable';
 import { streetMap } from './streetMap';
 import {t} from '../book/text';
 import type { Shell } from './shell';
@@ -298,6 +299,9 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     actions.append(button({icon:'center',variant:'secondary',label:t('Visa i staden','View in town'),onClick:()=>{
       m.close();api.view.focusPlot(lot.id);sh.sound('tap');
     }}));
+    const target=st.people[api.selected()??''];
+    const line=target&&lineChoice(sh,target,lot.id,()=>m.close());
+    if(line)actions.append(line);
     const reasons: string[] = [];
     if (acts.here) {
       actions.appendChild(h('p', { class: 'nbm-here' }, icon('pin', 16), h('span', { text: `You are here. Use the world view to ${lot.kind === 'venue' ? 'do things at ' + lot.name : 'live your life'}.` })));

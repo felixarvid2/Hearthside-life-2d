@@ -117,6 +117,7 @@ export type PickResult = (
   | { kind: 'floor'; tile: Tile; level: number }
   | { kind: 'street'; at:{x:number;z:number} }
   | { kind: 'address'; lotId:Id }
+  | { kind: 'busStop'; lotId:Id; line?:string }
   | { kind: 'none' }
 ) & { lotId?:Id; cityLevel?:number; street?:boolean };
 

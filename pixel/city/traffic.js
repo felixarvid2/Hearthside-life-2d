@@ -233,9 +233,56 @@ function motor(f, q, people, r) {
       line([-1 + k * 0.22, -0.45, roof + 0.11], [-1 + k * 0.22, 0.45, roof + 0.11], '#916d62');
     const [u, z] = p(frontPanel, 0, 1.97);
     v.box(u - 11, z - 5, 23, 10, tyre);
-    v.box(u - 8, z - 3, 4, 6, lightGold);
-    v.box(u - 2, z - 3, 9, 2, lightGold);
-    v.box(u - 2, z + 1, 7, 2, lightGold);
+    if (r.publicRun) {
+      const g = v.ctx;
+      g.save();
+      g.font = '11px Pixel';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = lightGold;
+      g.fillText(r.publicRun.line, u, z + 0.5, 21);
+      g.restore();
+      const doors = r.stops[q.leg]?.call;
+      const t = doors ? Math.min(1, Math.min(q.fraction, 1 - q.fraction) * 5) : 0;
+      const len = 0.82;
+      if (near > 0 || doors) {
+        const edgeAt = near > 0 ? outer : w;
+        if (near > 0) {
+          face(
+            [
+              [-len, edgeAt, 0.37],
+              [len, edgeAt, 0.37],
+              [len, edgeAt, roof - 0.19],
+              [-len, edgeAt, roof - 0.19],
+            ],
+            tyre,
+            edge,
+          );
+          if (t)
+            for (let k = 0; k < 3; k++)
+              line([-len, edgeAt, 0.45 + k * 0.15], [len, edgeAt, 0.45 + k * 0.15], sun);
+          for (const sign of [-1, 1]) {
+            const a = sign * len * t,
+              b = a + sign * (len - 0.04);
+            face(
+              [
+                [a, edgeAt, 0.42],
+                [b, edgeAt, 0.42],
+                [b, edgeAt, roof - 0.24],
+                [a, edgeAt, roof - 0.24],
+              ],
+              '#5a9494',
+              tyre,
+            );
+            line([a, edgeAt, 0.8], [b, edgeAt, 0.8], sun);
+          }
+        }
+      }
+    } else {
+      v.box(u - 8, z - 3, 4, 6, lightGold);
+      v.box(u - 2, z - 3, 9, 2, lightGold);
+      v.box(u - 2, z + 1, 7, 2, lightGold);
+    }
   }
   for (const d of [-1, 1]) {
     const [u, z] = p(frontPanel, d * (w - 0.24), 0.66);
@@ -492,7 +539,15 @@ function one(f, r, people, q) {
           : people.length
             ? bikeDraw(f, q, people[0])
             : undefined;
-      if (pt) key(f, people, q, pt, true);
+      if (r?.publicRun && (q.by === BUS || q.by === FERRY)) {
+        const stop = r.stops.slice(q.leg).find((p) => p.call)?.call;
+        if (stop)
+          f.v.hits.push({
+            p: { kind: 'busStop', lotId: stop, line: r.publicRun.line },
+            test: (i, j) => Math.abs(i - x) < 73 && j <= y + 6 && j > y - 76,
+          });
+      }
+      if (pt && people.length) key(f, people, q, pt, true);
     },
   ]);
 }
@@ -522,9 +577,19 @@ function footprints(f, r) {
 }
 export function traffic(f) {
   const { s, now } = f;
-  const present = new Set();
-  for (const trip of Object.values(s.passages ?? {})) {
-    const people = trip.people.map((id) => s.people[id]).filter(Boolean);
+  const present = new Set(),
+    onboard = new Map();
+  const rides = Object.values(s.passages ?? {});
+  for (const r of rides) {
+    const t = r.ticket;
+    if (!t || !s.passages[t.run] || now <= t.start || now > t.end) continue;
+    onboard.set(t.run, [...(onboard.get(t.run) ?? []), ...r.people]);
+  }
+  for (const trip of rides) {
+    if (trip.publicRun && (now < trip.start || now > trip.end)) continue;
+    if (trip.ticket && onboard.has(trip.ticket.run) && now > trip.ticket.start && now <= trip.ticket.end)
+      continue;
+    const people = (onboard.get(trip.id) ?? trip.people).map((id) => s.people[id]).filter(Boolean);
     if (!people.length && trip.purpose !== 'vehicle') continue;
     for (const p of people) present.add(p.id);
     footprints(f, trip);

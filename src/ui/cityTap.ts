@@ -1,3 +1,4 @@
+import { lineChoice, timetable } from './hud/timetable';
 import type { Shell } from './hud/shell';
 import type { PickResult, Result } from '../game/api';
 import type { Person } from '../core/types';
@@ -55,6 +56,8 @@ function address(sh: Shell, p: Person, lotId: string, done: (r: Result) => boole
       },
     }),
   );
+  const timetableRow = lineChoice(sh, p, lotId, () => m.close());
+  if (timetableRow) rows.append(timetableRow);
   const go = (walk: boolean) => {
     const r = api.manage({ kind: 'streetMove', personId: p.id, lotId, walk });
     if (r.ok) m.close();
@@ -177,6 +180,10 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     lot = s.lots[lotId];
   if (!actor || !lot) return false;
   const done = (r: Result) => indicate(sh, r, ripple);
+  if (pick.kind === 'busStop') {
+    timetable(sh, actor, pick.lotId, pick.line);
+    return true;
+  }
   if (pick.kind === 'address') {
     address(sh, actor, pick.lotId, done);
     return true;

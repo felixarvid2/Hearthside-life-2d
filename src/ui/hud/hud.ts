@@ -415,7 +415,10 @@ export function createHud(sh: Shell): Hud {
       const title=canoe?localText('Bryggan → Rasten','Pier → Rest stop'):street?
         localText('På gatan vid ','Street by ')+route.to.name:(route.from.name)+' → '+route.to.name
       const choice=show&&route.events.at(-1)!==route.event ? localText('Nästa resa','Next trip') : show ? localText('Visa tomt','View lot') : localText('Följ resan','Follow trip')
-      const caption=localText(sv,en)+' · '+route.arrival+' · '+choice
+      const ticket=route.event.data?.line,departure=route.event.data?.depart
+      const wait=ticket&&typeof departure==='number'&&st&&st.clock.minutes<departure
+      const mode=ticket?ticket+(wait?' '+formatClock(departure)+' →':' ·'):localText(sv,en)+' ·'
+      const caption=mode+' '+route.arrival+' · '+choice
       setText(tripTitle,title)
       setText(tripSub,caption)
       tripChip.setAttribute('aria-label',[title,route.people.map(p=>p.firstName).join(', '),caption].join('. '))

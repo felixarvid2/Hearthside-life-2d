@@ -134,6 +134,43 @@ def touch(p):
     shot(p,"switchFamily")
     print("PASS wider screen, several homes on screen, offscreen activity survives a change of focus",flush=True)
 
+def transit(p):
+    js=p.evaluate
+    js("""()=>{
+        s.clock.minutes=5*1440+538;
+        window.stopTap=()=>{
+            const [x,y]=v.visible.get('halt:B4:'+home.id)||[0,0],pt=v.screen(x,y),rect=v.canvas.getBoundingClientRect();
+            return [Math.round(pt.x+rect.x),Math.round(pt.y+rect.y),g.view.pick(pt.x,pt.y)];
+        };
+        hearthside.debug.step(1);
+        panTo(home.curb.x-6,home.curb.z,1.9);
+    }""")
+    p.wait_for_function("stopTap()[2].kind==='busStop'")
+    shot(p,'sign')
+    p.touchscreen.tap(*js("stopTap().slice(0,2)"))
+    p.wait_for_selector('.departures')
+    shot(p,'timetable')
+    p.locator('.departure-people button').first.tap()
+    row=p.locator('.departure-line[data-route="B0"] [data-exit]').first
+    dest=row.get_attribute('data-exit')
+    row.tap()
+    assert js("walkUntil(()=>ride())")[1]
+    assert js('ride().ticket?.line==="B0"&&ride().people.length===2')
+    js("advance(ride().ticket.start-1)")
+    p.wait_for_timeout(480)
+    shot(p,'boarding')
+    js("advance(ride().ticket.start+3.5)")
+    p.wait_for_timeout(480)
+    assert js("v.following && s.passages[ride().ticket.run].mode===ride().mode")
+    shot(p,'onbus')
+    js("advance(ride().ticket.end+.25)")
+    p.wait_for_timeout(480)
+    shot(p,'alighting')
+    assert js("walkUntil(()=>!ride())")[1]
+    assert js("actor.location.lotId") == dest
+    shot(p,'destination')
+    print("PASS phone tap on sign, pick a companion and line, follow both to the destination",flush=True)
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=open_game(browser,True)
@@ -141,6 +178,11 @@ with sync_playwright() as pw:
     try:
         start(p)
         touch(p)
+        p.close()
+        p=open_game(browser,True)
+        p.set_default_timeout(12000)
+        start(p)
+        transit(p)
     finally:
         shot(p,'last')
         browser.close()

@@ -42,7 +42,7 @@ export function agePose(age, arrive) {
   return (arrive ? greet : waiting)[Math.max(0, ages.indexOf(age))];
 }
 export { activityClip } from './automatic';
-import { seatOffset, streetClip, natureClip } from './automatic';
+import { seatOffset, natureClip } from './automatic';
 import {activityArt} from './choreography'
 export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
   const { down, foot, tilt, turn, head, x, y, l, h } = c;
@@ -364,42 +364,6 @@ export function outside(view, s, lot, add, island) {
         }
       }
     }
-    if (v.crowd) {
-      const buying = new Set(
-        Object.values(j.trades).flatMap((rec) =>
-          rec.shops.flatMap((x) => x.branch?.customers?.map((b) => b.id) || []),
-        ),
-      );
-      for (const trip of v.road.slice(-v.crowd * 2)) {
-        const p = s.people[trip.id];
-        if (!p || p.location.kind !== 'offlot' || buying.has(p.id) || trip.at > now || now - trip.at >= 15)
-          continue;
-        const bike = trip.via === 2,
-          dir = trip.via % 2 ? -1 : 1,
-          offset = (now - trip.at) / 15;
-        const [x, z] = street(start + dir * (offset - 0.5) * 16, bike ? 2 : 0.65);
-        at(x, z, () => {
-          const frame = view.opts.reducedMotion ? 0 : [0, 1, 0, 2][Math.floor(t * 8) % 4];
-          const o = currentOutfit(p),
-            fig = avatar(p.appearance, o, frame, false, false, false, '', p.lifeStage);
-          const dx = view.project(...street(start + dir, 1))[0] - view.project(...street(start, 1))[0];
-          g.scale(dx < 0 ? -0.87 : 0.87, 0.87);
-          view.oval(0, 0, 11, 4, '#42323844');
-          const c = streetClip(trip, now, view.opts.reducedMotion);
-          if (wet && !bike) {
-            c.prop = 'umbrella';
-            c.x = c.l = 10;
-            c.y = c.h = -32;
-          }
-          drawClip(g, fig, p, c, o, bike, false);
-          const [a, b] = view.project(x, z);
-          view.hits.push({
-            p: { kind: 'person', personId: p.id },
-            test: (i, k) => Math.abs(i - a) < 11 && k < b && k > b - 40,
-          });
-        });
-      }
-    }
   } else if(!view.cityPart){
     const vessel = Object.values(j.coast.trips).some(
       (tr) => Math.abs(now - tr.start) < 50 || Math.abs(now - tr.back) < 50,
@@ -417,7 +381,9 @@ export function outside(view, s, lot, add, island) {
     flowers = v.flowers[lot.id] || 0;
   if (v.crowd && !island) {
     const minute = Math.floor(now / 30);
-    const busy = v.road.length > 1 && bird === 1;
+    const busy = bird === 1 && Object.values(s.passages || {}).some(
+      trip => trip.start <= now && now < trip.end && (trip.to === lot.id || trip.from === lot.id),
+    );
     const wildlife = (where, what, u) => at(...street(where, 4.7), () => animal(g, what, 0, 0, u));
     if (dark) wildlife(start + 1, 'hedgehog', (t * 0.36) % 1);
     else if (!wet) {

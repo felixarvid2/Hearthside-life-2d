@@ -1,3 +1,4 @@
+import {operate} from './city/services';
 import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
@@ -209,6 +210,7 @@ export class Simulation {
     if(Number.isInteger(ctx.now))fillVacancies(ctx);
     if(Number.isInteger(ctx.now))runRetail(ctx);
     runPosts(ctx);
+    operate(state);
     // 6. Autonomy
     runAutonomy(ctx);
     // 6b. Accidents and the moods of a clean or messy home
@@ -400,7 +402,7 @@ export class Simulation {
     this.seen = state;
     cleanJourneys(state);
     keepAddresses(state);
-    if(state.journal)furnishCity(this.makeCtx(state),true);
+    if(state.journal){furnishCity(this.makeCtx(state),true);operate(state);}
     this.rebuildCaches(state);
   }
 

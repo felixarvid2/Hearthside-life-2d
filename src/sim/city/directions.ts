@@ -1,3 +1,5 @@
+import { sharedLine } from '../../world/city/lines';
+import type { LineChoice } from './boarding';
 import type { SimCtx } from '../context';
 import type { Point } from '../../world/free/math';
 import { dist } from '../../world/free/math';
@@ -26,6 +28,8 @@ export type StreetMove = {
   stop?: Point;
   target?: Target;
   walk?: boolean;
+  transit?: LineChoice;
+  together?: string[];
 };
 export function direct(ctx: SimCtx, action: StreetMove) {
   const s = ctx.state,
@@ -71,10 +75,29 @@ export function direct(ctx: SimCtx, action: StreetMove) {
       (goal.personId && !s.people[goal.personId]))
   )
     return fail('Choose a street address.');
+  const transit = action.transit && sharedLine(s, action.transit.board, id, action.transit.line);
+  if (action.transit && (!transit || !!finish || !!trip || transit.origin.plot.island !== source.island))
+    return fail('Choose a street address.');
   if (!trip || !d) {
-    const res = startTrip(ctx, [who.id], id, { street: !!finish, walking: !!finish || action.walk });
+    const members = [...new Set([who.id, ...(action.together ?? [])])];
+    if (
+      members.length > 1 &&
+      (!transit ||
+        !members.every((k) => {
+          const p = s.people[k],
+            l = p?.location;
+          return p?.householdId === who.householdId && l?.kind === 'lot' && l.lotId === where;
+        }))
+    )
+      return fail('Choose who goes.');
+    const res = startTrip(ctx, members, id, { street: !!finish, walking: !!finish || action.walk });
     if (!res.ok) return res;
     const event = travelFor(s, who.id)!;
+    if (transit && event.data) {
+      event.data.mode = transit.line.mode;
+      event.data.board = transit.origin.id;
+      event.data.line = transit.line.code;
+    }
     setEventGoal(event, goal, finish);
     syncDeparture(ctx, event);
     return ok;

@@ -1,5 +1,7 @@
 // Neighbourhood art is drawn in the same coordinates used by the walking
 // and driving graph, including the missing roads through oversized plots.
+import { lineMap } from '../../src/world/city/lines';
+import { BUS, FERRY } from '../../src/world/city/itinerary';
 import { canvas, images, clamp } from '../figures';
 import {
   BLOCK,
@@ -160,6 +162,37 @@ function lamp(f, a, b, sign = false) {
     },
   ]);
 }
+function boardSign(f, stop, routes) {
+  const v = f.v,
+    g = v.ctx,
+    [x, y] = f.project(stop.sign.x, stop.sign.z);
+  if (!f.visible(x, y, 60, 112) || v.scale < 0.29) return;
+  f.queue.push([
+    y + 1,
+    () => {
+      const line = routes[0],
+        water = line.mode === FERRY;
+      const label = routes.map((l) => l.code).join(' · ');
+      const width = Math.min(88, Math.max(31, Math.ceil(label.length * 7 + 9)));
+      v.box(x - width / 2, y - 46, width, 22, ink);
+      v.box(x - width / 2 + 2, y - 44, width - 4, 18, water ? '#367788' : '#25684d');
+      v.box(x - width / 2 + 3, y - 43, width - 6, 1, '#a4d590');
+      g.save();
+      g.font = '14px Pixel';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = light;
+      g.fillText(label, x, y - 34, width - 4);
+      g.restore();
+      const target = Math.min(38, Math.max(18, 19 / v.scale));
+      v.hits.push({
+        p: { kind: 'busStop', lotId: stop.id, ...(water ? { line: line.code } : {}) },
+        test: (i, j) => Math.abs(i - x) <= Math.max(width / 2, target) && Math.abs(j - y + 34) <= target,
+      });
+      for (const route of routes) v.visible.set('halt:' + route.code + ':' + stop.id, [x, y - 34]);
+    },
+  ]);
+}
 function canopy(f, a, b, n, tree = false, scale = 1) {
   const v = f.v,
     [x, y] = f.project(a, b);
@@ -265,8 +298,13 @@ function court(f, i, j) {
     canopy(f, x, plot.z - 0.55, n, false, 0.64 + (n % 40) / 100);
   }
   const px = plot.entry.x;
-  const bus = !!(plot.lot.employment || (plot.lot.venueType && seed % 3 === 0));
-  lamp(f, px - 4.48, plot.front - 4.72, bus);
+  const system = lineMap(city),
+    stop = system.stops.get(plot.id);
+  const routes = system.connections.get(plot.id)?.filter((q) => q.mode === BUS);
+  if (routes?.length && stop) {
+    lamp(f, stop.sign.x, stop.sign.z, true);
+    boardSign(f, stop, routes);
+  } else lamp(f, px - 4.48, plot.front - 4.72, false);
   if (plot.lot.width > 22) lamp(f, px + 5.35, plot.front - 4.72);
   for (const side of [-1, 1]) {
     const start = side === 1 ? px + 1.5 : plot.x,
@@ -433,6 +471,14 @@ export function ground(f) {
     bottom = Math.ceil(b.z1 / BLOCK) + 1;
   const [x, y] = f.project(0, 0);
   const minute = s.clock.minutes % 1440;
+  const ferrySites = new Set();
+  for (const line of lineMap(city).list) {
+    if (line.mode !== FERRY) continue;
+    for (const site of line.stations) {
+      if (!ferrySites.has(site.id)) boardSign(f, site, [line]);
+      ferrySites.add(site.id);
+    }
+  }
   f.night = minute < 370 || minute > 1110;
   const meadow = images.meadow;
   const ox = x - Math.ceil((x - r.left + 2) / 512) * 512,

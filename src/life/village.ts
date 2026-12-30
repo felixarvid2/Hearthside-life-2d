@@ -26,7 +26,6 @@ type Party = {
 };
 type Offer = { who: string; guest: string; until: number; kind: number };
 
-type Passage = { id: string; at: number; to: string; via: number };
 export type Village = {
   crowd: number;
   visits: number;
@@ -42,7 +41,6 @@ export type Village = {
   fair: { lot: string; day: number; sold: number; people: string[]; shops: string[]; last: number };
   target: string;
   school: string;
-  road: Passage[];
   history: string[];
   last: number;
   sky?: string;
@@ -76,7 +74,6 @@ export function readVillage(s: WorldState, x?: Village): Village {
     fair: { lot: '', day: -1, sold: 0, people: [], shops: [], last: -1 },
     target: '',
     school: '',
-    road: [],
     history: [],
     last: -1,
     curfew: 1080,
@@ -151,10 +148,6 @@ export function readVillage(s: WorldState, x?: Village): Village {
     };
   if (Array.isArray(x.history))
     v.history = x.history.filter((i) => typeof i === 'string' && i.length < 240).slice(0, 20);
-  if (Array.isArray(x.road))
-    v.road = x.road
-      .filter((r) => r && person(r.id) && natural(r.at) && natural(r.via) && typeof r.to === 'string')
-      .slice(0, 20);
   return v;
 }
 const young = (p: Person) => ['baby', 'toddler'].includes(p.lifeStage);
@@ -486,41 +479,9 @@ export function villageTick(c: LifeContext) {
   if (time % 5) return;
   const people = Object.values(s.people),
     out = people.filter(
-      (p) =>
-        p.householdId !== s.activeHouseholdId &&
-        !young(p) &&
-        p.location.kind === 'offlot' &&
-        !p.location.transit,
+      (p) => p.householdId !== s.activeHouseholdId && !young(p) &&
+        localOrGuest(s, p) && !p.queue.some(a => a.source === 'player' && !a.cancelRequested),
     );
-  v.road = v.road.filter((r) => r.at + 15 > now && s.people[r.id]?.location.kind === 'offlot');
-  if (v.crowd && out.length) {
-    const rush = (time >= 420 && time < 540) || (time >= 900 && time <= 1080);
-    if (rush || (time >= 360 && time <= 1320 && time % 10 === 0) || time % 60 === 0) {
-      const pass = out.filter(
-        (p) =>
-          p.location.kind === 'offlot' && now - p.location.since <= 30 && !v.road.some((r) => r.id === p.id),
-      );
-      const pool = pass.length
-        ? pass
-        : out.filter(
-            (p) =>
-              p.location.kind === 'offlot' &&
-              p.location.place === 'home' &&
-              !v.road.some((r) => r.id === p.id),
-          );
-      for (let i = 0; i < Math.min(pool.length, rush ? v.crowd : 1); i++) {
-        const p = pool[(hashString(String(now)) + i) % pool.length],
-          loc = p.location;
-        if (loc.kind === 'offlot')
-          v.road.push({
-            id: p.id,
-            at: now,
-            via: hashString(p.id + day) % 4,
-            to: loc.place === 'visiting' || loc.place === 'home' ? loc.lotId || loc.place : loc.place,
-          });
-      }
-    }
-  }
   const venues = Object.values(s.lots).filter(publicPlace);
   const publicNow = venues.filter((l) => lotIsOpen(l, time));
   const present = (p: Person) =>

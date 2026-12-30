@@ -197,7 +197,12 @@ export const village: Page = {
       places = Object.values(s.lots).filter(publicPlace);
     const people = Object.values(s.people),
       others = people.filter((q) => q !== p && !['baby', 'toddler'].includes(q.lifeStage));
-    const road = v.road.filter((r) => s.people[r.id] && s.people[r.id].location.kind === 'offlot');
+    const road = Object.values(s.passages ?? {})
+      .filter(r => r.start <= now && now < r.end && r.people.length)
+      .sort((a,b) => a.end - b.end)
+      .flatMap(r => r.people.filter(id=>s.people[id]).map(id=>({
+        id, to: r.to, end: r.end, service: r.ticket?.line
+      })));
     const zone = (id: string) =>
       s.lots[id]?.name ||
       (
@@ -357,7 +362,8 @@ export const village: Page = {
       street.append(
         row(
           portrait(s.people[r.id]),
-          tag(name(r.id) + ' → ' + zone(r.to)),
+          tag([name(r.id),r.service,'→',zone(r.to),time(r.end)].filter(Boolean).join(' ')),
+          btn(t('Följ','Follow'), () => {b.close(); b.api.view.focusPerson(r.id);},'center'),
           s.lots[r.to]?.venueType && go(r.to),
         ),
       );

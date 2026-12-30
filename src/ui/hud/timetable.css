@@ -1,0 +1,66 @@
+.departures .departure-people,
+.departures .departure-times {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.departures .departure-people {
+  margin-bottom: 12px;
+}
+.departures .departure-people .btn {
+  min-height: 40px;
+}
+.departures .departure-people [aria-pressed='true'] {
+  background: #267062;
+  color: #fff9da;
+}
+.departure-line {
+  border: 2px solid #6f4136;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff3ce;
+  margin-bottom: 12px;
+  box-shadow: 0 3px #8f5a45;
+}
+.departures .departure-times {
+  padding: 7px;
+  background: #23574f;
+  color: #fff4d1;
+  font-variant-numeric: tabular-nums;
+}
+.departure-times b {
+  background: #ffbe50;
+  color: #472c2e;
+  border-radius: 3px;
+  padding: 4px 6px;
+}
+.departure-times strong {
+  margin-right: auto;
+}
+.departures .departure-line button.row-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 46px;
+  font-size: 0.94rem;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #c68e56;
+  border-radius: 0;
+  box-shadow: none;
+}
+.departure-line .row-btn-trailing {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 380px) {
+  .departures .departure-times {
+    font-size: 0.84rem;
+    gap: 6px;
+  }
+  .departures .departure-line button.row-btn {
+    flex-wrap: wrap;
+  }
+}

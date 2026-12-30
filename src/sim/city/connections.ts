@@ -22,6 +22,7 @@ import {
 } from '../../world/city/itinerary';
 import type { StreetPoint } from '../../world/city/itinerary';
 import { reserve } from './rightOfWay';
+import { lineJourney } from './boarding';
 
 export const travellers = (e: ScheduledEvent) =>
   typeof e.data?.personIds === 'string' ? e.data.personIds.split(',').filter(Boolean) : [];
@@ -303,13 +304,41 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
     finish,
     target: eventGoal(e),
   };
+  if (typeof d.board === 'string' && typeof d.line === 'string') {
+    const city = cityOf(s),
+      a = city.plots.get(from),
+      b = city.plots.get(to);
+    if (a && b) {
+      const ticket = lineJourney(
+        ctx,
+        base,
+        { board: d.board, line: d.line },
+        {
+          lead: origin ? undefined : exitPath(ctx, a),
+          tail: exitPath(ctx, b).reverse(),
+        },
+      );
+      if (ticket) {
+        d.line = ticket.ticket!.line;
+        d.depart = ticket.ticket!.start;
+        d.arrive = ticket.ticket!.end;
+        assignEnd(s, e, ticket.end);
+        return attach(s, ticket);
+      }
+    }
+    // A demolished halt or a disconnected line must not leave the family
+    // stranded. Continue along the regular route and update the trip chip.
+    delete d.line;
+    delete d.board;
+    addFeed(s, ctx.events, 'info', 'That line has changed. Taking a direct route.', base.people[0]);
+  }
   const required = planPassage(ctx, base);
   if (!required) return;
   // Local pavement stops last as long as their path. There is no
   // neighbourhood travel minimum for a few metres outside the gate.
-  if(finish){
-    assignEnd(s,e,required.end);
-    return attach(s,required);
+  if (finish) {
+    assignEnd(s, e, required.end);
+    return attach(s, required);
   }
   const at = Math.max(e.at, left + Math.min(14, (required.end - left) * 0.62));
   const route = planPassage(ctx, { ...base, end: at });

@@ -14,7 +14,13 @@ export const WALKING = 0,
   CANOE = 6,
   VAN = 7;
 export type StreetPoint = Point & { height?: number };
-export type Stop = StreetPoint & { by: number; at: number };
+export type Stop = StreetPoint & { by: number; at: number; call?: string };
+export type PublicRun = {
+  line: string;
+  service: 'bus' | 'ferry' | 'post' | 'lorries' | 'traffic';
+  departure: number;
+};
+export type Ticket = { run: string; line: string; start: number; end: number; board: string; exit: string };
 export type Target = {
   x: number;
   z: number;
@@ -51,6 +57,8 @@ export type Passage = {
     | 'retail'
     | 'tour';
   target?: Target;
+  publicRun?: PublicRun;
+  ticket?: Ticket;
   stand?: boolean;
   arrival?: 'home' | 'visiting' | 'work' | 'school';
   appointment?: string;
@@ -259,6 +267,22 @@ export function validPassage(r: Passage) {
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&
+    (!r.publicRun ||
+      (r.purpose === 'vehicle' &&
+        typeof r.publicRun.line === 'string' &&
+        r.publicRun.line.length < 48 &&
+        Number.isFinite(r.publicRun.departure) &&
+        ['bus', 'ferry', 'traffic', 'post', 'lorries'].includes(r.publicRun.service))) &&
+    (!r.ticket ||
+      (typeof r.ticket.run === 'string' &&
+        typeof r.ticket.line === 'string' &&
+        typeof r.ticket.board === 'string' &&
+        typeof r.ticket.exit === 'string' &&
+        Number.isFinite(r.ticket.start) &&
+        Number.isFinite(r.ticket.end) &&
+        r.ticket.end > r.ticket.start &&
+        r.start <= r.ticket.start &&
+        r.ticket.end <= r.end)) &&
     Array.isArray(r.stops) &&
     r.stops.length >= 2 &&
     r.stops.length <= 4096 &&
@@ -269,6 +293,7 @@ export function validPassage(r: Passage) {
         v.by >= 0 &&
         v.by <= 7 &&
         Number.isFinite(v.at) &&
+        (v.call === undefined || (typeof v.call === 'string' && v.call.length <= 128)) &&
         (v.height === undefined || (Number.isFinite(v.height) && Math.abs(v.height) < 24)) &&
         Number.isFinite(v.x) &&
         Number.isFinite(v.z) &&

@@ -141,6 +141,7 @@ export function streetMap(container: HTMLElement, s: WorldState, ids: string[]) 
     routes.replaceChildren();
     let tracked: PointXZ | undefined;
     for (const r of visiting) {
+      if(r.publicRun&&now<r.start)continue;
       const visible = r.people.some((p) => group.includes(p)),
         primary = !!focus && r.people.includes(focus);
       const q = visible ? trail(s, r, primary, routes) : sample(r.stops, now);
