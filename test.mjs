@@ -80,7 +80,7 @@ assert.equal(jobs.filter((job) => job.partTime).length, 18);
 for (const job of jobs) {
   assert.equal(job.levels.length, job.partTime ? 3 : 10, job.name);
   const game = new c.exports.GameCore({ content: db, saves: null });
-  ok(game.startNewGame('create', game.premadeHouseholds()[0]));
+  ok(game.startNewGame('create', game.premadeHouseholds()[0],987));
   const world = game.state();
   const worker = world.people[game.selected()];
   world.settings.autonomy = false;
@@ -128,11 +128,13 @@ for (const job of jobs) {
       ok(station(i,i===0));
       assert(!station(i).ok);
       game.advanceTicks(4*(i===0?65:35));
+      for(let n=0;n<80&&worker.career.site.until;n++)game.advanceTicks(4);
+      assert(worker.career.site.done.includes(i),job.name+' did not reach station '+i);
       assert(!station(i).ok);
     }
     assert.deepEqual(worker.career.site.done,[2,0,3,1]);
     assert(worker.career.site.bonus>0);
-    game.advanceTicks(4*(first.end-first.start-179));
+    game.advanceTicks(4*(day*1440+first.end+1-world.clock.minutes));
     assert(!station(0).ok);
   } else {
     ok(game.manage(task));

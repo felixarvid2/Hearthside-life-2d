@@ -1,4 +1,5 @@
 import {approachAppointments} from './city/appointments';
+import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
 import {direct,type StreetMove} from './city/directions';
@@ -206,6 +207,7 @@ export class Simulation {
     for (const p of people) if (state.people[p.id] && lotLoc(p)) runPerson(ctx, p);
     physicalDepartures(ctx);
     if(Number.isInteger(ctx.now))fillVacancies(ctx);
+    if(Number.isInteger(ctx.now))runRetail(ctx);
     runPosts(ctx);
     // 6. Autonomy
     runAutonomy(ctx);

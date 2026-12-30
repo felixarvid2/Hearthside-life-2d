@@ -45,6 +45,7 @@ export type Passage = {
     | 'return'
     | 'event'
     | 'cafe'
+    | 'retail'
     | 'tour';
   target?: Target;
   stand?: boolean;

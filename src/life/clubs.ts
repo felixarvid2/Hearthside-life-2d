@@ -174,7 +174,10 @@ export function clubCommand(c: LifeContext, a: ClubCommand) {
   if (!atHome(s, p)&&!comingHome) return fail('Come home first.');
   if (isVisitPending(s, friend.id) || (friend.location.kind==='lot'&&friend.location.lotId===active(s).homeLotId))
     return fail('Your friend is visiting or already invited.');
-  if (!localOrGuest(s,friend))
+  const route=Object.values(s.passages??{}).find(r=>r.people.includes(friend.id));
+  const freeSoon=route&&['neighbour','school','return'].includes(route.purpose)&&route.end<=s.clock.minutes+26&&
+    (route.purpose!=='school'||s.journal?.chapters?.rides.some(r=>r.occurrence===route.id&&r.data?.leg==='back'));
+  if (!localOrGuest(s,friend)&&!freeSoon)
     return fail('Your friend is busy. Try after school.');
   const at = Math.ceil(s.clock.minutes) + 30;
   if (at % 1440 < 7 * 60 || at % 1440 > 21 * 60) return fail('Choose a daytime visit.');

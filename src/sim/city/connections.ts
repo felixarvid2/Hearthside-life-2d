@@ -70,6 +70,7 @@ export function cleanJourneys(s: WorldState) {
         'event',
         'cafe',
         'tour',
+        'retail',
       ].includes(p.purpose) ||
       p.people.some((id) => !s.people[id] || seen.has(id)) ||
       (!p.people.length && p.purpose !== 'vehicle')

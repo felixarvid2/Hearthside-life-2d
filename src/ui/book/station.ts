@@ -176,6 +176,24 @@ export const station: Page = {
       panel(
         heading(t('Företagets kassa', 'Business cash'), 'money'),
         shop,
+        !!a?.station[3] && box(
+          tag(s.lots[a.lot]?.name||''),
+          ...(a.clerks??[]).map(w=>{
+            const u=s.people[w.id],d=u?.location;
+            const duty=d?.kind==='offlot'?d.post:undefined;
+            const state=!duty?t('På väg','On the way'):duty.activity==='shop.rest'?t('Rast','Break'):
+              duty.activity==='shop.oven'?t('Bakar','Baking'):duty.activity==='shop.rental'?t('Uthyrning','Rentals'):
+              duty.reached===undefined?t('Går till kassan','Walking to till'):t('Vid kassan','At till');
+            return muted([u?.firstName,state].join(' · '));
+          }),
+          ...(a.customers??[]).map(w=>{
+             const customer=s.people[w.id],loc=customer?.location;
+             const d=loc?.kind==='offlot'?loc.post:undefined;
+             const state=w.paid?t('Betalt','Paid'):!d?t('På väg','On the way'):
+               d.activity==='shop.browse'?t('I kö','In line'):d.reached===undefined?t('Handlar','Shopping'):t('Betalar','Checking out');
+             return muted([customer?.firstName,state].join(' · '));
+          })
+        ),
         row(
           tag(a?.cash === undefined ? t('Delad kassa', 'Shared cash') : '$' + a.cash),
           tag(t('Resultat ', 'Net ') + x.net),

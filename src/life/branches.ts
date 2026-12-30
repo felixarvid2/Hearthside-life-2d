@@ -55,7 +55,7 @@ export const jobs: [string, string][] = [
   ['Boka klubbtimme', 'Reserve club hour'],
 ];
 export const units = [0, 0, 0, 18, 55, 80, 95, 115, 22, 25, 28, 17, 100];
-const durations = [0, 0, 0, 0, 1440, 180, 1440, 60, 0, 10080, 240, 0, 60];
+export const durations = [0, 0, 0, 0, 1440, 180, 1440, 60, 0, 10080, 240, 0, 60];
 export type Branch = {
   temp?: string;
   key?: string;
@@ -68,6 +68,7 @@ export type Branch = {
   rest?: number;
   coffee?: number;
   second?: string;
+  clerks?: { id:string; till:string; since:number; paid?:number }[];
   customers?: { id: string; at: number; end: number; till: string; paid: boolean; walk: TilePos[] }[];
   manager: string;
   wage: number;
@@ -112,6 +113,7 @@ export function validBranch(b: Branch) {
     (b.cash === undefined || Number.isSafeInteger(b.cash)) &&
     (!b.crew || (Array.isArray(b.crew) && b.crew.length <= 3 && b.crew.every((v) => !v || ref(v)))) &&
     (!b.partner || (ref(b.partner) && natural(b.percent) && b.percent <= 90)) &&
+    (!b.clerks||(Array.isArray(b.clerks)&&b.clerks.length<=4&&b.clerks.every(q=>q&&ref(q.id)&&ref(q.till)&&natural(q.since)&&(q.paid===undefined||natural(q.paid)))))&&
     (!b.customers ||
       (Array.isArray(b.customers) &&
         b.customers.length <= 6 &&
@@ -159,7 +161,7 @@ export function route(l: Lot, db: ContentDB, id: string, customer = true) {
   if (!o) return [];
   const { w, d } = rotatedSize(db.objects[o.defId].footprint, o.rot);
   const plan = customer
-    ? { ...l, openings: Object.fromEntries(Object.entries(l.openings).filter(([, v]) => !v.access)) }
+    ? { ...l, strokes:Object.fromEntries(Object.entries(l.strokes??{}).map(([k,w])=>[k,{...w,insets:w.insets.filter(v=>!v.access)}])), openings: Object.fromEntries(Object.entries(l.openings).filter(([, v]) => !v.access)) }
     : l;
   for (const [x, z] of [
     [o.x, o.z + d],
@@ -226,6 +228,7 @@ export function manageBranch(c: LifeContext, a: TradeAction, t: Trade, x: Shop, 
       const path = route(l, db, v, i === 3);
       if (!path.length) return fail('No public route to the counter.');
       if (b.lot !== l.id) {
+        b.clerks=[]; b.customers=[]; b.second='';
         b.phase = 0;
         b.station = [];
       }
@@ -350,7 +353,7 @@ export function storeTick(c: LifeContext, id: string, t: Trade, day: number) {
       x.stock += b.returns.length;
       b.returns = [];
     }
-    if (b.paid < day && x.staff) {
+    if (!b.station[3] && b.paid < day && x.staff) {
       credit(-x.staff * b.wage);
       b.paid = day;
     }
@@ -362,84 +365,9 @@ export function storeTick(c: LifeContext, id: string, t: Trade, day: number) {
       b.trial = 0;
       b.deputy = '';
     }
-    if (b.station[3] && b.lot && s.lots[b.lot] && [0, 1, 2, 3, 11, 12].includes(x.type)) {
-      const team = b.crew?.filter(Boolean).length || x.staff;
-      const deputy = b.trial && b.trial > now && b.deputy && s.people[b.deputy];
-      const temp = b.temp && s.people[b.temp]?.location;
-      const ready =
-        !!(temp && temp.kind === 'lot' && temp.lotId === b.lot) ||
-        ((team > 0 || !!deputy) && (b.rest || 0) <= now);
-      const people = (b.customers = (b.customers || []).filter((g) => g.end > now));
-      const l = s.lots[b.lot];
-      for (const g of people) {
-        if (
-          !g.paid &&
-          s.people[g.id]?.location.kind === 'offlot' &&
-          now >= g.at &&
-          now <= g.end - 10 &&
-          ready &&
-          x.stock > x.order &&
-          route(l, c.db, g.till).length &&
-          x.price <= 40 + x.quality * 12
-        ) {
-          g.paid = true;
-          x.stock--;
-          if (x.type === 12) b.returns.push({ amount: x.price, end: now + 60, tended: false });
-          else {
-            x.sales++;
-            credit(x.price);
-          }
-          if (b.coffee) {
-            b.coffee--;
-            credit(8);
-          }
-          x.history.unshift(
-            '✓ ' +
-              String(Math.floor(now / 60) % 24).padStart(2, '0') +
-              ':' +
-              String(now % 60).padStart(2, '0') +
-              ' · ' +
-              x.price,
-          );
-          x.history.length = Math.min(7, x.history.length);
-          g.end = now + 15;
-        }
-      }
-      if (now % 30 === 0 && x.stock > x.order && b.path.length && now >= x.last) {
-        const used = new Set(
-          Object.values(s.journal!.trades).flatMap((rec) =>
-            rec.shops.flatMap((y) => [
-              ...(y.branch?.crew || []),
-              ...(y.branch?.customers?.map((g) => g.id) || []),
-            ]),
-          ),
-        );
-        const choices = Object.values(s.people).filter(
-          (p) =>
-            !used.has(p.id) &&
-            p.householdId !== id &&
-            p.location.kind === 'offlot' &&
-            p.location.place === 'home' &&
-            p.lifeStage === 'adult',
-        );
-        const count = Math.min(x.stock - x.order, choices.length, 6 - people.length, x.ad > day ? 4 : 2);
-        for (let i = 0; i < count; i++) {
-          const till = i % 2 && b.second && team > 1 ? b.second : b.station[3],
-            walk = route(l, c.db, till);
-          if (walk.length)
-            people.push({
-              id: choices[i].id,
-              till,
-              walk,
-              at: now + 10 + 5 * people.filter((g) => g.till === till && !g.paid).length,
-              end: now + 35,
-              paid: false,
-            });
-        }
-      }
-      continue;
-    }
-    if (b.station[3] && !b.path.length) continue;
+    // A staffed physical till only sells when a customer reaches the
+    // counter. The separate mail order business still runs without a lot.
+    if (b.station[3]) continue;
     if (
       !x.staff ||
       (b.rest || 0) > now ||

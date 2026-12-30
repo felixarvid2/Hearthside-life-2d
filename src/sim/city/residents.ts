@@ -10,6 +10,7 @@ import { passageFor, attach, clearJourney, planPassage, onStreet, travelFor } fr
 import { insertAction, makeAction } from '../queue';
 import { hashString } from '../context';
 import { walkInTile } from '../travel';
+import {beginPost} from './duty';
 import { reachHome } from './commutes';
 import { bodyOf } from '../../world/city/body';
 
@@ -192,6 +193,9 @@ export function doorstep(ctx: SimCtx) {
       if (r.purpose === 'return' && lot && person.location.lotId === r.to) {
         reachHome(ctx, person, lot);
         continue;
+      }
+      if (r.purpose==='retail'&&lot&&person.location.lotId===r.to) {
+        beginPost(ctx,person,lot,r.appointment==='shop'?'shop':'customer');
       }
       if (r.purpose === 'tour' && lot && person.location.lotId === r.to) {
         placeResidents(ctx, lot, [person], true);

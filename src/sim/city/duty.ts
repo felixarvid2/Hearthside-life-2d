@@ -14,7 +14,7 @@ import { slotKey } from '../reservations';
 import { entrySpots } from '../places';
 import { occupiedTiles, claimStep, cell, floorNode, stairRun } from '../cafeTraffic';
 import { arriveHeight, progressHeight, isStairStep, STAIR_SLOWDOWN } from '../stairs';
-import { routeFromPath } from '../movement';
+import { planFrom, routeFromPath } from '../movement';
 import { WALK_TILES_PER_MINUTE } from '../tuning';
 import { passageFor } from './connections';
 import { applyRelDelta } from '../relationships';
@@ -102,7 +102,7 @@ type Aim = {
 };
 const eq = (a: Tile, b: Tile) => cell(a) === cell(b);
 const spot = (x: number, z: number, level = 0): Tile => ({ x, z, level });
-function nearby(ctx: SimCtx, lot: Lot, m: Tile, limit = 3) {
+export function nearby(ctx: SimCtx, lot: Lot, m: Tile, limit = 3) {
   const offers: Tile[] = [];
   for (let n = 0; n <= limit; n++)
     for (let dx = -n; dx <= n; dx++)
@@ -126,7 +126,7 @@ export function aimAt(ctx: SimCtx, p: Person, d: Post, aim: Aim) {
     : (aim.goals ?? (aim.tool ? ctx.nav.standTilesNear(d.lotId, aim.tool) : []));
   const filtered = goals.filter((t) => !occupied.has(cell(t, d.level)));
   if (!filtered.length) return false;
-  const path = ctx.nav.findPath(lot.id, d.level, current, filtered, { blocked: occupied });
+  const path = planFrom(ctx, p, d.back ? { ...d, ...d.back } : d, filtered, occupied);
   if (path === null) return false;
   leaveDesk(ctx, p);
   if (!aim.seat && aim.tool && !ctx.res.acquire(claim(p), [equipment(aim.tool)], () => 0)) return false;
@@ -164,13 +164,7 @@ function walk(ctx: SimCtx, p: Person, d: Post) {
       setAnim(p, 'idle', ctx.now);
       d.failed = (d.failed ?? 0) + 1;
       if (d.failed >= 4 && !d.rise && d.destination) {
-        const path = ctx.nav.findPath(
-          d.lotId,
-          d.level,
-          { ...floorNode(d), at: point(d.x, d.z) },
-          [d.destination],
-          { blocked },
-        );
+        const path = planFrom(ctx, p, d, [d.destination], blocked);
         if (path) {
           d.route = routeFromPath(d, floorNode(d), path);
           d.failed = 0;
