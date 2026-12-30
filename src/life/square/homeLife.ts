@@ -156,7 +156,8 @@ export function homeLife(v: View) {
       });
     if (n.indoor > now) show('☂ ' + (n.indoor - now) + ' min');
     if (n.butler && adult) {
-      const helpers = others.filter((q) => q.householdId !== home.id);
+      const helpers = others.filter(q=>q.householdId!==home.id&&isAdult(q)&&
+          !Object.entries(s.journal!.square.books).some(([id,b])=>id!==home.id&&b.n.butler&&b.t.helper===q.id));
       act(
         'service',
         'Välj hemhjälp|Choose housekeeper',
@@ -166,6 +167,7 @@ export function homeLife(v: View) {
         { options: people(helpers) },
       );
       if (s.people[t.helper]) {
+        if(n.staffPaid&&n.staffPaid>day*1440)show('✓ $25 · '+(n.duties||0)+' '+(n.duties===1?'uppgift|✓ $25 · 1 task':'uppgifter|✓ $25 · '+(n.duties||0)+' tasks'));
         const beds = Object.values(lot.objects).filter((o) => atHome && o.defId.startsWith('bed'));
         show(
           '🧹 ' +
@@ -356,61 +358,6 @@ export function householdTick(c: LifeContext, now: number) {
     if (n.indoor && n.indoor <= now) {
       n.fabric = clamp((n.fabric ?? 100) + 1);
       delete n.indoor;
-    }
-    const address = s.lots[household.homeLotId || ''];
-    if (address && address.id === s.activeLotId && household.id === s.activeHouseholdId) {
-      const helper = s.people[t.helper];
-      if (
-        n.butler &&
-        helper?.location.kind === 'lot' &&
-        helper.location.lotId === address.id &&
-        helper.householdId !== household.id &&
-        !helper.queue.length
-      ) {
-        const duty = now % 1440,
-          bed = address.objects[t.staffBed];
-        const target =
-          duty === 1320 && bed
-            ? bed
-            : duty === 630 && !n.skip0
-              ? Object.values(address.objects).find((o) => o.defId === 'square-laundry')
-              : duty === 675 && !n.skip1
-                ? Object.values(address.objects).find((o) => o.garden)
-                : duty === 720 && !n.skip2
-                  ? Object.values(address.objects).find((o) => o.condition.dirt > 0)
-                  : undefined;
-        if (target) {
-          const action = duty === 1320 ? 'sleep' : duty === 720 ? 'cleanObject' : undefined;
-          const r =
-            action &&
-            c.sim.queue(helper.id, {
-              source: 'autonomy',
-              interactionId: action,
-              target: { kind: 'object', objectId: target.id, slotId: null },
-            });
-          if (!r?.ok)
-            c.sim.queue(helper.id, {
-              source: 'autonomy',
-              interactionId: 'goHere',
-              target: { kind: 'tile', ...point(target.x, target.z + 1, target.level) },
-            });
-        }
-      }
-    }
-    if (
-      now % 1440 === 600 &&
-      n.butler &&
-      t.helper &&
-      household.id === s.activeHouseholdId &&
-      s.activeLotId === household.homeLotId
-    ) {
-      const q = s.people[t.helper];
-      if (q && localOrGuest(s,q) && q.location.lotId!==household.homeLotId && !isVisitPending(s, q.id))
-        scheduleVisit(s, q.id, now + 2, 'clean:' + now + ':' + q.id, {
-          lotId: s.activeLotId,
-          invitedBy: household.memberIds[0],
-          curfew: now + (address?.objects[t.staffBed] ? 1260 : 240),
-        });
     }
     if (!n.fire) continue;
     const lot = s.lots[t.kitchen],

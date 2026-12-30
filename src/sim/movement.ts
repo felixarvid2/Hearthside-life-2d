@@ -40,7 +40,7 @@ export function planFrom(ctx:SimCtx,p:Person,loc:LotLocation,goals:Tile[],blocke
     const lines=Object.values(lot.strokes??{});
     if(doors.some(([,o])=>o.access)||lines.some(w=>w.insets.some(o=>o.access))){
       const visit=ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id)
-      const staff=p.location.kind==='offlot'&&p.location.post?.type==='shop'||Object.values(ctx.state.journal?.trades||{}).some(t=>t.shops.some(x=>x.branch?.lot===lot.id&&x.branch.manager===p.firstName+' '+p.lastName))
+      const staff=Object.entries(ctx.state.journal?.square.books??{}).some(([id,b])=>b.t.worker===p.id&&b.n.staffUntil>=ctx.now&&ctx.state.households[id]?.homeLotId===lot.id)||p.location.kind==='offlot'&&p.location.post?.type==='shop'||Object.values(ctx.state.journal?.trades||{}).some(t=>t.shops.some(x=>x.branch?.lot===lot.id&&x.branch.manager===p.firstName+' '+p.lastName))
       const permitted=(o:{access?:number;guestKey?:string})=>!o.access||o.guestKey===p.id||(o.access===1&&(visit||p.isNpc))||(o.access===3&&staff);
       const openings=Object.fromEntries(doors.filter(([,o])=>permitted(o)));
       const strokes=Object.fromEntries(lines.map(w=>[w.id,{...w,insets:w.insets.filter(permitted)}]));

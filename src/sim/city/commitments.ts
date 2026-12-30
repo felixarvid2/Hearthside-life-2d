@@ -6,6 +6,7 @@ export function booked(s: WorldState, p: Person, lead = 0) {
   const j = s.journal;
   if (!j) return false;
   const now = s.clock.minutes;
+  if(Object.values(j.square.books).some(b=>b.t.worker===p.id&&b.n.staffUntil>now))return true;
   const book = j.square.books[p.householdId];
   if (
     book?.n.trip &&

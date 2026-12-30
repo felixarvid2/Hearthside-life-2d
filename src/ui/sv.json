@@ -1,4 +1,7 @@
 {
+  "Housekeeping": "Hemhjälp",
+  "@ started housekeeping.": "$1 har börjat sitt pass som hemhjälp.",
+  "That duty has changed.": "Uppgiften har ändrats.",
   "Mail is waiting at the gate.": "Det finns post att hämta vid grinden.",
   "Ten fresh ingredients arrived.": "Tio färska råvaror levererades.",
   "Mail for @.": "Post till $1.",

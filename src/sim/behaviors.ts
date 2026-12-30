@@ -2,6 +2,7 @@
 // computer, reading, outfits) and the behavior registry. Cooking, travel and social behaviors live in
 // cooking.ts, travel.ts and social.ts.
 
+import { housekeeping } from './city/staff';
 import { projectCheck, workOnProject } from './workday';
 import { sameScreen, screenContent } from '../content/programmes';
 import { offeredInteractionIds } from '../content/capabilities';
@@ -90,7 +91,12 @@ export function interactionCheck(ctx: SimCtx, p: Person, a: ActionInstance, igno
     const scope=ctx.state.journal?.square?.books.town?.t['age.'+a.target.objectId]
     if(scope==='adult'&&!['adult','youngAdult','elder'].includes(p.lifeStage)||scope==='teen'&&['child','baby','toddler'].includes(p.lifeStage))return 'Check the age requirement.'
   }
-  if (isVisitor(ctx, p) && !def.allowVisitors) return 'Only residents can do that.';
+  if (isVisitor(ctx, p) && !def.allowVisitors) {
+    const bed=def.behavior==='sleep'&&a.target.kind==='object'?a.target.objectId:null;
+    const livingIn=bed&&Object.entries(ctx.state.journal?.square.books??{}).some(([owner,b])=>
+       b.t.staffBed===bed&&b.t.worker===p.id&&b.n.staffUntil>ctx.now&&ctx.state.households[owner]?.homeLotId===p.location.lotId);
+    if(!livingIn)return 'Only residents can do that.';
+  }
   const restricted = venueRestriction(ctx, p, def);
   if (restricted) return restricted;
   if (def.requiresSkill) {
@@ -918,6 +924,7 @@ function buildRegistry(): Record<string, Behavior> {
     attendCeremony: attendCeremonyBehavior,
     leaveLot: leaveLotBehavior,
     travelTo: travelToBehavior,
+    housekeeping,
     inviteHome: inviteHomeBehavior,
     invite: inviteBehavior,
     phoneChat: phoneChatBehavior,

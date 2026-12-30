@@ -4,6 +4,7 @@ import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
 import {steer,sailTick,type HelmInput} from './city/sailing'
+import { domesticShifts } from './city/staff';
 import { machines, restoreMachines } from './city/cleaners';
 import { deliveries, restoreMail } from './city/post';
 import { reviseEntrance, waitAtGate } from './city/arrival';
@@ -212,6 +213,7 @@ export class Simulation {
     if(Number.isInteger(ctx.now))syncGuests(ctx);
     updateSchool(ctx);
     updateCare(ctx);
+    if(Number.isInteger(ctx.now))domesticShifts(ctx);
     updateBills(ctx);
     // 3c. Everybody outside the household: jobs, bills and where they are, from timestamps (Milestone 7)
     if (minuteOfDay(ctx.now) % 15 === 0) runLightWorld(ctx);

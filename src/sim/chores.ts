@@ -54,6 +54,7 @@ export function choreCandidates(ctx: SimCtx, p: Person, h: ChoreHelpers): Candid
   for (const o of Object.values(ctx.state.people)) {
     if (o.id === p.id) continue;
     for (const a of o.queue) {
+      if(a.interactionId==='housekeeping'&&typeof a.data.equipment==='string')taken.add(a.data.equipment)
       if (!CHORE_BEHAVIORS.has(behaviorOf(ctx, a.interactionId) ?? '')) continue;
       if (a.target.kind === 'object') taken.add(a.target.objectId);
       else if (a.target.kind === 'item') taken.add(a.target.itemId);

@@ -143,6 +143,7 @@ export function candidatesFor(ctx: SimCtx, p: Person): Candidate[] {
       // A paid park picnic is food. Never spend the grocery budget to
       // address only a minor drop in fun or companionship.
       if (p.isNpc && def.cost && (def.autonomy.ads.hunger??0)>0 && p.needs.hunger>54) continue;
+      if(beh==='sleep'&&Object.values(ctx.state.journal?.square.books??{}).some(b=>b.t.staffBed===ref.obj.id&&b.t.worker&&b.n.staffUntil>ctx.now&&b.t.worker!==p.id))continue;
       if(beh==='sleep'&&ctx.state.journal?.family?.stays.some(x=>!x.daycare&&x.here&&ctx.state.households[x.host]?.homeLotId===loc.lotId&&(x.child===p.id?x.bed!==ref.obj.id:x.bed===ref.obj.id)))continue
       if (beh === 'cook') {
         if (!hasStove || meals.length > 0 || householdCooking(ctx, p)) continue;
