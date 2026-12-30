@@ -38,13 +38,13 @@ def track(p):
     for w,h in [(360,694),(640,360),(320,620),(412,712)]:
         p.set_viewport_size(dict(width=w,height=h))
         wait(360)
-        assert js("""[...document.querySelectorAll('.rider-kit button')].every(b=>{
+        assert js("""[...document.querySelectorAll('.reins-kit button')].every(b=>{
            const q=b.getBoundingClientRect()
            return q.left>0&&q.right<=innerWidth&&q.bottom<=innerHeight&&q.width>=32&&q.height>=29&&
              b.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2))
         })"""),w
         shot(p,'horseWidth'+str(w))
-    p.locator('.rider-actions button').nth(1).tap()
+    p.locator('.reins-kit .rider-actions button').nth(1).tap()
     jump.tap()
     assert js("course().good")
     assert js("walkUntil(()=>course().i===3)[1] && course().action==='jump'")
@@ -54,7 +54,7 @@ def track(p):
         js("g.view.rotate(1)")
     p.locator('.rider-stop').tap()
     assert js("walkUntil(()=>!course())[1]&&horse().lotId===home.id&&actor.location.lotId===home.id")
-    p.wait_for_function("document.querySelector('.rider-kit').hidden")
+    p.wait_for_function("document.querySelector('.reins-kit').hidden")
     print('PASS saddle, leave via the paddock, approach, timed jump on 4 screen sizes and end the ride early at home')
 
 if __name__ == '__main__':

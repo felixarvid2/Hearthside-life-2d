@@ -8,7 +8,7 @@ def exercise(p):
      window.rival=Object.values(s.people).find(u=>u.householdId!==actor.householdId&&['youngAdult','adult'].includes(u.lifeStage)&&u.location.kind==='lot'&&!u.queue.length)
      window.order=(key,value='')=>g.manage({kind:'square',step:50,key,value,personId:id})
      window.matchFoil=()=>s.journal.chapters.jobs.find(j=>j.bout)
-     actor.queue=[]
+     s.clock.minutes=5*1440+600
      const active=order('court')
      let r
      for(const q of Object.values(s.people)){
@@ -24,7 +24,7 @@ def exercise(p):
     }""")
     assert res[1]["ok"],res
     assert js("walkUntil(()=>rival.location.kind==='lot'&&rival.location.lotId===home.id,130)[1]")
-    js('actor.queue=[];rival.queue=[]')
+    assert js("walkUntil(()=>[actor,rival].every(q=>q.location.kind==='lot'&&q.location.lotId===home.id&&q.queue.every(a=>a.source==='autonomy')),120)[1]")
     res=js('order("duel",rival.id)')
     assert res['ok'],res
     assert js("walkUntil(()=>!!matchFoil()?.started,60)[1]")

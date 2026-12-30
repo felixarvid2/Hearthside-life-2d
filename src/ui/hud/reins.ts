@@ -56,7 +56,7 @@ export function reins(sh: Shell) {
   const meter = h('span', { class: 'rider-distance' });
   const el = h(
     'div',
-    { class: 'rider-kit', attrs: { translate: 'no' }, role: 'group' },
+    { class: 'rider-kit reins-kit', attrs: { translate: 'no' }, role: 'group' },
     h('div', { class: 'rider-legend' }, watch, help, stop),
     actions,
     meter,

@@ -57,7 +57,7 @@ const parcelOk = (p: Parcel, l: Lot, water: boolean) =>
 export function beyondChannel(s: WorldState, id: string) {
   const j = s.journal,
     town = j?.square?.books.town?.t;
-  return !!(j?.coast?.lots.includes(id) || j?.chapters?.island === id || town?.site2 === id);
+  return !!(j?.coast?.lots.includes(id) || j?.chapters?.island === id || town?.site2 === id || town?.harbour===id&&town?.islandPort==='yes' || town?.portHome===id&&town?.islandPort==='yes');
 }
 function available(city: City, p: Parcel) {
   for (let x = p.col; x < p.col + p.wide; x++)

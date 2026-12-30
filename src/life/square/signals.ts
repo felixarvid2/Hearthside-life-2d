@@ -1,5 +1,6 @@
 import { type View, add, book, bond, pay, log } from './model';
-import { point } from '../chapter';
+import { phrasesPage, visitExchange } from './orbitWords';
+import { changeForm } from '../../sim/heritage';
 import { settleFamily } from './studio';
 import { exportHouseholdTemplate } from '../../characters/creator';
 import { randomPersonDraft } from '../../characters/names';
@@ -7,11 +8,13 @@ import { Rng, seedRng } from '../../core/rng';
 import { fail } from '../shared';
 import { addMemory } from '../../sim/relationships';
 
-export function signals(v: View) {
+export function signals(v: View, end = false) {
   const { step, s, h, u, p, town, lot, db, home, x, work, act, show, train, day } = v;
   if (step === 36 || step === 57) {
     const contact = s.households[town.t.visitors];
+    if (step === 57 && contact && h.n.magic) phrasesPage(v, contact, end);
     show('🔭 ' + (u.n.astro || 0) + ' · ✦ ' + (u.n.findings || 0));
+    if (h.n.magic && step === 57 && !u.n.astro) v.link('36', 'Till teleskopet|Use the telescope');
     if (u.n.astro) {
       if (!h.n.magic) {
         if (u.n.report !== day + 1)
@@ -70,69 +73,44 @@ export function signals(v: View) {
               members,
               ties: [{ a: 0, b: 1, tie: 'child' }],
             });
+            const old = new Set(Object.keys(s.households));
             const res = settleFamily(c, { kind: 'settleFamily', text, lot: id });
             if (!res.ok) return res;
-            const guests = s.households[s.lots[id].ownerHouseholdId!];
+            const guests = Object.values(s.households).find((q) => !old.has(q.id))!;
             town.t.visitors = guests.id;
             book(x, guests.id).n.magic = 1;
             for (const who of guests.memberIds) {
               const g = book(x, who);
-              g.t.form = 'alien';
-              g.n.power = 100;
+              changeForm(g, 'alien');
+              g.n.hue = 3;
+              g.n.mark = guests.memberIds.indexOf(who);
+              if (g.n.mark) {
+                g.t.ancestor = members[0].firstName;
+                g.t.inherited = 'alien';
+                g.n.birthHue = 3;
+              }
               bond(s, p, s.people[who], 10);
             }
-            log(s, home.id, guests.name, s.lots[id].name);
+            log(s, home.id, guests.name, s.lots[guests.homeLotId!].name);
           },
-          { options: empty.map((l) => [l.id, l.name]) },
+          {
+            options: [
+              ...empty.map((l) => [l.id, l.name] as [string, string]),
+              ['new.house', 'Ett nytt hus|A new house'],
+            ],
+          },
         );
       }
     }
-    if (!u.n.astro && step === 57) show('Använd teleskopet i 27.7 först.|Use the telescope in 27.7 first.');
-    if (contact && h.n.magic && contact.homeLotId && lot.id !== contact.homeLotId)
-      act('visit', 'Besök familjen Vela|Visit the Vela family', (c) =>
-        c.sim.travel([p.id], contact.homeLotId!),
-      );
+    if (!u.n.astro && step === 57 && !contact)
+      show('Börja med en observation i teleskopet.|Start with a telescope observation.');
+    if (
+      contact &&
+      h.n.magic &&
+      x.books[contact.id]?.n.magic &&
+      contact.homeLotId &&
+      lot.id !== contact.homeLotId
+    )
+      act('visit', 'Besök familjen Vela|Visit the Vela family', (c) => visitExchange(c, p, contact));
   }
-}
-export function mystery(v: View) {
-  const { s, h, home, town, lot, work, show, p, others } = v;
-  const phase = h.n.mystery || 0;
-  show('⌖ ' + phase + '/4');
-  if (phase >= 4) {
-    show('☀ ' + (h.t.solution || 'Solsund'));
-    return;
-  }
-  const here = lot.id === town.t.harbour;
-  const advance = (path: string) => {
-    add(h, 'mystery');
-    if (path) h.t.solution = path;
-    if (h.n.mystery === 4) {
-      add(h, 'prestige', 5);
-      const text = 'Solsund · ' + (h.t.solution || '🎣');
-      addMemory(s, p, { kind: 'other', text, importance: 3 });
-      log(s, home.id, p.firstName, text);
-      for (const q of others.filter((q) => q.householdId !== home.id)) bond(s, p, q, 3);
-    }
-  };
-  const stops = [point(16, 28), point(8, 18), point(23, 11), point(16, 9)];
-  if (here)
-    work(
-      'clue',
-      [
-        'Sök på stranden|Search the beach',
-        'Följ spåren|Follow tracks',
-        'Tala med fiskaren|Question fisher',
-        'Bryt förtrollningen|Lift curse',
-      ][phase],
-      [67, 43, 88, 44][phase],
-      () => advance(phase === 2 ? '🎣' : ''),
-      { goal: stops[phase] },
-    );
-  if (phase === 1 && h.n.donor)
-    work('museum', 'Jämför med museets fynd|Compare museum specimens', 43, () => {
-      advance('🏛');
-      add(h, 'mystery');
-    });
-  if (phase === 2 && h.t.secret)
-    work('rumour', 'Följ gårdsfestens rykte|Follow the party rumour', 88, () => advance('⛲'));
 }

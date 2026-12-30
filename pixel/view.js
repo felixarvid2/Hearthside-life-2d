@@ -1724,9 +1724,9 @@ export class GameView {
     const fadeMode=document.documentElement.dataset.fade
     const blend=this.opts.reducedMotion||fadeMode==='instant'?1:1-Math.exp(-dt*(fadeMode==='slow'?3:10))
     if(this.fadeLot!==lot){this.fadeLot=lot;this.fades=new Map()}
-    const occlusion=(id,x,y,w,h,draw)=>{
-      const blocked=centre&&Math.abs(x-centre[0])<w&&y>centre[1]&&y-centre[1]<h||
-         companions.some(([cx,cy])=>Math.abs(x-cx)<w&&y>=cy-1&&y-cy<h)
+    const occlusion=(id,x,y,w,h,draw,overlap)=>{
+      const blocked=overlap??(centre&&Math.abs(x-centre[0])<w&&y>centre[1]&&y-centre[1]<h||
+         companions.some(([cx,cy])=>Math.abs(x-cx)<w&&y>=cy-1&&y-cy<h))
       const previous=this.fades.get(id)??1
       const rider=postOf(s.people?.[this.selected])?.key.startsWith('mount:')
       const alpha=previous+((blocked ? (rider ? .08 : .28) : 1)-previous)*(rider&&blocked?1:blend)
@@ -1753,11 +1753,29 @@ export class GameView {
       const { w, d } = rotatedSize(def.footprint, o.rot);
       const centre=poseOf(o,def.footprint);
       let [x,depth] = this.project(centre.x,centre.z);
-      const side=25*(w+d)*(o.pose?.scale||o.trim?.size||1);
+      const side=25*(w+d)*Math.max(centre.sx,centre.sz);
       if(this.inCity&&this.cityPart&&!this.cityFrame.visible(x,depth,side+76,side+150+Math.abs(o.pose?.lift||0)*30))continue;
       if (o.defId.includes('rug') || o.defId === 'picnic-blanket' || def.layer === 'rug') depth = -1000;
       if (o.supportId) depth += 13;
-      if(/plant|tree|bookcase|wardrobe|cabinet|fridge|fountain/.test(o.defId)){
+      if(/tree/.test(o.defId)){
+        // Test the actual crown and trunk against the projected actor. Tall
+        // trees can hide people three or four tiles behind their footprint.
+        add(depth,()=>{
+          const shape=o.pose||o.trim||o.facings?.length?centre:null
+          let hit=false
+          const targets=mode==='live'?[...(focus?.lotId===lot.id&&focus.level===this.level&&this.walls==='cutaway'?[this.project(focus.x,focus.z,focus.rise||0)]:[]),...companions]:[]
+          for(const [a,b] of targets){
+            if(depth<b-1||Math.abs(x-a)>side+12)continue
+            const img=this.furniture(o.defId,(o.rot+this.r)%4,o.finishes,o.dyes,0,undefined,shape,undefined,o.facings)
+            const origin=this.project(centre.x,centre.z,centre.lift)
+            const px=Math.floor(a-origin[0]-img.dx),py=Math.floor(b-origin[1]-img.dy)
+            for(let u=px-6;u<=px+6&&!hit;u+=6)for(let v=py-35;v<py;v+=5)
+              if(u>=0&&u<img.w&&v>=0&&v<img.h&&img.mask[4*(v*img.w+u)+3]>32){hit=true;break}
+            if(hit)break
+          }
+          occlusion(o.id,x,depth,0,0,()=>this.object(o),hit)
+        })
+      }else if(/plant|bookcase|wardrobe|cabinet|fridge|fountain/.test(o.defId)){
         add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
       }else if(companions.length&&depth!==-1000&&companions.some(([cx,cy])=>Math.abs(x-cx)<16*(w+d)&&depth>cy&&depth-cy<42)){
         add(depth,()=>occlusion(o.id,x,depth,16*(w+d),42,()=>this.object(o)))

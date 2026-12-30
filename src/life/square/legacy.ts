@@ -3,7 +3,8 @@ import {privateNews,succession} from './court'
 import {fencing} from './fencing'
 import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
-import { signals, mystery } from './signals';
+import { signals } from './signals';
+import { mystery,wishing } from './beacon';
 import { portPage } from './harbour';
 import { type View, type Option, add, book, clamp, bond, pay, log } from './model';
 import { moveInProblem, moveInGroup } from '../../sim/split';
@@ -323,7 +324,7 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
     link('share', 'Dela enbart huset|Share just the house');
     return;
   }
-  if (step === 57) signals(v);
+  if (step === 57) signals(v,end);
   if (step === 58 || step === 56) portPage(v);
   if (!h.n.magic) {
     show(
@@ -408,17 +409,7 @@ export function legacyPage(v: View,end=false,startedAt?:number) {
   if(step===54)greenhouse(v)
   if (step === 56) {
     mystery(v);
-    if (lot.id !== v.town.t.harbour) return;
-    work(
-      'well',
-      'Önskebrunn|Wishing well',
-      47,
-      (c) => {
-        if (add(u, 'wish') % 3 === 0) p.needs.fun = 10;
-        else pay(c, home.id, 30, 'Wish');
-      },
-      { cost: 12 },
-    );
+    wishing(v)
   }
   if (step === 57 && t.form === 'alien') show('✦ ' + (t.ancestor || p.firstName));
 }

@@ -1,3 +1,4 @@
+import {lantern,vocabulary} from "./port"
 import {addonEditor,description} from './addonEditor'
 import {workshop} from './woodshop'
 import {fieldNotes} from './ruins'
@@ -190,7 +191,7 @@ export const square: Page = {
         btn('›', () => go((step + 1) % 60)),
       ),
     );
-    const main = panel(heading(title(step), ['home', 'briefcase', 'family', 'star', 'build', 'book'][part]));
+    const main = b.live?panel():panel(heading(title(step), ['home', 'briefcase', 'family', 'star', 'build', 'book'][part]));
     if (step === 40 || (step === 41&&!v.h.n.temple)) {
       const map = h('div', { class: 'sq-sea' });
       const n=v.h.n, markers=new Map<number,string>([[19,'🏝']])
@@ -245,7 +246,7 @@ export const square: Page = {
     const editBelow=b.live&&[45,46,47].includes(step)&&v.actions.some(a=>a.key!=='install')
     if (step >= 42 && step <= 49&&!editBelow) main.append(creators(b, v));
     if(step===47&&b.live&&b.target&&b.s.people[b.target])v.actions.sort((a,c)=>+c.key.endsWith('.'+b.target)-+a.key.endsWith('.'+b.target))
-    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):step===41?fieldNotes(b,v):undefined
+    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):step===41?fieldNotes(b,v):[56,58].includes(step)?lantern(b,v):step===57?vocabulary(b,v):undefined
     if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
@@ -282,7 +283,8 @@ export const square: Page = {
         label,
         () => {
           if (a.link) {
-            b.go(a.link);
+            if(/^\d+$/.test(a.link))go(+a.link)
+            else b.go(a.link);
             return;
           }
           const success = b.run(
@@ -296,7 +298,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || (step===55&&['reef','charge'].includes(a.key)) || step===51&&['controlEcho','release','visitBeyond','summon','teach','help','recall','attendHouse'].includes(a.key) || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
+            (a.minutes || (step===55&&['reef','charge'].includes(a.key)) || step===51&&['controlEcho','release','visitBeyond','summon','teach','help','recall','attendHouse'].includes(a.key) || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','visitStars','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },

@@ -1,0 +1,66 @@
+.port-board canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 146px;
+  object-fit: cover;
+  border: 2px solid #663a37;
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
+.port-lens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.port-lens > div {
+  align-items: stretch;
+  text-align: center;
+  padding: 5px;
+  background: #52364c;
+  color: #ffe4a3;
+  border: 2px solid #7d4e4b;
+  border-radius: 7px;
+}
+.port-lens strong {
+  color: #fff3be;
+  font-size: 23px;
+}
+.port-lens button[data-key] {
+  padding: 6px 1px;
+  min-height: 44px;
+  font-size: 18px;
+  justify-content: center;
+}
+.port-lens button[data-match='true'] {
+  box-shadow: inset 0 0 0 3px #f4cf70;
+  background: #316658;
+  color: #fff4b1;
+}
+.port-words,
+.port-answer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6em, 100%), 1fr));
+  gap: 5px;
+}
+.port-answer {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.port-words > div {
+  padding: 6px;
+  border-radius: 4px;
+  background: #423b60;
+  color: #ffdd7d;
+}
+.hb-card .star-book .port-words > div > .hb-muted,
+.hb-card .star-book .port-words > div > p {
+  color: #fff3dc;
+  margin: 0;
+}
+.port-answer button[data-words] {
+  padding: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  justify-content: center;
+  line-height: 1.28;
+}

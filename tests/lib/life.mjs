@@ -79,6 +79,8 @@ const bundle = await build({
        export * from './src/sim/heritage'
        export * from './src/sim/rest'
        export * from './src/life/square/forms'
+       export * from './src/life/square/guilds'
+       export * from './src/life/square/beacon'
        export * from './src/life/produce'
        export * from './src/sim/animals/tasks'
        export * from './src/world/pasture'

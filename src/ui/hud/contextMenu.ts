@@ -233,6 +233,13 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       body.unshift(h('button',{class:'ctx-item',role:'menuitem',dataset:{activity:key},onClick:()=>{close();activities(sh,key,focus,{target})}},icon(glyph,20),label))
     }
     const world=api.state()!, chapters=world.journal?.chapters
+    const town=world.journal?.square?.books.town?.t
+    if(pick.kind==='person'&&town?.visitors&&world.people[pick.personId]?.householdId===town.visitors&&world.journal?.square?.books[world.activeHouseholdId]?.n.magic)
+        shortcut('57',t('Stjärnspråk','Star language'),'star')
+    if(town?.harbour===world.activeLotId&&world.journal?.square?.books[world.activeHouseholdId]?.n.magic){
+       if(object?.defId==='fountain-park'||pick.kind==='person'&&pick.personId===town.guild2)shortcut('56',t('Fyren och önskebrunnen','Beacon and wishing well'),'star')
+       if(object?.defId==='service-counter'||pick.kind==='person'&&[town.guild0,town.guild1].includes(pick.personId))shortcut('58',t('Handel i Solsund','Trade in Solsund'),'shop')
+    }
     if(pick.kind==='person'&&world.people[pick.personId]?.householdId===world.activeHouseholdId){
       shortcut('together',t('Tillsammans','Together'),'people')
       if(pick.personId===personId)shortcut('taxi',titleOf('taxi'),'car')

@@ -1,5 +1,7 @@
+import { settlePort, guild, introduce, trading } from './guilds';
+import { addMemory } from '../../sim/relationships';
 import type { View } from './model';
-import { add, book, pay, log } from './model';
+import { add, book, pay, log, bond } from './model';
 import type { LifeContext } from '../shared';
 import { point } from '../chapter';
 import { tileKey } from '../../core/ids';
@@ -7,7 +9,8 @@ import { createLot } from '../../world/lots';
 import { placeChecked, finishFor } from '../../world/housekit';
 
 // Build both guilds on a single persistent lot. Stage one trip at a time using normal travel.
-function harbour({ s, db }: LifeContext) {
+function harbour(c: LifeContext) {
+  const { s, db } = c;
   const town = book(s.journal!.square, 'town');
   if (s.lots[town.t.harbour]) return s.lots[town.t.harbour];
   const lot = createLot(s, {
@@ -43,6 +46,8 @@ function harbour({ s, db }: LifeContext) {
   }
   for (const x of [2, 11, 19, 28]) for (const z of [4, 12, 19, 26]) place('tree-park', x, z);
   town.t.harbour = lot.id;
+  town.t.islandPort = 'yes';
+  settlePort(c);
   return lot;
 }
 
@@ -60,6 +65,7 @@ export function portPage(v: View) {
     act('sail', 'Segla till Solsund|Sail to Solsund', (c) => c.sim.travel([p.id], harbour(c).id));
     return;
   }
+  for (let i = 0; i < 3; i++) introduce(v, i);
   if (v.step === 56) return;
   const stage = (n.quest || 0) % 3;
   if (!stage)
@@ -82,7 +88,11 @@ export function portPage(v: View) {
     rival = east ? 'sun' : 'moon';
   const dock = east ? 23 : 7;
   const loyalty = (h.n[key] || 0) - (h.n[rival] || 0);
-  const fee = loyalty < 0 ? 22 : loyalty >= 3 ? 5 : 12;
+  const fee = h.n.accord ? 3 : loyalty < 0 ? 22 : loyalty >= 3 ? 5 : 12;
+  const peer = guild(s, east ? 1 : 0);
+  const local = peer && peer !== p && peer.location.kind === 'lot' && peer.location.lotId === lot.id;
+  trading(v, east);
+  if (h.n.accord) trading(v, !east);
   const reward = 65 + Math.min(50, 5 * Math.max(0, loyalty));
   show(t.side + ' · ' + (stage + 1) + '/3 · $' + reward);
   const title = ['Kartlägg ön|Map island', 'Handla|Trade', 'Förhandla|Negotiate'][stage]
@@ -93,10 +103,34 @@ export function portPage(v: View) {
     'quest',
     title,
     83,
-    (c) => {
+    (c, _, __, attended) => {
       train('quest');
+      if (!stage) {
+        t.route = t.side;
+        n.charted = v.day + 1;
+      }
+      if (stage === 1) {
+        t.cargo = t.side;
+        if (east) {
+          add(h, 'herb');
+          add(h, 'flower.4');
+        }
+      }
+      if (peer && local && attended?.includes(peer.id)) {
+        bond(s, p, peer, stage === 2 ? 10 : 4);
+        if (stage === 2)
+          addMemory(s, p, {
+            kind: 'other',
+            importance: 2,
+            withId: peer.id,
+            text: lot.name + ' · ' + t.side + ' · ' + peer.firstName,
+          });
+      }
       if (stage === 2) {
         add(h, key, 3);
+        delete t.cargo;
+        const other = guild(s, east ? 0 : 1);
+        if (other && !h.n.accord) bond(s, p, other, -3);
         pay(c, home.id, reward, 'Solsund ' + t.side);
         add(h, 'prestige');
         const gate = Object.values(lot.objects).find(
@@ -109,6 +143,10 @@ export function portPage(v: View) {
         log(s, home.id, p.firstName, t.side + ' · Solsund +$' + reward);
       }
     },
-    { cost: stage === 1 ? fee : 0, goal: [point(16, 10), point(dock, 21), point(dock, 11)][stage] },
+    {
+      cost: stage === 1 ? fee : 0,
+      group: stage === 2 && local ? [peer!] : [],
+      goal: [point(16, 10), point(dock, 21), point(dock, 11)][stage],
+    },
   );
 }

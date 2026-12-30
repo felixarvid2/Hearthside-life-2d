@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {portLook} from './lantern'
 import {magicalLook} from './forms'
 import {drawRuin,artifact} from './ruins'
 import {pools} from './baths'
@@ -116,6 +117,7 @@ export function yard(view, s, lot, add) {
   campScene(view,s,lot,add,t)
   rangeScene(view,s,lot,add,t)
   if (records.books.town?.t.harbour === lot.id) {
+    portLook(view,s,lot,add,t)
     // The trade counters fly a different pennant for each guild.
     for (const east of [false, true]) {
       const [x, y] = view.project(east ? 22.5 : 6.5, 9.5);

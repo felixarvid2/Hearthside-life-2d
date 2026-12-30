@@ -1,3 +1,5 @@
+import {exchangePulse} from './orbitWords'
+import {portPulse} from './guilds'
 import {succession} from './court'
 import {storyEvent,timeRules} from './moments'
 import {contractPulse} from './vocations'
@@ -234,7 +236,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       }
     }
     if(e.minutes%15===0)campPulse(c)
-    if(Number.isInteger(e.minutes)){timeRules(c);contractPulse(c);liftQueue(c);outingQueue(c);festivalTick(c);tourTick(c);breakUpTables(s)}
+    if(Number.isInteger(e.minutes)){timeRules(c);contractPulse(c);liftQueue(c);outingQueue(c);festivalTick(c);portPulse(c);exchangePulse(c);tourTick(c);breakUpTables(s)}
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
     if (e.minutes % 5 === 0) {heatStep(s,c.db); streetSounds(s,c.db); householdTick(c, now);}

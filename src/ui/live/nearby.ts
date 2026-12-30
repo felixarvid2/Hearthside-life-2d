@@ -112,6 +112,7 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
       .split(' ')
       .filter(Boolean)
       .forEach((id) => keys.add(id));
+  if(s.activeLotId===s.journal?.square.books.town?.t.harbour)add('56 58')
   if (pick.kind === 'person') {
     const q = s.people[pick.personId];
     if (q === p) {
@@ -171,6 +172,7 @@ export function atAddress(s: WorldState, lot: Lot) {
   if (String(lot.venueType) === 'park') list.unshift('pets', '18', '4', '35');
   if (String(lot.venueType) === 'cafe') list.unshift('cafe', 'station', 'shops');
   if (lot.id === j.square.books.town?.t.site2) list.unshift('40', '41', '56', '58');
+  if(lot.id===j.square.books.town?.t.harbour)list.unshift('56','58')
   return [...new Set(list)];
 }
 export function animalChoices(sh: Shell, id: string) {
