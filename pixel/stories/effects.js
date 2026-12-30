@@ -135,6 +135,16 @@ function leap(g, m, colors, fried) {
   }
 }
 export const effects = {
+  popToast(g, m) {
+    const t = limit((m.t - 0.15) / 0.65);
+    const h = t * (1 - t) * 4;
+    g.save();
+    g.translate(12 + 6 * h, -8 - h * 25);
+    g.rotate((t - 0.5) * 0.8);
+    tile(g, -5, -7, 10, 10, tan, cream);
+    box(g, -3, -5, 6, 5, wood);
+    g.restore();
+  },
   steam,
   flip: flip(false),
   toss: flip(true),

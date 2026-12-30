@@ -65,7 +65,7 @@ with sync_playwright() as pw:
     p.locator('.village-alert').tap()
     click(p,'Ta foto')
     assert p.evaluate("s.journal.album.length")
-    p.locator('.hb.modal').press('Escape')
+    p.locator('.phone-sheet').press('Escape')
     p.evaluate("""() => {
         const park=Object.values(s.lots).find(l=>l.venueType==='park')
         const r=g.travel(house().memberIds,park.id)

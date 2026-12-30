@@ -1,4 +1,5 @@
 import {storyAt} from './stories/director'
+import {tableItem} from './stories/plates'
 import {workAt,workSurface} from './stories/counter'
 import {drawPerformance,drawArms} from './stories/actor'
 import {foilPose,equipment as fencingKit} from './foil'
@@ -360,6 +361,7 @@ export class GameView {
       lot,
       displayed: { people: {}, items: {}, clock: { minutes: night ? 1320 : 720 } },
       visible: new Map(),
+      performances: new Map(),
       bubbles: new Map(),
       isolated,
       scale,
@@ -1385,7 +1387,7 @@ export class GameView {
     }else if(gesture){
        if(surface){
           const sign=Math.sin(dir)<Math.cos(dir)?-1:1
-          workAt(gesture,{x:(surface.x-u)*sign/size,y:(surface.y-y)/size})
+          workAt(gesture,{x:(surface.x-u)*sign/size,y:(surface.y-y)/size,meal:surface.meal})
           if(surface.above){
             const saved=g.getTransform()
             surface.paint=()=>{
@@ -1663,7 +1665,7 @@ export class GameView {
       s = this.displayed;
     this.hits = [];
     this.visible.clear();
-    this.performances.clear();
+    (this.performances??=new Map()).clear();
     // Smooth only the fraction between ticks. Pausing freezes the displayed beat.
     this.betweenTicks = this.lastMinute!==s.clock.minutes||this.opts.reducedMotion ? 0 :
       Math.min(.249,(this.betweenTicks||0)+dt*([0,1,4,15][speed]||0))
@@ -1814,14 +1816,17 @@ export class GameView {
       if(carriedPlates.has(it.id))continue
       const t = it.position;
       if (it.stored || it.lotId !== lot.id || t.level !== this.level) continue;
-      const [x, y] = this.project(t.x, t.z, t.onObjectId ? 0.86 : 0);
-      add(y + 42, () => {
-        this.oval(x, y, 8, 4, '#78483c');
-        this.oval(x, y - 1, 8, 4, '#fff5cd');
-        this.oval(x, y - 2, 6, 3, '#df7048');
+      const support=lot.objects[t.onObjectId],sd=support&&this.content.objects[support.defId]
+      const on=sd&&poseOf(support,sd.footprint)
+      const height=on?on.lift+on.sy*(sd.surfaceHeight??.86):0
+      const [x,base]=this.project(t.x,t.z)
+      const y=this.project(t.x,t.z,height)[1]
+      const depth=on?Math.max(base,this.project(on.x,on.z)[1])+(support.supportId?13:0):base
+      add(depth+.43, () => {
+        tableItem(g,it,x,y,s.clock.minutes+(this.betweenTicks||0),this.opts.reducedMotion);
         this.hits.push({
           p: { kind: 'item', itemId: it.id },
-          test: (i, j) => Math.abs(i - x) < 9 && Math.abs(j - y) < 6,
+          test: (i,j)=>Math.abs(i-x)<10&&j>=y-(it.kind==='gift'?18:it.kind==='mess'?5:10)&&j<y+5,
         });
         this.visible.set(it.id, [x, y - 6]);
       });

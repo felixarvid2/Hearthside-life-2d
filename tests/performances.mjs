@@ -91,6 +91,9 @@ function forRule(rule, scene) {
     assert(db.recipes[key], rule);
     a.data = { recipeId: key, stage: 1 };
     a.interactionId = method === 'bake' ? 'bakeTreat' : 'cookMeal';
+  } else if (method === 'eat') {
+    a.interactionId = 'eatMeal';
+    a.data = { stage: 1, recipeId: key === 'handheld' ? 'grilled-cheese' : 'spaghetti' };
   } else if (method === 'i') {
     assert(db.interactions[key] || db.socials?.[key], rule);
     a.interactionId = key;

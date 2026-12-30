@@ -40,6 +40,18 @@ export function eventScene(s, p, a, seat, m) {
   if (d.cosy || d.spectator) return;
   const id = a.interactionId;
   if (id === 'cookMeal') return d.stage === 1 && route.get('cook.' + d.recipeId);
+  if (id === 'eatMeal') {
+    if (d.stage !== 1) return;
+    const fingerFood = [
+      'grilled-cheese',
+      'rustic-bread',
+      'berry-muffins',
+      'apple-pie',
+      'buttermilk-scones',
+      'celebration-cake',
+    ].includes(d.recipeId);
+    return route.get('eat.' + (p.lifeStage === 'toddler' ? 'tiny' : fingerFood ? 'handheld' : 'plated'));
+  }
   if (id === 'bakeTreat') return route.get('bake.' + d.recipeId);
   if (id === 'chapterTask') {
     if (!d.ready) return;
@@ -62,5 +74,8 @@ export function storyAt(view, s, m, seat, base) {
   let scene = eventScene(s, p, a, seat, m);
   if (!scene || !canPerform(scene, age)) return;
   const { clip, time } = phraseAt(scene, a.elapsed + dt, a.duration || 1, a.id, still);
-  return perform(clip, time, age, seat, still);
+  const frame = perform(clip, time, age, seat, still);
+  frame.recipe = a.data?.recipeId;
+  frame.interaction = a.interactionId;
+  return frame;
 }

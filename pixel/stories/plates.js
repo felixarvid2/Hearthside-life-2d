@@ -78,3 +78,65 @@ export function menuArt(g, id) {
   }
   g.restore();
 }
+
+export function tableItem(g, it, x, y, now, still) {
+  g.save();
+  g.translate(x, y);
+  const t = still ? 0 : (now - it.createdAt) * 1.6;
+  if (it.kind === 'mess') {
+    if (it.recipeId === 'crumbs') {
+      for (let i = 0; i < 14; i++) {
+        const u = ((i * 17) % 19) - 9,
+          v = ((i * 15) % 7) - 3;
+        box(g, u, v, 2, 2, chestnut);
+        box(g, u, v, 1, 1, gold);
+      }
+    } else {
+      const water = it.recipeId === 'puddle';
+      for (let i = -1; i < 2; i++)
+        oval(g, i * 6, i - 1, 6 - Math.abs(i), i === 0 ? 4 : 2, water ? '#78d8eea0' : '#a44b32ce');
+      box(g, -6, -2, 4, 1, water ? snow : tan);
+      box(g, 3, -4, 4, 1, water ? sky : honey);
+      if (water) cross(g, 3 + r(4 * cos(t)), -1, 1, snow);
+    }
+  } else if (it.kind === 'dishes') {
+    for (let i = 0; i < Math.min(4, it.portions); i++) {
+      g.save();
+      g.translate(i % 2, -i * 2);
+      kitchen.plate(g);
+      for (let k = 0; k < 4; k++) box(g, -5 + k * 3, -4 + (k % 2), 2, 1, k % 2 ? chestnut : red);
+      g.restore();
+    }
+    stick(g, 0, -2, 8, -6, metal, 1);
+  } else if (it.kind === 'gift') {
+    tile(g, -8, -13, 16, 14, red, rose);
+    tile(g, -9, -14, 18, 5, rose, cream);
+    box(g, -1, -13, 3, 13, gold);
+    box(g, -7, -7, 14, 2, gold);
+    for (const dir of [-1, 1]) disk(g, dir * 3, -15, 3, 2, gold);
+    cross(g, -5, -16 + sin(t) * 2, 1, cream);
+  } else if (it.kind === 'fish') {
+    for (let i = 0; i < Math.min(3, it.portions); i++) {
+      g.save();
+      g.translate((i % 2) * 4 - 2, -i * 3);
+      kitchen.fish(g);
+      g.restore();
+    }
+  } else {
+    g.save();
+    g.scale(0.83, 0.83);
+    g.translate(-13, -17);
+    menuArt(g, it.recipeId);
+    g.restore();
+    if (now >= it.spoilsAt) {
+      for (let i = 0; i < 3; i++) box(g, -6 + i * 5 + cos(t * 3 + i), -10 + sin(t * 3 + i) * 3, 2, 1, pine);
+    } else if (now - it.createdAt < 32) {
+      for (let i = -1; i < 2; i++) {
+        const f = (((t * 0.19 + (i + 1) / 3) % 1) + 1) % 1;
+        const u = i * 5 + sin(f * 9);
+        line(g, u, -8 - f * 10, u + 1, -10 - f * 10, '#fff6d8bc');
+      }
+    }
+  }
+  g.restore();
+}

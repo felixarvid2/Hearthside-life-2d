@@ -1,6 +1,11 @@
 // Hand-to-hand contacts are specified at the working end of a tool, never
 // at the centre of its bounding box. Keep targets independent of frame rate.
 const surfaces = {
+  meal: [0, -4, 5],
+  cup: [0, -7, 3],
+  glass: [0, -9, 3],
+  tin: [0, -8, 3],
+  box: [0, -5, 5],
   bowl: [0, -5, 4],
   pot: [0, -6, 5],
   pan: [10, -2, 5],

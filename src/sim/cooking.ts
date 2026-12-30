@@ -426,6 +426,18 @@ export const eatMealBehavior: Behavior = {
       goal = g;
       posture = g.kind === 'slot' ? g.slot.posture : 'seated';
       seat = usePointObject(ctx, p, a, 'seat');
+      const loc=lotLoc(p)
+      if(loc&&g.kind==='slot'){
+        const table=tableAtSeat(ctx,loc.lotId,g.slot.level??loc.level,g.slot)
+        if(table){
+          const f=facingDir(g.slot.facing)
+          const centre=poseOf(table.obj,table.def.footprint)
+          const distance=clamp((centre.x-g.slot.x)*f.x+(centre.z-g.slot.z)*f.z,.48,1.08)
+          a.data.diningTable=table.obj.id
+          a.data.dishX=g.slot.x+distance*f.x
+          a.data.dishZ=g.slot.z+distance*f.z
+        }
+      }
     }
     const rates = performRates(ctx, p, def, null, seat, posture);
     // Spread the remaining deficit across the remaining bites. Works after a reload

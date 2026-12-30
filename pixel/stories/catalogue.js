@@ -1,6 +1,7 @@
 import { assemble } from './notation';
 import stove from './scores/stove';
-export const collection = assemble([stove]);
+import meals from './scores/meals';
+export const collection = assemble([stove, meals]);
 export const ageOrder = ['baby', 'toddler', 'child', 'teen', 'youngAdult', 'adult', 'elder'];
 // Age ranges here control preview as well as dispatch. The interaction itself
 // retains its own availability rules in the simulation.

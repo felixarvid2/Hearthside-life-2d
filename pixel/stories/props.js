@@ -1,8 +1,9 @@
+import { meals } from './props/meals';
 import { kitchen } from './props/kitchen';
 import { effects } from './effects';
 import { box, r } from './brush';
 
-export const tools = { ...kitchen };
+export const tools = { ...meals, ...kitchen };
 export { effects };
 const smooth = (x) => x * x * (3 - 2 * x);
 export function paintTools(g, m, cloth, left, right, front) {
@@ -11,6 +12,11 @@ export function paintTools(g, m, cloth, left, right, front) {
   const size = smooth(Math.min(1, t * 9, (1 - t) * 9));
   const hold = (item, joint, sign) => {
     if (!item || item === '-') return;
+    if (m.clip.scene.id === 'handheld' && ['toast', 'bread', 'loaf'].includes(item)) {
+      if (m.recipe === 'apple-pie' || m.recipe === 'berry-muffins' || m.recipe === 'celebration-cake')
+        item = 'pie';
+      else if (m.recipe === 'grilled-cheese') item = 'toast';
+    }
     g.save();
     const x = r(joint.x),
       y = r(joint.y);

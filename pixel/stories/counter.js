@@ -9,15 +9,25 @@ export function workSurface(v, p, loc) {
   const d = a.data;
   let id;
   if (a.interactionId === 'cookMeal' && d.stage === 1) id = d.stoveObj;
-  else if (['bakeTreat', 'grillFood'].includes(a.interactionId)) id = a.target.objectId;
+  else if (
+    ['bakeTreat', 'grillFood', 'makeCoffee', 'makeToast', 'blendSmoothie', 'microwaveMeal'].includes(
+      a.interactionId,
+    )
+  )
+    id = a.target.objectId;
+  const meal =
+    a.interactionId === 'eatMeal' && d.stage === 1 && Number.isFinite(d.dishX) && Number.isFinite(d.dishZ);
+  if (meal) id = d.diningTable;
   if (!id) return;
   const o = v.lot.objects[id],
     def = o && v.content.objects[o.defId];
   if (!o || !def || o.level !== loc.level) return;
   const c = poseOf(o, def.footprint);
-  const [x, y] = v.project(c.x, c.z, c.lift + c.sy * 1.03);
+  const [x, y] = meal
+    ? v.project(d.dishX, d.dishZ, c.lift + c.sy * (def.surfaceHeight || 0.78))
+    : v.project(c.x, c.z, c.lift + c.sy * 1.03);
   const depth = v.project(c.x, c.z)[1] + (o.supportId ? 13 : 0);
-  return { x, y, depth, paint: null };
+  return { x, y, meal, depth, paint: null };
 }
 
 // Retarget an authored gesture to the use side of a rotated surface.
@@ -33,7 +43,7 @@ export function workAt(m, target) {
   const cs = Math.cos(m.tilt),
     sn = Math.sin(m.tilt);
   const weight = Math.min(1, m.t * 9, (1 - m.t) * 9);
-  const lift = clamp(-y - 3, 13, 31);
+  const lift = target.meal ? clamp(-y - 1, 8, 27) : clamp(-y - 3, 13, 31);
   const px = spread * dir - m.hipX,
     py = -lift - m.hipY + 9;
   const ax = px * cs + py * sn,
@@ -44,7 +54,8 @@ export function workAt(m, target) {
     const near = side === 1 ? 3 : pan ? -9 : -3;
     const dx = ax + near + (hand.x - centre) * 0.72;
     const dy = ay + (hand.y + 12) * 0.65;
-    const amount = weight * ((side === 1 ? m.clip.right : m.clip.left) === '-' ? 0.5 : 1);
+    const item = side === 1 ? m.clip.right : m.clip.left;
+    const amount = weight * (item === '-' ? 0.5 : 1) * (target.meal && side === 1 ? 1 - m.bite : 1);
     hand.x += amount * (dx - hand.x);
     hand.y += amount * (dy - hand.y);
     hand.sx = hand.sx * 0.63 + dir * 3;

@@ -105,6 +105,7 @@ export function perform(clip, time, age = 'adult', seated = false, still = false
   const right = arm(1, spacing + turn * 0.28, shoulderY, rx, ry, scale, turn);
   return {
     clip,
+    bite: clamp((-y - 15) * 0.25, 0, 1) * clamp((8 - Math.abs(x)) * 0.22, 0, 1),
     t,
     age,
     seat,
