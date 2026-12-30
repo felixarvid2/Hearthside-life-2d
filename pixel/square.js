@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {pools} from './baths'
 import {ridge} from './ridge'
 import {mountain} from './piste'
 import {rangeScene} from './woodland'
@@ -321,16 +322,7 @@ function districtArt(view, s, lot, add, t, b, town) {
   if (lot.id === town.t.site1) {
     mountain(view,s,lot,add,t)
     ridge(view,s,lot,add,t)
-    view.tile(15, 11, 5, 3.8, '#7a615a');
-    view.tile(15.25, 11.25, 4.5, 3.3, '#5bbbbd', '#cae7d5');
-    for (let i = 0; i < 12; i++) {
-      const [x, y] = view.project(15.5 + (i % 4), 11.5 + Math.floor(i / 4));
-      add(y + 1, () => {
-        r(x, y, 8, 2, '#b3f6e5');
-        for (let j = 0; j < 3; j++)
-          r(x + Math.sin(t + i + j) * 3, y - ((t * 8 + i * 7 + j * 3) % 24), 4, 3, '#ffffff90');
-      });
-    }
+    pools(view,s,lot,add,t)
   }
   if (lot.id === town.t.site2) {
     // Navigation now happens in the channel. The site has a coastal path

@@ -1,3 +1,4 @@
+import {beginBath} from './baths'
 import {setOut,trailControl} from './summit'
 import {takeLift,skiSignal} from './piste'
 import {rangeJobs,beginTrial} from './forest'
@@ -124,6 +125,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
   if (action.cost && home.funds < action.cost * 100) return fail('Not enough funds.');
   if (!end && action.minutes) {
     if(a.step===36&&a.key==='space')return launch(c,page)
+    if(a.step===39&&/^spa[0-5]$/.test(a.key))return beginBath(c,page,a.key,value,attended)
     if(a.step===39&&a.key==='peak')return setOut(c,page,value,attended)
     if(a.step===39&&/^snow[012]$/.test(a.key))return takeLift(c,page,a.key,value)
     if(a.step===38&&rangeJobs.includes(a.key))return beginTrial(c,page,a.key,value)
@@ -131,7 +133,6 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       'slide',
       'shoes',
       'tub',
-      'spa0',
       'concert',
       'bowl',
       'build',

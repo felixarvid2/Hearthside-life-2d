@@ -1,3 +1,4 @@
+import {thermal} from './baths'
 import {mountainPanel} from './summit'
 import {liftPass} from './piste'
 import {launchPanel} from './rocketry'
@@ -16,7 +17,7 @@ import { isAdult } from '../../core/relations';
 import {profile} from '../arc'
 import {fieldGuide} from '../../world/wildcards'
 import {handicrafts} from './craft'
-const swimKeys = ['square.slide', 'square.tub', 'square.spa0', 'square.dive', 'square.reef'];
+const swimKeys = ['square.slide', 'square.tub', 'square.spa0','square.spa1', 'square.dive', 'square.reef'];
 export function suit(c: LifeContext, job: Job, start: boolean) {
   if (!swimKeys.includes(job.key)) return;
   for (const id of job.who) {
@@ -240,21 +241,10 @@ export function outing(v: View) {
     launchPanel(v,storm)
   }
   if (step === 39) {
-    const here = siteLink(v, 1, true);
+    siteLink(v,1,true)
     liftPass(v)
     mountainPanel(v)
-    if (here) {
-      for (const [k, goal] of [
-        ['snow0', point(7, 6)],
-        ['snow1', point(10, 6)],
-        ['snow2', point(14, 6)],
-        ['spa0', point(16, 13)],
-        ['spa1', point(17, 15)],
-        ['spa2', point(15, 15)],
-        ['spa3', point(14, 16)],
-      ] as const)
-        if (a(k)) a(k)!.goal = goal;
-    }
+    thermal(v)
   }
   if (step === 40 || step === 41) {
     if ((h.n.temple || step === 40)&&!s.passages?.['sail:'+home.id]?.people.length) siteLink(v, 2, true);

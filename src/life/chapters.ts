@@ -41,6 +41,7 @@ export function chapterAction(c: LifeContext, a: Choice) {
     return fail('Invalid choice.');
   return a.page === 'week' ? runWeek(c, a) : a.page === 'shop' ? runShop(c, a) : runCamp(c, a);
 }
+import {afterBath} from './square/baths'
 import {nextPitch} from './square/summit'
 import {scoreRun} from './square/piste'
 import {finishTrial} from './square/forest'
@@ -69,6 +70,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if(job.key==='village.call')return finishCall(c,job)
   if(job.key==='taxi.call')return calledTaxi(c,job)
   if(job.key==='couple')return finishCouple(c,job)
+  if(job.n===39&&/^square\.spa[0-5]$/.test(job.key))return afterBath(c,job)
   if(job.ascent)return nextPitch(c,job)
   if(job.descent)return scoreRun(c,job)
   if(job.practice)return finishTrial(c,job)

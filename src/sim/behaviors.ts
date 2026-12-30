@@ -2,6 +2,7 @@
 // computer, reading, outfits) and the behavior registry. Cooking, travel and social behaviors live in
 // cooking.ts, travel.ts and social.ts.
 
+import {leaveWater} from './spring'
 import {glide} from './slalom'
 import { housekeeping } from './city/staff';
 import { projectCheck, workOnProject } from './workday';
@@ -819,6 +820,8 @@ function buildRegistry(): Record<string, Behavior> {
     generic: genericBehavior,
     chapterTask: {
       ...goHereBehavior,
+      next(ctx,p,a){return leaveWater(ctx,p,a)},
+      cancelGraceful(ctx,p,a){return leaveWater(ctx,p,a,true)},
       step(ctx,p,a){
         const walk=goHereBehavior.step(ctx,p,a)
         if(typeof walk==='string')return walk

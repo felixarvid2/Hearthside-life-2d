@@ -223,20 +223,6 @@ export function leisurePage(v: View) {
         },
       );
     }
-    for (const [i, title] of ['Varm källa|Hot spring', 'Bastu|Sauna', 'Massage', 'Nagelvård|Nails'].entries())
-      work(
-        'spa' + i,
-        title,
-        [58, 8, 18, 28][i],
-        () => {
-          for (const a of i === 0 ? local : [p]) {
-            a.needs.energy = clamp(a.needs.energy + 25);
-            a.needs.hygiene = 100;
-          }
-          train('spa');
-        },
-        { group: i ? [] : group, cost: i * 6 },
-      );
   }
   if (step === 40 || step === 41) {
     link('coast', 'Skärgård|Archipelago');

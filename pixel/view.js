@@ -1,3 +1,5 @@
+import {inSpring} from '../src/world/baths'
+import {spaPose,spaDetails} from './baths'
 import {trekClip,climbingKit} from './ridge'
 import {elevation,snowKit,snowClip} from './piste'
 import {insideTent} from './camps'
@@ -1212,11 +1214,16 @@ export class GameView {
       act?.data?.prevOutfit !== undefined &&
       ['takeBath', 'takeShower', 'swimInPool', 'relaxInPool'].includes(act.interactionId) &&
       act.data.stage !== 'toDeck';
-    const water = (act?.phase==='perform'&&['campwade','campswim','square.spa0','square.tub','square.reef','square.dive','square.slide'].includes(act.data.chapter))||wet && act.interactionId !== 'takeShower';
+    const spring=act?.data.chapter==='square.spa0'&&inSpring(t.x,t.z)
+    const water = spring||(act?.phase==='perform'&&['campwade','campswim','square.tub','square.reef','square.dive','square.slide'].includes(act.data.chapter))||wet && act.interactionId !== 'takeShower';
     const seat = t.posture === 'seated',
       lying = t.posture === 'lying';
     let dir = t.facing + (this.r * Math.PI) / 2+(chair?.angle||0),
       back = (!water || !!chair) && Math.sin(dir) + Math.cos(dir) < -0.1;
+    if(act?.phase==='perform'&&act.data.ready&&act.data.chapter==='square.spa2'&&!act.data.roleIndex){
+       dir+=Math.PI
+       back=Math.sin(dir)+Math.cos(dir)<-.1
+    }
     const id = act?.phase === 'perform' ? act.interactionId : p.anim.id;
     const age=s.settings?phase(s,p):p.lifeStage
     const m=motion(this,p,s,id,act,moving,lying,water,age)
@@ -1235,7 +1242,7 @@ export class GameView {
         : m.dance||m.cheer||/laugh|hug|joke/i.test(id) || emotion > 60
           ? 'joy'
           : '';
-    let outfit = wet
+    let outfit = wet||spring
       ? outfitFor(p, 'swim')
       : sleep
         ? outfitFor(p, 'sleep')
@@ -1278,7 +1285,7 @@ export class GameView {
     if (lying) y -= 12;
     if(p.carriedBy) y-=19+m.beat
     if(m.climb)y-=Math.round(9*(act.data.stage==='enter'?1-act.elapsed/(act.duration||1):act.elapsed/(act.duration||1)))
-    if(water&&!wet)y+=act.data.chapter==='campwade'?4:12
+    if(water&&!wet)y+=act.data.chapter==='campwade'?4:spring&&p.lifeStage==='child'?4:9
     if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5) - (chair ? 10 : 0);
     const tucked=lying&&!reading&&act?.phase==='perform'&&sleep&&tuckIn(this,p,t,act,fig,size)
     if(tucked?.private){
@@ -1312,11 +1319,13 @@ export class GameView {
         if(act.data.chapter==='first.dance'&&!this.opts.reducedMotion){dx+=Math.sin(this.clock*4)*3*sign;dy+=Math.cos(this.clock*4)*2}
       }
     }
+    const spa=!act?.data?.exitSpring&&spaPose(this,s,p,act,dir,size,m.still?0:this.clock)
+    if(spa?.seated)y-=spa.i===5?4:8
     g.translate(u+Math.round(dx)+(p.carriedBy?8:0), y+Math.round(dy)-m.lift);
     g.scale((Math.sin(dir) < Math.cos(dir) ? -1 : 1) * size, size);
     if (water) {
       g.beginPath();
-      g.rect(-21, -47, 42, wet?48:act.data.chapter==='campwade'?42:32);
+      g.rect(-21, -47, 42, wet?48:act.data.chapter==='campwade'?42:spring?40:32);
       g.clip();
     }
     if (lying) g.rotate(-1.06);
@@ -1325,7 +1334,7 @@ export class GameView {
     else if (mood === 'sad') g.rotate(-0.05);
     const slope=act?.data?.descent&&act.data.ready&&act.phase==='perform'?s.journal.chapters.jobs.find(j=>j.pending.includes(act.id))?.descent:null
     const hiking=act?.data?.chapter==='mountain.team'&&['route','perform','prepare'].includes(act.phase)
-    const scene=hiking?trekClip(act,m.still?0:this.clock):slope?snowClip(slope,m.still?0:this.clock):!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
+    const scene=spa|| (hiking?trekClip(act,m.still?0:this.clock):slope?snowClip(slope,m.still?0:this.clock):!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving))
     if(scene?.relay)guideHands(this,s,p,m,scene,u+Math.round(dx),y+Math.round(dy),size*(Math.sin(dir)<Math.cos(dir)?-1:1))
     if(scene&&act?.interactionId==='sit'&&scene.scene<=4){
       const o=this.lot.objects[act.target.objectId]
@@ -1350,6 +1359,9 @@ export class GameView {
         this.box(side*10-side*offset,-3+side*offset,5,4,p.appearance.skin)
         this.box(-11+side*5+side*offset,-4,6,5,extra?.choice.onesie||'#75b2cd')
       }
+    }else if(spa){
+       drawClip(g,fig,p,scene,outfit,spa.seated,back,tattoos)
+       spaDetails(g,spa,m.still?0:this.clock)
     }else if(hiking){
        climbingKit(g,act,scene,m.still?0:this.clock,false,p.lifeStage)
        drawClip(g,fig,p,scene,outfit,scene.seated,back,tattoos)
@@ -1361,6 +1373,13 @@ export class GameView {
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back,tattoos)
     else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back,tattoos)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
+    if(details?.t.polish&&!sleep&&!water&&!back&&/^#[a-f0-9]{6}$/i.test(details.t.polish)){
+       for(const side of [-1,1]){
+          const a=scene?(side<0?scene.l:scene.x):side*8
+          const b=scene?(side<0?scene.h:scene.y):-10
+          this.box(Math.round(a)-1,Math.round(b),2,1,details.t.polish)
+       }
+    }
     if(details?.t.necklace&&!back&&!sleep){
       const a=jewellery(s,p.id)
       if(a){
@@ -1370,7 +1389,7 @@ export class GameView {
       }
     }
     if(brigade||emergency)equipment(g,brigade,emergency,back)
-    if(!slope&&act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
+    if(!spa&&!slope&&act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
     g.restore();
     const pretend=act?.phase==='perform'&&['arc.friend','square.puppets'].includes(act.data?.chapter)
     if(p.lifeStage==='child'&&!sleep&&!water&&!this.menu&&!lying&&(pretend||details?.n.follow)&&Number.isInteger(details?.n.friendCard)){

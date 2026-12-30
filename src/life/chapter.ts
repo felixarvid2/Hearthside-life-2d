@@ -1,3 +1,4 @@
+import {bathLayout} from '../world/baths'
 import {validTrek,type Trek} from '../world/ridge'
 import {type Descent,validRun} from '../world/downhill'
 import {type Practice,checkPractice} from '../world/woodland'
@@ -193,10 +194,13 @@ export function task(
   const slot=station?c.sim.nav.slotsOf(s.activeLotId,station).find(z=>z.kind==='use'):undefined
   if(station&&(!slot||!c.sim.cafeSeatFree(slot,'')||j.jobs.some(z=>z.station===station)))return fail('Already in use.')
   const where = slot?{...slot.approach,level:slot.level||0}:goal || spot(c, who[0])!;
+  const stations=bathLayout(key)
   const positions: TilePos[] = [];
   const approach = new Set<string>();
   for (const p of who) {
-    const next = slot&&p===who[0]?where:nearby(c, p, where, positions,false,approach);
+    const stationTile=stations?.[positions.length]
+    if(stations&&!stationTile)return fail('No free space nearby.')
+    const next = stationTile?nearby(c,p,stationTile,positions,true):slot&&p===who[0]?where:nearby(c, p, where, positions,false,approach);
     if (!next) return fail('No clear path.');
     const l=p.location;
     if(l.kind==='lot'&&who.length>1){
@@ -232,6 +236,7 @@ export function task(
     job.pending.push(r.actionId);
   }
   j.jobs.push(job);
+  if(job.key==='square.spa0')suit(c,job,true)
   return ok;
 }
 import {suit} from './square/outings'
@@ -279,7 +284,7 @@ export function syncJobs(c: LifeContext) {
       who.every((p) => p.queue[0]?.phase === 'perform' && job.pending.includes(p.queue[0].id))
     ) {
       job.started = s.clock.minutes;
-      suit(here,job,true)
+      if(job.key!=='square.spa0')suit(here,job,true)
       for (const [i, p] of who.entries()) {
         const a = p.queue[0];
         a.data.ready = true;

@@ -82,4 +82,3 @@ export function validTrek(r: Trek) {
     (!r.reason || ['storm', 'tired', 'turn'].includes(r.reason))
   );
 }
-export const springKeys = ['spa0', 'spa1', 'spa2', 'spa3', 'spa4', 'spa5'];

@@ -1,3 +1,5 @@
+import {isTreatment} from '../world/baths'
+import {attendingSpa} from './square/baths'
 import type { WorldState, Person, TilePos } from '../core/types';
 import { isAdult } from '../core/relations';
 import { passageFor, travelFor } from '../sim/city/connections';
@@ -222,6 +224,7 @@ export function houseCalls(c: LifeContext) {
     const veterinary = t.callCode === 'pet.exam';
     const goal = Number.isInteger(n.callX) ? { x: n.callX, z: n.callZ, level: n.callLevel } : undefined;
     if (
+      isTreatment(t.callCode)?n.callStep!==39||!attendingSpa(s,site,t.callCode,p,q,t.callValue):
       t.callCode==='fair.judge'?x.entries?.[p.householdId]?.id!==t.callValue||x.entries[p.householdId].judge!==q.id:
       t.callCode==='square.portrait'?n.callStep!==15||x.books[p.id]?.t.booking!==q.id:
       veterinary
