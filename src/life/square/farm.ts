@@ -1,3 +1,4 @@
+import {firePage} from '../../sim/emergency/incident'
 import {cellar} from './cellar'
 import { fail } from '../shared';
 import { animalId } from '../../sim/animals/body';
@@ -338,45 +339,7 @@ export function farmPage(v: View) {
     }
     link('history', 'Släktträd|Family tree');
   }
-  if (step === 27) {
-    show(n.fire ? '🔥 ' + t.fire : '✓');
-    if (n.fire) {
-      work(
-        'extinguish',
-        'Släck|Extinguish',
-        32,
-        () => {
-          n.fire = 0;
-        },
-        { minutes: 10 },
-      );
-      act(
-        'rescue',
-        'Ring räddningstjänst|Call fire brigade',
-        () => {
-          n.fire = 0;
-        },
-        { cost: 25 },
-      );
-    } else
-      act(
-        'hazard',
-        n.hazard ? 'Stäng av köksbrand|Disable kitchen fires' : 'Tillåt köksbrand|Enable kitchen fires',
-        () => {
-          n.hazard = +!n.hazard;
-        },
-      );
-    if (!n.fire && lot.objects[t.fire]?.condition.broken)
-      act(
-        'replace',
-        'Ersätt skadad utrustning|Replace damaged equipment',
-        () => {
-          lot.objects[t.fire].condition = { broken: false, dirt: 0 };
-          delete t.fire;
-        },
-        { cost: 80 },
-      );
-  }
+  if (step === 27) firePage(v)
   if (step === 28) {
     const kin = s.journal!.kin.filter((a) => a.died !== undefined);
     for (const a of kin) show('† ' + a.name + ' · D' + (Math.floor(a.died! / 1440) + 1));

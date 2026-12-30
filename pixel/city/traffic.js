@@ -146,13 +146,13 @@ function motor(f, q, people, r) {
     b = makeBody(f, q);
   const { p, box, face, line, tire, x, y, front, near } = b;
   const bus = q.by === BUS,
-    van = q.by === VAN,
+    van = q.by === VAN,engine=van&&r.id.startsWith('brigade:'),
     w = bus ? 1.08 : van ? 0.97 : 0.88,
     l = bus ? 3.43 : van ? 2.16 : 1.88;
   const wheels = q.moving && !v.opts.reducedMotion ? v.clock * 9 : 0;
   const shade = bus
     ? chosen
-    : van
+    : engine?['#8e292f','#ffbe65','#d3362d']:van
       ? ['#8e6040', '#f8ddac', '#d19f68']
       : hues[r.id.charCodeAt(r.id.length - 1) % 4];
   const roof = bus ? 2.47 : van ? 2.13 : 1.52;
@@ -202,8 +202,12 @@ function motor(f, q, people, r) {
   const outer = (w - 0.06) * near;
   const panes = bus ? 7 : van ? 4 : 2;
   if (van) {
-    box(back + 0.04, nose - 1.11, -w + 0.02, w - 0.02, glass, roof - 0.04, '#f8d7a1', '#ffe8cb', '#ce966d');
+    if(engine){
+      box(back+.04,nose-1.11,-w+.02,w-.02,glass,roof-.04,'#b52f2a','#fc9244','#982b31')
+      for(let j=0;j<5;j++)line([back+.12,outer,glass+.15+j*.16],[nose-1.2,outer,glass+.15+j*.16],j===2?'#ffcd69':'#b8bec4')
+    }else box(back + 0.04, nose - 1.11, -w + 0.02, w - 0.02, glass, roof - 0.04, '#f8d7a1', '#ffe8cb', '#ce966d');
     const [x0, y0] = p((back + nose - 1.11) / 2, outer, 1.56);
+    if(!engine){
     v.box(x0 - 8, y0 - 7, 17, 13, '#438478');
     v.box(x0 - 5, y0 - 5, 11, 9, sun);
     if(r?.publicRun?.service==='post'){
@@ -212,6 +216,7 @@ function motor(f, q, people, r) {
         v.box(x0+3-2*j,y0-4+1.5*j,3,2,'#af6439');
       }
     }else v.box(x0 - 1, y0 - 4, 2, 7, '#af6439');
+    }
   } else {
     for (let j = 0; j < panes; j++) {
       const a = back + 0.08 + ((nose - back - 0.16) / panes) * j;
@@ -236,6 +241,15 @@ function motor(f, q, people, r) {
     bus ? shell : shade[1],
     bus || van ? shell : shade[1],
   );
+  if(engine){
+    for (const z of [-.38,.38])line([back+.19,z,roof+.1],[.78,z,roof+.1],'#4b443d')
+    for(let n=0;n<9;n++)line([back+.24+n*.28,-.38,roof+.1],[back+.24+n*.28,.38,roof+.1],'#f6dda6')
+    const phase=v.opts.reducedMotion?0:Math.floor(v.clock*3)%2
+    for(const z of [-.49,.49]) {
+      const col=(z<0)===!!phase?'#c4f6ff':'#3785ec'
+      box(.87,1.28,z-.23,z+.23,roof+.01,roof+.29,'#315fba',col,'#365899')
+    }
+  }
   if (bus) {
     box(-1.3, 0.25, -0.6, 0.6, roof, roof + 0.1, '#ba9b7a', '#f7d8a2');
     for (let k = 0; k < 5; k++)

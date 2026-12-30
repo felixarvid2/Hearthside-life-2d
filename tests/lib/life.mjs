@@ -5,6 +5,9 @@ const bundle = await build({
     contents: ` export {scoreGame} from './src/life/square/outings'
        export {ageUp,passAway,passAwayProblem} from './src/sim/aging'
        export {distribute} from './src/life/square/bequests'
+       export * from './src/sim/emergency/records'
+       export * from './src/sim/emergency/heat'
+       export * from './src/sim/emergency/routes'
        export {spread} from "./src/life/square"
        export {client} from './src/life/square/design'
        export * from './src/sim/city/connections'

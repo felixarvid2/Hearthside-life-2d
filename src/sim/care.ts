@@ -131,6 +131,7 @@ export function floorTime(ctx:SimCtx,p:Person){
 /** Keeps every baby on a lot in a crib unless somebody is caring for it. Runs every 15 game minutes. */
 export function settleDependents(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
+    if (p.location.lotId && ctx.state.journal?.square?.alarms?.[p.location.lotId]?.people[p.id]) continue;
     // A carry mark whose carrier is gone, off the lot or no longer caring (an edited or interrupted save) is dropped.
     if (p.carriedBy && !isCarriedBy(ctx, p, p.carriedBy)) delete p.carriedBy;
     if (p.lifeStage !== 'baby' || !lotLoc(p) || beingCaredFor(ctx, p.id)) continue;

@@ -1,3 +1,5 @@
+import {emergencyTick} from './emergency/incident'
+import {escapeOf} from './emergency/records'
 import {beginRide} from './animals/riding'
 import {beginTraffic,endTraffic} from './cafeTraffic'
 import {relocate,relocationTick,afterMoving} from './city/relocation'
@@ -163,7 +165,7 @@ export class Simulation {
   crawl(p:Person){
    const ctx=this.ctx()
    if(floorTime(ctx,p))return true
-   if(p.lifeStage==='baby'&&!p.carriedBy)settleBaby(ctx,p)
+   if(p.lifeStage==='baby'&&!p.carriedBy&&!escapeOf(ctx.state,p))settleBaby(ctx,p)
    return false
   }
   cafeTable(lot:string,slot:WorldSlot) {
@@ -250,7 +252,8 @@ export class Simulation {
     for (const p of people) decayNeeds(ctx, p);
     beginTraffic(state,people);
     // 5. Actions
-    for (const p of people) if (state.people[p.id] && lotLoc(p)) runPerson(ctx, p);
+    emergencyTick(ctx)
+    for (const p of people) if (state.people[p.id] && lotLoc(p) && !escapeOf(state,p)) runPerson(ctx, p);
     physicalDepartures(ctx);
     if(Number.isInteger(ctx.now))fillVacancies(ctx);
     if(Number.isInteger(ctx.now))runRetail(ctx);

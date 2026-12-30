@@ -237,7 +237,11 @@ export function doorstep(ctx: SimCtx) {
       }
       if (r.purpose === 'neighbour') {
         if (lot && person.location.lotId === r.to) {
-          placeResidents(ctx, lot, [person], true);
+          const team=s.journal?.square?.responders?.[id]
+          if(team?.gate&&team.lot===lot.id&&r.id.startsWith('brigade:')){
+            const gate=team.gate
+            placeOnLot(ctx,person,lot,{x:gate.x+.5,z:gate.z+.5,facing:Math.PI})
+          }else placeResidents(ctx, lot, [person], true);
           if (r.arrival === 'visiting') gatherAtVenue(ctx, lot.id);
         } else person.location = homeLocation(s, person, ctx.now);
       }

@@ -2,6 +2,7 @@ import {canopy} from './canopy';
 import {sculpt} from './miniatures';
 import {footHeight,holesOnFloor,terrace,stepDraft} from './steps';
 import {contains,point} from '../src/world/free/math';
+import {equipment} from './brigade'
 import {carried,supported} from '../src/world/free/fit';
 import { flatten } from '../src/world/free/math';
 import { sketches } from '../src/building/sketch';
@@ -1170,6 +1171,9 @@ export class GameView {
     this.visible.set(o.id, [x, Y]);
   }
   person(p, t, s, chair) {
+    const emergency=s.journal?.square?.alarms?.[t.lotId]?.people[p.id]
+    const brigade=!!s.journal?.square?.responders?.[p.id]
+    if(emergency&&p.queue.length)p={...p,queue:[]}
     let [u, v] = this.project(t.x, t.z, t.rise || 0);
     if(s.journal?.chapters?.weeks[p.householdId]?.bag[p.id]?.contents.length)bag(this,u+12,v-4)
     let y = v,
@@ -1283,7 +1287,7 @@ export class GameView {
     else if (sprint) g.rotate(0.13);
     else if (p.lifeStage==='elder'&&!seat&&!water)g.rotate(.085);
     else if (mood === 'sad') g.rotate(-0.05);
-    const scene=!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
+    const scene=!emergency&&!(p.cafeVisit&&!act)&&!(p.lifeStage==='baby'&&!act&&!p.carriedBy)&&(!water||act?.interactionId==="chapterTask")&&!lying&&!this.menu&&activityClip(this,s,m,seat,moving)
     if(scene?.relay)guideHands(this,s,p,m,scene,u+Math.round(dx),y+Math.round(dy),size*(Math.sin(dir)<Math.cos(dir)?-1:1))
     if(scene&&act?.interactionId==='sit'&&scene.scene<=4){
       const o=this.lot.objects[act.target.objectId]
@@ -1310,6 +1314,7 @@ export class GameView {
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
     else pose(g,fig,m,outfit,seat,lying,water,back)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
+    if(brigade||emergency)equipment(g,brigade,emergency,back)
     if(act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
     g.restore();
     if(act?.phase==='perform'&&act.data.chapter==='arc.friend'){
@@ -1766,7 +1771,7 @@ export class GameView {
       if (!this.menuPerson) this.menuPerson = p.id;
       const prev = this.poses.get(p.id);
       let pos = { ...t };
-      const chair=sitting(this,p,pos)
+      const chair=s.journal?.square?.alarms?.[t.lotId]?.people[p.id]?null:sitting(this,p,pos)
       if (prev && prev.lotId===t.lotId && !chair && !this.opts.reducedMotion && Math.hypot(prev.x - t.x, prev.z - t.z) < 1.9) {
         const k = Math.exp(-18 * dt);
         pos.x += k * (prev.x - t.x);

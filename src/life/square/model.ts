@@ -1,3 +1,4 @@
+import {restoreAlerts,type IncidentLog} from '../../sim/emergency/records'
 import {recoverExhibits,type FairBook} from './exhibits'
 import type { WorldState, Person } from '../../core/types';
 import type { ContentDB } from '../../content/types';
@@ -26,7 +27,7 @@ export type Lease = {
   rule: string;
   issue: number;
 };
-export type Square = FairBook & {
+export type Square = FairBook & IncidentLog & {
   books: Record<string, Entry>;
   leases: Lease[];
   history: { home: string; day: number; name: string; text: string }[];
@@ -81,6 +82,7 @@ export function restore(s: WorldState, raw?: Square) {
       .filter((a) => a && ref(a.home) && clean(a.text, 300) && clean(a.name) && Number.isInteger(a.day))
       .slice(-160);
   recoverExhibits(s,x,raw);
+  restoreAlerts(s,x,raw);
   return x;
 }
 export function book(x: Square, id: string): Entry {

@@ -11,7 +11,7 @@ export type GameEvent =
   | { type: 'person.added'; personId: Id }
   | { type: 'person.removed'; personId: Id }
   | { type: 'action.started'; personId: Id; actionId: Id; interactionId: string }
-  | { type: 'action.finished'; personId: Id; actionId: Id; interactionId: string; result: 'done' | 'failed' | 'cancelled'; reason?: string }
+  | { type: 'action.finished'; appliance?: string; personId: Id; actionId: Id; interactionId: string; result: 'done' | 'failed' | 'cancelled'; reason?: string }
   | { type: 'social'; actorId: Id; targetId: Id; socialId: string; accepted: boolean; line: string }
   | { type: 'need.low'; personId: Id; need: NeedId; value: number }
   | { type: 'money'; householdId: Id; amount: Cents; balance: Cents; label: string }

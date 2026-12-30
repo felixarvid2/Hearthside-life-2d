@@ -128,6 +128,7 @@ export const bakeBehavior: Behavior = {
   next(ctx, p, a) {
     if (!lotLoc(p)) return `${p.firstName} isn't here.`;
     const oven = usePointObject(ctx, p, a, 'use');
+    if (oven) a.data.appliance = oven.obj.id;
     a.data.quality = bakeOutcome(ctx, p, a, oven, bakeQuality(p, oven));
     const recipe = typeof a.data.recipeId === 'string' ? ctx.content.recipes[a.data.recipeId] : undefined;
     serveMeal(ctx, p, a, serveSurface(ctx, p));

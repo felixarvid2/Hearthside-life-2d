@@ -31,6 +31,27 @@ function setPhase(ctx: SimCtx, a: ActionInstance, phase: ActionPhase): void {
   a.phaseSince = ctx.now;
 }
 
+// Move back from the use point without applying an unfinished interaction.
+// Its reservation and progress survive. Once safe, route to the slot again
+// and validate the equipment before resuming the interrupted stage.
+export function pauseForAlarm(ctx:SimCtx,p:Person) {
+  const a=p.queue[0];
+  const l=lotLoc(p);
+  if(!a||!l||a.phase==='queued')return;
+  if(a.phase==='cleanup'||a.phase==='apply'){
+    const result=a.data.result==='failed'?'failed':a.data.result==='cancelled'?'cancelled':'done'
+    standUpNow(p,a);
+    endAction(ctx,p,a,result,a.failureReason)
+    return;
+  }
+  if(a.phase==='perform')a.data.pausedMinutes=a.elapsed
+  if(a.phase==='perform'||a.phase==='prepare'){
+    standUpNow(p,a)
+    setPhase(ctx,a,'route')
+  }
+  a.route=[];a.replans=0
+  delete a.data.trafficWait
+}
 /** Runs the head action of an on-lot person for one tick. */
 export function runPerson(ctx: SimCtx, p: Person): void {
   if (!lotLoc(p)) return;
@@ -107,10 +128,12 @@ function runAction(ctx: SimCtx, p: Person, a: ActionInstance): void {
         // Revalidate right before performing.
         let r = baseCheck(p) ?? beh.check(ctx, p, a);
         if (!r && !syncReservations(ctx, a)) r = 'Someone else is using it.';
-        if (!r && beh.begin) r = beh.begin(ctx, p, a);
+        const interrupted = typeof a.data.pausedMinutes === 'number';
+        if (!r && !interrupted && beh.begin) r = beh.begin(ctx, p, a);
         if (r) { interrupt(ctx, p, a, beh, 'failed', r); continue; }
         setPhase(ctx, a, 'perform');
-        a.elapsed = 0;
+        a.elapsed = interrupted ? Number(a.data.pausedMinutes) : 0;
+        delete a.data.pausedMinutes;
         a.duration = step.duration.kind === 'fixed' ? step.duration.minutes : step.duration.kind === 'instant' ? 0 : null;
         // Milestone 11.5 (task B): remember where the driving need started, so the render-side progress pill can
         // show untilFull progress without guessing the modified rate. Render-only read; no schema change.
@@ -351,7 +374,7 @@ export function endAction(ctx: SimCtx, p: Person, a: ActionInstance, result: End
     else p.cooldowns[`${a.interactionId}@${targetKey(a)}`] = ctx.now + 30;
   }
   ctx.events.emit({
-    type: 'action.finished', personId: p.id, actionId: a.id, interactionId: a.interactionId, result,
+    type: 'action.finished', ...(typeof a.data.appliance==='string'?{appliance:a.data.appliance}:{}), personId: p.id, actionId: a.id, interactionId: a.interactionId, result,
     ...(result !== 'done' && a.failureReason ? { reason: a.failureReason } : {}),
   });
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'queue' });

@@ -1,3 +1,4 @@
+import {kitchen} from '../../sim/emergency/heat'
 import {executeWill, outstanding} from './bequests'
 import {marketHours} from './fair'
 import {remember} from './testimony'
@@ -178,16 +179,6 @@ function hour(c: LifeContext, day: number, hour: number) {
     if (!h) continue;
     const { n, t } = h;
     if(Object.keys(t).some(k=>k.startsWith("owed.")))outstanding(c,a,h)
-    if (n.fire && now - n.fire >= 60) {
-      const o = s.lots[t.kitchen]?.objects[t.fire];
-      if (o) {
-        o.condition.broken = true;
-        o.condition.dirt = 1;
-        c.events.emit({ type: 'object.changed', objectId: o.id, lotId: t.kitchen, what: 'condition' });
-      }
-      n.fire = 0;
-      log(s, a.id, a.name, '🔥');
-    }
     const camp=t.site&&s.lots[t.site]
     const home=a.homeLotId&&s.lots[a.homeLotId]
     const base=home&&atVenue(c,a.id,home.id)
@@ -491,27 +482,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
   if (e.type === 'action.finished' && e.result === 'done') {
     const k = e.interactionId;
     if (/shower|bath|wash|flush/i.test(k)) add(h, 'water', /bath/i.test(k) ? 75 : 12);
-    if (h.n.hazard && !h.n.fire && /cook|bake/i.test(k)) {
-      const target = Object.values(s.lots[s.activeLotId].objects).find((o) => /stove|oven/.test(o.defId));
-      if (
-        target &&
-        add(h, 'cooks') >=
-          Math.max(
-            2,
-            9 -
-              Math.floor(4 * target.condition.dirt + 4 * (target.condition.wear || 0)) +
-              (h.n['upgrade.' + target.id] ? 4 : 0),
-          )
-      ) {
-        h.n.cooks = 0;
-        h.n.burn = 0;
-        for (const k of Object.keys(h.n)) if (k.startsWith('char.')) delete h.n[k];
-        h.t.kitchen = s.activeLotId;
-        h.t.fire = target.id;
-        h.n.fire = now;
-        note(c, '🔥 ' + s.lots[s.activeLotId].name, p.id);
-      }
-    }
+    if(e.appliance)kitchen(c,p,e.appliance)
     if (
       isAdult(p) &&
       p.needs.energy < 5 &&

@@ -1,3 +1,4 @@
+import {evacuateAnimal} from '../emergency/routes'
 import { runRide } from './riding';
 import type { WorldState, Person, Lot } from '../../core/types';
 import type { Job } from '../../life/chapter';
@@ -271,6 +272,8 @@ export function animalTick(ctx: SimCtx) {
       at = patient?.site ?? s.households[a.house]?.homeLotId;
     if (!lot || !at) continue;
     const pet = petAt(s, a);
+    const emergency=s.journal.square?.alarms?.[a.lotId]
+    if(pet&&emergency){evacuateAnimal(ctx,emergency,a);continue}
     const job = assignments.get(a.id);
     if (a.rise && a.route.length) {
       advance(ctx, a);

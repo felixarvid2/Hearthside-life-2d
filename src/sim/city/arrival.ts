@@ -1,3 +1,4 @@
+import {climbIn} from '../emergency/access'
 import { planPassage } from './connections';
 import type { SimCtx } from '../context';
 import { addFeed } from '../../core/state';
@@ -110,6 +111,7 @@ export function waitAtGate(ctx: SimCtx) {
       continue;
     }
     if (!r.outside || r.end > ctx.now) continue;
+    if (climbIn(ctx,r)) continue;
     const at = ctx.now + 2;
     changeTime(ctx, r, at);
     r.stops.at(-1)!.at = at;

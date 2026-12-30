@@ -33,11 +33,15 @@ export function planRoute(ctx: SimCtx, p: Person, goals: Tile[], blocked?:Set<st
 
 export function planFrom(ctx:SimCtx,p:Person,loc:LotLocation,goals:Tile[],blocked?:Set<string>):Tile[]|null{
   ctx.counters.routeRequests++;
-  const privateTiles=restricted(ctx.state,p,loc.lotId)
+  const alarm=ctx.state.journal?.square?.alarms?.[loc.lotId]
+  // The attending rescue team has master keys. The route still has to go
+  // through actual doors, landings and clear passages.
+  const official=alarm?.team===p.id;
+  const privateTiles=official?undefined:restricted(ctx.state,p,loc.lotId)
   if(privateTiles)blocked=new Set([...(blocked||[]),...privateTiles])
   const lot=ctx.state.lots[loc.lotId]
   const start=ctx.nav.isClear?.(loc.lotId,loc.level,loc)!==undefined?exact(loc):tileOfLoc(loc);
-  if(lot&&ctx.state.households[p.householdId]?.homeLotId!==lot.id){
+  if(!official&&lot&&ctx.state.households[p.householdId]?.homeLotId!==lot.id){
     const doors=Object.entries(lot.openings)
     const lines=Object.values(lot.strokes??{});
     if(doors.some(([,o])=>o.access)||lines.some(w=>w.insets.some(o=>o.access))){
@@ -126,7 +130,7 @@ function blockedText(goal: Goal): string {
 // move a carried child or start the step from the middle of a staircase.
 function giveWay(ctx:SimCtx,other:Person,a:ActionInstance,traffic:Set<string>,here:LotLocation){
  const u=lotLoc(other)
- if(!u||u.rise||u.posture!=='standing'||other.carriedBy||other.cafeVisit||other.queue.length||other.lifeStage==='baby')return false
+ if(!u||ctx.state.journal?.square?.alarms?.[u.lotId]?.people[other.id]||u.rise||u.posture!=='standing'||other.carriedBy||other.cafeVisit||other.queue.length||other.lifeStage==='baby')return false
  const level=u.level,avoid=new Set(traffic)
  avoid.add(cell(here))
  avoid.delete(cell(u))
@@ -147,8 +151,9 @@ function stepAside(ctx:SimCtx,other:Person,u:LotLocation,avoid:Set<string>){
  if(path?.length&&path.length<=3&&!path.some(t=>t.rise))return path
 }
 function passingBay(ctx:SimCtx,p:Person,a:ActionInstance,loc:LotLocation,traffic:Set<string>,other:Person){
- const line=other.queue[0]?.route
- if(!line?.length||p.id>other.id||!line.slice(0,2).some(t=>cell(t,loc.level)===cell(loc)))return false
+ const escape=ctx.state.journal?.square?.alarms?.[loc.lotId]?.people[other.id]
+ const line=escape?escape.route:other.queue[0]?.route
+ if(!line?.length||p.id>other.id&&(!escape||Number(a.data.trafficWait)<5)||!line.slice(0,2).some(t=>cell(t,loc.level)===cell(loc)))return false
  // Two neighbours swapping cells have no initially unoccupied goal.
  // Walk into a passing space, then replan when the other has gone by.
  const avoid=new Set(traffic)
@@ -215,7 +220,8 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
         const other=obstacle(ctx.state,loc.lotId,wp,loc.level,p.id)
         // Break symmetry on a head-on meeting. Otherwise both walkers can
         // continuously choose the same detour and meet again a metre later.
-        const yieldFirst=other&&other.queue[0]?.route.length&&p.id>other.id&&waits<4
+        const otherPath=other&&(ctx.state.journal?.square?.alarms?.[loc.lotId]?.people[other.id]?.route??other.queue[0]?.route)
+        const yieldFirst=other&&otherPath?.length&&p.id>other.id&&waits<4
         if(!yieldFirst&&(waits===1||waits%4===0)){
           const detour=planRoute(ctx,p,goals,traffic)
           if(detour){

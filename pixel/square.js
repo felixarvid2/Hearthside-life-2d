@@ -82,6 +82,7 @@ export function characterDetails(g, b, form, t, front = false) {
     }
   }
 }
+import {hazard} from './brigade'
 export function yard(view, s, lot, add) {
   const records = s.journal?.square,
     home = s.households?.[lot.ownerHouseholdId] || Object.values(s.households||{}).find(x=>x.homeLotId===lot.id)||s.households?.[s.activeHouseholdId],
@@ -111,33 +112,7 @@ export function yard(view, s, lot, add) {
       }
     })
   }
-  if (b?.n.fire && b.t.kitchen === lot.id) {
-    const o = lot.objects[b.t.fire];
-    if (o && o.level === view.level) {
-      const [x, y] = view.project(o.x + 0.5, o.z + 0.5);
-      add(y + 20, () => {
-        for (let i = 0; i < 5; i++) {
-          const h = 12 + Math.round(6 * Math.sin(t * 8 + i * 3));
-          r(x - 10 + i * 4, y - 15 - h, 6, h, '#e45327');
-          r(x - 9 + i * 4, y - 9 - h, 4, h - 4, '#ffb22f');
-          r(x - 9 + i * 4, y - 20, 3, 6, '#ffff94');
-        }
-      });
-    }
-  }
-  if (b?.n.fire && b.t.kitchen === lot.id)
-    for (const o of Object.values(lot.objects)) {
-      if (!b.n['char.' + o.id] || o.level !== view.level) continue;
-      const [x, y] = view.project(o.x + 0.5, o.z + 0.5);
-      add(y + 20, () => {
-        for (let i = 0; i < 5; i++) {
-          const h = 14 + Math.round(6 * Math.sin(t * 7 + i));
-          r(x + i * 3 - 8, y - h - 12, 5, h, '#e6502b');
-          r(x + i * 3 - 7, y - h - 5, 3, h - 4, '#ffb932');
-          r(x - 8 + i * 4, y - 22 - ((t * 12 + 7 * i) % 32), 7, 5, '#6251519c');
-        }
-      });
-    }
+  hazard(view,s,lot,add);
   for(const bot of Object.values(s.cleaners||{})){
     if(bot.lotId!==lot.id||bot.level!==view.level)continue;
     const owner=records.books[bot.owner];

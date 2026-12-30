@@ -289,6 +289,7 @@ export const cookBehavior: Behavior = {
     }
     if (stage === 1) {
       const stove = usePointObject(ctx, p, a, 'stove');
+      if (stove) a.data.appliance = stove.obj.id;
       a.data.quality = stoveOutcome(ctx, p, a, stove, Math.min(1,mealQuality(p, stove)+Number(a.data.farmQuality||0)*0.05));
       const from = stove ? objectCenter(stove) : { x: loc.x, z: loc.z };
       clearUsePoint(a, 'stove');

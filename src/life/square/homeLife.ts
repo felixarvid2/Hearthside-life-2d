@@ -199,14 +199,6 @@ export function homeLife(v: View) {
     }
   }
   if (step === 26 && adult) terms(v)
-  if (step === 27) {
-    if (n.fire) show('🔥 ' + (n.burn || 1) + ' · 🚪 ' + (n.safeCount || 0) + ' / ' + home.memberIds.length);
-    if (!n.fire && adult)
-      act('drill', 'Öva utrymning|Fire drill', (c) => {
-        evacuate(c, h, lot, true);
-        log(s, home.id, p.firstName, '🚪 ' + n.safeCount + ' / ' + home.memberIds.length);
-      });
-  }
   if (step === 28) {
     const available = others.filter(
       (q) =>
@@ -258,29 +250,6 @@ export function homeLife(v: View) {
     );
   }
 }
-function evacuate(c: LifeContext, h: Entry, lot: Lot, test = false) {
-  const { s } = c;
-  const family = s.households[s.activeHouseholdId].memberIds.map((id) => s.people[id]);
-  const adults = family.filter(isAdult);
-  h.n.safeCount = 0;
-  for (const q of family) {
-    const l = q.location;
-    if (l.kind !== 'lot' || l.lotId !== lot.id) {
-      add(h, 'safeCount');
-      continue;
-    }
-    const path = c.sim.nav.findPath(lot.id, l.level, { x: Math.floor(l.x), z: Math.floor(l.z) }, [lot.entry]);
-    if (!path) continue;
-    if (q.lifeStage === 'baby' || q.lifeStage === 'toddler') {
-      if (adults.length) add(h, 'safeCount');
-      continue;
-    }
-    add(h, 'safeCount');
-    if (test) continue;
-    for (const a of q.queue.slice()) if (a.interactionId !== 'travelTo') c.sim.cancel(q.id, a.id);
-    c.sim.queue(q.id, { source: 'player', interactionId: 'goHere', target: { kind: 'tile', ...lot.entry } });
-  }
-}
 export function householdTick(c: LifeContext, now: number) {
   const { s } = c,
     x = s.journal!.square;
@@ -291,44 +260,6 @@ export function householdTick(c: LifeContext, now: number) {
     if (n.indoor && n.indoor <= now) {
       n.fabric = clamp((n.fabric ?? 100) + 1);
       delete n.indoor;
-    }
-    if (!n.fire) continue;
-    const lot = s.lots[t.kitchen],
-      source = lot?.objects[t.fire];
-    if (!source) {
-      n.fire = 0;
-      continue;
-    }
-    if (!n.burn) {
-      n.burn = 1;
-      if (household.id === s.activeHouseholdId) evacuate(c, h, lot);
-    }
-    const elapsed = now - n.fire;
-    if (elapsed >= 15 && n.safeCount < household.memberIds.length) {
-      n.fire = 0;
-      source.condition.broken = true;
-      log(s, household.id, household.name, '🔥 🚒');
-      continue;
-    }
-    if (elapsed >= 20 * n.burn && n.burn <= 3) {
-      const burning = Object.values(lot.objects).filter((o) => o.id === source.id || n['char.' + o.id]);
-      const item = Object.values(lot.objects).find(
-        (o) =>
-          !burning.includes(o) &&
-          burning.some(
-            (z) =>
-              z.level === o.level &&
-              Math.abs(z.x - o.x) + Math.abs(z.z - o.z) <= 2 &&
-              c.sim.nav.findPath(lot.id, z.level, { x: z.x, z: z.z + 1 }, [point(o.x, o.z + 1, o.level)]),
-          ),
-      );
-      if (item) {
-        item.condition.dirt = 1;
-        item.condition.broken = true;
-        n['char.' + item.id] = 1;
-        c.events.emit({ type: 'object.changed', objectId: item.id, lotId: lot.id, what: 'condition' });
-      }
-      add(h, 'burn');
     }
   }
 }

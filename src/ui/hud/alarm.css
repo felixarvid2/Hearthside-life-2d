@@ -1,0 +1,46 @@
+.hud .town-alarm:not([hidden]) {
+  position: absolute;
+  pointer-events: auto;
+  right: calc(var(--safe-r) + 10px);
+  bottom: calc(var(--shell-bottom) + var(--sheet-h) + max(58px, var(--camera-space, 0px)) + 11px);
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  z-index: 12;
+  background: #5b2b35;
+  color: #fff1be;
+  border: 2px solid #d99054;
+  border-radius: 9px;
+  box-shadow: 0 3px #371f29;
+  font: 600 13px var(--font, sans-serif);
+  max-width: calc(100% - var(--safe-r) - var(--safe-l) - 70px);
+}
+.town-alarm button {
+  background: #9c4434;
+  color: inherit;
+  font: inherit;
+  padding: 4px 7px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid #efae70;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.town-alarm button:first-child,
+.town-alarm[data-drill='true'] button {
+  background: #216260;
+}
+.town-alarm button:focus-visible {
+  outline: 3px solid white;
+}
+.town-alarm button:active {
+  background: #5b2b35;
+}
+@media (max-height: 450px) and (min-width: 500px) {
+  .hud .town-alarm:not([hidden]) {
+    bottom: calc(var(--shell-bottom) + var(--sheet-h) + 6px);
+    right: 50%;
+    transform: translateX(48%);
+  }
+}
