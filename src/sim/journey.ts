@@ -1,5 +1,6 @@
 import {internalFloors} from '../world/city/blocks'
 import type { WorldState, ScheduledEvent, Lot } from '../core/types';
+import {sample} from '../world/city/itinerary'
 import type {Passage} from '../world/city/itinerary';
 import { formatClock } from '../core/clock';
 
@@ -104,7 +105,8 @@ export function journey(s: WorldState) {
   // Version 15 saves have the departure minute in the occurrence key.
   const at = Number(d.start ?? event.occurrence.split(':').at(-1));
   const start = Number.isFinite(at) && at < event.at ? at : event.at - 20;
-  const mode =
+  const cab=d.taxi&&s.passages?.[event.occurrence]
+  const mode = cab&&typeof cab==='object'?sample(cab.stops,s.clock.minutes).by:
     typeof d.mode === 'number' && Number.isInteger(d.mode) && d.mode >= 0 && d.mode <= 7
       ? d.mode
       : transport(s, from, to);

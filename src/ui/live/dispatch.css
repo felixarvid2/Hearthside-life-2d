@@ -1,0 +1,127 @@
+.cab-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ffdd91;
+  border: 2px solid #aa643a;
+  border-radius: 9px;
+  padding: 7px 10px;
+}
+.cab-bar canvas {
+  width: 78px;
+  height: auto;
+  image-rendering: pixelated;
+}
+.cab-bar strong {
+  font: 1.04rem Pixel;
+}
+.cab-bar p {
+  margin: 4px 0 0;
+}
+.cab-people {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.cab-people button {
+  padding: 3px 9px 3px 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  border-radius: 8px;
+  line-height: 1.1;
+  min-height: 44px;
+  background: #fff2cf;
+  color: #563831;
+  border: 2px solid #b87247;
+  cursor: pointer;
+}
+.cab-people button[aria-pressed='true'] {
+  color: #fff3cb;
+  background: #346f61;
+  border-color: #502f30;
+}
+.cab-people button[aria-pressed='true']::after {
+  content: '✓';
+  font-weight: bold;
+}
+.cab-people button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.cab-people .hb-face {
+  height: 33px;
+  width: 33px;
+  border-radius: 50%;
+  background: #ffdf9a;
+  border: 1px solid #583933;
+}
+.cab-people span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cab-route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #693f2f;
+  border-block: 1px dashed #b97d4a;
+  padding-block: 6px;
+}
+.cab-fare {
+  display: grid;
+  gap: 6px;
+}
+.cab-fare strong {
+  font: 1.12rem/1.28 Pixel;
+}
+.cab-fare .hb-tag {
+  font-size: 0.92em;
+}
+.cab-stay:not([hidden]) {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cab-stay > .hb-field {
+  flex: 1 1 124px;
+}
+.cab-stay > .hb-check {
+  margin: 0;
+  min-height: 42px;
+}
+.life-sheet.cab-call .modal-body {
+  padding: 10px 12px;
+}
+.cab-call .hb-field select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.cab-call .hb-field {
+  min-width: 0;
+}
+.hud .phone-btn.cab-pending {
+  background: #ffbb37;
+  color: #562d29;
+  box-shadow:
+    inset 0 2px #ffee9c,
+    inset 0 -3px #be783c,
+    0 3px #5c3131;
+}
+.hud .phone-btn.cab-pending:after {
+  content: attr(data-cab);
+  position: absolute;
+  bottom: -10px;
+  display: block;
+  font: 800 12px/1.2 sans-serif;
+  color: #fff4cd;
+  background: #602c2c;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1px solid #ffbc66;
+}

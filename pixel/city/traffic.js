@@ -146,13 +146,14 @@ function motor(f, q, people, r) {
     b = makeBody(f, q);
   const { p, box, face, line, tire, x, y, front, near } = b;
   const bus = q.by === BUS,
+    cab=!!r?.taxi,
     van = q.by === VAN,engine=van&&r.id.startsWith('brigade:'),
     w = bus ? 1.08 : van ? 0.97 : 0.88,
     l = bus ? 3.43 : van ? 2.16 : 1.88;
   const wheels = q.moving && !v.opts.reducedMotion ? v.clock * 9 : 0;
   const shade = bus
     ? chosen
-    : engine?['#8e292f','#ffbe65','#d3362d']:van
+    : cab?['#af6225','#ffe35e','#f3ac26']:engine?['#8e292f','#ffbe65','#d3362d']:van
       ? ['#8e6040', '#f8ddac', '#d19f68']
       : hues[r.id.charCodeAt(r.id.length - 1) % 4];
   const roof = bus ? 2.47 : van ? 2.13 : 1.52;
@@ -201,7 +202,7 @@ function motor(f, q, people, r) {
   );
   const outer = (w - 0.06) * near;
   const panes = bus ? 7 : van ? 4 : 2;
-  if (van) {
+  if (van&&!cab) {
     if(engine){
       box(back+.04,nose-1.11,-w+.02,w-.02,glass,roof-.04,'#b52f2a','#fc9244','#982b31')
       for(let j=0;j<5;j++)line([back+.12,outer,glass+.15+j*.16],[nose-1.2,outer,glass+.15+j*.16],j===2?'#ffcd69':'#b8bec4')
@@ -239,8 +240,31 @@ function motor(f, q, people, r) {
     roof - 0.1,
     roof,
     bus ? shell : shade[1],
-    bus || van ? shell : shade[1],
+    bus || van&&!cab ? shell : shade[1],
   );
+  if(cab){
+    // Two rows of checks belong to the near door, even when the camera turns.
+    const side=near*(w+.014)
+    for(let i=0;i<16;i++){
+       const start=-l+.31+(l*2-.62)*i/16
+       for(let j=0;j<2;j++)line([start,side,.68+j*.095],[start+(l*2-.62)/16,side,.68+j*.095],(i+j)%2?'#4a2d37':'#fff0ad')
+    }
+    const [a,c]=p(-.22,0,roof+.24)
+    const g=v.ctx
+    v.box(a-12,c-6,24,12,'#4a2c31')
+    v.box(a-11,c-5,22,10,people.length?'#ffcd42':'#fff1c0')
+    v.box(a-9,c-5,17,1,'#fffada')
+    g.save()
+    g.font='bold 8px monospace';g.textAlign='center';g.textBaseline='middle'
+    g.fillStyle='#402634';g.fillText('TAXI',a,c+.75,20)
+    g.restore()
+    if(!people.length&&!q.moving){
+      for(const d of [-1,1]){
+        const [i,j]=p(-l+.1,w*d,.84)
+        v.box(i-2,j-1,4,3,v.opts.reducedMotion||Math.cos(v.clock*5)>0?'#fff488':'#e18423')
+      }
+    }
+  }
   if(engine){
     for (const z of [-.38,.38])line([back+.19,z,roof+.1],[.78,z,roof+.1],'#4b443d')
     for(let n=0;n<9;n++)line([back+.24+n*.28,-.38,roof+.1],[back+.24+n*.28,.38,roof+.1],'#f6dda6')
@@ -379,7 +403,7 @@ function bike(f, q, p) {
   return [cx, cy - size];
 }
 
-function vessel(f, q, people, sail) {
+function vessel(f, q, people, sail, ride) {
   const v = f.v,
     t = v.opts.reducedMotion ? 0 : v.clock;
   const bob = Math.sin(t * 2.7) * 0.055;
@@ -408,7 +432,24 @@ function vessel(f, q, people, sail) {
     line([...u, h - 0.15], [...z, h - 0.15], shell);
   }
   face(path, canoe ? '#e79355' : '#f8e3ae');
-  if (canoe) {
+  if(ride?.taxi){
+    const deckPoint=(d,j)=>p(d,j,h)
+    for(const direction of [-1,1]){
+      const j=direction*1.25
+      line([-2.7,j,h+.03],[2.67,j,h+.03],'#ca974f')
+      for(let d=-2.6;d<=2.6;d+=.65)line([d,j,h+.04],[d+.29,j,h+.04],'#704235')
+    }
+    box(-3.04,-2.36,-.9,.9,h,h+1.5,'#b65138','#fff4d3','#cb7449')
+    box(-3.1,-2.27,-1,1,h+.7,h+1.28,'#28556a','#b8e4de','#598a96')
+    box(-3.18,-2.22,-1.06,1.06,h+1.44,h+1.61,'#345e76','#fc9745','#eb5745')
+    motor(f,{...q,by:ride.mode,moving:false,height:(q.height||0)+bob+h+.02},people,ride)
+    for(const d of [-2.7,-1.6,-.5,.6,1.7,2.7])line([d,w*near,h],[d,w*near,h+.46],edge)
+    line([-2.7,w*near,h+.47],[2.7,w*near,h+.47],shell)
+    for(const d of [-1.51,1.5]){
+       const [i,j]=deckPoint(d,w*near)
+       v.oval(i,j-4,6,6,edge);v.oval(i,j-4,5,5,'#e25336');v.oval(i,j-4,2,2,shell)
+    }
+  }else if (canoe) {
     drawCanoe(f, b, craft, people, q.moving || sail ? t : 0, sail);
   } else {
     box(-l + 1.25, l - 1.42, -w + 0.46, w - 0.46, h, h + 0.65, '#c54d3a', '#f7a353', '#9c3a36');
@@ -534,7 +575,7 @@ function one(f, r, people, q) {
       const pt = motorised
         ? motor(f, q, people, r)
         : boat
-          ? vessel(f, q, people, r?.helm)
+          ? vessel(f, q, people, r?.helm,r)
           : people.length
             ? bikeDraw(f, q, people[0])
             : undefined;
@@ -592,7 +633,7 @@ export function traffic(f) {
     onboard.set(t.run, [...(onboard.get(t.run) ?? []), ...r.people]);
   }
   for (const trip of rides) {
-    if (trip.publicRun && (now < trip.start || now > trip.end)) continue;
+    if ((trip.publicRun||trip.taxi&&trip.purpose==='vehicle') && (now < trip.start || now > trip.end)) continue;
     if (trip.ticket && onboard.has(aboard(trip, now)?.run)) continue;
     if(trip.purpose==='animal'&&animalTravel(f,trip)){present.add(trip.people[0]);continue}
     const people = (onboard.get(trip.id) ?? trip.people).map((id) => s.people[id]).filter(Boolean);

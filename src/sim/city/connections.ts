@@ -1,3 +1,4 @@
+import {boardCab, readyToBoard, stopBoarding} from './cabs'
 import { sameBuilding } from '../../world/city/blocks';
 import { where, timed, exitPath, gather, stairsPassage, type Departure } from './assembly';
 export { exitPath } from './assembly';
@@ -134,6 +135,8 @@ type Create = {
   fast?: boolean;
   strict?: boolean;
   publicUntil?: number;
+  taxi?:string;
+  pickup?:string;
 };
 function holdDeparture(ctx: SimCtx, o: Create): Passage | undefined {
   if (
@@ -237,6 +240,7 @@ export function planPassage(ctx: SimCtx, o: Create): Passage | undefined {
     origin: o.origin,
     finish: o.finish,
     canoe: o.mode === CANOE,
+    taxi: !!o.taxi,
   };
   const path = streetPlan(city, spec);
   if (!path) return holdDeparture(ctx, o);
@@ -252,11 +256,12 @@ export function planPassage(ctx: SimCtx, o: Create): Passage | undefined {
     end,
     mode,
     purpose: o.purpose,
+    ...(o.taxi?{taxi:o.taxi}:{}),
     stops: timePlan(path, o.start, end),
     ...(o.target ? { target: o.target } : {}),
     ...(o.finish ? { stand: true } : {}),
   };
-  const traffic = Object.values(s.passages ?? {}).filter((p) => !p.stand || p.end > o.start);
+  const traffic = Object.values(s.passages ?? {}).filter((p) => p.id!==o.pickup&&(!p.stand || p.end > o.start));
   let ready = reserve(r, traffic);
   if (ready.end > end + 1.5 && mode === FERRY && !o.origin && !o.finish && from.island !== to.island) {
     // When a scheduled ship is moored, walk to the adjacent pier or use
@@ -400,6 +405,11 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
   );
   const planned = s.passages?.[e.occurrence];
   if (planned && planned.to === d.lotId && planned.people.length === ready.length) return planned;
+  if(d.taxiRejected)return;
+  if(d.pickup&&!d.boarded&&!readyToBoard(s,e,[...walking,...ready].map(p=>p.id))){
+    stopBoarding(s,e);
+    return;
+  }
   if (walking.length) {
     if (e.at < ctx.now + 2) assignEnd(s, e, ctx.now + 2);
     return;
@@ -423,13 +433,15 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
         now,
         Math.max(oldest, ...ready.map((p) => (p.location.kind === 'offlot' ? p.location.since : now))),
       );
+  const taxi=typeof d.taxi==='string'&&/^T[0-9]{2}$/.test(d.taxi)?d.taxi:undefined
   const base = {
     id: e.occurrence,
     from,
     to,
     people: ready.map((p) => p.id),
     purpose: 'journey' as const,
-    mode,
+    mode:taxi?(ready.length>4?VAN:CAR):mode,
+    ...(taxi?{taxi,pickup:String(d.pickup)}:{}),
     start: left,
     origin,
     finish,
@@ -479,7 +491,11 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
   delete d.retryPath;
   // Local pavement stops last as long as their path. There is no
   // neighbourhood travel minimum for a few metres outside the gate.
-  if (finish) {
+  if (finish || taxi) {
+    if(taxi&&!boardCab(ctx,e,required)){
+      stopBoarding(s,e);
+      return;
+    }
     assignEnd(s, e, required.end);
     return attach(s, required);
   }

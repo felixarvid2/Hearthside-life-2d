@@ -1,3 +1,4 @@
+import {dialCab} from './live/dispatch'
 import {atAddress,animalChoices} from './live/nearby'
 import {mailbox} from './hud/mailbox';
 import { lineChoice, timetable } from './hud/timetable';
@@ -96,6 +97,8 @@ function address(sh: Shell, p: Person, lotId: string, done: (r: Result) => boole
       );
     }
   }
+  if(p.location.kind==='lot'&&p.location.lotId!==lotId&&mode!==5&&lotId!==s.journal?.chapters.island&&!lot.buildSiteFor)
+    rows.append(rowButton({icon:'car',title:t('Ring taxi hit','Call a taxi here'),onClick:()=>{m.close();dialCab(sh,p,lotId)}}))
   if(s.journal)rows.append(rowButton({icon:'list',title:t('Aktiviteter här','Things to do here'),onClick:()=>{
     m.close()
     activities(sh,'nearby',lotId,{title:lot.name,list:atAddress(s,lot)})

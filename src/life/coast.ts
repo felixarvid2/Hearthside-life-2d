@@ -126,7 +126,7 @@ export function onLeave(s: WorldState, p: Person, minute: number) {
   const b = s.journal?.coast?.trips[p.householdId];
   return b && b.people.includes(p.id) && minute >= Math.floor(b.start / 1440) * 1440 && minute < b.back;
 }
-export function coastAction(c: LifeContext, a: CoastAction) {
+export function coastAction(c: LifeContext, a: CoastAction, instantTaxi=false) {
   const { s, db } = c,
     k = s.journal!.coast,
     h = active(s),
@@ -186,7 +186,9 @@ export function coastAction(c: LifeContext, a: CoastAction) {
         !people.some((x) => adult(s.people[x]))
       )
         return bad;
-      if (![540, 840, 1080].includes(start % 1440) || ![960, 1200].includes(back % 1440)) return bad;
+      if(instantTaxi){
+        if(start!==Math.ceil(now)||back-start<120)return bad
+      }else if (![540, 840, 1080].includes(start % 1440) || ![960, 1200].includes(back % 1440)) return bad;
       const lot = k.lots[n],
         nights = Math.floor(back / 1440) - Math.floor(start / 1440);
       if (
@@ -219,12 +221,14 @@ export function coastAction(c: LifeContext, a: CoastAction) {
       return ok;
     }
     case 'cancel':
+      if (s.journal?.taxis?.[id]?.to===t?.lot&&t)return fail('Cancel the taxi first.')
       if (!t || t.aboard) return bad;
       pay(-t.paid, 'Lindö');
       delete k.trips[id];
       return ok;
     case 'depart':
     case 'return': {
+      if(s.journal?.taxis?.[id])return fail('Cancel the taxi first.')
       if (!t || t.aboard !== (a.action === 'return') || !h.homeLotId) return bad;
       if (!t.aboard && (now < t.start || now >= t.back)) return bad;
       const ids = t.people.filter((x) => member(s, x));
@@ -363,6 +367,7 @@ export function coastTick(c: LifeContext) {
       delete k.trips[id]
       continue
     }
+    if(s.journal?.taxis?.[id]?.to===t.lot||s.journal?.taxis?.[id]?.from===t.lot)continue
     const moving=activeTrip(s,id,t.people)
     if(t.aboard&&home&&now>t.start+90&&!moving){
       delete k.trips[id]

@@ -395,6 +395,11 @@ export function createHud(sh: Shell): Hud {
 
   const updateTrip = () => {
     const st = api.state();
+    const dispatch=st?.journal?.taxis[st.activeHouseholdId]
+    if(phone.dataset.cab!==(dispatch?.code||'')){
+       phone.classList.toggle('cab-pending',!!dispatch)
+       phone.dataset.cab=dispatch?.code||''
+    }
     alarm.update(mode==='live'?st:null)
     horseback.update(mode==='live'?st:null)
     const route = st && mode === 'live' && journey(st)
@@ -415,7 +420,7 @@ export function createHud(sh: Shell): Hud {
     const show = !!route && following(route.event)
     const riding=route && st ? st.passages?.[route.event.occurrence] : undefined
     const leg=riding && st && boardingAt(riding,st.clock.minutes)
-    const k=route ? [leg?.line,route.event.occurrence,route.event.data?.walk,route.event.data?.stopX,route.arrival,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
+    const k=route ? [leg?.line,route.mode,route.event.occurrence,route.event.data?.walk,route.event.data?.stopX,route.arrival,route.to.id,show,Math.floor(route.progress*100),route.people.length,route.events.length,document.documentElement.lang].join('|'):''
     if(k===lastTrip)return
     lastTrip=k
     junction.hidden=!(route&&show&&route.event.data?.walk===true)
@@ -449,8 +454,9 @@ export function createHud(sh: Shell): Hud {
       const ticket=leg?.line ?? (riding?.ticket ? '' : route.event.data?.line)
       const departure=leg?.start ?? route.event.data?.depart
       const wait=ticket&&typeof departure==='number'&&st&&st.clock.minutes<departure
-      const mode=ticket?ticket+(wait?' '+formatClock(departure)+' →':' ·'):riding?.ticket?localText('Går','Walking')+' ·':localText(sv,en)+' ·'
-      const caption=mode+' '+route.arrival+' · '+choice
+      const taxi=route.event.data?.taxi
+      const mode=taxi?(route.mode===4?localText('Bilfärja','Car ferry'):'Taxi '+taxi)+' ·':ticket?ticket+(wait?' '+formatClock(departure)+' →':' ·'):riding?.ticket?localText('Går','Walking')+' ·':localText(sv,en)+' ·'
+      const caption=taxi&&!riding?localText('Till taxin ','To taxi ')+taxi+' · '+choice:mode+' '+route.arrival+' · '+choice
       const glyph=['walk','bus','bike','car','ferry','stairs','boat','car'][route.mode]||'walk'
       if(tripChip.dataset.vehicle!==glyph){
         tripChip.dataset.vehicle=glyph

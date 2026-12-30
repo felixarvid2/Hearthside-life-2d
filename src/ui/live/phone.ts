@@ -6,6 +6,7 @@ import { partnerFor } from '../../life/couple';
 import { h, t, tr, portrait, icon, muted, small, type Book } from '../book/kit';
 import { catalogue, groups } from '../book/catalogue';
 import { sheet } from './sheet';
+import { dialCab } from './dispatch';
 import { cosies } from './cosy';
 import {
   apps,
@@ -73,6 +74,11 @@ export function activities(sh: Shell, key = 'launcher', focus?: string, options?
     world = api.state();
   if (!world?.journal || api.mode() !== 'live') return;
   const s = world;
+  if (key === 'taxi') {
+    const actor = s.people[api.selected() || ''] || members(s)[0];
+    if (actor) dialCab(sh, actor, focus);
+    return;
+  }
   const d = sheet(sh, t('Telefon', 'Phone'), 'phone-sheet');
   const header = d.el.querySelector('.modal-header')!,
     title = header.querySelector('h2')!;
@@ -142,7 +148,8 @@ export function activities(sh: Shell, key = 'launcher', focus?: string, options?
         return;
       }
       if (id === 'taxi') {
-        go('coast');
+        close();
+        dialCab(sh, p, rt.focus);
         return;
       }
       next({ key: id, focus: rt.list ? rt.focus : undefined, target: rt.target, query });

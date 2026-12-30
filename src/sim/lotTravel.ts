@@ -100,7 +100,7 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
 }
 
 /** Sets people off for a lot (see the header). Nothing changes when this returns `ok: false`. */
-export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean;street?:boolean;walking?:boolean;background?:boolean } = {}): TripResult {
+export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean;street?:boolean;walking?:boolean;background?:boolean;taxi?:string } = {}): TripResult {
   const problem = travelProblem(ctx, personIds, lotId, opts);
   if (problem) return { ok: false, reason: problem };
   const state = ctx.state;
@@ -158,7 +158,7 @@ export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allow
     },
   });
   if(held)clearJourney(state,ids[0]);
-  if(!opts.background)addFeed(state, ctx.events, 'info', `${names(people)} set off for ${lot.name} (about ${minutes} minutes).`, people[0]!.id);
+  if(!opts.background)addFeed(state, ctx.events, 'info', opts.taxi?'Taxi '+opts.taxi+' → '+lot.name:`${names(people)} set off for ${lot.name} (about ${minutes} minutes).`, people[0]!.id);
   ctx.events.emit({ type: 'travel', what: 'departed', personIds: ids, lotId });
   return { ok: true, minutes, arriveAt, occurrence };
 }
@@ -178,6 +178,7 @@ export function startTripHome(ctx: SimCtx, personIds?: Id[]): TripResult {
 
 /** A `travelArrive` entry came due: the travellers arrive and their lot becomes active. */
 export function completeTrip(ctx: SimCtx, e: ScheduledEvent): void {
+  if(e.data?.taxiRejected)return;
   const state = ctx.state;
   const lotId = typeof e.data?.lotId === 'string' ? e.data.lotId : '';
   const ids = typeof e.data?.personIds === 'string' ? e.data.personIds.split(',') : [];

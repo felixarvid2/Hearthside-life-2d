@@ -41,6 +41,7 @@ export function direct(ctx: SimCtx, action: StreetMove) {
   const trip = travelFor(s, who.id),
     d = trip?.data,
     old = passageFor(s, who.id);
+  if(d?.taxi)return fail('A trip is already under way.')
   const where =
     typeof d?.fromLotId === 'string'
       ? d.fromLotId

@@ -72,6 +72,7 @@ export type Passage = {
   approaches?: Record<string, { leave?: Stop[]; arrive?: Stop[] }>;
   helm?: { owner: string; goal: Point; returning: boolean; crewed: boolean; run: number };
   publicRun?: PublicRun;
+  taxi?:string;
   ticket?: Ticket;
   changes?: Ticket[];
   stand?: boolean;
@@ -140,8 +141,15 @@ export type RouteSpec = {
   tail?: Point[];
   // A boat expedition or bus depot can start at the gate itself.
   dock?: boolean;
+  taxi?:boolean;
   wharves?: { origin: number; destination: number };
 };
+// The kerbside bay is clear of the through lane. The empty cab and
+// the passenger route use this same point at the handover.
+export function pickupBay(c:City,q:Point){
+ const lane=roads(c,true).project(q)
+ return lane?mix(q,lane.point,.2):undefined
+}
 export function streetPlan(city: City, spec: RouteSpec) {
   const { mode, from, to } = spec,
     start = spec.origin ?? spec.lead?.[0] ?? from.entry,
@@ -164,20 +172,20 @@ export function streetPlan(city: City, spec: RouteSpec) {
     stretch(rounded, by);
     return true;
   };
-  const between = (a: Point, b: Point, by: number) => {
+  const between = (a: Point, b: Point, by: number, ferryEnd?:'in'|'out') => {
     if (!vehicle(by) && by !== CYCLE) return street(a, b, by === STEPS ? STEPS : WALKING);
     const v = roads(city, true).project(a),
       w = roads(city, true).project(b);
     if (!v || !w) return false;
-    const kerb = mix(a, v.point, 0.36),
-      exit = mix(b, w.point, 0.36);
-    go(kerb);
+    const kerb = mix(a, v.point, spec.taxi?.2:.36),
+      exit = mix(b, w.point, spec.taxi?.2:.36);
+    go(kerb, ferryEnd==="out"?by:WALKING);
     pause(by, by === CYCLE ? 0.66 : 1.55);
     go(v.point, by);
     if (!street(v.point, w.point, by)) return false;
     go(exit, by);
     pause(by, by === CYCLE ? 0.52 : 1.1);
-    go(b);
+    go(b,ferryEnd==='in'?by:WALKING);
     return true;
   };
   const a = spec.origin ? curbAt(city, start, 10) : from.curb,
@@ -189,8 +197,10 @@ export function streetPlan(city: City, spec: RouteSpec) {
     const sail = spec.canoe ? CANOE : FERRY;
     const one = wharf(a, spec.wharves?.origin ?? quayX(a.x)),
       two = wharf(b, spec.wharves?.destination ?? quayX(b.x));
-    if (!street(a, one.gate, WALKING)) return;
-    go(one.pier);
+    if(spec.taxi){
+      if(!between(a,one.gate,mode,'in'))return
+    }else if (!street(a, one.gate, WALKING)) return;
+    go(one.pier,spec.taxi?mode:WALKING);
     pause(sail, 2.4);
     go(one.float, sail);
     go(one.lane, sail);
@@ -253,8 +263,10 @@ export function streetPlan(city: City, spec: RouteSpec) {
     go(two.float, sail);
     go(two.pier, sail);
     pause(sail, 1.4);
-    go(two.gate);
-    if (!street(two.gate, b, WALKING)) return;
+    go(two.gate,spec.taxi?mode:WALKING);
+    if(spec.taxi){
+      if(!between(two.gate,b,mode,'out'))return
+    }else if (!street(two.gate, b, WALKING)) return;
   } else if (!between(a, b, mode)) return;
   go(b);
   if (spec.tail) stretch(spec.tail, WALKING);
@@ -390,6 +402,7 @@ export function validPassage(r: Passage) {
     Number.isFinite(r.start) &&
     Number.isFinite(r.end) &&
     r.end > r.start &&
+    (r.taxi===undefined||typeof r.taxi==='string'&&/^T[0-9]{2}$/.test(r.taxi))&&
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&

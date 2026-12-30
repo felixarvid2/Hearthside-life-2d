@@ -4,6 +4,9 @@
 // (travelProblem, switchPreview, movePreview). It is a modal that works in portrait, landscape and on the desktop:
 // narrow screens show the detail sheet over the map, wide screens beside it.
 
+import {dialCab} from '../live/dispatch'
+import {activities} from '../live/phone'
+import {atAddress} from '../live/nearby'
 import { cityOf,flats,streetId } from '../../world/city/blocks'
 import type { Id } from '../../core/types';
 import type { FurnitureChoice, LotInfo, NeighbourhoodInfo } from '../../game/api';
@@ -308,6 +311,20 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     const target=st.people[api.selected()??''];
     const line=target&&lineChoice(sh,target,lot.id,()=>m.close());
     if(line)actions.append(line);
+    if(target&&st.lots[lot.id]&&!st.lots[lot.id].buildSiteFor){
+      if(target.location.kind==='lot'&&target.location.lotId!==lot.id&&st.journal?.chapters?.island!==lot.id){
+        const taxi=button({icon:'car',variant:'secondary',label:t('Ring taxi hit','Call a taxi here'),onClick:()=>{
+          m.close()
+          dialCab(sh,target,lot.id)
+        }})
+        taxi.classList.add('nbm-taxi')
+        actions.append(taxi)
+      }
+      if(st.journal)actions.append(button({icon:'list',variant:'secondary',label:t('Aktiviteter här','Things to do here'),onClick:()=>{
+        m.close()
+        activities(sh,'nearby',lot.id,{list:atAddress(st,st.lots[lot.id]),title:lot.name})
+      }}))
+    }
     const reasons: string[] = [];
     if (acts.here) {
       actions.appendChild(h('p', { class: 'nbm-here' }, icon('pin', 16), h('span', { text: `You are here. Use the world view to ${lot.kind === 'venue' ? 'do things at ' + lot.name : 'live your life'}.` })));

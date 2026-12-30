@@ -9,6 +9,7 @@ import type {Chapters,Choice} from './chapter'
 import { play, villageAction, villageTick, readVillage, type Village, type VillageAction } from './village';
 import { cityTick, cityAction, cityFrom, type City, type CityAction } from './city';
 import { tradeTick, tradeAction, tradesFrom, type Trade, type TradeAction } from './enterprise';
+import {taxi,taxiTick,readTaxis,type Taxi,type TaxiAction} from './taxi'
 import {invite,coupleTick,type CoupleAction} from './couple'
 import { yearEvent, yearAction, yearsFrom, type Year, type YearAction } from './year';
 import { type SettleCommand, settle } from './studio/neighbourhoodFile';
@@ -117,6 +118,7 @@ export interface Journal {
   village:Village;
   evening:Evening;
   coast:Coast;
+  taxis:Record<string,Taxi>;
   family:Family;
   city: City;
   trades: Record<string, Trade>;
@@ -166,6 +168,7 @@ export type LifeCommand =
   | CityAction
   | import('../sim/workday').WorkAction
   | TradeAction
+  | TaxiAction
   | CoupleAction
   | YearAction
   | SettleCommand
@@ -210,6 +213,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
     village:readVillage(s,raw.village),
     evening:readEvening(s,raw.evening),
     coast:coastFrom(s,raw.coast),
+    taxis:readTaxis(s,raw.taxis),
     family:familyFrom(s,raw.family),
     city: cityFrom(s, raw.city),
     trades: tradesFrom(s, raw.trades),
@@ -315,6 +319,7 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
       }
       return result;
     }
+    case 'taxi':return taxi(c,a)
     case 'cosy':return invite(c,a)
     case 'year':
       return yearAction(c, a);
@@ -445,6 +450,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   arcEvent(c,e);
   squareEvent(c,e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
+    taxiTick(c);
     coupleTick(c);
     eveningTick(c);
     villageTick(c);

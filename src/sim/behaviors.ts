@@ -821,6 +821,7 @@ function buildRegistry(): Record<string, Behavior> {
       step(ctx,p,a){
         const walk=goHereBehavior.step(ctx,p,a)
         if(typeof walk==='string')return walk
+        if(a.data.chapter==='taxi.call')return {...walk,posture:'standing',performAnim:'phone',duration:{kind:'fixed',minutes:2}}
         if(a.data.station){
           const l=lotLoc(p),station=String(a.data.station)
           const job=ctx.state.journal?.chapters.jobs.find(j=>j.pending.includes(a.id)&&j.station===station)

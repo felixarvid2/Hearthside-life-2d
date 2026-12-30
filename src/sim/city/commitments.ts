@@ -14,6 +14,8 @@ export function togetherNow(s: WorldState, p: Person) {
 export function booked(s: WorldState, p: Person, lead = 0) {
   const j = s.journal;
   if (!j) return false;
+  const ride=j.taxis?.[p.householdId]
+  if(ride?.people.includes(p.id)&&(ride.stage!=='reserved'||ride.ready-s.clock.minutes<=lead+15))return true
   if (
     j.square?.responders?.[p.id] ||
     (p.location.lotId && j.square?.alarms?.[p.location.lotId]?.people[p.id])
