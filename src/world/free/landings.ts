@@ -24,24 +24,28 @@ export function reachStoreys(
   free?: (level: number) => FreeFn,
 ) {
   const masks = graph.grids.map((g) => new Uint8Array(g.width * g.depth));
+  const seen=new Set<string>();
   const queue = [...starts],
     stairs = exits(graph);
   for (let i = 0; i < queue.length; i++) {
     const a = queue[i],
       g = graph.grids[a.level];
-    if (!g || masks[a.level][a.z * g.width + a.x]) continue;
+    const key=[a.level,position(a).x,position(a).z].join(',');
+    if(!g||seen.has(key)||(!a.at&&masks[a.level][a.z*g.width+a.x]))continue;
+    seen.add(key);
     const m = reachableMask(g, a, free?.(a.level));
     for (let j = 0; j < m.length; j++) masks[a.level][j] |= m[j];
     for (const s of stairs)
       if (
         s.from.level === a.level &&
-        m[s.from.z * g.width + s.from.x] &&
-        (!free || free(s.to.level)(s.to.x, s.to.z))
+        (s.from.at?findPathGrid(g,a,[s.from],free?.(a.level))!==null:m[s.from.z*g.width+s.from.x]) &&
+        (!free || permitLanding(free(s.to.level),s.to))
       )
         queue.push(s.to);
   }
   return masks;
 }
+function permitLanding(free:FreeFn,p:Tile){return p.at?(free.permit?.(p.x,p.z)??true):free(p.x,p.z)}
 export function routeStoreys(
   graph: LevelGraph,
   from: MultiGoal,
@@ -80,7 +84,7 @@ export function routeStoreys(
       limit = finish.cost;
     }
     for (const s of stairs) {
-      if (s.from.level !== level || !free(s.to.level)(s.to.x, s.to.z) || !free(level)(s.from.x, s.from.z))
+      if (s.from.level !== level || !permitLanding(free(s.to.level),s.to) || !permitLanding(free(level),s.from))
         continue;
       const next = leg([s.from]);
       if (!next) continue;

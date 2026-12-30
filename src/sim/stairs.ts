@@ -57,9 +57,9 @@ export function settleOnStairs(ctx: SimCtx, p: Person): void {
   const link = linkAt(ctx, loc);
   if (link && loc.rise >= LEVEL_HEIGHT / 2) {
     loc.level = link.head.level ?? link.level + 1;
-    loc.x = link.head.x + 0.5; loc.z = link.head.z + 0.5;
+    loc.x = link.head.at?.x??link.head.x + 0.5; loc.z = link.head.at?.z??link.head.z + 0.5;
   } else if (link) {
-    loc.x = link.foot.x + 0.5; loc.z = link.foot.z + 0.5;
+    loc.x = link.foot.at?.x??link.foot.x + 0.5; loc.z = link.foot.at?.z??link.foot.z + 0.5;
   }
   delete loc.rise;
 }

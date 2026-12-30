@@ -12,6 +12,7 @@ export interface Sketch {
   handles: Point[];
   ok: boolean;
   fill?: Point[][];
+  preview?:import('../core/types').Platform|import('../core/types').Flight;
   inset?: { a: Point; b: Point; door: boolean; flip: boolean };
   mark?: Point;
   active?: number;

@@ -1,3 +1,5 @@
+import {staircase,stepCount} from './free/steps';
+import {exact} from './free/pose';
 // Milestone 9: floors. Levels 0-4, support rules for upper floors, walls and furniture, balconies, staircases and the
 // floor holes they cut. Pure data and functions; nothing here mutates a lot except syncLevels.
 //
@@ -50,6 +52,8 @@ export function levelsInUse(lot: Lot): number {
   for (const w of Object.values(lot.walls)) bump(w.level);
   for (const w of Object.values(lot.strokes??{})) bump(w.level);
   for (const w of lot.patches??[]) bump(w.level);
+  for(const p of lot.platforms??[])bump(p.level);
+  for(const f of lot.flights??[])bump(f.level+1);
   for (const o of Object.values(lot.objects)) bump(o.level);
   for (const f of Object.values(lot.fences ?? {})) bump(f.level);
   for (const r of Object.values(lot.roofs ?? {})) bump(r.level);
@@ -158,6 +162,15 @@ export function lotStairs(lot: Lot, content: Pick<ContentDB, 'objects'>): StairG
 
 export function stairLinks(lot: Lot, content: Pick<ContentDB, 'objects'>): StairLink[] {
   const links=lotStairs(lot, content).flatMap((g) => g.links)
+  for(const flight of lot.flights??[]){
+    const g=staircase(flight),level=flight.level,n=stepCount(LEVEL_HEIGHT),lanes=Math.max(1,Math.floor(flight.width/.8));
+    for(let i=0;i<lanes;i++){
+      const side=(2*i+1)/lanes-1;
+      const foot=exact(g.vertex(-.37/g.length,side)),head=exact(g.vertex(1+.37/g.length,side));
+      const cells=Array.from({length:n},(_,k)=>({...exact(g.vertex((k+.5)/n,side)),level}));
+      links.push({objectId:flight.id,level,foot:{...foot,level},head:{...head,level:level+1},cells,cost:Math.hypot(g.length+.74,LEVEL_HEIGHT)*STAIR_SLOWDOWN});
+    }
+  }
   // Layer 4 is reserved for the underground storey on excavated lots.
   const b=lot.basement
   if(b)links.push({objectId:'cellar-'+lot.id,level:4,foot:{x:b.x+b.dx,z:b.z+b.dz,level:4},head:{x:b.x,z:b.z,level:0},cells:[],cost:5})
@@ -166,7 +179,7 @@ export function stairLinks(lot: Lot, content: Pick<ContentDB, 'objects'>): Stair
 
 /** True when the lot has a staircase object (even one that cannot go anywhere). */
 export function hasStairs(lot: Lot, content: Pick<ContentDB, 'objects'>): boolean {
-  if(lot.basement)return true;
+  if(lot.basement||lot.flights?.length)return true;
   for (const o of Object.values(lot.objects)) if (content.objects[o.defId]?.stair) return true;
   return false;
 }
@@ -179,11 +192,11 @@ export function linkNodes(link: StairLink, up: boolean): Tile[] {
   const n = link.cells.length;
   const out: Tile[] = [];
   if (up) {
-    link.cells.forEach((c, i) => out.push({ x: c.x, z: c.z, level: link.level, rise: round3((LEVEL_HEIGHT * (i + 0.5)) / n) }));
-    out.push({ x: link.head.x, z: link.head.z, level: link.head.level ?? link.level + 1, rise: 0 });
+    link.cells.forEach((c, i) => out.push({ ...c, level: link.level, rise: round3((LEVEL_HEIGHT * (i + 0.5)) / n) }));
+    out.push({ ...link.head, level: link.head.level ?? link.level + 1, rise: 0 });
   } else {
-    [...link.cells].reverse().forEach((c, i) => out.push({ x: c.x, z: c.z, level: link.level, rise: round3((LEVEL_HEIGHT * (n - i - 0.5)) / n) }));
-    out.push({ x: link.foot.x, z: link.foot.z, level: link.level, rise: 0 });
+    [...link.cells].reverse().forEach((c, i) => out.push({ ...c, level: link.level, rise: round3((LEVEL_HEIGHT * (n - i - 0.5)) / n) }));
+    out.push({ ...link.foot, level: link.level, rise: 0 });
   }
   return out;
 }
@@ -278,7 +291,7 @@ export function levelProblems(lot: Lot, content: Pick<ContentDB, 'objects'>): Le
   if (hatch) {
     for (const [level, x, z] of [[0, hatch.x, hatch.z], [4, hatch.x + hatch.dx, hatch.z + hatch.dz]]) {
       const key = tileKey(level, x, z);
-      if (!lot.floors[key]) out.push({ kind: 'floor', level, key, text: 'Keep the floor at the cellar stairs.' });
+      if (!floorAt(lot,level,point(x+.5,z+.5))) out.push({ kind: 'floor', level, key, text: 'Keep the floor at the cellar stairs.' });
     }
   }
   if (!hasUpperContent(lot)) return out;
@@ -392,7 +405,7 @@ export function levelSeeds(lot: Lot, content: Pick<ContentDB, 'objects'>, level:
   if (level === 0) return lot.entry.level === 0 ? [{ x: lot.entry.x, z: lot.entry.z }] : [];
   const out: Tile[] = [];
   if(level===4&&lot.basement)return [{x:lot.basement.x+lot.basement.dx,z:lot.basement.z+lot.basement.dz}]
-  for (const l of stairLinks(lot, content)) if ((l.head.level??l.level + 1) === level) out.push({ x: l.head.x, z: l.head.z });
+  for (const l of stairLinks(lot, content)) if ((l.head.level??l.level + 1) === level) out.push({ x:l.head.x,z:l.head.z,...(l.head.at?{at:l.head.at}:{}) });
   return out;
 }
 

@@ -1,5 +1,6 @@
 import {without,measured,tileShapes,holeShapes} from '../../world/free/surfaces';
 import {shapes} from '../../world/free/pose';
+import {staircase} from '../../world/free/steps';
 import {houseContours} from './contours';
 import {flatten,contains,point} from '../../world/free/math';
 import type { ContentDB } from '../../content/types';
@@ -148,6 +149,9 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
   const points = [
     ...(a.strokes??[]).flatMap(w=>flatten(w.points).flatMap(e=>[e.a,e.b])),
     ...(a.patches??[]).flatMap(f=>f.rings.flat()),
+    ...(a.platforms??[]).flatMap(f=>f.rings.flat()),
+    ...(a.terrainHeights??[]).flatMap(t=>[t,point(t.x+1,t.z+1)]),
+    ...[...a.flights??[],...(a.platforms??[]).flatMap(p=>p.stairs)].flatMap(s=>{const g=staircase(s);return [g.head,g.foot,...g.shape]}),
     ...a.cells.flatMap((p) => [p, { x: p.x + 1, z: p.z + 1 }]),
     ...[...fences, ...walls].flatMap((p) => [
       p,
@@ -194,6 +198,7 @@ export function upperFloor(lot: Lot, db: ContentDB, source: number, furnish: boo
     cells,
     objects,
     ...(a.strokes?{strokes:lift(a.strokes)}:{}),
+    ...(a.platforms?{platforms:lift(a.platforms)}:{}),
     ...(patches.length?{patches}:{}),
     walls: lift(a.walls),
     openings: lift(a.openings),

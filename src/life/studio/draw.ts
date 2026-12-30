@@ -202,6 +202,7 @@ export function joinPlan(a: Blueprint, source: Blueprint, at: XY, level: number,
   a.openings = [...existing.values()];
   a.objects.push(...source.objects.map(o=>({...map(o),...(o.pose?{pose:moved(o.pose,at)}:{})})));
   const free=geometry(source,p=>moved(p,at));
+  for(const f of free.platforms??[])(a.platforms??=[]).push({...f,level});
   for(const w of free.strokes??[])(a.strokes??=[]).push({...w,level});
   for(const f of free.patches??[])(a.patches??=[]).push({...f,level});
   return ok;

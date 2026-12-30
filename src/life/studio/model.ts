@@ -68,7 +68,7 @@ export type Design = Blueprint & { id: string };
 export type XY = { x: number; z: number };
 export const key = (a: TilePos) => tileKey(a.level, a.x, a.z);
 export const edge = (a: Line | Aperture | Railing) => edgeKey(a.level, a.dir, a.x, a.z);
-export const levels = (plan: Blueprint) => 1 + Math.max(0, ...[...plan.cells,...plan.strokes??[],...plan.patches??[]].map((t) => t.level));
+export const levels = (plan: Blueprint) => 1 + Math.max(0, ...[...plan.cells,...plan.strokes??[],...plan.patches??[],...plan.platforms??[],...plan.terrainHeights??[]].map(t=>t.level),...(plan.flights??[]).map(t=>t.level+1));
 export const maxDesigns = 48;
 export const copy = <T>(a: T): T => JSON.parse(JSON.stringify(a));
 
@@ -203,7 +203,7 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       return false;
     if (
       ![a.cells, a.walls, a.openings, a.objects].every(Array.isArray) ||
-      (!a.cells.length&&!a.strokes?.length&&!a.patches?.length) ||
+      (!a.cells.length&&!a.strokes?.length&&!a.patches?.length&&!a.platforms?.length&&!a.terrainHeights?.length) ||
       !validContours(db,a) ||
       a.cells.length > 6912 ||
       a.walls.length > 7200 ||

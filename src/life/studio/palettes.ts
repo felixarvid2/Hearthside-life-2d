@@ -140,8 +140,8 @@ function repaint(s: WorldState, a: Paint): UndoableCommand {
     lot.objects = from.objects;
     lot.walls = from.walls;
     lot.floors = from.floors;
-    lot.strokes=from.strokes;
-    lot.patches=from.patches;
+    if(from.strokes)lot.strokes=from.strokes;else delete lot.strokes;
+    if(from.patches)lot.patches=from.patches;else delete lot.patches;
   };
   return {
     label,

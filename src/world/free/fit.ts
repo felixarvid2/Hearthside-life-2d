@@ -1,3 +1,4 @@
+import {crossesTier,slopeObstacles} from './steps';
 import type { ContentDB, ObjectDef } from '../../content/types';
 import type { Lot, PlacedObject, FurniturePose, WorldState } from '../../core/types';
 import type { PlacementRequest, PlacementResult } from '../placement';
@@ -129,6 +130,7 @@ export function fits(
     const d = db.objects[o.defId],
       q = footprint(o, d.footprint),
       polys = shapes(o, d);
+    if(['floor','rug'].includes(d.layer)&&polys.some(q=>crossesTier(lot,level,q)||slopeObstacles(lot,level).some(a=>overlaps(a,q))))return fail('Keep the stairs clear.');
     if (o.pose && !validPose(o.pose)) return fail('Invalid furniture dimensions.');
     const cells = covered(q);
     if (o === obj) tiles.push(...cells);

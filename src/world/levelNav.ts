@@ -21,7 +21,8 @@ export interface LevelGraph {
 export function usableLinks(grids: ReadonlyArray<NavGrid>, links: readonly StairLink[]): StairLink[] {
   return links.filter((l) => {
     const lo = grids[l.level], hi = grids[l.head.level??l.level + 1];
-    return !!lo && !!hi && isFree(lo, l.foot.x, l.foot.z) && isFree(hi, l.head.x, l.head.z);
+    const usable=(g:NavGrid,t:Tile)=>t.at&&g.space?g.space.clear(t.at):isFree(g,t.x,t.z);
+    return !!lo && !!hi && usable(lo,l.foot)&&usable(hi,l.head);
   });
 }
 

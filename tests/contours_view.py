@@ -81,6 +81,50 @@ def draw(p):
     print("PASS touch-built polygon, window, door, floor, three camera modes, dragged arc, undo and precise walk")
 
 
+def steps(p):
+    p.locator('.mode-btn[data-mode="build"]').tap()
+    p.wait_for_function("hearthside.game.mode()==='build'")
+    p.locator('.site-bar').get_by_text('Nivåer',exact=True).first.tap()
+    p.evaluate("""()=>{
+    const V=g.view
+    let m=V.worldToScreen(11.9,0,2.4)
+    V.zoomAt(2.15,m.x,m.y)
+    m=V.worldToScreen(11.9,0,2.4)
+    V.pan(191-m.x,275-m.y)
+    }""")
+    def loc(x,z):
+        a=p.evaluate("([x,z])=>g.view.worldToScreen(x,0,z)",[x,z]);return (a['x'],a['y'])
+    def tap(x,z):
+        p.touchscreen.tap(*loc(x,z))
+    def tool(k):
+        p.locator('.free-ribbon [data-grade="'+k+'"]').tap()
+    def confirm():
+        assert not p.locator('.free-actions button:nth-child(4)').is_disabled(),p.locator('.free-status').inner_text()
+        p.locator('.free-actions button:nth-child(4)').tap()
+    p.wait_for_timeout(620)
+    tool('platform')
+    for a in [(10,.56),(13.75,.56),(13.75,2.4),(10,2.4)]:
+        tap(*a)
+    p.locator('.free-extra').get_by_text('Sätt steg',exact=True).first.tap()
+    tap(11.9,2.48)
+    confirm()
+    p.wait_for_function('lot().platforms?.length===1')
+    assert p.evaluate('lot().platforms[0].height===.72')
+    tool('edit')
+    anchor=p.evaluate('g.view.worldToScreen(11.9,.72,1.52)')
+    p.touchscreen.tap(anchor['x'],anchor['y'])
+    p.locator('.free-extra').get_by_text('Sänk',exact=True).first.tap()
+    confirm()
+    assert p.evaluate('lot().platforms[0].height===.54')
+    p.locator('.free-actions button:nth-child(1)').tap()
+    p.wait_for_function('lot().platforms[0].height===.72')
+    p.set_viewport_size(dict(width=320,height=568))
+    p.wait_for_timeout(370)
+    for selector in ('.free-actions','.grade-ribbon','.free-status'):
+        box=p.locator(selector).bounding_box()
+        assert box and 0<=box['y'] and box['x']>=-1 and box['x']+box['width']<=321 and box['y']+box['height']<=569,box
+    print("PASS split level, landing relocation, lower, undo and small phone")
+
 def buy(p):
     p.locator('.mode-btn[data-mode="buy"]').tap()
     p.wait_for_function("g.mode()==='buy'")
@@ -106,7 +150,7 @@ def buy(p):
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'))
-        for test in (draw,buy):
+        for test in (draw,buy,steps):
             p=start(browser)
             test(p)
             p.close()

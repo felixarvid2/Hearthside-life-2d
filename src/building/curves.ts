@@ -214,7 +214,7 @@ export function executeDesign(c: LifeContext, a: WallShape | Adjust | RoomUse | 
         const apply=(ctx:import('../core/commands').CommandContext)=>{
           lot.patches=after;notifyBuild(ctx,lot.id,'floors');return ok;
         };
-        return c.build({label:'Ceiling',apply,reapply:apply,revert(ctx){lot.patches=before;notifyBuild(ctx,lot.id,'floors')}});
+        return c.build({label:'Ceiling',apply,reapply:apply,revert(ctx){if(before)lot.patches=before;else delete lot.patches;notifyBuild(ctx,lot.id,'floors')}});
       }
       const before = lot.ceilings;
       const after = { ...before };

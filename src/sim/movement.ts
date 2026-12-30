@@ -1,3 +1,4 @@
+import {splitHeight,groundHeight} from '../world/free/steps';
 import { exact,position } from '../world/free/pose';
 import {restricted} from '../life/square/model'
 // Walking: route planning through the NavProvider, per-tick movement at a fixed speed (diagonal steps
@@ -176,7 +177,10 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
     delete a.data.trafficWait
     const d = dist(loc.x, loc.z, wp.x, wp.z);
     // stairs are slower: the same stride costs more of the tick's walking budget
-    const cost = isStairStep(loc, wp) ? d * STAIR_SLOWDOWN : d;
+    const lot=ctx.state.lots[loc.lotId];
+    const change=lot?.platforms?.length||lot?.elevations?
+      Math.abs(splitHeight(lot,loc.level,wp)-splitHeight(lot,loc.level,loc)+groundHeight(lot,loc.level,wp.x,wp.z)-groundHeight(lot,loc.level,loc.x,loc.z)):0;
+    const cost = isStairStep(loc, wp)?d*STAIR_SLOWDOWN:change>EPS?Math.hypot(d,change)*STAIR_SLOWDOWN:d;
     if (d > EPS) loc.facing = facingTo(loc.x, loc.z, wp.x, wp.z);
     if (cost <= budget) {
       loc.x = wp.x; loc.z = wp.z;

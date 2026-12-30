@@ -254,6 +254,29 @@ export interface Stroke {
   boughtAt: GameMinutes;
 }
 
+export interface Steps {
+  /** Bottom and top riser, in metres in the coordinate system of the lot. */
+  from:PointXZ;to:PointXZ;width:number;
+  style:'oak'|'stone'|'ramp';
+  rail:boolean;
+}
+export interface Platform {
+ id:Id;
+ level:number;
+ height:number;
+ rings:PointXZ[][];
+ stairs:Steps[];
+ finish:FinishRef;
+ purchasePrice:Cents;
+ boughtAt:GameMinutes;
+}
+export interface Flight extends Steps{
+ id:Id;
+ level:number;
+ purchasePrice:Cents;
+ boughtAt:GameMinutes;
+}
+
 export interface FinishPatch {
   walls?:string[];
   level: number;
@@ -275,6 +298,8 @@ export interface FurniturePose extends PointXZ {
 export interface Lot {
   strokes?: Record<Id, Stroke>;
   patches?: FinishPatch[];
+  platforms?:Platform[];
+  flights?:Flight[];
   basement?: {x:number; z:number; dx:number; dz:number};
   elevations?:Record<string,number>;
   ceilings?:Record<string,string>;

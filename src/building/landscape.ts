@@ -1,6 +1,8 @@
 import { type LifeContext, fail, ok } from '../life/shared';
 import { tileKey } from '../core/ids';
 import { transact } from '../core/state';
+import { conflict } from './freeBuild';
+import { floorAt } from '../world/free/surfaces';
 import { levelReach } from '../world/structure';
 import { levelsInUse, syncLevels } from '../world/levels';
 import { isFree } from '../world/navgrid';
@@ -60,7 +62,7 @@ export function landscape(c: LifeContext, a: Landscape) {
       entrance: for (let i = x0; i < x1; i++)
         for (let j = z0; j < z1; j++) {
           if (
-            !lot.floors[tileKey(0, i, j)] ||
+            !floorAt(lot,0,{x:i+.5,z:j+.5}) ||
             !reach.masks[0][j * lot.width + i] ||
             !isFree(reach.grids[0], i, j)
           )
@@ -117,6 +119,10 @@ export function landscape(c: LifeContext, a: Landscape) {
           return fail('Add a landing between these heights.');
       }
     }
+  }
+  if(a.tool==='lower'||a.tool==='raise'||a.tool==='flatten'){
+    const reason=conflict(s,c.db,lot,next,a.level,[],true);
+    if(reason)return fail(reason);
   }
   if (s.settings.unlimitedFunds) cost = 0;
   const set = (ctx: CommandContext, data: typeof before) => {

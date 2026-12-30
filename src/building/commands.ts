@@ -492,7 +492,7 @@ function floorPaint(lotId: Id, householdId: Id, target: FloorTarget, finish: Fin
     revert(ctx) {
       const lot = ctx.state.lots[lotId];
       if (!lot) return;
-      if(newPatches)lot.patches=oldPatches;
+      if(newPatches){if(oldPatches)lot.patches=oldPatches;else delete lot.patches;}
       for (const c of changes) {
         if (c.before) lot.floors[c.key] = { ...c.before }; else delete lot.floors[c.key];
       }

@@ -1,3 +1,4 @@
+import {stepTools} from './stepTools';
 import {freeTools} from './freeTools';
 import {curvePanel} from './curvePanel'
 import type { Panel } from '../kit/components';
@@ -162,6 +163,9 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       const plan=captureHouse(lot(),db,t('Kopia av våning ','Floor copy ')+(level()+1))
       const only=<T extends {level:number}>(items:T[])=>items.filter(x=>x.level===level()).map(x=>({...x,level:0}))
       delete plan.basement
+      delete plan.flights
+      if(plan.platforms)plan.platforms=only(plan.platforms)
+      if(plan.terrainHeights)plan.terrainHeights=only(plan.terrainHeights)
       if(plan.strokes)plan.strokes=only(plan.strokes)
       if(plan.patches)plan.patches=only(plan.patches)
       plan.cells=only(plan.cells)
@@ -336,9 +340,10 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       api.sitePreview?.(green, !!path);
     }
   }
+  const grading=stepTools(sh,action,p.el,()=>{cancel();stop()});
   const free=freeTools(sh,action,p.el,()=>{cancel();stop()});
   function start(a?: Blueprint, point?: XY) {
-    free.close();
+    grading.close();free.close();
     stop();
     if (a) api.view.setLevel?.(0);
     plan = a;
@@ -385,7 +390,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
     sh.sound('confirm');
   }
   function cancel() {
-    if(free.close())return true;
+    if(grading.close()||free.close())return true;
     if (!active) return false;
     active = false;
     plan = undefined;
@@ -401,11 +406,13 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
       btn(t('Ritningar', 'Designs'), designs, 'book'),
       btn(t('Möblera', 'Furnish'), () => api.setMode('buy'), 'buy'),
       btn(t('Gångväg', 'Path'), () => start(), 'steps'),
+      btn(t('Nivåer','Levels'),grading.start,'stairs'),
       btn(t('Fribygge','Free build'),free.start,'freeArc',true),
     );
   }
-  siteInput.set(api, {start,pick:(...a)=>free.pick(...a)||pick(...a),cancel,confirm:()=>free.active()?free.confirm():confirm(),active:()=>active||free.active(),drawing:free.draw,gesture:free.gesture});
+  siteInput.set(api, {start,pick:(...a)=>grading.pick(...a)||free.pick(...a)||pick(...a),cancel,confirm:()=>grading.active()?grading.confirm():free.active()?free.confirm():confirm(),active:()=>active||free.active()||grading.active(),drawing:()=>free.draw()||grading.draw(),gesture:(...a)=>grading.gesture(...a)||free.gesture(...a)});
   const off = api.onChange((what) => {
+    if(grading.active()&&what==='camera')grading.render(true);
     if(free.active()&&what==='camera')free.render(true);
     if (active && (what === 'camera' || what === 'undo' || what === 'state')) draw();
   });
@@ -414,7 +421,7 @@ export function siteTools(sh: Shell, p: Panel, stop: () => void, room: () => voi
     cancel,
     destroy() {
       off();
-      free.close();siteInput.delete(api);
+      grading.close();free.close();siteInput.delete(api);
     },
   };
 }

@@ -4,7 +4,7 @@
 import type { WorldState } from './types';
 
 export type IdPrefix =
-  | 'stroke' | 'hh' | 'per' | 'lot' | 'obj' | 'opn' | 'act' | 'mem' | 'led' | 'feed' | 'itm' | 'out' | 'evt' | 'bill' | 'roof' | 'pool' | 'plan';
+  | 'tier' | 'flight' | 'stroke' | 'hh' | 'per' | 'lot' | 'obj' | 'opn' | 'act' | 'mem' | 'led' | 'feed' | 'itm' | 'out' | 'evt' | 'bill' | 'roof' | 'pool' | 'plan';
 
 export function newId(state: Pick<WorldState, 'nextId'>, prefix: IdPrefix): string {
   const n = state.nextId++;

@@ -1,3 +1,4 @@
+import {gradeValid} from '../building/steps';
 import { validContours } from '../life/studio/contours';
 import { validPose } from '../world/free/fit';
 // Versioned schema: migrations from older save versions and validation of a loaded world.
@@ -488,10 +489,12 @@ export function fillFloorsDefaults(raw: Record<string, unknown>): void {
       const bump = (l: unknown) => { if (num(l) && l > top) top = l; };
       if (isRecord(lot.floors)) for (const k of Object.keys(lot.floors)) bump(Number(k.split(':')[0]));
       if (isRecord(lot.strokes)) for(const w of Object.values(lot.strokes))if(isRecord(w))bump(w.level);
+      if(Array.isArray(lot.platforms))for(const p of lot.platforms)if(isRecord(p))bump(p.level);
+      if(Array.isArray(lot.flights))for(const p of lot.flights)if(isRecord(p)&&num(p.level))bump(p.level+1);
       if (Array.isArray(lot.patches)) for(const p of lot.patches)if(isRecord(p))bump(p.level);
       if (isRecord(lot.walls)) for (const w of Object.values(lot.walls)) if (isRecord(w)) bump(w.level);
       if (isRecord(lot.objects)) for (const o of Object.values(lot.objects)) if (isRecord(o)) bump(o.level);
-      const used = Math.min(3, Math.max(1, Math.floor(top) + 1));
+      const used = Math.min(5, Math.max(1, Math.floor(top) + 1));
       if (!num(lot.levels) || !Number.isInteger(lot.levels) || lot.levels < used || lot.levels > 5) lot.levels = used;
     }
   }
@@ -531,6 +534,7 @@ export function validateWorld(state: WorldState, content: ContentDB): Validation
       const lines=Object.values(lot.strokes??{});
       const sane=(v:{id:string;purchasePrice:number;boughtAt:number})=>typeof v.id==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(v.id)&&Number.isSafeInteger(v.purchasePrice)&&v.purchasePrice>=0&&Number.isFinite(v.boughtAt);
       if((lot.strokes!==undefined&&!isRecord(lot.strokes))||
+        !gradeValid(lot,content)||!lot.platforms?.every(sane)&&!!lot.platforms||!lot.flights?.every(sane)&&!!lot.flights||
         !validContours(content,{width:lot.width,depth:lot.depth,strokes:lines,patches:lot.patches})||
         !lines.every(w=>lot.strokes?.[w.id]===w&&sane(w)&&w.insets.every(sane))||
         lot.patches?.some(p=>p.walls!==undefined&&(!Array.isArray(p.walls)||p.walls.some(t=>typeof t!=='string'))))

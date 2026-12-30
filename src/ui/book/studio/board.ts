@@ -1,4 +1,5 @@
 import {flatten,along,type Point} from '../../../world/free/math';
+import {staircase,stepCount} from '../../../world/free/steps';
 import {shapes} from '../../../world/free/pose';
 import type { ContentDB } from '../../../content/types';
 import type { FinishRef, Lot } from '../../../core/types';
@@ -182,6 +183,21 @@ export function board(
       if(border){g.lineWidth=.075;g.strokeStyle=border;g.stroke()}
     };
     for(const q of plan.patches??[])if(q.level===level&&q.finish)fill(q.rings,cellColor(db,q.finish));
+    const stair=(run:import('../../../core/types').Steps,rise:number)=>{
+      const s=staircase(run);
+      fill([s.shape],run.style==='stone'?'#9b9091':'#edb573','#673930');
+      const n=run.style==='ramp'?1:stepCount(rise);
+      for(let j=1;j<n;j++){
+        const a=s.vertex(j/n,-1),b=s.vertex(j/n,1);
+        path(a.x,a.z,b.x,b.z,'#7c4833',.055);
+      }
+      path(run.from.x,run.from.z,run.to.x,run.to.z,'#fff6c4',.095);
+    };
+    for(const a of plan.platforms??[])if(a.level===level){
+      fill(a.rings,cellColor(db,a.finish),'#8f5441');
+      for(const s of a.stairs)stair(s,a.height);
+    }
+    for(const a of plan.flights??[])if(a.level===level||a.level+1===level)stair(a,3);
     for (const o of Object.values(plan.objects)) {
       const def = db.objects[o.defId];
       if (o.level !== level || !def) continue;

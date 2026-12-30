@@ -3,6 +3,7 @@ import {fits as fitShapes} from '../../world/free/fit';
 import {accessPoints} from '../../world/placement';
 import {findPathGrid} from '../../world/navgrid';
 import {levelSeeds} from '../../world/levels';
+import {stepProblem} from '../../building/steps';
 import {applyContours} from './contours';
 import { exteriorOf } from '../../content/exterior';
 import { planPool } from '../../building/poolPlans';
@@ -287,6 +288,9 @@ export function propose(
           return fail('Leave a free deck tile beside each ladder.');
       }
     }
+  if(lot.platforms?.length||lot.flights?.length){
+    const why=stepProblem(lot,db);if(why)return fail(why);
+  }
   const stairs = stairLinks(lot, db);
   const usable = usableLinks(reach.grids, stairs);
   if (stairs.some((k) => !old.objects[k.objectId] && !usable.some((u) => u.objectId === k.objectId)))
@@ -346,6 +350,9 @@ export function buildProject(s: WorldState, a: Project, work?: StageFunds): Undo
   const replace = (lot: Lot, from: Lot) => {
     if(from.strokes)lot.strokes=from.strokes;else delete lot.strokes;
     if(from.patches)lot.patches=from.patches;else delete lot.patches;
+    if(from.platforms)lot.platforms=from.platforms;else delete lot.platforms;
+    if(from.flights)lot.flights=from.flights;else delete lot.flights;
+    if(from.elevations)lot.elevations=from.elevations;else delete lot.elevations;
     lot.walls = from.walls;
     lot.openings = from.openings;
     lot.floors = from.floors;

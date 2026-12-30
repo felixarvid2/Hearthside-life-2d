@@ -1,3 +1,5 @@
+import {footHeight,holesOnFloor,terrace,stepDraft} from './steps';
+import {contains,point} from '../src/world/free/math';
 import {carried,supported} from '../src/world/free/fit';
 import { flatten } from '../src/world/free/math';
 import { sketches } from '../src/building/sketch';
@@ -254,7 +256,8 @@ export class GameView {
       terrain: a.terrain,
       strokes:Object.fromEntries((a.strokes||[]).map((w,i)=>['m'+i,{...w,id:'m'+i,insets:w.insets.map((o,j)=>({...o,id:'m'+i+'f'+j}))}])),
       patches:a.patches,
-      elevations:a.elevations,
+      platforms:a.platforms,flights:a.flights,
+      elevations:a.terrainHeights?.length?Object.fromEntries(a.terrainHeights.map(q=>[[q.level,q.x,q.z].join(':'),q.offset])):a.elevations,
     };
     const edge = (w) => [w.level, w.dir, w.x, w.z].join(':');
     for (const t of a.cells) if (t.finish) lot.floors[[t.level, t.x, t.z].join(':')] = t.finish;
@@ -507,6 +510,7 @@ export class GameView {
   }
   project(x, z, y = 0) {
     if(this.lot?.elevations)y+=this.terrainHeight(x,z)
+    if(this.lot?.platforms?.length)y+=footHeight(this,x,z)
     const [u, v] = V(x - this.x, z - this.z, this.r);
     return [Math.round((u - v) * 24), Math.round((u + v) * 12 - y * 30)];
   }
@@ -518,6 +522,17 @@ export class GameView {
     if(this.lot?.elevations)for(let i=0;i<5;i++){
       const dy=this.terrainHeight(this.x+u,this.z+v)*30*this.scale
       ;[u,v]=this.inverse(x-this.cx,y-this.cy+dy)
+    }
+    if(this.lot?.platforms?.length){
+      // Check top faces in front-to-back order. A sunken room is visible
+      // only through its opening on the datum plane.
+      const base=point(this.x+u,this.z+v);
+      for(const p of this.lot.platforms){
+        if(p.level!==this.level||p.height<0&&!contains(p.rings,base))continue;
+        const [i,j]=this.inverse(x-this.cx,y-this.cy+p.height*30*this.scale);
+        const q=point(this.x+i,this.z+j);
+        if(contains(p.rings,q))return q;
+      }
     }
     return { x: this.x + u, z: this.z + v };
   }
@@ -557,7 +572,7 @@ export class GameView {
       return hits[this.pickIndex].p;
     }
     const tile = this.tileAt(x, y);
-    if(tile&&mode!=='buy'&&(this.lot?.strokes||this.lot?.patches?.length||this.precise))tile.at=this.groundPointAt(x,y);
+    if(tile&&mode!=='buy'&&(this.lot?.strokes||this.lot?.patches?.length||this.lot?.platforms?.length||this.lot?.flights?.length||this.precise))tile.at=this.groundPointAt(x,y);
     return tile ? { kind: 'floor', tile, level: this.level } : { kind: 'none' };
   }
   box(x, y, w, h, color) {
@@ -629,6 +644,7 @@ export class GameView {
       base = canvas(2048, 1400),
       g = base.getContext('2d');
     this.ctx = g;
+    this.deckLevel=0;
     g.translate(1024, 700);
     g.imageSmoothingEnabled = false;
     const [u, v] = this.project(lot.width / 2, lot.depth / 2);
@@ -672,7 +688,7 @@ export class GameView {
         bubbles: new Map(),
         g,
         cx: 1024,
-        cy: 762,
+        cy:lot.flights?.some(f=>f.level+1===this.level)?790:762,
         scale: 1,
         resize() {},
         ghost: null,
@@ -690,6 +706,7 @@ export class GameView {
         this.box(-1024, -700, 2048, 1400, '#262f4559');
       g.imageSmoothingEnabled = false;
     }
+    const cutThrough=holesOnFloor(this);
     for (let x = 0; x < lot.width; x++)
       for (let z = 0; z < lot.depth; z++) {
         const key = this.level + ':' + x + ':' + z,
@@ -709,6 +726,8 @@ export class GameView {
         if (this.grid&&!sketches.has(this.displayed)) this.tile(x, z, 1, 1, '#ffffff0d', '#4327324d');
       }
     surfaces(this);
+    if(cutThrough)g.restore();
+    terrace(this);
     if (!this.level)
       for (const p of Object.values(lot.pools || {})) {
         const { x0: x, z0: z } = p,
@@ -753,6 +772,7 @@ export class GameView {
           for (let n = 0; n < 3; n++) this.line(a - 6, b + n * 4 - 10, a + 6, b + n * 4 - 4, '#fffbe6');
         }
       }
+    this.deckLevel=undefined;
     this.bg = base;
     this.dirty = false;
   }
@@ -1687,6 +1707,7 @@ export class GameView {
         const k = Math.exp(-18 * dt);
         pos.x += k * (prev.x - t.x);
         pos.z += k * (prev.z - t.z);
+        if(t.level===prev.level&&(prev.rise||t.rise))pos.rise=(t.rise||0)+k*((prev.rise||0)-(t.rise||0));
       }
       this.poses.set(p.id, pos);
       if(prev&&!chair&&!this.opts.reducedMotion&&speed){
@@ -1764,7 +1785,7 @@ export class GameView {
       const byDepth = this.build.furnishings.map(o => [this.project(o.x,o.z)[1],o]);
       for(const [,o] of byDepth.sort((a,b)=>a[0]-b[0]))this.object(o,true);
     }
-    if(mode==='build'||mode==='buy')freePreview(this);
+    if(mode==='build'||mode==='buy'){stepDraft(this,sketches.get(s));freePreview(this)}
     const hour = (s.clock.minutes / 60) % 24;
     if (!this.menu && !this.grid) {
       const night = clamp(Math.max((hour - 17) / 4, (7 - hour) / 2), 0, 1);

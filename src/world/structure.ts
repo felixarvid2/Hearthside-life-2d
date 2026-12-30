@@ -21,6 +21,7 @@
 // - Recovery for people: there is none; a wall near a person is refused with their name in the reason.
 
 import type { ContentDB, OpeningDef } from '../content/types';
+import {slopeObstacles} from './free/steps';
 import {shapes} from './free/pose';
 import {wallMount} from './free/fit';
 import {boundaries} from './free/edges';
@@ -183,6 +184,8 @@ export function validateDiff(state: WorldState, content: ContentDB, lot: Lot, di
     const objects = sortedObjects(lot, level);
     for (const w of added) {
       const [ta, tb] = edgeTiles(w);
+      const start=point(w.x,w.z),end=point(w.x+Number(w.dir==='h'),w.z+Number(w.dir==='v'));
+      if(slopeObstacles(lot,w.level).some(shape=>cuts(shape,start,end)))reject({kind:'edge',key:w.id,reason:'In the way.'},'Keep the stairs clear.');
       for (const o of objects) {
         const tiles = tilesOf(content, o);
         const seg=edgeSegment(w),def=content.objects[o.defId];

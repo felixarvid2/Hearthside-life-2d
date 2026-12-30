@@ -1,3 +1,4 @@
+import {changeSteps,type StepEdit} from '../building/steps';
 import {freeBuild,type FreeBuild} from '../building/freeBuild';
 import {readChapters,chapterAction,chapterEvent} from './chapters'
 import type {Chapters,Choice} from './chapter'
@@ -147,7 +148,7 @@ import {detail,type FinishAction} from './atelier'
 import {landscape,type Landscape} from '../building/landscape'
 import {executeDesign,type RoofEdit,type Fold,type RoomUse,type WallShape,type Adjust} from '../building/curves'
 export type LifeCommand =
-  | FreeBuild | WallShape | Adjust | RoomUse | RoofEdit | Fold | Landscape
+  | StepEdit | FreeBuild | WallShape | Adjust | RoomUse | RoofEdit | Fold | Landscape
   | DesignOrder | SquareCommand | Place
   | ArcAction
   | Choice
@@ -257,6 +258,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 }
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
+    case 'steps':return changeSteps(c,a)
     case 'freeBuild':return freeBuild(c,a)
     case 'landscape':return landscape(c,a)
     case 'roofEdit':case 'fold':case 'curve':case 'roomUse':case 'adjust':return executeDesign(c,a);

@@ -12,6 +12,7 @@ import { computeRooms, roomArea, roomAtPoint, type Room } from '../world/rooms';
 import { validLevel, syncLevels, levelSeeds, newLevelProblems, stairHoles } from '../world/levels';
 import { buildNavGrid, findPathGrid } from '../world/navgrid';
 import { accessPoints } from '../world/placement';
+import {slopeObstacles} from '../world/free/steps';
 import { wallMount } from '../world/free/fit';
 import { shapes, position, exact } from '../world/free/pose';
 import { BODY, SKIN } from '../world/free/space';
@@ -478,6 +479,7 @@ export function conflict(
       if (fresh.some((e) => cuts(poly, e.a, e.b))) return 'A wall would cross the ' + d.name + '.';
   }
   if (!thorough) return;
+  if(fresh.some(e=>!e.door&&slopeObstacles(next,level).some(poly=>cuts(poly,e.a,e.b))))return 'Keep the stairs clear.';
   const issues = newLevelProblems(lot, next, db);
   if (issues.length) return issues[0].text;
   const after = buildNavGrid(next, db, level),
