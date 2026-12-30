@@ -1585,3 +1585,10 @@ body.is-landscape .hud-bottom {
     gap: 0;
   }
 }
+/* Compact event feed on phones. Older events stay in the journal. */
+@media(max-width:600px),(max-height:510px) {
+  body.shell-hud-on .toasts .toast-game:not(:last-child) { display:none }
+}
+@media(min-width:601px) and (min-height:511px) {
+  body.shell-hud-on .toasts .toast-game:nth-last-child(n + 3) { display:none }
+}

@@ -1,3 +1,4 @@
+import {marketHours} from './fair'
 import {remember} from './testimony'
 import {atVenue} from '../venueContext'
 import {localOrGuest} from '../../sim/city/residents';
@@ -371,6 +372,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
         if (isAdult(p)) accident(c, p);
       }
     }
+    if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
     if (e.minutes % 5 === 0) householdTick(c, now);
     if (e.minutes % 60 !== 0) return;

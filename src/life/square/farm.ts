@@ -1,3 +1,4 @@
+import {cellar} from './cellar'
 import { fail } from '../shared';
 import { animalId } from '../../sim/animals/body';
 import { attend, consume, saddlePlace } from './farmyard';
@@ -175,24 +176,7 @@ export function farmPage(v: View) {
         );
       }
     }
-    if (!n.nectar)
-      work(
-        'press',
-        'Pressa nektar|Press nectar',
-        5,
-        () => {
-          n.nectar = day + 1;
-          t.vineyard = p.firstName + ' · ' + lot.name;
-        },
-        { cost: 12 },
-      );
-    else {
-      const price = 10 + Math.min(100, 5 * (day + 1 - n.nectar));
-      act('bottle', '🍾 → $' + price, (c) => {
-        n.nectar = 0;
-        pay(c, home.id, price, 'Nectar');
-      });
-    }
+    cellar(v);
   }
   if (step === 23) {
     const [temp, sky] = climate(s);

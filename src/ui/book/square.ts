@@ -485,7 +485,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival'].includes(a.key))
+            (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair'].includes(a.key))
           )
             b.close();
         },

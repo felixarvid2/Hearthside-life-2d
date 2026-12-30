@@ -118,8 +118,8 @@ const blank = (day: number): Trade => ({
   loan: 0,
   properties: [],
 });
-export const trade = (s: WorldState) =>
-  (s.journal!.trades[s.activeHouseholdId] ??= blank(Math.floor(s.clock.minutes / 1440)));
+export const trade = (s: WorldState,id=s.activeHouseholdId) =>
+  (s.journal!.trades[id] ??= blank(Math.floor(s.clock.minutes / 1440)));
 export function tradesFrom(s: WorldState, data?: Record<string, Trade>) {
   const out: Record<string, Trade> = {};
   for (const id of Object.keys(s.households)) {

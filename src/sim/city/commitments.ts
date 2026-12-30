@@ -7,7 +7,7 @@ export function booked(s: WorldState, p: Person, lead = 0) {
   if (!j) return false;
   if(s.animals&&Object.values(s.animals).some(a=>a.ride?.host===p.id||a.course?.host===p.id))return true
   const now = s.clock.minutes;
-  if(j.square.books[p.id]?.t.callHost)return true;
+  if(j.square.books[p.id]?.t.callHost||j.square.entries?.[p.householdId]?.who===p.id)return true;
   if(Object.values(j.square.books).some(b=>b.t.worker===p.id&&b.n.staffUntil>now))return true;
   if(Object.values(j.chapters.weeks).some(({pickup:b})=>
     b?.helper===p.id&&!b.done&&now>=b.at-30-lead&&now<b.end))return true;

@@ -67,8 +67,9 @@ function harvestInto(ctx: SimCtx, p: Person, obj: PlacedObject): void {
   if(stock?.keep){
     const quality=1+Number(!!treatment)+Number((obj.garden?.water||0)>0||ctx.state.weather?.current==='rain')
     const graft=treatment===2&&obj.defId==='garden-fruit-tree'?Math.min(3,r.pieces):0
-    storeCrop(ctx.state,p.householdId,r.crop.id,r.pieces-graft,quality)
-    if(graft)storeCrop(ctx.state,p.householdId,r.crop.id==='apple'?'lemon':'apple',graft,quality)
+    const source=p.firstName+' · '+ctx.state.lots[p.location.lotId!].name+' · '+obj.id
+    storeCrop(ctx.state,p.householdId,r.crop.id,r.pieces-graft,quality,source)
+    if(graft)storeCrop(ctx.state,p.householdId,r.crop.id==='apple'?'lemon':'apple',graft,quality,source)
     addFeed(ctx.state,ctx.events,'info',p.firstName+' · +'+r.pieces+' '+r.crop.name,p.id)
     return
   }

@@ -21,6 +21,7 @@ import { computeMood } from '../src/sim/mood';
 import { segment } from '../src/world/chamfer';
 import {motion,pose,tableFrame,clubStand} from './motion'
 import {rail,bodies as gateBodies} from './rails'
+import {localProduce} from './produce'
 import {localAnimals} from './animals'
 import { dressingRoom } from './studio.js';
 import models from './models.json';
@@ -1667,6 +1668,7 @@ export class GameView {
     }
     if(mode==='live'){
       localAnimals(this,s,lot,add)
+      localProduce(this,s,lot,add)
       yard(this,s,lot,add)
     }
     const carriedPlates=new Set(Object.values(s.journal?.arc?.cafes||{}).flat().flatMap(shop=>Object.values(shop.routes||{}).map(r=>r.plate)))

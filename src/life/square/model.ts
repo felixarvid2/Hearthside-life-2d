@@ -1,3 +1,4 @@
+import {recoverExhibits,type FairBook} from './exhibits'
 import type { WorldState, Person } from '../../core/types';
 import type { ContentDB } from '../../content/types';
 import type { LifeContext } from '../shared';
@@ -25,7 +26,7 @@ export type Lease = {
   rule: string;
   issue: number;
 };
-export type Square = {
+export type Square = FairBook & {
   books: Record<string, Entry>;
   leases: Lease[];
   history: { home: string; day: number; name: string; text: string }[];
@@ -79,6 +80,7 @@ export function restore(s: WorldState, raw?: Square) {
     x.history = raw.history
       .filter((a) => a && ref(a.home) && clean(a.text, 300) && clean(a.name) && Number.isInteger(a.day))
       .slice(-160);
+  recoverExhibits(s,x,raw);
   return x;
 }
 export function book(x: Square, id: string): Entry {
@@ -132,6 +134,7 @@ export type Action = {
   scene?: number;
   minutes?: number;
   options?: Option[];
+  binding?:string;
   goal?: import('../../core/types').TilePos;
   input?: string;
   group?: Person[];

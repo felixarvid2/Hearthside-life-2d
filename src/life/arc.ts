@@ -20,7 +20,8 @@ export type Batch = {
   expires: number;
   left: number;
 };
-export type RecordBook = { batches?: Batch[]; score: Record<string, number>; choice: Record<string, string> };
+export type CropLot={id:string;crop:string;source:string;day:number;quality:number;amount:number}
+export type RecordBook = { harvests?:CropLot[];batches?: Batch[]; score: Record<string, number>; choice: Record<string, string> };
 export type ServiceRoute = { plate?: string; path: Tile[]; start: number; job: number; target: string };
 export type Match = {
   kind: 'pool';
@@ -132,6 +133,9 @@ export function readArc(s: WorldState, x?: Arc): Arc {
       Object.entries(map(m, (b) => !!b)).map(([k, b]) => [
         k,
         {
+          harvests:Array.isArray(b.harvests)?b.harvests.filter(a=>a&&ref(a.id)&&ref(a.crop)&&validText(a.source)&&
+             Number.isSafeInteger(a.day)&&a.day>=0&&Number.isInteger(a.quality)&&a.quality>=1&&a.quality<=3&&
+             Number.isInteger(a.amount)&&a.amount>0&&a.amount<=10000).slice(0,2000):undefined,
           batches: Array.isArray(b.batches)
             ? b.batches
                 .filter(

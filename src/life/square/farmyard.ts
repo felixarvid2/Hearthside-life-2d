@@ -189,7 +189,7 @@ export function consume(h: Entry, good: string) {
   }
   return { quality, source };
 }
-function produce(h: Entry, good: string, source: string, quality: number) {
+export function produce(h: Entry, good: string, source: string, quality: number) {
   const i = goods.indexOf(good);
   if (i >= 0) {
     const held = h.n[good] || 0,

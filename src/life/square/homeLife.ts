@@ -1,3 +1,4 @@
+import {displays} from './fair'
 import {localOrGuest} from '../../sim/city/residents';
 import { displayArea } from '../../world/rooms';
 import type { WorldState, Person, Lot } from '../../core/types';
@@ -54,6 +55,7 @@ export function homeLife(v: View) {
   } = v;
   const { n, t } = h,
     atHome = lot.id === home.homeLotId;
+  if(step>=20&&step<=22)displays(v)
   if (step <= 22 && atHome) {
     show('🌾 × ' + (n.feed || 0));
     act(
@@ -76,18 +78,6 @@ export function homeLife(v: View) {
           const item=consume(h,product)
           if(item)pay(c,home.id,price,'Farm · '+item.source)
         });
-        if (n.showDay !== day + 1)
-          work('fair' + i, '🏆 ' + product, 55, (c) => {
-            n.showDay = day + 1;
-            const item=consume(h,product)
-            if(!item)return
-            const score = item.quality + (u.n.ranch || 0);
-            log(s, home.id, p.firstName, '🏆 '+item.source+' · '+score);
-            if (score >= 90) {
-              pay(c, home.id, 55, 'County fair');
-              add(h, 'prestige');
-            }
-          });
       }
     if (step === 20 && n['🥚'])
       work(
@@ -100,7 +90,7 @@ export function homeLife(v: View) {
         },
         { group: local.filter((q) => q !== p) },
       );
-    if (step === 22 && n.nectar) show('🍾 ' + t.vineyard + ' · D' + n.nectar);
+
   }
   if (step === 23) {
     siteLink(v, 1);

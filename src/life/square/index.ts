@@ -99,6 +99,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     (action.options && !action.options.some((o) => o[0] === value))
   )
     return fail('Choose an available option.');
+  if(end&&action.binding!==undefined&&value!==action.binding)return fail('Activity cancelled.')
   const { home, h } = page;
   if (action.cost && home.funds < action.cost * 100) return fail('Not enough funds.');
   if (!end && action.minutes) {
@@ -135,7 +136,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       action.scene!,
       action.minutes,
       action.goal,
-      value,
+      action.binding??value,
       a.step,
     );
   }
