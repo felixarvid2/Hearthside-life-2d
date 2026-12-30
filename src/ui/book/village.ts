@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import {
   h,
   t,
@@ -343,7 +344,7 @@ export const village: Page = {
       street.append(
         row(tag('♟ ' + m.people.map(name).join(' + ') + ' · ' + zone(m.lot) + ' · ' + m.moves + (m.lastMove?' · '+m.lastMove:'')), go(m.lot)),
       );
-    const guestsHere = others.filter((q) => q.householdId !== home.id && q.location.kind === 'offlot');
+    const guestsHere = others.filter((q) => q.householdId !== home.id && localOrGuest(s,q) && q.location.lotId!==s.activeLotId);
     const invite = select(personOptions(guestsHere), b.focus);
     if (guestsHere.length)
       street.append(

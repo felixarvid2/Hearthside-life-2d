@@ -132,6 +132,7 @@ assert(!game.manage({ ...clear, index: 4, lotId: square }).ok);
 assert(s.people[kid].memories.some((m) => m.text.includes('Saften & kakan') && m.importance === 3));
 assert.equal(s.activeLotId, first);
 ok(game.switchHousehold(s.people[kid].householdId));
+for(let i=0;i<4*55 && Object.values(s.passages).some(r=>r.people.includes(kid));i++)game.advanceTicks(1);
 ok(game.travel([kid], first));
 game.advanceTicks(4 * 55);
 assert.equal(s.activeLotId, first);

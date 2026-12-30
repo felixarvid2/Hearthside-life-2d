@@ -60,6 +60,13 @@ const [guest, host] = Object.values(s.people).filter(
 const biz = (name, data = {}) => use('biz.' + name, data);
 const person = (id) => s.people[id];
 const pos = (id) => person(id).location;
+const leftCafe = (id) => {
+  assert(!person(id).cafeVisit);
+  assert.notEqual(pos(id).lotId, lot().id);
+  const home=s.households[person(id).householdId].homeLotId;
+  assert(pos(id).lotId===home || s.lots[pos(id).lotId]?.kind==='venue');
+  if(pos(id).kind!=='lot')assert(Object.values(s.passages).some(r=>r.people.includes(id)));
+};
 const place = (id, x, z, level = 0) =>
   Object.assign(pos(id), { x: x + 0.5, z: z + 0.5, level, posture: 'standing' });
 function storey() {
@@ -162,7 +169,7 @@ assert.equal(person(guest.id).cafeVisit.seatObj, 'chair1');
 assert.equal(person(host.id).cafeVisit.seatObj, 'chair0');
 ok(biz('out', { other: guest.id }));
 step(25);
-assert.equal(pos(guest.id).kind, 'offlot');
+leftCafe(guest.id);
 console.log('PASS zone access, same coordinates on two levels, reload mid-stair, seating and exit');
 
 await reset();
@@ -182,8 +189,8 @@ assert.equal(cafe().tabs[0].served, 1);
 assert.equal(cafe().tabs[0].eaten, 1);
 ok(biz('pause', { other: guest.id }));
 step(24);
-assert.equal(pos(guest.id).kind, 'offlot');
-assert.equal(pos(host.id).kind, 'offlot');
+leftCafe(guest.id);
+leftCafe(host.id);
 ok(biz('pause', { other: guest.id }));
 step(20);
 assert.equal(pos(guest.id).level, 1);
@@ -197,7 +204,7 @@ const extra = Object.values(s.people).find(
     u.householdId !== hh &&
     ![guest.id, host.id].includes(u.id) &&
     u.lifeStage === 'adult' &&
-    u.location.place === 'home',
+    u.location.lotId===s.households[u.householdId]?.homeLotId,
 );
 ok(biz('in', { other: extra.id, value: '0' }));
 let carried = false;
@@ -224,7 +231,7 @@ assert.equal(pos(guest.id).level, 4);
 await load();
 ok(biz('out', { other: guest.id }));
 step(22);
-assert.equal(pos(guest.id).kind, 'offlot');
+leftCafe(guest.id);
 console.log('PASS basement visit, save and return via cellar stairs');
 
 await reset();
@@ -250,7 +257,7 @@ ok(biz('settings', { value: 'class,all,0,10' }));
 ok(biz('in', { other: guest.id, value: '0' }));
 const tab = cafe().tabs[0];
 tab.walk = [lot().entry, { x: 7, z: 10, level: 0 }];
-step(8);
+for(let i=0;i<100 && key(pos(guest.id))!=='0:7:10';i++) game.advanceTicks(1);
 assert.equal(key(pos(guest.id)), '0:7:10');
 place(lo, 5, 10);
 ok(game.goTo(lo, { x: 9, z: 10, level: 0 }));

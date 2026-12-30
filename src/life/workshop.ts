@@ -1,3 +1,5 @@
+import {isVisitPending} from '../sim/visitors';
+import {localOrGuest} from '../sim/city/residents';
 import type { WorldState, Person, PlacedObject, TilePos, Rot, Lot } from '../core/types';
 import type { ContentDB } from '../content/types';
 import { active, members, member, fail, ok, ref, natural, type LifeContext } from './shared';
@@ -608,8 +610,7 @@ export function runShop(c: LifeContext, a: Choice, completing = false) {
           (q) =>
             adult(q) &&
             s.households[q.householdId]?.homeLotId &&
-            q.location.kind === 'offlot' &&
-            ['home', 'visiting'].includes(q.location.place),
+            localOrGuest(s, q) && q.location.lotId !== l.id && !isVisitPending(s,q.id),
         );
       if (
         w.show &&

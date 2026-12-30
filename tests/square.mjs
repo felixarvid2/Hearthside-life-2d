@@ -327,8 +327,11 @@ run(19, 'diagnose', '1');
 finish(19, 'prepare');
 await load();
 const funds = s.households[tenant].funds;
+const previous = new Set(s.households[tenant].ledger.map(e=>e.id));
 finish(19, 'resolve');
-assert.equal(funds - s.households[tenant].funds, 6500);
+const entries = s.households[tenant].ledger.filter(e=>!previous.has(e.id));
+assert.deepEqual(entries.filter(e=>e.label==='Vet · Rex').map(e=>e.amount),[-6500]);
+assert.equal(funds - s.households[tenant].funds, -entries.reduce((n,e)=>n+e.amount,0));
 assert(!go(19, 'resolve').ok);
 ok(game.switchHousehold(tenant));
 await load();
@@ -400,6 +403,11 @@ assert.equal(b(tenant).t.machine, robot);
 s.clock.minutes = 6 * 1440 - 1;
 step(1);
 assert(b(tenant).n.service < 100);
+if(s.people[patron].location.lotId!==s.households[tenant].homeLotId){
+ ok(game.goHome([patron]));
+ step(90);
+}
+assert.equal(s.people[patron].location.lotId,s.households[tenant].homeLotId);
 finish(14, 'mend', '', patron);
 assert.equal(b(tenant).n.service, 100);
 check('serialised cleaning robot, sale, wear and service');
@@ -528,8 +536,7 @@ const patientId = choice(12, 'intake')
   .find((id) => {
     const q = s.people[id];
     return (
-      q.location.kind === 'offlot' &&
-      ['visiting', 'home'].includes(q.location.place) &&
+      q.location.kind === 'lot' && q.location.lotId!==lot().id && !q.cafeVisit &&
       q.lifeStage !== 'baby' &&
       q.householdId !== hh
     );

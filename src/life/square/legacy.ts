@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import { signals, mystery } from './signals';
 import { portPage } from './harbour';
@@ -106,9 +107,7 @@ export function legacyPage(v: View) {
       const guests = others.filter(
         (q) =>
           q.householdId !== home.id &&
-          q.location.kind === 'offlot' &&
-          !q.location.transit &&
-          !isVisitPending(s, q.id) &&
+          localOrGuest(s,q) && q.location.lotId!==lot.id && !isVisitPending(s, q.id) &&
           (x.books[q.householdId]?.n.prestige || 0) <= (rank + 1) * 3,
       );
       act(
@@ -234,16 +233,11 @@ export function legacyPage(v: View) {
           !x.books[guest.id]?.t.machine &&
           !guest.inventory.length &&
           moveInGroup(s, q).every((z) =>
-            z.location.kind === 'lot'
-              ? z.location.lotId === lot.id
-              : z.location.kind === 'offlot' &&
-                !z.location.transit &&
-                z.location.place !== 'work' &&
-                z.location.place !== 'school',
+            (z.location.kind === 'lot' && z.location.lotId === lot.id) || localOrGuest(s,z),
           )
         );
       });
-      const invited = friends.filter((q) => q.location.kind === 'offlot' && !isVisitPending(s, q.id));
+      const invited = friends.filter((q) => localOrGuest(s,q) && q.location.lotId!==lot.id && !isVisitPending(s, q.id));
       if (invited.length)
         act(
           'invitation',

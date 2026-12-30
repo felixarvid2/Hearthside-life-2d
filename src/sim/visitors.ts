@@ -1,5 +1,7 @@
+import {leaveForVisit} from './city/appointments';
+import {livesHere} from './city/residents';
 import {entrySpots} from './places'
-// Visitors and the world schedule. Neighbours live off-lot at home. On day 0 at 17:00 the first
+// Visitors leave from their current street address for each appointment. On day 0 at 17:00 the first
 // neighbour visits (occurrence `visit:<personId>:0`, when settings.visitors) and introduces themself;
 // later random drop-ins happen at most once every two days; phoneInvite schedules a visit in 60 minutes.
 // Visitors walk in from the lot entry, socialise and sit, leave after 2-3 hours to the entry and go home. Event
@@ -45,7 +47,7 @@ export function isVisitPending(state: WorldState, personId: Id): boolean {
 /** Adds a visitArrive to the schedule (no-op when that occurrence is already scheduled or processed). */
 export function scheduleVisit(state: WorldState, personId: Id, at: GameMinutes, occurrence: string, data?: ScheduledEvent['data']): void {
   if (isProcessed(state, occurrence) || state.schedule.some((e) => e.occurrence === occurrence)) return;
-  state.schedule.push({ occurrence, at, kind: 'visitArrive', personId, ...(data ? { data } : {}) });
+  state.schedule.push({ occurrence, at, kind: 'visitArrive',householdId:state.activeHouseholdId, personId, ...(data ? { data } : {}) });
 }
 
 /** Schedules the first neighbour's introduction visit on day 0 at 17:00 (idempotent). */
@@ -63,7 +65,7 @@ export function ensureFirstVisit(ctx: SimCtx): void {
 export function dailyDropIn(ctx: SimCtx, day: number): void {
   if (!ctx.state.settings.visitors || day < 1) return;
   if (isProcessed(ctx.state, `visitday:${day - 1}`) || isProcessed(ctx.state, `visitday:${day}`)) return;
-  const candidates = neighbours(ctx.state).filter((p) => p.location.kind === 'offlot' && p.location.place === 'home' && !isVisitPending(ctx.state, p.id));
+  const candidates = neighbours(ctx.state).filter((p) => livesHere(ctx.state,p) && !isVisitPending(ctx.state, p.id));
   if (candidates.length === 0) return;
   if (!ctx.rng.chance(DROP_IN_CHANCE)) return;
   // Friends drop by more often than people one barely knows.
@@ -102,14 +104,21 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   const invited = typeof e.data?.invitedBy === 'string';
   const v=ctx.state.journal?.village
   if (!invited && (!ctx.state.settings.visitors||v?.visits===0||(v?.quiet[ctx.state.activeHouseholdId]??0)>ctx.now)) return;
-  if (p.location.kind !== 'offlot' || p.location.transit) return;
+  if(p.location.kind==='lot'){
+    if(leaveForVisit(ctx,p,e,true)){
+       delete ctx.state.processed[e.occurrence];
+       ctx.state.schedule.push(e);
+    }
+    return;
+  }
+  if(p.location.transit)return;
   // Visits go to the host's home lot (Milestone 7). While the household is somewhere else the visit waits (a little
   // while) instead of arriving at a venue or never; a visitor who is out comes straight from there.
-  const host = ctx.state.households[ctx.state.activeHouseholdId];
+  const host = ctx.state.households[e.householdId??ctx.state.activeHouseholdId];
   const hostLotId = typeof e.data?.lotId === 'string' ? e.data.lotId : host?.homeLotId ?? ctx.state.activeLotId;
-  const lot = ctx.state.lots[ctx.state.activeLotId];
+  const lot = ctx.state.lots[hostLotId];
   if (!lot) return;
-  if (lot.id !== hostLotId) { deferVisit(ctx, e); return; }
+  if (!host?.memberIds.some(id=>ctx.state.people[id]?.location.lotId===hostLotId)) { deferVisit(ctx, e); return; }
   // Someone at work cannot come to an event (they are simply missed); an ordinary visit waits until they are free.
   if (p.location.place === 'work'||p.location.place==='school') { if (typeof e.data?.eventId !== 'string') deferVisit(ctx, e); return; }
   if (ctx.state.households[p.householdId]?.homeLotId === lot.id) return;
@@ -212,7 +221,7 @@ export function ensureDepartures(ctx: SimCtx): void {
     const loc = lotLoc(p);
     if (!loc || ctx.state.households[p.householdId]?.homeLotId === loc.lotId) continue;
     if(camping(ctx,p))continue
-    if(ctx.state.journal?.evening?.legacy.flats[ctx.state.activeHouseholdId]?.payer===p.id)continue
+    if(Object.entries(ctx.state.journal?.evening.legacy.flats??{}).some(([h,t])=>t.payer===p.id&&ctx.state.households[h]?.homeLotId===loc.lotId))continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
     if (p.cafeVisit || !p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;
     if (p.queue.some((a) => a.interactionId === 'leaveLot')) continue;

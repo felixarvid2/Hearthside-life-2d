@@ -1,3 +1,6 @@
+import {premises} from './venueContext';
+import {passageFor} from '../sim/city/connections';
+import {localOrGuest} from '../sim/city/residents';
 import {restricted} from '../life/square/model'
 import type { Person, WorldState } from '../core/types';
 import type { Tile } from '../core/nav';
@@ -11,17 +14,15 @@ import { setAnim } from '../sim/context';
 import { isVisitPending } from '../sim/visitors';
 import { applyRelDelta } from '../sim/relationships';
 
-export const cafePosition = (p: Person) =>
-  p?.location.kind === 'lot' ? (p.cafeVisit?.approach ?? floorNode(p.location)) : undefined;
+export const cafePosition = (p: Person,lot?:string) =>
+  p?.location.kind === 'lot'&&(!lot||p.location.lotId===lot) ? (p.cafeVisit?.approach ?? floorNode(p.location)) : undefined;
 export function available(s: WorldState, p: Person) {
-  return (
-    p.householdId !== s.activeHouseholdId &&
-    (p.location.kind === 'offlot'
-      ? (p.location.place === 'home' || p.location.place === 'visiting') &&
-        !p.location.transit &&
-        !isVisitPending(s, p.id)
-      : p.location.lotId === s.activeLotId && (!!p.cafeVisit || !p.queue.length))
-  );
+ if(p.householdId===s.activeHouseholdId)return false;
+ const route=passageFor(s,p.id);
+ if(route)return route.purpose==='cafe'&&route.to===s.activeLotId;
+ if(p.cafeVisit)return p.cafeVisit.owner===s.activeHouseholdId&&p.cafeVisit.lot===s.activeLotId;
+ if(isVisitPending(s,p.id)||p.queue.some(a=>a.source==='player'||a.data.social||a.data.role==='listen'))return false;
+ return p.location.kind==='lot'&&p.location.lotId===s.activeLotId?!p.queue.length:localOrGuest(s,p);
 }
 export function arrived(p: Person, path?: Tile[]) {
   const at = cafePosition(p),
@@ -117,7 +118,18 @@ function activity(c: LifeContext, v: Cafe, p: Person, occupied: Set<string>, t?:
 
 // All movement, including the walk back to the gate, runs on simulation ticks.
 // The renderer only interpolates the last completed step.
-export function moveCafePeople(c: LifeContext) {
+export function moveCafePeople(c:LifeContext){
+  const venues=premises(c);
+  if(!venues.length&&!Object.values(c.s.people).some(q=>q.cafeVisit))return;
+  for(const p of Object.values(c.s.people)){
+    const visit=p.cafeVisit;
+    if(!visit||venues.some(v=>visit.lot===v.s.activeLotId&&visit.owner===v.s.activeHouseholdId))continue;
+    c.sim.cafeSeat(p);delete p.cafeVisit;
+    if(p.location.kind==='lot'&&p.location.lotId===visit.lot)c.sim.sendCamperHome(p);
+  }
+  for(const v of venues)moveInRoom(v);
+}
+function moveInRoom(c: LifeContext) {
   const { s, sim } = c,
     now = s.clock.minutes,
     lot = s.lots[s.activeLotId],
@@ -136,6 +148,14 @@ export function moveCafePeople(c: LifeContext) {
   for (const p of all) {
     const role = roles.get(p.id),
       visit = p.cafeVisit;
+    if(visit&&(visit.owner!==owner||visit.lot!==lot.id))continue;
+    const transfer=passageFor(s,p.id);
+    if(transfer)continue;
+    if(role&&!visit&&p.location.lotId!==lot.id&&available(s,p)){
+      const until=sim.inviteTo([p],lot.id,'cafe');
+      if(until>now&&role.t)role.t.away=(role.t.away??0)+until-now;
+      continue;
+    }
     if (
       visit &&
       (visit.owner !== owner ||
@@ -154,6 +174,7 @@ export function moveCafePeople(c: LifeContext) {
     const occupied = occupiedTiles(s, lot.id, p.id);
     if (!visit) {
       if (!available(s, p)) continue;
+      if (p.location.kind === 'lot'&&p.location.lotId!==lot.id)continue;
       if (p.location.kind === 'offlot') {
         const gate = [
           [0, 0],

@@ -11,6 +11,8 @@ import type {
   Lot, Person, Season, WeatherKind, WeatherRule, WeatherState, WorldState,
 } from '../core/types';
 import { parseEdgeKey } from '../core/ids';
+import {footprint} from '../world/free/pose';
+import {contains, distance2} from '../world/free/math';
 import {coveredBy} from '../world/free/canopy';
 import { computeRooms, roomIndex,roomAtPoint } from '../world/rooms';
 import type { SimCtx } from './context';
@@ -222,6 +224,29 @@ export function outdoorGateReason(
   return null;
 }
 
+// The forecast and autonomy both query every inhabited lot. Share one
+// topology per wall layout. Previews and save loads own distinct lot records.
+type Layout={rooms:ReturnType<typeof computeRooms>; index:Int32Array;signature:string};
+const layouts=new WeakMap<Lot,Map<number,Layout>>();
+export function weatherLayout(lot:Lot,level:number){
+ let cache=layouts.get(lot);
+ if(!cache){cache=new Map();layouts.set(lot,cache)}
+ let sig=lot.width+'x'+lot.depth;
+ for(const id in lot.walls){
+   const w=lot.walls[id];
+   if(w.level===level)sig+=','+id+(w.corner??'')+(w.path?JSON.stringify(w.path):'');
+ }
+ for(const id in lot.strokes){
+   const w=lot.strokes[id];
+   if(w.level===level)sig+=','+id+JSON.stringify(w.points);
+ }
+ let layout=cache.get(level);
+ if(!layout||layout.signature!==sig){
+   const rooms=computeRooms(lot,level);
+   cache.set(level,layout={rooms,index:roomIndex(rooms,lot.width,lot.depth),signature:sig});
+ }
+ return layout;
+}
 /** Whether a tile is in the open air: its room is open to the lot border and no roof covers it. */
 export function outdoorsAt(
   state: Pick<WorldState, 'lots'>, lotId: string, level: number, x: number, z: number,
@@ -231,8 +256,8 @@ export function outdoorsAt(
   const q={x:Number.isInteger(x)&&Number.isInteger(z)?x+.5:x,z:Number.isInteger(x)&&Number.isInteger(z)?z+.5:z};
   x = Math.floor(x); z = Math.floor(z);
   if (x < 0 || z < 0 || x >= lot.width || z >= lot.depth) return false;
-  const rooms = computeRooms(lot, level);
-  const idx = roomIndex(rooms, lot.width, lot.depth)[z * lot.width + x] ?? -1;
+  const {rooms,index}=weatherLayout(lot,level);
+  const idx = index[z * lot.width + x] ?? -1;
   const room = rooms[0]?.rings?roomAtPoint(rooms,q):rooms[idx];
   if (!room || !room.outdoor) return false;
   for (const r of Object.values(lot.roofs ?? {})) {
@@ -257,6 +282,11 @@ export function shadedAt(
     const def = content?.objects?.[o.defId];
     const r = def?.shelter;
     if (!def || r === undefined || o.condition.broken) continue;
+    if(o.pose){
+      const shape=footprint(o,def.footprint),q={x,z};
+      if(contains([shape],q)||shape.some((a,i)=>distance2(q,a,shape[(i+1)%shape.length])<=r*r))return true;
+      continue;
+    }
     const w = o.rot % 2 === 0 ? def.footprint.w : def.footprint.d, d = o.rot % 2 === 0 ? def.footprint.d : def.footprint.w;
     if (x >= o.x - r && x < o.x + w + r && z >= o.z - r && z < o.z + d + r) return true;
   }

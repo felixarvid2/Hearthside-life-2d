@@ -1,3 +1,8 @@
+import {approachAppointments} from './city/appointments';
+import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
+import {direct,type StreetMove} from './city/directions';
+import {cleanJourneys,physicalDepartures} from './city/connections';
+import {keepAddresses} from '../world/city/blocks';
 import { programmes, sameScreen } from '../content/programmes';
 import { tableAtSeat } from './cooking';
 import { slotKey, personKey } from './reservations';
@@ -147,14 +152,18 @@ export class Simulation {
     Object.assign(visit,{seatObj:slot.objectId,seatSlot:slot.slotId,approach:slot.approach})
     return true
   }
-  cafeDishes(lot:string,x:number,z:number,n:number,level=0){
+  cafeDishes(lot:string,x:number,z:number,n:number,level=0,owner?:string){
     const c=this.ctx()
-    return addDirtyDishes(c,lot,level,null,x+.5,z+.5,n,'cafe',c.state.activeHouseholdId)
+    return addDirtyDishes(c,lot,level,null,x+.5,z+.5,n,'cafe',owner??c.state.activeHouseholdId)
   }
   practice(p:Person,id:string,xp:number){addSkillXp(this.ctx(),p,id,xp)}
   classmate(p:Person,accept:(o:Person)=>boolean){return findPeer(this.ctx(),p,undefined,accept)}
+  inviteTo(people:Person[],to:string,purpose:'cafe'|'tour'|'event',at?:number){
+    return inviteTo(this.ctx(),people,to,purpose,at);
+  }
   sendCamperHome(p: Person){
-    const c=this.ctx()
+    const c=this.ctx(),loc=lotLoc(p),home=c.state.households[p.householdId]?.homeLotId;
+    if(home&&loc&&neighbourTrip(c,p,loc.lotId,home,'home',loc))return;
     takeOffLot(c,p,homeLocation(c.state,p,c.now))
   }
   syncGuests(){syncGuests(this.ctx())}
@@ -175,7 +184,11 @@ export class Simulation {
     // Snowmen thaw when winter ends or after a few snow-free days (task O).
     if (minuteOfDay(ctx.now) % 60 === 0) updateSnowmen(ctx);
     // 2. Schedule
+    furnishCity(ctx);
+    doorstep(ctx);
     ensureFirstVisit(ctx);
+    approachAppointments(ctx);
+    physicalDepartures(ctx);
     processSchedule(ctx);
     // 3. Careers and household bills
     updateCareers(ctx);
@@ -190,6 +203,8 @@ export class Simulation {
     for (const p of people) decayNeeds(ctx, p);
     // 5. Actions
     for (const p of people) if (state.people[p.id] && lotLoc(p)) runPerson(ctx, p);
+    physicalDepartures(ctx);
+    if(Number.isInteger(ctx.now))fillVacancies(ctx);
     // 6. Autonomy
     runAutonomy(ctx);
     // 6b. Accidents and the moods of a clean or messy home
@@ -369,6 +384,9 @@ export class Simulation {
   rebuild(): void {
     const state = this.getState();
     this.seen = state;
+    cleanJourneys(state);
+    keepAddresses(state);
+    if(state.journal)furnishCity(this.makeCtx(state),true);
     this.rebuildCaches(state);
   }
 
@@ -495,6 +513,7 @@ export class Simulation {
   }
 
   /** Sets members of the household the player runs off for a lot; see sim/lotTravel.ts. */
+  direct(action:StreetMove){return direct(this.ctx(),action)}
   travel(personIds: Id[], lotId: Id): TripResult {
     return startTrip(this.ctx(), personIds, lotId);
   }

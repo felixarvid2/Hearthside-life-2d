@@ -1,3 +1,4 @@
+import {livesHere} from './city/residents';
 // Autonomy: utility scoring over the interactions available on the lot. Scores combine need urgency
 // curves with advertised gains, distance, trait biases and likes, and repetition cooldowns. People decide
 // only when idle, at most every AUTONOMY_INTERVAL minutes (staggered per person). A running low-priority
@@ -139,6 +140,9 @@ export function candidatesFor(ctx: SimCtx, p: Person): Candidate[] {
       if (venueRestriction(ctx, p, def)) continue; // no naps in the cafe, no games on the library computers
       if (visitor && !(def.allowVisitors && VISITOR_BEHAVIORS.has(beh))) continue;
       if (def.cost && def.cost > funds) continue;
+      // A paid park picnic is food. Never spend the grocery budget to
+      // address only a minor drop in fun or companionship.
+      if (p.isNpc && def.cost && (def.autonomy.ads.hunger??0)>0 && p.needs.hunger>54) continue;
       if(beh==='sleep'&&ctx.state.journal?.family?.stays.some(x=>!x.daycare&&x.here&&ctx.state.households[x.host]?.homeLotId===loc.lotId&&(x.child===p.id?x.bed!==ref.obj.id:x.bed===ref.obj.id)))continue
       if (beh === 'cook') {
         if (!hasStove || meals.length > 0 || householdCooking(ctx, p)) continue;
@@ -185,6 +189,9 @@ export function candidatesFor(ctx: SimCtx, p: Person): Candidate[] {
       if (NEVER_AUTONOMOUS.has(def.behavior ?? 'generic') || !stageAllows(def, p.lifeStage)) continue;
       if (venueRestriction(ctx, p, def)) continue; // a jog is for the park
       if (def.cost && def.cost > funds) continue;
+      // A paid park picnic is food. Never spend the grocery budget to
+      // address only a minor drop in fun or companionship.
+      if (p.isNpc && def.cost && (def.autonomy.ads.hunger??0)>0 && p.needs.hunger>54) continue;
       let data: ActionRequest['data'] | undefined;
       if (def.behavior === 'invite') continue;
       if (def.behavior === 'phoneChat') {
@@ -299,7 +306,7 @@ function inviteCandidate(ctx: SimCtx, p: Person): Candidate | null {
   let guest: Person | null = null, bestF = -10;
   for (const o of neighbours(ctx.state)) {
     if (isVisitPending(ctx.state, o.id)) return null;
-    if (o.location.kind !== 'offlot' || o.location.place !== 'home') continue;
+    if(!livesHere(ctx.state,o))continue;
     const rel = peekRel(ctx.state, p.id, o.id);
     if (rel.familiarity > 0 && rel.friendship > bestF) { guest = o; bestF = rel.friendship; }
   }

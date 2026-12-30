@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import type { WorldState, Person, Lot } from '../../core/types';
 import { type LifeContext, fail } from '../shared';
 import { type View, book, add, clamp, log, pay, bond, rentDue, type Entry } from './model';
@@ -342,9 +343,7 @@ export function district(v: View) {
     const available = others.filter(
       (q) =>
         q.householdId !== home.id &&
-        q.location.kind === 'offlot' &&
-        !q.location.transit &&
-        !isVisitPending(s, q.id),
+        localOrGuest(s,q) && q.location.lotId!==lot.id && !isVisitPending(s, q.id),
     );
     if (available.length)
       act(

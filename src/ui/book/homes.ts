@@ -26,6 +26,7 @@ export function report(b: Book, hh: Household) {
   const x = b.s.journal!.recaps.find((x) => x.householdId === hh.id);
   if (!x) return muted(t('Inget att rapportera ännu.', 'Nothing to report yet.'));
   const r = updateRecap(b.s, x);
+  const rest=r.change-r.wages+r.bills+(r.groceries??0);
   return box(
     row(
       heading(t('Medan du var borta', 'While you were away'), 'clock'),
@@ -35,6 +36,8 @@ export function report(b: Book, hh: Household) {
       strong(t('Förändring · ', 'Change · ') + (r.change > 0 ? '+' : '') + money(r.change)),
       tag(t('Lön ', 'Pay ') + money(r.wages)),
       tag(t('Räkningar ', 'Bills ') + money(r.bills)),
+      !!r.groceries&&tag(t('Mat ', 'Groceries ') + money(r.groceries)),
+      !!rest&&tag(t('Övrigt ', 'Other ') + money(rest)),
     ),
     ...r.people.map((p) =>
       row(

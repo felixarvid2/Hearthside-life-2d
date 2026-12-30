@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import { displayArea } from '../../world/rooms';
 import type { WorldState, Person, Lot } from '../../core/types';
 import { type LifeContext, fail, note } from '../shared';
@@ -275,9 +276,7 @@ export function homeLife(v: View) {
     const available = others.filter(
       (q) =>
         q.householdId !== home.id &&
-        q.location.kind === 'offlot' &&
-        !q.location.transit &&
-        !isVisitPending(s, q.id),
+        localOrGuest(s,q) && q.location.lotId!==lot.id && !isVisitPending(s, q.id),
     );
     if (available.length)
       act(
@@ -469,7 +468,7 @@ export function householdTick(c: LifeContext, now: number) {
       s.activeLotId === household.homeLotId
     ) {
       const q = s.people[t.helper];
-      if (q && q.location.kind === 'offlot' && !isVisitPending(s, q.id))
+      if (q && localOrGuest(s,q) && q.location.lotId!==household.homeLotId && !isVisitPending(s, q.id))
         scheduleVisit(s, q.id, now + 2, 'clean:' + now + ':' + q.id, {
           lotId: s.activeLotId,
           invitedBy: household.memberIds[0],

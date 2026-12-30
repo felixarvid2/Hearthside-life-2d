@@ -13,7 +13,8 @@ export const WALKING = 0,
   STEPS = 5,
   CANOE = 6,
   VAN = 7;
-export type Stop = Point & { by: number; at: number };
+export type StreetPoint = Point & { height?: number };
+export type Stop = StreetPoint & { by: number; at: number };
 export type Target = {
   x: number;
   z: number;
@@ -50,14 +51,15 @@ export type Passage = {
   arrival?: 'home' | 'visiting' | 'work' | 'school';
   appointment?: string;
 };
-type Waypoint = Point & { by: number; weight: number; pause: boolean };
+type Waypoint = StreetPoint & { by: number; weight: number; pause: boolean };
 const secs = [1, 0.23, 0.44, 0.187, 0.295, 0.88, 0.72, 0.24];
 export const vehicle = (by: number) => [BUS, CAR, VAN].includes(by);
 export const waterborne = (by: number) => by === FERRY || by === CANOE;
 export const publicMode = (by: number) => (Number.isInteger(by) && by >= 0 && by <= 5 ? by : WALKING);
-export const waypoint = (q: Point, by: number, weight = 0, pause = false) => ({
+export const waypoint = (q: StreetPoint, by: number, weight = 0, pause = false) => ({
   x: q.x,
   z: q.z,
+  ...(q.height ? { height: q.height } : {}),
   by,
   weight,
   pause,
@@ -102,12 +104,12 @@ export type RouteSpec = {
 };
 export function streetPlan(city: City, spec: RouteSpec) {
   const { mode, from, to } = spec,
-    start = spec.origin ?? from.entry,
+    start = spec.origin ?? spec.lead?.[0] ?? from.entry,
     finish = spec.finish ?? to.entry;
   const path: Waypoint[] = [waypoint(start, WALKING)];
   const here = () => path.at(-1)!;
-  const go = (q: Point, by = WALKING) => {
-    const d = dist(q, here());
+  const go = (q: StreetPoint, by = WALKING) => {
+    const d = Math.hypot(dist(q, here()), ((q.height ?? 0) - (here().height ?? 0)) * 1.6);
     if (d > 0.00001) path.push(waypoint(q, by, d * secs[by]));
   };
   const pause = (by: number, weight: number) => path.push(waypoint(here(), by, weight, true));
@@ -177,7 +179,13 @@ export function timePlan(path: Waypoint[], start: number, end: number): Stop[] {
   const span = Math.max(0.25, end - start);
   return path.map((p, i) => {
     value += p.weight;
-    return { x: p.x, z: p.z, by: p.by, at: start + span * (i === path.length - 1 ? 1 : value / weight) };
+    return {
+      x: p.x,
+      z: p.z,
+      ...(p.height ? { height: p.height } : {}),
+      by: p.by,
+      at: !i ? start : i === path.length - 1 ? end : start + (span * value) / weight,
+    };
   });
 }
 export function legAt(stops: Stop[], t: number) {
@@ -208,7 +216,8 @@ export function sample(stops: Stop[], t: number) {
       direction = j >= 0 ? unit(sub(v, stops[j])) : point(1, 0);
     }
   }
-  return { ...q, by: v.by, direction, moving, leg, fraction };
+  const height = (u.height ?? 0) * (1 - fraction) + (v.height ?? 0) * fraction;
+  return { ...q, height, by: v.by, direction, moving, leg, fraction };
 }
 // People walking in company form a staggered pair of files, facing the
 // next step on their own path. Riders share the same actual vehicle.
@@ -256,6 +265,7 @@ export function validPassage(r: Passage) {
         v.by >= 0 &&
         v.by <= 7 &&
         Number.isFinite(v.at) &&
+        (v.height === undefined || (Number.isFinite(v.height) && Math.abs(v.height) < 24)) &&
         Number.isFinite(v.x) &&
         Number.isFinite(v.z) &&
         Math.max(Math.abs(v.x), Math.abs(v.z)) < 6500 &&

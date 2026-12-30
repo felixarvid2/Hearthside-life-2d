@@ -65,6 +65,7 @@ export type Week = {
   breakfast: boolean;
   evening: boolean;
   final: boolean;
+  demonstrate?: string;
   complete: boolean;
 };
 export function blankWeek(day: number): Week {
@@ -158,8 +159,11 @@ export function runWeek(c: LifeContext, a: Choice) {
       if (setter && !(day >= w.day + 6 && w.skills[setter.id]?.[0] >= 2))
         task(c, [setter], 'layTable', 30, 7, spot(c, setter, table), table?.id, 0, 'hunger');
       const expert = diners.find((q) => young(q) && w.skills[q.id]?.[0] >= 2 && q !== cook);
-      if (expert && day >= w.day + 6 && free(s, expert))
-        task(c, [expert], 'demonstrate', 31, 8, goal(expert, /fridge/), '', 0, 'hunger');
+      delete w.demonstrate;
+      if(expert&&day>=w.day+6){
+        if(!free(s,expert)||!task(c,[expert],'demonstrate',31,8,goal(expert,/fridge/),'',0,'hunger').ok)
+           w.demonstrate=expert.id;
+      }
       return ok;
     }
     case 'help': {
@@ -497,6 +501,16 @@ export function weekTick(c: LifeContext) {
     w = s.journal!.chapters.weeks[s.activeHouseholdId];
   if (!w) return;
   const d = s.journal!.dinners.find((x) => x.shared && x.householdId === s.activeHouseholdId);
+  // A diner returning from a sleepover can still demonstrate the recipe
+  // before the meal is served. Never interrupt an ongoing trip or activity.
+  if(w.demonstrate){
+    const diner=s.people[w.demonstrate];
+    if(!d||d.finished||d.item||!diner||!d.diners.some(g=>g.personId===diner.id))delete w.demonstrate;
+    else if(free(s,diner)){
+      const fridge=Object.values(s.lots[s.activeLotId].objects).find(o=>/fridge/.test(o.defId));
+      if(task(c,[diner],'demonstrate',31,8,spot(c,diner,fridge),'',0,'hunger').ok)delete w.demonstrate;
+    }
+  }
   if (d?.finished) {
     if (d.diners.some((x) => x.status === 'done')) w.breakfast = true;
     w.table = '';

@@ -88,6 +88,8 @@ ok(result);
 const id = result.objectId;
 game.setMode('live');
 game.advanceTicks(4 * 90);
+// The new tenant can still be greeting both players.
+for(let i=0;i<240 && [kid,parent].some(id=>s.people[id].queue.length);i++)game.advanceTicks(1);
 ok(doEvent('pool', { value: kid, id, flag: true }));
 game.advanceTicks(4 * 30);
 ok(doEvent('shot', { id, n: 67, m: 55 }));
@@ -100,4 +102,4 @@ const pair = s.journal.evening.pairs[0];
 assert.equal(pair.score[0], 1);
 assert(pair.start && !pair.suspended);
 assert.equal(pair.turn, 1);
-console.log('PASS match suspended through switch and reload with turn and score intact');
+console.log('PASS match continues through switch and reload with turn and score intact');

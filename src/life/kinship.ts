@@ -1,3 +1,4 @@
+import {localOrGuest} from '../sim/city/residents';
 import type { WorldState, Person, Lot } from '../core/types';
 import type { ContentDB } from '../content/types';
 import { active, fail, ok, natural, ref, type LifeContext } from './shared';
@@ -288,7 +289,7 @@ export function familyAction(c: LifeContext, a: FamilyAction) {
       )
         return no;
       for (const who of [friend, helper])
-        if (who.isNpc && who.location.kind === 'offlot' && who.location.place !== 'school')
+        if (who.isNpc && localOrGuest(s,who) && who.location.lotId!==s.activeLotId)
           scheduleVisit(s, who.id, Math.ceil(now) + 1, 'playdate:' + who.id + ':' + d.at, {
             lotId: s.activeLotId,
             invitedBy: p.id,

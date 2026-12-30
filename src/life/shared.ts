@@ -87,6 +87,6 @@ export function enqueue(c: LifeContext, person: Person, o: InteractionOption) {
     interactionId: o.interactionId,
     target: o.target,
     data: o.data,
-    source: 'player',
+    source: person.isNpc?'schedule':'player',
   });
 }

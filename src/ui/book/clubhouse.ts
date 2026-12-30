@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import {
   h,
   t,
@@ -305,7 +306,7 @@ export const clubhouse: Page = {
     }
     out.append(cast);
     if (train) out.append(railway(b, chosen.id));
-    const visit = select(personOptions(others.filter((x) => x.location.kind === 'offlot'))),
+    const visit = select(personOptions(others.filter((x) => localOrGuest(s,x) && x.location.lotId!==s.activeLotId))),
       until = select(
         [16, 17, 18, 19, 20, 21, 22].map((n) => [String(60 * n), n + ':00']),
         '1140',

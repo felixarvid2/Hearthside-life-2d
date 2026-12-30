@@ -320,7 +320,7 @@ for (const queued of [0, 1, 7]) {
     assert.equal(p.needs.hunger, 100);
   }
   assert.deepEqual(p.queue.map(a => a.id), later);
-  assert.equal(Object.values(s.items).filter(m => m.kind === 'meal').reduce((n,m) => n + m.portions,0), 1);
+  assert.equal(Object.values(s.items).filter(m => m.kind === 'meal' && m.lotId === lot.id).reduce((n,m) => n + m.portions,0), 1);
 }
 {
   const k = fresh();
@@ -723,7 +723,9 @@ function grownFamily() {
     r.wages,
     paid.reduce((total, x) => total + x.amount, 0),
   );
-  assert.equal(r.change, r.wages - r.bills);
+  const food=after.households[hh.id].ledger.filter(x=>x.kind==='groceries'&&x.at>=r.start).reduce((n,x)=>n-x.amount,0);
+  assert.equal(r.groceries,food);
+  assert.equal(r.change, r.wages - r.bills-food);
   const snap = JSON.stringify(r);
   game.advanceTicks(4 * 5);
   assert.equal(JSON.stringify(r), snap);

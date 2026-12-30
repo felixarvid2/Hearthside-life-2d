@@ -1,3 +1,5 @@
+import {localOrGuest} from '../sim/city/residents';
+import {passageFor} from '../sim/city/connections';
 import type { WorldState, TilePos, ScheduledEvent, OutfitCategory } from '../core/types';
 import { active, members, member, fail, ok, ref, natural, note, type LifeContext } from './shared';
 import { type Choice, type Job, task, free, local, stopKey, point } from './chapter';
@@ -155,9 +157,7 @@ function visitors(c: LifeContext, k: Camp) {
       h.memberIds.every((id) => {
         const p = s.people[id];
         return (
-          p.location.kind === 'offlot' &&
-          ['home', 'visiting'].includes(p.location.place) &&
-          !p.location.transit
+          localOrGuest(s,p)
         );
       }),
   );
@@ -176,7 +176,7 @@ function visitors(c: LifeContext, k: Camp) {
   k.guests.push({
     people: [...h.memberIds],
     site,
-    arrival: s.clock.minutes + 15,
+    arrival: Math.max(s.clock.minutes+15,c.sim.inviteTo(h.memberIds.map(id=>s.people[id]),s.activeLotId,'tour',s.clock.minutes+15)),
     end: (day + 1) * 1440 + 600,
     fee: k.price,
     here: false,
@@ -695,7 +695,7 @@ export function campTick(c: LifeContext) {
     if (
       now >= g.end ||
       (!g.here &&
-        people.some((p) => p.location.kind !== 'offlot' || !['home', 'visiting'].includes(p.location.place)))
+        people.some((p) => !localOrGuest(s,p)&&p.location.lotId!==l.id))
     ) {
       if (g.here) for (const p of people) if (local(s, p)) c.sim.sendCamperHome(p);
       k.guests.splice(k.guests.indexOf(g), 1);
@@ -703,7 +703,7 @@ export function campTick(c: LifeContext) {
     }
     if (!g.here) {
       const spots = entrySpots(c.sim, l, people.length);
-      people.forEach((p, i) => placeOnLot({ events: c.events, now }, p, l, spots[i % spots.length]));
+      people.forEach((p, i) => {if(p.location.kind!=='lot'||p.location.lotId!==l.id)placeOnLot({ events: c.events, now }, p, l, spots[i % spots.length])});
       g.here = true;
     }
     if (!g.tent && !jobs.some((j) => j.key === 'campGuest' && j.n === g.site))

@@ -1,3 +1,4 @@
+import {livesHere} from './city/residents';
 // Life in town (social gaps pass): the townspeople's lives change slowly. Once a game day one adult may be hired, switch career
 // or quit; once a week one NPC household may move to an empty home they can afford. Both draw from the world generator
 // (`ctx.rng`, the saved sequence), so the same world always unfolds the same way, and neither touches the household the player
@@ -37,7 +38,7 @@ export function jobChangeCandidates(ctx: SimCtx): Person[] {
   const state = ctx.state;
   return Object.values(state.people).filter((p) => {
     if (p.householdId === state.activeHouseholdId || !isGrownStage(p.lifeStage) || !state.households[p.householdId]) return false;
-    if (!(p.location.kind === 'offlot' && p.location.place === 'home' && !p.location.transit)) return false;
+    if (!livesHere(state,p)) return false;
     const sh = p.career?.shift;
     return !(sh && sh.status !== 'done' && sh.status !== 'missed' && sh.occurrence.endsWith(`:${dayIndex(ctx.now)}`));
   }).sort(byId);
@@ -95,7 +96,7 @@ export function movableHouseholds(ctx: SimCtx): Household[] {
       const p = state.people[m];
       if (!p || lotLoc(p)) return false;
       if (state.schedule.some((e) => e.personId === m && (e.kind === 'visitArrive' || e.kind === 'visitLeave'))) return false;
-      return p.location.kind === 'offlot' && p.location.place === 'home' && !p.location.transit;
+      return livesHere(ctx.state,p);
     });
   }).sort(byId);
 }

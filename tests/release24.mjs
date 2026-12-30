@@ -193,7 +193,15 @@ for (const u of [cook, waiter]) ok(use('biz.staff', { other: u.id }));
 ok(use('biz.shift', { other: cook.id, value: '1,1' }));
 ok(use('biz.shift', { other: waiter.id, value: '0,2' }));
 ok(use('biz.in', { other: guest.id }));
-step(16);
+let staffMinutes=0;
+function work(n){
+ for(let i=0;i<4*n;i++){
+   game.advanceTicks(1);
+   const here=[cook,waiter].filter(u=>s.people[u.id].cafeVisit?.staff);
+   if(Number.isInteger(s.clock.minutes))staffMinutes+=here.length;
+ }
+}
+work(16);
 assert.equal(cafe().tabs[0].served, 0);
 assert.equal(stock.batches[0].crop, 'apple');
 assert.equal(stock.batches[0].quality, 3);
@@ -201,10 +209,15 @@ assert.equal(stock.score['crop.apple'], 0);
 assert.equal(s.journal.trades[hh].produce, 1);
 await load();
 ok(use('biz.shift', { other: waiter.id, value: '0,1' }));
-step(15);
+work(15);
 assert.equal(cafe().tabs[0].served, 1);
 assert.equal(cafe().tabs[0].items, 950);
-assert.equal(cafe().tabs[0].wages, 12 * (16 + 30));
+assert(staffMinutes>=15 && staffMinutes<46);
+assert.equal(cafe().tabs[0].wages,12*staffMinutes);
+for(const u of [cook,waiter]){
+ const wages=s.households[u.householdId].ledger.filter(e=>e.kind==='wage' && e.label==='Äppelkaféet');
+ assert(wages.length>0&&wages.every(e=>e.amount===12));
+}
 ok(use('biz.out', { other: guest.id }));
 console.log('PASS shift windows, wages, handoff and crop quality through the kitchen to service');
 await reset();

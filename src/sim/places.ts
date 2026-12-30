@@ -1,8 +1,6 @@
 import {cafeTraffic,occupiedTiles,cell} from './cafeTraffic'
-// Where people are (Milestone 7): readable locations for the interface, and the two moves that every lot change is
-// built from: placing a person on the active lot and taking them off it. Detailed simulation only ever runs for people
-// on the active lot; everyone else has an off-lot location (home, work, visiting a lot, in transit) that the light
-// schedule (sim/townlife.ts) keeps up to date from timestamps, with no pathfinding.
+// Location badges read actual residences, venues and street passages.
+// A change of focus has no effect on a resident's position or queue.
 
 import { computeRooms, roomIndex } from '../world/rooms';
 import { facingTo } from '../core/geometry';
@@ -37,6 +35,11 @@ export function placeOf(state: WorldState, p: Person): PersonPlace {
     return { kind: home ? 'home' : lot?.kind === 'venue' ? 'venue' : 'visiting', lotId: loc.lotId, lotName: lot?.name ?? null, text: home ? 'At home' : `At ${lot?.name ?? 'another lot'}`, arrivesAt: null };
   }
   const name = lotName(loc.lotId);
+  const ride=Object.values(state.passages??{}).find(r=>r.people.includes(p.id));
+  if(ride && !ride.stand && ride.end>state.clock.minutes){
+     const n=lotName(ride.to);
+     return { kind: 'transit', lotId:ride.to, lotName:n, text:n?'On the way to '+n:'On the way',arrivesAt:ride.end};
+  }
   if (loc.transit) {
     return { kind: 'transit', lotId: loc.lotId ?? null, lotName: name, text: name ? `On the way to ${name}` : 'On the way', arrivesAt: loc.until };
   }

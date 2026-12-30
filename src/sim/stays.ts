@@ -1,3 +1,5 @@
+import {neighbourTrip,livesHere} from './city/residents';
+import {passageFor} from './city/connections';
 import type { SimCtx } from './context';
 import { entrySpots, takeOffLot, placeOnLot } from './places';
 import { applyRelDelta } from './relationships';
@@ -8,12 +10,12 @@ import { schoolDayOn } from './school';
 export function syncGuests(ctx: SimCtx) {
   const { state: s, now } = ctx,
     f = s.journal?.family;
-  const host=s.households[s.activeHouseholdId],tenant=s.journal?.evening?.legacy.flats[host.id]
-  if(tenant&&host.homeLotId===s.activeLotId){
-    const who=s.people[tenant.payer],lot=s.lots[s.activeLotId]
-    if(who?.isNpc&&who.location.kind==='offlot'&&who.location.place==='home'&&!who.location.transit){
-      placeOnLot(ctx,who,lot,entrySpots(ctx,lot,1)[0]!)
-    }
+  // The tenant's second address still exists while the player is away.
+  for(const [id,tenant] of Object.entries(s.journal?.evening.legacy.flats??{})){
+    const who=s.people[tenant.payer],target=s.households[id]?.homeLotId;
+    if(!target||!who?.isNpc||who.location.lotId===target||!livesHere(s,who))continue;
+    const loc=who.location;
+    if(loc.kind==='lot')neighbourTrip(ctx,who,loc.lotId,target,'visiting',loc);
   }
   if (!f?.stays.length) return;
   for (const x of [...f.stays]) {
@@ -54,6 +56,7 @@ export function syncGuests(ctx: SimCtx) {
     if (!p) continue;
     const pos = p.location;
     if(s.journal?.chapters?.rides.some(r=>r.personId===p.id))continue;
+    if (passageFor(s,p.id))continue;
     if (pos.kind === 'offlot' && (pos.transit || pos.place === 'school' || pos.place === 'work')) continue;
     const target = done ? s.lots[s.households[p.householdId]?.homeLotId || ''] : l;
     if (!target) continue;
@@ -78,8 +81,9 @@ export function syncGuests(ctx: SimCtx) {
         continue;
       }
     }
-    if (pos.lotId === target.id && (pos.kind === 'lot') === (target.id === s.activeLotId)) continue;
+    if (pos.lotId === target.id && pos.kind === 'lot') continue;
+    if(pos.kind==='lot'&&neighbourTrip(ctx,p,pos.lotId,target.id,done?'home':'visiting',pos))continue;
     takeOffLot(ctx, p, { kind: 'offlot', place: 'home', lotId: target.id, since: now, until: null });
-    if (target.id === s.activeLotId) placeOnLot(ctx, p, target, entrySpots(ctx, target, 1)[0]!);
+    placeOnLot(ctx, p, target, entrySpots(ctx, target, 1)[0]!);
   }
 }

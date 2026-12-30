@@ -1,3 +1,4 @@
+import { atVenue } from './venueContext';
 import type { ContentDB } from '../content/types';
 import type { GameEvent } from '../core/events';
 import type { Person } from '../core/types';
@@ -172,7 +173,10 @@ function finish(c: LifeContext, d: Dinner) {
 }
 /** The cook automatically takes a plate in the base simulation. Everyone else queues for that same item. */
 function serve(c: LifeContext, d: Dinner) {
-  if (!d.item || d.householdId !== c.s.activeHouseholdId) return;
+  if (!d.item) return;
+  const home=c.s.households[d.householdId]?.homeLotId;
+  if(!home||!c.s.lots[home])return;
+  c=atVenue(c,d.householdId,home);
   // A plate has one approach tile. Let the previous diner pick up their portion first.
   if (
     d.diners.some(
@@ -240,7 +244,10 @@ export function homeTick(c: LifeContext) {
     m = s.clock.minutes,
     j = s.journal!;
   for (const a of j.chores)
-    if (a.householdId === s.activeHouseholdId && m % 1440 === a.at && m > a.last) doChore(c, a);
+    if (m % 1440 === a.at && m > a.last){
+       const id=s.households[a.householdId]?.homeLotId;
+       if(id&&s.lots[id])doChore(atVenue(c,a.householdId,id),a);
+    }
   for (const d of j.dinners)
     if (d.finished === undefined) {
       if (m > d.start + 240) finish(c, d);

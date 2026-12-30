@@ -1,3 +1,4 @@
+import {localOrGuest} from '../sim/city/residents';
 import { freeSurfaceTiles } from '../sim/cooking';
 import { isDishStation } from '../content/capabilities';
 import { pairMoment, together } from './village';
@@ -340,7 +341,7 @@ function advance(b: Club, winner: string) {
   }
 }
 export function invite(s: WorldState, p: Person, lotId: string, at: number, end: number, by: string) {
-  if (p.location.kind === 'offlot' && !isVisitPending(s, p.id))
+  if (localOrGuest(s,p) && p.location.lotId!==lotId && !isVisitPending(s, p.id))
     scheduleVisit(s, p.id, at, 'club:' + p.id + ':' + at, { lotId, invitedBy: by, curfew: end });
 }
 export function eveningAction(c: LifeContext, a: EventAction) {
@@ -388,7 +389,7 @@ export function eveningAction(c: LifeContext, a: EventAction) {
       return ok;
     }
     case 'invite': {
-      if (!q || q === p || q.location.kind !== 'offlot' || isVisitPending(s, q.id)) return no;
+      if (!q || q === p || !localOrGuest(s,q) || q.location.lotId===s.activeLotId || isVisitPending(s, q.id)) return no;
       const day = Math.floor(now / 1440),
         at = Math.max(now + 2, day * 1440 + 930),
         end = day * 1440 + n;

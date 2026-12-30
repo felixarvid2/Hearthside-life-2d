@@ -146,8 +146,9 @@ export class GameCore {
       // The people the player controls are where the lot is now; keep a selected person who is on it.
       const w = this.world;
       const members = w?.households[w.activeHouseholdId]?.memberIds ?? [];
-      const onLot = members.find((id) => w?.people[id]?.location.kind === 'lot');
-      const selOnLot = this.sel !== null && w?.people[this.sel]?.location.kind === 'lot';
+      const here=(id:string)=>{const loc=w?.people[id]?.location;return loc?.kind==='lot'&&loc.lotId===w?.activeLotId};
+      const onLot=members.find(here);
+      const selOnLot = this.sel !== null && here(this.sel);
       if (!selOnLot && onLot && onLot !== this.sel) { this.sel = onLot; this.notify('selection'); }
       this.notify('lot');
       this.notify('neighbourhood');
@@ -506,6 +507,17 @@ export class GameCore {
     if (personId !== null) {
       const hh = this.world?.households[this.world.activeHouseholdId];
       if (!hh || !hh.memberIds.includes(personId)) return;
+    }
+    if(this.world&&personId&&this.mode()==='live'){
+      const world=this.world,loc=world.people[personId]?.location;
+      for(const e of world.schedule)if(e.kind==='travelArrive'&&e.data){
+        e.data.background=!String(e.data.personIds).split(',').includes(personId);
+      }
+      if(loc?.kind==='lot'&&loc.lotId!==world.activeLotId&&world.lots[loc.lotId]){
+        const fromLotId=world.activeLotId;
+        world.activeLotId=loc.lotId;
+        this.events.emit({type:'lot.activated',lotId:loc.lotId,fromLotId});
+      }
     }
     if (personId === this.sel) return;
     this.sel = personId;

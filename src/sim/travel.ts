@@ -1,3 +1,4 @@
+import {livesHere,localOrGuest,neighbourTrip} from './city/residents';
 // Moving around and leaving the lot: goHere, goToWork, leaveLot (visitors going home), and the phone
 // interactions that reach people off-lot (phoneInvite schedules a visit, phoneChat keeps in touch).
 
@@ -129,13 +130,15 @@ export const leaveLotBehavior: Behavior = {
  */
 function leaveForHome(ctx: SimCtx, p: Person, a: ActionInstance): void {
   if (!lotLoc(p)) return;
+  const from=lotLoc(p)!.lotId;
   const to = a.data.to;
   const venueId = typeof a.data.lotId === 'string' && ctx.state.lots[a.data.lotId] ? a.data.lotId : null;
-  if (to === 'venue' && venueId) goOffLot(ctx, p, 'visiting', a.id, venueId);
+  if (to === 'venue' && venueId) {goOffLot(ctx, p, 'visiting', a.id, venueId);neighbourTrip(ctx,p,from,venueId,'visiting')}
   else if (to === 'work') { goOffLot(ctx, p, 'work', a.id); beginLightShift(ctx, p); }
   else if (to === 'school') { goOffLot(ctx, p, 'school', a.id); beginLightSchool(ctx, p); }
   else {
     goOffLot(ctx, p, 'home', a.id);
+    neighbourTrip(ctx,p,from,ctx.state.households[p.householdId]?.homeLotId??'','home');
     if (to === undefined) addFeed(ctx.state, ctx.events, 'social', `${p.firstName} went home.`, p.id);
   }
 }
@@ -184,10 +187,10 @@ export const inviteBehavior: Behavior = {
     const other = phoneTarget(ctx, a);
     if (!other || other.id === p.id) return 'Choose someone to invite.';
     if (other.householdId === p.householdId) return 'They live here.';
-    if (other.location.kind === 'lot') return `${other.firstName} is already out visiting.`;
-    if (other.location.transit) return `${other.firstName} is on the way somewhere.`;
-    if (other.location.place === 'work') return `${other.firstName} is at work right now.`;
-    if (other.location.place !== 'home' && other.location.place !== 'visiting' && other.location.place !== 'errand') return `${other.firstName} isn't free right now.`;
+    if (other.location.kind === 'lot'&&!localOrGuest(ctx.state,other)) return `${other.firstName} is already out visiting.`;
+    if (other.location.kind==='offlot'&&other.location.transit) return `${other.firstName} is on the way somewhere.`;
+    if (other.location.kind==='offlot'&&other.location.place === 'work') return `${other.firstName} is at work right now.`;
+    if (other.location.kind==='offlot'&&other.location.place !== 'home' && other.location.place !== 'visiting' && other.location.place !== 'errand') return `${other.firstName} isn't free right now.`;
     if (isVisitPending(ctx.state, other.id)) return `${other.firstName} is already on the way.`;
     return null;
   },

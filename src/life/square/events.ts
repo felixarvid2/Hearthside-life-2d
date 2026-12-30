@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import { heatCost, farmDay, householdTick, accident } from './homeLife';
 import { cafeRooms, roomCode } from '../cafe';
@@ -233,9 +234,7 @@ function hour(c: LifeContext, day: number, hour: number) {
       const guest = s.people[t.campGuest];
       if (
         guest &&
-        guest.location.kind === 'offlot' &&
-        !guest.location.transit &&
-        !isVisitPending(s, guest.id)
+        localOrGuest(s,guest) && guest.location.lotId!==t.site && !isVisitPending(s, guest.id)
       )
         scheduleVisit(s, guest.id, now + 2, 'camp:' + day + ':' + guest.id, {
           lotId: t.site,

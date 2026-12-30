@@ -1,3 +1,4 @@
+import {localOrGuest} from '../sim/city/residents';
 import { boardPosition, movePiece, furnish, type Build, type Meeting } from './publicSpace';
 import type { WorldState, Person, Lot } from '../core/types';
 import { active, member, fail, ok, ref, natural, note, type LifeContext } from './shared';
@@ -411,8 +412,7 @@ export function villageAction(c: LifeContext, a: VillageAction) {
         q.householdId === h.id ||
         !free(c, q, now, now + 90) ||
         !here(p, l.id) ||
-        q.location.kind !== 'offlot' ||
-        q.location.transit
+        !localOrGuest(s,q) || here(q, l.id)
       )
         return no;
       invite(s, q, l.id, now + 1, now + 90, p.id);
@@ -430,7 +430,7 @@ export function villageAction(c: LifeContext, a: VillageAction) {
       }
       if (
         !here(host, l.id) ||
-        (!here(friend, l.id) && friend.location.kind === 'lot') ||
+        (!here(friend, l.id) && !localOrGuest(s,friend)) ||
         !free(c, friend, now, now + 75) ||
         (friend.location.kind === 'offlot' && friend.location.transit)
       )

@@ -1,5 +1,4 @@
 import { displayArea,roomOrigin } from '../../world/rooms';
-import { position } from './street';
 import { donate } from './district';
 import { client } from './design';
 import { lotIsOpen, travelMinutes } from '../../world/neighbourhood';
@@ -375,45 +374,14 @@ export function townPage(v: View) {
       act(
         'turn',
         'Ändra mål|Change destination',
-        (_, id) => {
-          const l = s.lots[id],
-            origin = s.lots[String(data.fromLotId)],
-            previous = String(data.lotId);
-          const pos = position(s, trip);
-          const target = pos.road.findIndex((q) => q.id === id);
-          if (target < 0) return fail('Choose a street address.');
-          const left = Math.max(2, Math.min(55, Math.ceil(Math.abs(target - pos.x) * 6)));
-          const at = v.now + left;
-          if (!lotIsOpen(l, at % 1440)) return fail('Closed');
-          const loc = p.location;
-          if (loc.kind === 'offlot' && loc.transit && loc.lotId === previous) {
-            loc.lotId = id;
-            loc.until = at;
-          } else {
-            const a = p.queue.find((a) => a.data?.trip === trip.occurrence);
-            if (!a) return fail('Trip finished.');
-            a.data.lotId = id;
-            a.data.arriveAt = at;
-          }
-          data.street = pos.x;
-          data.start = v.now;
-          data.lotId = id;
-          trip.at = at;
-          s.schedule.sort((a, b) => a.at - b.at);
-        },
+        (c,id) => c.sim.direct({kind:'streetMove',personId:p.id,lotId:id,walk:true}),
         { options: walkStops(s, String(data.lotId)).map((l) => [l.id, l.name]) },
       );
     } else
       act(
         'walk',
         'Gå vidare|Walk on',
-        (c, id) => {
-          const res = c.sim.travel([p.id], id);
-          if (!res.ok) return res;
-          const event = s.schedule.find((e) => e.occurrence === res.occurrence)!;
-          event.data!.walk = true;
-          event.data!.mode = 0;
-        },
+        (c,id) => c.sim.direct({kind:'streetMove',personId:p.id,lotId:id,walk:true}),
         { options: walkStops(s).map((l) => [l.id, l.name]) },
       );
   }

@@ -1,3 +1,4 @@
+import {localOrGuest} from '../sim/city/residents';
 import type { GameEvent } from '../core/events';
 import type { WorldState } from '../core/types';
 import { isGrownStage } from '../core/lifeStages';
@@ -160,9 +161,7 @@ function begin(c: LifeContext, x: Tradition) {
     const guest = s.people[id];
     if (
       !guest?.isNpc ||
-      guest.location.kind !== 'offlot' ||
-      guest.location.transit ||
-      ['school', 'work'].includes(guest.location.place) ||
+      !localOrGuest(s,guest) || guest.location.lotId===h.homeLotId ||
       isVisitPending(s, id)
     )
       continue;
@@ -206,12 +205,14 @@ export function holidayEvent(c: LifeContext, e: GameEvent) {
     if (x.last < 0 || age < 1 || age > 240 || x.count === 0) continue;
     for (const id of x.guests)
       if (!x.attended.includes(id) && s.people[id] && atHome(s, s.people[id]!)) x.attended.push(id);
-    if (age === 4 && x.meal === 'waiting') {
+    const arriving=age<36&&x.guests.some(id=>!x.attended.includes(id)&&s.schedule.some(q=>
+       q.kind==='visitArrive'&&q.personId===id&&q.data?.invitedBy===x.host&&q.at<=x.last+36));
+    if (age >=4 && !arriving && x.meal === 'waiting') {
       const r = startDinner(c, x.host, x.recipe, x.attended);
       x.meal = r.ok ? 'cooking' : 'missed';
       if (!r.ok) note(c, x.title + ' · ' + r.reason, x.host);
     }
-    const meal = s.journal!.dinners.find((d) => d.start === x.last + 4 && d.cook === x.host);
+    const meal = s.journal!.dinners.find((d) => d.start >= x.last + 4 && d.start<=x.last+36 && d.cook === x.host);
     if (x.meal === 'cooking' && meal?.item) x.meal = 'served';
     if (x.meal === 'cooking' && (meal?.finished || age === 240)) x.meal = 'missed';
     if (age >= 80 && (age - 80) % 30 === 0) {

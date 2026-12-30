@@ -1,3 +1,4 @@
+import {localOrGuest} from '../sim/city/residents';
 import type { WorldState, Person } from '../core/types';
 import { natural, ref, active, member, fail, ok, type LifeContext } from './shared';
 import { previewPlot, modelHome } from './studio/district';
@@ -317,7 +318,7 @@ export function coastAction(c: LifeContext, a: CoastAction) {
       year(s).partyUntil = k.festival;
       for (const m of Object.values(s.people))
         if (k.owners.includes(m.householdId) || m.householdId === id) {
-          if (m.isNpc && m.location.kind === 'offlot' && m.location.place !== 'school')
+          if (m.isNpc && localOrGuest(s,m) && m.location.lotId!==l.id)
             scheduleVisit(s, m.id, Math.ceil(now) + 1, 'midsummer:' + m.id + ':' + day, {
               invitedBy: p.id,
               lotId: l.id,

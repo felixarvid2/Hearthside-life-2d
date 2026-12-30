@@ -1,3 +1,4 @@
+import {localOrGuest} from '../sim/city/residents';
 import type { Person, WorldState } from '../core/types';
 import type { ContentDB } from '../content/types';
 import type { SimCtx } from '../sim/context';
@@ -171,9 +172,9 @@ export function clubCommand(c: LifeContext, a: ClubCommand) {
     return fail('Meet a classmate at the club first.');
   const comingHome=s.journal?.chapters?.rides.some(e=>e.personId===p.id&&e.data?.leg==='back'&&e.data.lotId===active(s).homeLotId&&e.at<=s.clock.minutes+30)
   if (!atHome(s, p)&&!comingHome) return fail('Come home first.');
-  if (isVisitPending(s, friend.id) || friend.location.kind === 'lot')
+  if (isVisitPending(s, friend.id) || (friend.location.kind==='lot'&&friend.location.lotId===active(s).homeLotId))
     return fail('Your friend is visiting or already invited.');
-  if (friend.location.place === 'school' || friend.location.place === 'work' || friend.location.transit)
+  if (!localOrGuest(s,friend))
     return fail('Your friend is busy. Try after school.');
   const at = Math.ceil(s.clock.minutes) + 30;
   if (at % 1440 < 7 * 60 || at % 1440 > 21 * 60) return fail('Choose a daytime visit.');

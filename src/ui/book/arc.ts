@@ -1,3 +1,4 @@
+import {localOrGuest} from '../../sim/city/residents';
 import { displayArea } from '../../world/rooms';
 import {available,arrived} from '../../life/cafePeople';
 import { fullName as role } from '../../core/state';
@@ -695,7 +696,7 @@ function draw(b: Book, i: number) {
           mine = x?.interest.includes(p.id);
         const card = panel(
           show(q),
-          q.location.kind === 'offlot' &&
+          localOrGuest(s,q) && q.location.lotId!==s.activeLotId &&
             act('Bjud hem om 30 min|Invite in 30 min', 'inviteFriend', { other }, true),
           act('Bal som vänner|Prom as friends', 'friends', { other }, true),
         );
@@ -1547,11 +1548,13 @@ function draw(b: Book, i: number) {
               tab.paused === undefined &&
                 kitchen(v) &&
                 teaching(v) &&
-                tab.lesson === undefined &&
+                !tab.teacher && tab.lesson === undefined &&
                 act('Undervisa $0,50/min|Teach $0.50/min', 'biz.teach', { n, other: tab.guest }),
               tab.paused === undefined &&
                 v.activity !== 'shop' &&
-                (tab.lesson !== undefined
+                (tab.teacher && tab.lesson===undefined
+                  ? act('Avboka lektion|Cancel lesson', 'biz.stop', { n, other: tab.guest })
+                  :tab.lesson !== undefined
                   ? act('Avsluta lektion|End lesson', 'biz.stop', { n, other: tab.guest })
                   : act(!kitchen(v) ? 'Undervisa $0.50/min|Teach $0.50/min' : 'Servera|Serve', 'biz.serve', {
                       n,

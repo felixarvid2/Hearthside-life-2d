@@ -11,6 +11,7 @@ export interface Recap {
   change: number;
   wages: number;
   bills: number;
+  groceries?: number;
   people: { id: string; name: string; shifts: number; school: number; classes: number; birthdays: number }[];
 }
 export function recapValid(x: Recap) {
@@ -21,7 +22,7 @@ export function recapValid(x: Recap) {
     Number.isSafeInteger(x.balance) &&
     Number.isSafeInteger(x.change) &&
     natural(x.wages) &&
-    natural(x.bills) &&
+    natural(x.bills) && (x.groceries===undefined||natural(x.groceries)) &&
     Array.isArray(x.people) &&
     x.people.length <= 8 &&
     x.people.every(
@@ -49,6 +50,7 @@ function away(s: WorldState, h: Household) {
     change: 0,
     wages: 0,
     bills: 0,
+    groceries: 0,
     people: h.memberIds.map((id) => ({
       id,
       name: s.people[id]!.firstName,
@@ -86,6 +88,7 @@ export function recapEvent(c: LifeContext, e: GameEvent) {
     const x = j.recaps.find((x) => x.householdId === e.householdId && x.end === undefined);
     if (!x) return;
     const item = s.households[x.householdId]?.ledger.at(-1);
+    if(item?.kind==='groceries')x.groceries=(x.groceries??0)+Math.max(0,-e.amount);
     if (item?.kind === 'bill') x.bills += Math.max(0, -e.amount);
     if (item?.kind === 'wage') x.wages += Math.max(0, e.amount);
   }

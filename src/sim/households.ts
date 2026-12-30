@@ -1,9 +1,9 @@
 // Household switching and moving (Milestone 7).
 //
 // Switching: the player runs exactly one household, `state.activeHouseholdId`; its members are controllable
-// (`Household.isPlayable`, `Person.isNpc` false) and are simulated in detail on the active lot. Switching to another
+// (`Household.isPlayable`, `Person.isNpc` false) and can be on different lots. Switching to another
 // household hands control over: the new household's home lot becomes the active lot, and the household that was played
-// before is simulated lightly from then on (sim/townlife.ts): its members follow their daily plan, jobs pay once per shift
+// before keeps its current locations and queues. Its members follow their daily plan, jobs pay once per shift
 // and bills are paid automatically from its own funds. Each household keeps its own funds and ledger; nothing is ever
 // moved between them. Jobs, traits, looks and relationships are never touched.
 //
@@ -83,18 +83,18 @@ export function switchPreview(ctx: SimCtx, householdId: Id): SwitchPreview {
   const toBrief = householdBrief(state, to);
   const money = formatMoney;
   const consequences = [
-    `You will play the ${to.name} household (${toBrief.memberNames.join(', ')}). They are ${toBrief.where.toLowerCase()}; you start at ${toBrief.homeLotName ?? 'their home'}, and anyone away at work or elsewhere in town is called home unless a shift is running.`,
-    `The ${from.name} household (${fromBrief.memberNames.join(', ')}) will no longer take your orders. They are simulated lightly: they follow a daily plan between home, work and the public venues, their jobs pay once per shift and their weekly bills are paid automatically from their own funds. They only do detailed things, such as cooking or chatting, while you are on the same lot.`,
-    `Each household keeps its own money and history: the ${from.name} household keeps ${money(from.funds)} and the ${to.name} household ${money(to.funds)}. Nothing moves between them.`,
+    `You will play the ${to.name} household (${toBrief.memberNames.join(', ')}). Current location · ${toBrief.where}. Family members remain where they are.`,
+    `The ${from.name} household (${fromBrief.memberNames.join(', ')}) will no longer take your orders. They keep their plans, cook, meet neighbours and travel to work wherever you are in town. They get paid once per shift and pay their own bills.`,
+    `Households keep their own money and history. The ${from.name} household keeps ${money(from.funds)} and the ${to.name} household ${money(to.funds)}. Nothing moves between them.`,
     'Jobs, personalities, looks and relationships stay exactly as they are. You can switch back any time, and you can still visit the other household from the map.',
-    `${fromBrief.memberNames.join(' and ')} stop what they are doing now; queued orders are dropped.`,
+    `${fromBrief.memberNames.join(' and ')} continue with their current activities.`,
   ];
   return { ok: reason === null, ...(reason ? { reason } : {}), from: fromBrief, to: toBrief, consequences };
 }
 
 /**
  * Makes `householdId` the household the player runs. The previously played household becomes an NPC household: its
- * members go off-lot (at home) and follow the light schedule. The new household's home lot becomes active.
+ * members keep their position and follow the town schedule. The new household's home lot becomes active.
  */
 export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { ok: false; reason: string } {
   const problem = switchProblem(ctx, householdId);
@@ -107,18 +107,16 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   if (!built.ok) return { ok: false, reason: built.reason };
   if (built.built) ctx.nav.invalidate(homeLot.id);
 
-  for(const game of state.journal?.evening?.pairs||[])if(game.kind==='pool'&&!game.end&&game.lot===state.activeLotId&&game.suspended===undefined)game.suspended=ctx.now
-  // 1. The household that was played stops: members on lots go home (off-lot), their orders end.
+  // The old household continues its current actions at the same address.
   for (const id of old.memberIds) {
     const p = state.people[id];
     if (!p) continue;
     p.isNpc = true;
-    if (lotLoc(p)) takeOffLot(ctx, p, homeLocation(state, p, ctx.now));
-    else if (p.location.kind === 'offlot' && p.location.transit) p.location = homeLocation(state, p, ctx.now);
+
   }
   old.isPlayable = false;
 
-  // 2. The new household takes over. Members who are out and about come home; shifts that are running stay running.
+  // 2. The new household takes over. Members keep their real positions and shifts.
   next.isPlayable = true;
   state.activeHouseholdId = next.id;
   const day = dayIndex(ctx.now);
@@ -127,7 +125,7 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
     if (!p) continue;
     p.isNpc = false;
     const loc = p.location;
-    if (loc.kind === 'offlot' && (loc.place === 'visiting' || loc.place === 'errand')) p.location = homeLocation(state, p, ctx.now);
+
     // Controlled work clock: a shift that began under the light schedule counts its minutes from its start.
     const sh = p.career?.shift;
     if (sh && sh.status === 'atWork') {
@@ -141,7 +139,7 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   const onIsland=trip?.aboard&&trip.back>ctx.now&&state.lots[trip.lot]
   const r=onIsland?activateLot(ctx,trip.lot,trip.people.map(id=>state.people[id]).filter(p=>p&&p.householdId===next.id&&p.location.kind==='offlot'&&p.location.place==='home')):activateLot(ctx,homeLot.id,[]);
   if (!r.ok) return { ok: false, reason: r.reason };
-  addFeed(state, ctx.events, 'info', `You are now playing the ${next.name} household at ${homeLot.name}. The ${old.name} household carries on by itself: their jobs and bills are looked after automatically.`, next.memberIds[0]);
+  addFeed(state, ctx.events, 'info', `You are now playing the ${next.name} household at ${homeLot.name}. The ${old.name} household follows its daily routine and pays its own bills.`, next.memberIds[0]);
   ctx.events.emit({ type: 'household.switched', fromId: old.id, toId: next.id });
   return { ok: true };
 }

@@ -14,17 +14,20 @@ export const floorNode = (t: Tile, level = 0): Tile => ({
 export const sameCell = (a: Tile, b?: Tile) => !!b && cell(a) === cell(b);
 
 type Frame = { tick: number; lot: string; claims: Map<string, string> };
-const frames = new WeakMap<WorldState, Frame>();
+const frames = new WeakMap<WorldState['people'], Map<string,Frame>>();
 function frame(s: WorldState, lot: string) {
-  let f = frames.get(s);
+  // The resident roster is shared by every concurrent venue context.
+  let plots=frames.get(s.people);
+  if(!plots){plots=new Map();frames.set(s.people,plots)}
+  let f = plots.get(lot);
   if (!f || f.tick !== s.clock.ticks || f.lot !== lot) {
     f = { tick: s.clock.ticks, lot, claims: new Map() };
-    frames.set(s, f);
+    plots.set(lot, f);
   }
   return f;
 }
 export function cafeTraffic(s: WorldState, lot: string) {
-  return lot === s.activeLotId && Object.values(s.people).some((u) => u.cafeVisit?.lot === lot);
+  return Object.values(s.people).some((u) => u.cafeVisit?.lot === lot);
 }
 export function occupiedTiles(s: WorldState, lot: string, except?: string) {
   const blocked = new Set<string>();

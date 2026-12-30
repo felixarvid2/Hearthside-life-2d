@@ -1,3 +1,5 @@
+import {livesHere,localOrGuest} from '../sim/city/residents';
+import {atVenue,premises} from './venueContext';
 import { nextAt } from './shared';
 import { shiftOn } from '../sim/careers';
 import { hashString } from '../sim/context';
@@ -495,8 +497,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         !q?.isNpc ||
         q.lifeStage !== 'toddler' ||
         q.householdId === p.householdId ||
-        q.location.kind !== 'offlot' ||
-        q.location.place !== 'home' ||
+        !livesHere(s,q) ||
         isVisitPending(s, q.id) ||
         !members(s).some((u) => u.lifeStage === 'toddler' && atHome(s, u))
       )
@@ -508,8 +509,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
             u &&
             isAdult(u) &&
             u.isNpc &&
-            u.location.kind === 'offlot' &&
-            u.location.place === 'home' &&
+            livesHere(s,u) &&
             !isVisitPending(s, u.id),
         );
       if (!carer) return fail('Invite a family with an available adult.');
@@ -829,8 +829,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         (q.householdId !== p.householdId &&
           (!q.isNpc ||
             like(s, p, q) < 10 ||
-            q.location.kind !== 'offlot' ||
-            q.location.place !== 'home' ||
+            !livesHere(s,q) ||
             isVisitPending(s, q.id))) ||
         !s.lots[v] ||
         !['cafe', 'park', 'arts', 'library', 'market', 'gym'].includes(s.lots[v].venueType || '')
@@ -909,9 +908,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
         q.householdId === p.householdId ||
         !q.isNpc ||
         isVisitPending(s, q.id) ||
-        q.location.kind !== 'offlot' ||
-        q.location.transit ||
-        ['school', 'work'].includes(q.location.place) ||
+        !localOrGuest(s,q) || q.location.lotId===home.homeLotId ||
         q.lifeStage !== p.lifeStage ||
         !pupil(p)
       )
@@ -1619,17 +1616,17 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
         for (const tab of shop.tabs) {
           if (tab.paused !== undefined) continue;
           if (
-            owner !== s.activeHouseholdId ||
-            (shop.lot || s.households[owner]?.homeLotId) !== s.activeLotId ||
+            !s.lots[shop.lot || s.households[owner]?.homeLotId || ''] ||
             now - tab.start - (tab.away || 0) >= 480
           ) {
-            endLesson(c, tab);
+            endLesson(atVenue(c,owner,shop.lot||s.households[owner]?.homeLotId||''),tab);
             tab.paused = now;
             continue;
           }
           // Split the cost of each employee-minute exactly once across active guests.
           const open = shop.tabs.filter((t) => t.paused === undefined && now - t.start - (t.away || 0) < 480);
-          const workers=shop.staff.filter(id=>s.people[id]&&onShift(s,id)&&available(s,s.people[id]))
+          const scope=atVenue(c,owner,shop.lot||s.households[owner].homeLotId||'');
+          const workers=shop.staff.filter(id=>s.people[id]?.cafeVisit?.lot===scope.s.activeLotId&&onShift(s,id)&&available(scope.s,s.people[id]))
           const payroll=workers.length*12
           if(open[0]===tab)for(const id of workers){
             const hh=s.people[id].householdId
@@ -1644,11 +1641,12 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
             (now >= tab.lesson + 30 ||
               (tab.teacher && shop.staff.includes(tab.teacher) && !onShift(s, tab.teacher)))
           )
-            endLesson(c, tab);
+            endLesson(scope, tab);
         }
-    for (const v of arc.cafes[s.activeHouseholdId] || []) {
-      const owner = members(s).find((p) => p.id===v.manager&&isAdult(p)) || members(s).find((p) => isAdult(p) && local(s, p)) || members(s).find(isAdult);
-      if (owner) venueTick(c, v, owner);
+    for (const site of premises(c))for(const v of arc.cafes[site.s.activeHouseholdId] || []) {
+      if((v.lot||active(site.s).homeLotId)!==site.s.activeLotId)continue;
+      const owner = members(site.s).find((p) => p.id===v.manager&&isAdult(p)) || members(site.s).find((p) => isAdult(p) && local(site.s, p)) || members(site.s).find(isAdult);
+      if (owner) venueTick(site,v,owner);
     }
     if (h?.score.playAt && now >= h.score.playAt) {
       const guest = s.people[h.choice.playGuest],
@@ -1901,12 +1899,12 @@ export function arcEvent(c: LifeContext, e: GameEvent) {
       delete h.score.nextStory;
       delete h.choice.nextReader;
     }
-    for (const v of arc.cafes[s.activeHouseholdId] || []) {
-      if (!v.tabs.length || (v.lot || active(s).homeLotId) !== s.activeLotId) continue;
+    for(const site of premises(c))for(const v of arc.cafes[site.s.activeHouseholdId]||[]) {
+      if (!v.tabs.length || (v.lot || active(site.s).homeLotId) !== site.s.activeLotId) continue;
       v.staff = v.staff.filter(
-        (id) => s.people[id] && peekRel(s, id, active(s).memberIds[0]).friendship > -30,
+        (id) => s.people[id] && peekRel(s, id, active(site.s).memberIds[0]).friendship > -30,
       );
-      if (now % 15 === 0) runStaff(c, v);
+      if (now % 15 === 0) runStaff(site, v);
     }
   }
 }

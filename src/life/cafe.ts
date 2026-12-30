@@ -1,3 +1,5 @@
+import {livesHere} from '../sim/city/residents';
+import {passageFor} from '../sim/city/connections';
 import { arrived, available, cafePosition, dining } from './cafePeople';
 import { hashString } from '../sim/context';
 import { createLot } from '../world/lots';
@@ -183,7 +185,7 @@ export function earnSkill(c: LifeContext, p: Person, id: string, xp: number) {
   c.sim.practice(p, id, xp);
 }
 export function endLesson(c: LifeContext, t: Tab) {
-  if (t.lesson === undefined) return;
+  if (t.lesson === undefined){delete t.teacher; return}
   const guest = c.s.people[t.guest],
     teacher = c.s.people[t.teacher || ''],
     mins = taught(t, c.s.clock.minutes);
@@ -331,12 +333,13 @@ function settle(c: LifeContext, v: Cafe, t: Tab, p: Person) {
   if (v.match?.players.includes(t.guest)) v.match = v.moreMatches?.shift();
   if (v.moreMatches) v.moreMatches = v.moreMatches.filter((m) => !m.players.includes(t.guest));
   history.score[key] = t.entry + t.rate;
+  history.score.lastCafe = now;
   history.score['review.' + key] = rating;
   if (expensive)
     log(s, p, guest.firstName + ' märkte prishöjningen', guest.firstName + ' noticed the higher price');
   const place = t.walk?.at(-1);
   if (place && kitchen(v) && t.servedAt !== undefined)
-    c.sim.cafeDishes(s.activeLotId, place.x, place.z, t.portions ?? t.served, place.level);
+    c.sim.cafeDishes(s.activeLotId, place.x, place.z, t.portions ?? t.served, place.level,s.activeHouseholdId);
   v.total += net;
   v.tabs.splice(v.tabs.indexOf(t), 1);
   v.closed++;
@@ -364,14 +367,18 @@ export function serve(c: LifeContext, v: Cafe, t: Tab, p: Person, lesson = !kitc
   const { s } = c,
     g = s.people[t.guest],
     h = household(s);
-  if (!g || t.paused !== undefined || t.lesson !== undefined || t.served >= 2) return fail('Order complete.');
+  if (!g || t.paused !== undefined || t.teacher || t.lesson !== undefined || t.served >= 2) return fail('Order complete.');
   if (lesson) {
     if (!teaching(v) || v.tabs.some((other) => other.teacher === p.id))
       return fail('Choose an available teacher.');
     t.subject = v.subject || 'cooking';
-    t.lesson = s.clock.minutes;
+    // A teacher can accept a booking before the student reaches the
+    // table. Training time and fees only begin when both have arrived.
     t.teacher = p.id;
-    play(s, p.id, 5);
+    if(arrived(g,t.walk)){
+       t.lesson = s.clock.minutes;
+       play(s, p.id, 5);
+    }
     return ok;
   } else {
     if (!kitchen(v)) return fail('Choose a kitchen.');
@@ -402,6 +409,7 @@ export function cafeAction(
   p: Person,
   q: Person | undefined,
   a: ArcAction,
+  automatic=false,
 ): typeof ok | ReturnType<typeof fail> {
   const { s } = c,
     home = active(s),
@@ -411,7 +419,7 @@ export function cafeAction(
     act = a.action,
     val = a.value || '',
     v = list[idx];
-  if (!isAdult(p) || p.location.kind !== 'lot' || p.location.lotId !== s.activeLotId)
+  if (!isAdult(p) || ((p.location.kind !== 'lot' || p.location.lotId !== s.activeLotId)&&!(automatic&&act==='biz.in'&&v?.auto&&v.tabs.length<6)))
     return fail('Select an available adult.');
   if (act === 'biz.new' && !atHome(s, p)) return fail('Go home first.');
   if (act === 'biz.new') {
@@ -498,7 +506,7 @@ export function cafeAction(
       v.staff = v.staff.filter((id) => id !== q.id);
     } else if (
       v.staff.length < 6 &&
-      !list.some((b) => b.staff.includes(q.id) || b.tabs.some((t) => t.guest === q.id))
+      !Object.values(arc.cafes).some(shops=>shops.some((b) => b.staff.includes(q.id) || b.tabs.some((t) => t.guest === q.id)))
     )
       v.staff.push(q.id);
     else return fail('No free role.');
@@ -537,7 +545,7 @@ export function cafeAction(
     if (
       !meets(v, q) ||
       v.tabs.length >= 8 ||
-      list.some((b) => b.tabs.some((t) => t.guest === q.id) || b.staff.includes(q.id))
+      Object.values(arc.cafes).some(shops=>shops.some((b) => b.tabs.some((t) => t.guest === q.id) || b.staff.includes(q.id)))
     )
       return fail('Choose another customer.');
     if (!available(s, q) || s.households[q.householdId]?.funds < v.entry * 100)
@@ -549,7 +557,7 @@ export function cafeAction(
       (!Number.isInteger(floor) || floor < 0 || floor >= s.lots[s.activeLotId].levels)
     )
       return fail('Choose a floor.');
-    const walk = customerPath(c, v, undefined, cafePosition(q), q.id, floor);
+    const walk = customerPath(c, v, undefined, cafePosition(q,s.activeLotId), q.id, floor);
     if (!walk) return fail('No public route to the counter.');
     v.tabs.push({
       walk,
@@ -575,7 +583,7 @@ export function cafeAction(
       t.paused = s.clock.minutes;
     } else {
       if (!available(s, q)) return fail('Choose an available customer.');
-      const walk = customerPath(c, v, t, cafePosition(q));
+      const walk = customerPath(c, v, t, cafePosition(q,s.activeLotId));
       if (!walk) return fail('No public route to the counter.');
       t.walk = walk;
       order(c, v, t);
@@ -585,7 +593,7 @@ export function cafeAction(
     }
     return ok;
   }
-  if (act === 'biz.stop' && t.lesson !== undefined) {
+  if (act === 'biz.stop' && (t.teacher||t.lesson !== undefined)) {
     endLesson(c, t);
     return ok;
   }
@@ -786,9 +794,13 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
     }
     const z = profile(s, u).score,
       previous = paths[id];
-    const at = cafePosition(u) ?? l.entry;
+    const at = cafePosition(u,s.activeLotId) ?? l.entry;
     if (u.cafeVisit?.crossing && previous) continue;
     const reserved = landings(c);
+    // Keep the doorway and the walk from the street free. A waiter
+    // parked on the only way through a wall used to block all diners.
+    for(const t of activeTabs)if(!arrived(s.people[t.guest],t.walk))
+       for(const q of t.walk??[])reserved.add(cell(q));
     for (const t of activeTabs) if (t.walk?.length) reserved.add(cell(t.walk.at(-1)!));
     for (const [k, r] of Object.entries(paths))
       if (k !== id && r.path.length) reserved.add(cell(r.path.at(-1)!));
@@ -853,6 +865,7 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
         );
       } else {
         for (const t of activeTabs) {
+          if(job===0&&!arrived(s.people[t.guest],t.walk))continue;
           if (taken.has(job + t.guest) || (job === 3 ? t.welcomed : t.served || t.lesson !== undefined))
             continue;
           const d = t.walk?.at(-1);
@@ -961,11 +974,10 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
         meets(v, u) &&
         available(s, u) &&
         (s.households[u.householdId]?.funds ?? 0) >= v.entry * 100 &&
-        u.location.kind === 'offlot' &&
-        u.location.place === 'home' &&
-        !s.journal!.arc.cafes[owner.householdId].some(
+        livesHere(s,u) && u.isNpc && now-(s.journal!.arc.people[u.id]?.score.lastCafe??-Infinity)>=180 &&
+        !Object.values(s.journal!.arc.cafes).some(list=>list.some(
           (sh) => sh.staff.includes(u.id) || sh.tabs.some((t) => t.guest === u.id),
-        ),
+        )),
     );
     if (guest)
       cafeAction(c, owner, guest, {
@@ -973,7 +985,7 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
         action: 'biz.in',
         personId: owner.id,
         n: s.journal!.arc.cafes[owner.householdId].indexOf(v),
-      });
+      },true);
   }
   if (!v.tabs.length) {
     delete v.routes;
@@ -989,10 +1001,20 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
   for (const t of [...v.tabs]) {
     if (t.paused !== undefined) continue;
     const person = s.people[t.guest];
+    if(person&&passageFor(s,person.id)?.purpose==='cafe')continue;
     if (!person || (!person.cafeVisit && !available(s, person))) {
       endLesson(c, t);
       t.paused = now;
       continue;
+    }
+    if(t.teacher){
+       const teacher=s.people[t.teacher];
+       const present=teacher?.location.kind==='lot'&&teacher.location.lotId===s.activeLotId;
+       if(!present||t.lesson!==undefined&&!arrived(person,t.walk))endLesson(c,t);
+       else if(t.lesson===undefined&&arrived(person,t.walk)){
+          t.lesson=now;
+          play(s,teacher.id,5);
+       }
     }
     const urgent = Math.min(person.needs.bladder, person.needs.energy) < 10;
     if (!open || (v.auto && (duration(t, now) >= 90 || (urgent && duration(t, now) >= 10)))) {
@@ -1004,7 +1026,7 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
       continue;
     }
     if (v.reroute) {
-      const from = cafePosition(s.people[t.guest]);
+      const from = cafePosition(s.people[t.guest],s.activeLotId);
       const path = publicVenue(s, v) && customerPath(c, v, t, from);
       if (!path || !customerPath(c, v, t)) {
         endLesson(c, t);

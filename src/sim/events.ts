@@ -1,3 +1,4 @@
+import {livesHere,neighbourTrip} from './city/residents';
 // Social events at home (Milestone 5): dates, dinner and house parties, celebrations, and the visits that just
 // happen (a neighbour's welcome, a friend dropping by, somebody coming to clear the air). One system runs them all:
 //
@@ -184,7 +185,7 @@ function departForVenue(ctx: SimCtx, ev: HomeEvent): void {
   for (const gid of ev.guestIds) {
     const g = ctx.state.people[gid];
     if (!g || g.householdId === ev.householdId || guestIsAt(g, ev.lotId)) continue;
-    if (lotLoc(g)) takeOffLot(ctx, g, visitingLocation(ev.lotId, ctx.now));
+    if (lotLoc(g)) neighbourTrip(ctx,g,lotLoc(g)!.lotId,ev.lotId,'visiting',lotLoc(g)!);
     else if (g.location.kind === 'offlot' && !g.location.transit && (g.location.place === 'home' || g.location.place === 'visiting')) {
       g.location = visitingLocation(ev.lotId, ctx.now);
       ctx.events.emit({ type: 'person.changed', personId: g.id, what: 'location' });
@@ -771,7 +772,7 @@ export function dailyReconciliation(ctx: SimCtx, day: number): void {
   const week = Math.floor(day / RECONCILE_COOLDOWN_DAYS);
   const candidates: Array<{ npc: Person; member: Person }> = [];
   for (const npc of Object.values(ctx.state.people)) {
-    if (!npc.isNpc || npc.location.kind !== 'offlot' || npc.location.place !== 'home') continue;
+    if (!npc.isNpc || !livesHere(ctx.state,npc)) continue;
     if (ctx.state.schedule.some((e) => e.kind === 'visitArrive' && e.personId === npc.id)) continue;
     for (const mid of hh.memberIds) {
       const member = ctx.state.people[mid];

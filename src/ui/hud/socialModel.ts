@@ -105,8 +105,9 @@ export function guestCandidates(st: WorldState, host: Person, def: EventDef): Pe
 }
 
 /** Where a guest is, in a few words, and whether an invitation can reach them. */
-export function guestAvailability(g: Person): { ok: boolean; text: string } {
-  if (g.location.kind === 'lot') return { ok: true, text: 'Here already' };
+export function guestAvailability(g: Person,st?:WorldState,lot?:string): { ok: boolean; text: string } {
+  if (st && Object.values(st.passages??{}).some(r=>r.people.includes(g.id))) return {ok:false,text:'On the way somewhere'};
+  if (g.location.kind === 'lot') return { ok: !g.cafeVisit, text: !lot||g.location.lotId===lot?'Here already':g.location.lotId===st?.households[g.householdId]?.homeLotId?'At home':'Out in town' };
   if (g.location.transit) return { ok: false, text: 'On the way somewhere' };
   if (g.location.place === 'home') return { ok: true, text: 'At home' };
   if (g.location.place === 'visiting') return { ok: true, text: 'Out in town' };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({
   stdin: {
     contents:
-      "export {defaultRoofSpec} from './src/building/exteriorPlans';export {gait} from './pixel/ageMotion.js';export {fullName} from './src/core/state';export {linePlan} from './src/building/curves';export {rotatePlan} from './src/life/studio/draw';export {drawRoom,emptyPlan} from './src/life/studio/draw';export {propose} from './src/life/studio/build';export {upperFloor,captureHouse} from './src/life/studio/district';export {levelProblems} from './src/world/levels';export {validatePlacement} from './src/world/placement';export {applyRelDelta} from './src/sim/relationships';export {computeRooms} from './src/world/rooms';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
+      "export {available} from './src/life/cafePeople';export {defaultRoofSpec} from './src/building/exteriorPlans';export {gait} from './pixel/ageMotion.js';export {fullName} from './src/core/state';export {linePlan} from './src/building/curves';export {rotatePlan} from './src/life/studio/draw';export {drawRoom,emptyPlan} from './src/life/studio/draw';export {propose} from './src/life/studio/build';export {upperFloor,captureHouse} from './src/life/studio/district';export {levelProblems} from './src/world/levels';export {validatePlacement} from './src/world/placement';export {applyRelDelta} from './src/sim/relationships';export {computeRooms} from './src/world/rooms';export {setStageBodyAvailability} from './src/characters/creator';export {GameCore} from './src/game/GameCore';export {content} from './src/content/index';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -71,7 +71,7 @@ step(16);
 assert(cafe().tabs[0].welcomed);
 await load();
 assert.equal(cafe().lot, id);
-step(15);
+step(35);
 assert(s.people[guest.id].skills.logic.xp > 0);
 const wallet = home().funds;
 ok(biz('out', { other: guest.id }));
@@ -102,19 +102,23 @@ assert(!biz('in', { other: guest.id }).ok);
 console.log('PASS customer purchase, inventory transfer, restock after reload, closing time');
 
 ok(biz('hours', { value: '0,24,0' }));
+for(let i=0;i<180 && !c.exports.available(s,s.people[guest.id]);i++) game.advanceTicks(1);
 const workers = Object.values(s.people).filter(
   (u) => u.householdId !== hh && ![host.id, guest.id].includes(u.id) && u.lifeStage === 'adult',
 );
 const busy = workers.find((u) => u.location.place === 'work');
 assert(busy && !biz('in', { other: busy.id }).ok);
-const extra = workers.find((u) => ['home', 'visiting'].includes(u.location.place));
+const extra = workers.find((u) => c.exports.available(s,u)&&u.location.kind==='lot' && (u.location.lotId===s.households[u.householdId]?.homeLotId||s.lots[u.location.lotId]?.kind==='venue') && !u.cafeVisit);
 assert(extra);
 for (const u of [guest, extra]) ok(biz('in', { other: u.id }));
-step(9);
-assert.equal(
-  cafe().tabs.reduce((a, t) => a + t.wages, 0),
-  9 * 12,
-);
+let worked=0;
+for(let i=0;i<4*34;i++){
+  game.advanceTicks(1);
+  const onFloor=s.people[host.id].cafeVisit?.lot===lot().id;
+  if(onFloor&&Number.isInteger(s.clock.minutes))worked++;
+}
+assert(worked>=9);
+assert.equal(cafe().tabs.reduce((a,t)=>a+(t.wages||0),0),worked*12);
 for (const u of [guest, extra]) ok(biz('out', { other: u.id }));
 const firstBalance = cafe().ledger;
 ok(biz('go'));
@@ -214,7 +218,7 @@ ok(biz('menu', { value: String(reserved) }));
 ok(biz('in', { other: guest.id }));
 assert(!biz('serve', { other: guest.id }).ok);
 assert(!biz('menu', { value: '0,1' }).ok);
-step(10);
+step(25);
 ok(biz('out', { other: guest.id }));
 ok(biz('menu', { value: '0,1' }));
 ok(biz('in', { other: guest.id }));
@@ -441,7 +445,7 @@ for (const id of diners) {
   ok(biz('serve', { other: id }));
 }
 const balance = s.households[guest.householdId].funds;
-for (let i = 0; i < 36; i++) {
+for (let i=0;i<120 && !diners.every(id=>s.people[id].cafeVisit?.seatObj);i++) {
   game.advanceTicks(1);
   const coords = diners
     .map((id) => s.people[id].location)
@@ -463,7 +467,8 @@ assert(s.households[guest.householdId].funds < balance);
 step(25);
 for (const id of diners) {
   assert(!s.people[id].cafeVisit);
-  assert.equal(s.people[id].location.kind, 'offlot');
+  assert.notEqual(s.people[id].location.lotId,lot().id);
+  assert(s.people[id].location.kind==='lot'||Object.values(s.passages).some(r=>r.people.includes(id)));
 }
 console.log(
   'PASS two real guests, collision checks, shared table, eating, bills and departures across reload',
@@ -488,7 +493,7 @@ const players = Object.values(s.people)
     (u) =>
       u.householdId !== hh &&
       u.lifeStage === 'adult' &&
-      u.location.place === 'home' &&
+      u.location.lotId===s.households[u.householdId]?.homeLotId &&
       s.households[u.householdId]?.funds >= 100 &&
       !s.schedule.some((e) => e.kind === 'visitArrive' && e.personId === u.id),
   )

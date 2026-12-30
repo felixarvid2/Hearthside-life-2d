@@ -1,3 +1,4 @@
+import {travelFor} from './city/connections';
 // The light schedule (Milestone 7): what everyone outside the player's household does while the player is busy on the
 // active lot. Nothing here walks anywhere. A person's day is a pure function of the world (their job, traits, likes, the
 // day and the 90-minute slot), so the same minute always gives the same answer; the world only moves people when a
@@ -28,6 +29,7 @@ import { insertAction, makeAction } from './queue';
 import { applyRelDelta, peekRel } from './relationships';
 import { beginLightShift, shiftOn } from './careers';
 import { beginLightSchool, lightSchool, schoolDayOn } from './school';
+import {passageFor} from './city/connections';
 import { isDependentStage } from '../core/lifeStages';
 import { walkInTile } from './travel';
 import type { ActionData } from './types';
@@ -185,10 +187,13 @@ function engagement(ctx: SimCtx, p: Person): 'hard' | 'soft' | null {
   if (atVenueEvent(ctx.state, p.id, ctx.now)) return 'hard';
   const sched = ctx.state.schedule;
   if (lotLoc(p)) {
+    if(ctx.state.journal?.dinners.some(d=>d.finished===undefined&&d.diners.some(g=>g.personId===p.id&&(g.status==='waiting'||g.status==='eating'))))return 'hard';
+    if(p.queue.some(a=>a.source==='player'&&!a.cancelRequested)||travelFor(ctx.state,p.id))return 'hard';
+    if (sched.some(e=>e.personId===p.id&&e.kind==='visitArrive'&&e.at<=ctx.now+45))return 'soft';
     // Only residents at home and patrons of a venue follow the plan; anybody else on a lot is a guest, who leaves on their own.
     const here = ctx.state.lots[lotLoc(p)!.lotId];
     if (here?.kind === 'residential' && here.id !== ctx.state.households[p.householdId]?.homeLotId) return 'hard';
-    if (inActiveEvent(ctx.state, p.id)) return 'hard';
+    if (inActiveEvent(ctx.state, p.id) || ctx.state.journal?.evening.pairs.some(r=>!r.end&&r.players.includes(p.id))) return 'hard';
     if (sched.some((e) => e.personId === p.id && e.kind === 'visitLeave')) return 'hard';
     if (p.queue.some((a) => a.interactionId === 'leaveLot' || a.data.social === true || a.data.role === 'listen')) return 'hard';
     return null;
@@ -255,7 +260,7 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
 export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
-    if(onSchoolRun(ctx.state,p.id))continue
+    if(onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
     if (atVenueEvent(ctx.state, p.id, ctx.now)) continue; // called to a venue event: the event moves them
     const busy = engagement(ctx, p);
@@ -363,22 +368,15 @@ export function runLightWorld(ctx: SimCtx): void {
   if (mod % 30 === 0) { syncPresence(ctx); lightSocial(ctx); }
 }
 
-/**
- * Safety net, hourly: anybody on a lot other than the active one (an edited save, an interrupted move) is taken off it, so
- * the simulation only ever has people on the lot it runs in detail, and anybody in transit without a trip is brought home.
- */
+// Only broken references in edited saves need recovery. A person working,
+// cooking or keeping an appointment elsewhere in the city is in a valid state.
 export function reconcileStrays(ctx: SimCtx): void {
-  const tripLots = new Set(ctx.state.schedule.filter((e) => e.kind === 'travelArrive').map((e) => e.data?.lotId));
-  for (const p of Object.values(ctx.state.people)) {
-    // In transit with no trip that will bring them in (a damaged save): they are home again.
-    if (p.location.kind === 'offlot' && p.location.transit && !tripLots.has(p.location.lotId)) {
-      p.location = homeLocation(ctx.state, p, ctx.now);
-      ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
-      continue;
-    }
-    const loc = lotLoc(p);
-    if (!loc || loc.lotId === ctx.state.activeLotId) continue;
-    const lot = ctx.state.lots[loc.lotId];
-    takeOffLot(ctx, p, isControlled(ctx.state, p) || lot?.kind !== 'venue' ? homeLocation(ctx.state, p, ctx.now) : visitingLocation(loc.lotId, ctx.now));
+  const people=new Set(ctx.state.schedule.filter(e=>e.kind==='travelArrive').flatMap(e=>String(e.data?.personIds??'').split(',')));
+  for(const p of Object.values(ctx.state.people)){
+    const loc=p.location;
+    if(loc.kind==='offlot'&&loc.transit&&!people.has(p.id)){
+      p.location=homeLocation(ctx.state,p,ctx.now);
+      ctx.events.emit({type:'person.changed',personId:p.id,what:'location'});
+    }else if(loc.kind==='lot'&&!ctx.state.lots[loc.lotId])takeOffLot(ctx,p,homeLocation(ctx.state,p,ctx.now));
   }
 }

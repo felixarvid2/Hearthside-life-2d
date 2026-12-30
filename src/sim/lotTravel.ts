@@ -1,18 +1,9 @@
-// Lot travel (Milestone 7): the detailed simulation runs on one lot at a time, the active lot. People of the household
-// the player runs travel to another lot as a trip:
-//
-//   1. startTrip: every traveller on the lot walks to the lot entry (the `travelTo` action) and is then "in transit";
-//      one `travelArrive` schedule entry (occurrence `travel:<first traveller>:<minute>`) is set for 20-40 minutes later
-//      (world/neighbourhood.ts travelMinutes). Nothing is charged: travel is free. The destination is built now if it
-//      never was (world/lotBuilders.ts), so a broken layout is reported before anybody leaves.
-//   2. completeTrip, when the entry comes due: activateLot switches the active lot. Everybody on the old lot who is not
-//      travelling goes off-lot (household members left behind are "at home", townies and guests return to where the
-//      light schedule has them), the destination lot becomes active, the travellers appear at its entry and the people
-//      who were already there (residents at home, townies at a venue) are placed on it. Nothing about anybody is
-//      re-generated: jobs, relationships and looks live in the person records.
-//
-// Because a lot's state is part of the world state, "saving" the left lot and "loading" the new one are the same
-// object: a round trip leaves both lots exactly as they were (only the people on them change).
+// Travel is a queue action up to the property line and a timed route beyond
+// it. An activated lot is the camera/edit target. Other homes keep running.
+import {placeResidents} from './city/residents';
+import {clearJourney,travelFor,passageFor,onStreet,syncDeparture,eventGoal,travellers} from './city/connections';
+import {sample} from '../world/city/itinerary';
+import {walkInTile} from './travel';
 
 import { transport } from './journey'
 import { minuteOfDay } from '../core/clock';
@@ -61,7 +52,7 @@ function duration(state:WorldState,from:Lot|undefined,lot:Lot){
  if(from&&(city?.cellars[from.id]===lot.id||city?.cellars[lot.id]===from.id||city?.apartments[from.id]?.includes(lot.id)||city?.apartments[lot.id]?.includes(from.id)))return 2
  return Math.max(5,Math.round((from?travelMinutes(from,lot):20)*[1,.76,.62,.44][mode]*(city?.projects.includes(0)?.8:1)))
 }
-export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean; movingIn?: boolean } = {}): string | null {
+export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean; movingIn?: boolean;street?:boolean;walking?:boolean } = {}): string | null {
   const state = ctx.state;
   const lot = state.lots[lotId];
   if (!lot) return 'There is no such place.';
@@ -82,7 +73,7 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
     if (!p) return 'Unknown person.';
     if (p.householdId !== hh.id) return `${p.firstName} doesn't live with you.`;
     const loc = p.location;
-    if (loc.kind === 'offlot') {
+    if (loc.kind === 'offlot'&&!onStreet(state,p.id)) {
       if (loc.transit) return `${p.firstName} is already on the way.`;
       if (loc.place === 'work') return `${p.firstName} is at work.`;
       if (loc.place === 'school') return `${p.firstName} is at school.`;
@@ -90,34 +81,53 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
     }
     people.push(p);
   }
-  if (activeTrip(state)) return 'A trip is already under way.';
-  if (people.every((p) => lotLoc(p)?.lotId === lotId)) return `Already at ${lot.name}.`;
+  if(people.some(p=>travelFor(state,p.id)))return 'A trip is already under way.';
+  if (!opts.street&&people.every((p) => lotLoc(p)?.lotId === lotId)) return `Already at ${lot.name}.`;
   const hosting = opts.allowHosting ? undefined : eventsOf(state).find((e) => e.householdId === hh.id && (e.status === 'invited' || e.status === 'running') && !AMBIENT_EVENTS.has(e.type));
   if (hosting) return `Finish or cancel "${hosting.title}" first.`;
   const from = originOf(state, people[0]!);
   const minutes=duration(state,from,lot)
   const v = venueInfo(lot);
-  if (v && !lotIsOpen(lot, minuteOfDay(ctx.now + minutes))) {
+  if (!opts.street&&v && !lotIsOpen(lot, minuteOfDay(ctx.now + minutes))) {
     return `${lot.name} will be closed when you get there (open ${hoursText(v)}).`;
   }
   return null;
 }
 
 /** Sets people off for a lot (see the header). Nothing changes when this returns `ok: false`. */
-export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean } = {}): TripResult {
+export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean;street?:boolean;walking?:boolean } = {}): TripResult {
   const problem = travelProblem(ctx, personIds, lotId, opts);
   if (problem) return { ok: false, reason: problem };
   const state = ctx.state;
   const lot = state.lots[lotId]!;
   const ids = [...new Set(personIds)];
-  const people = ids.map((id) => state.people[id]!);
+  const people = ids.map((id) => state.people[id]!).filter(p=>opts.street||lotLoc(p)?.lotId!==lotId);
+  const parties=new Map<string,Id[]>();
+  for(const p of people){
+    const from=onStreet(state,p.id)?.id??originOf(state,p)?.id??'';
+    const group=parties.get(from)??[];
+    group.push(p.id);parties.set(from,group);
+  }
+  if(parties.size>1){
+    // Check ALL departures before mutating any queue. Opening hours can
+    // differ at arrival for the members travelling from farther away.
+    for(const group of parties.values()){
+      const reason=travelProblem(ctx,group,lotId,opts);
+      if(reason)return {ok:false,reason};
+    }
+    const results=[...parties.values()].map(group=>startTrip(ctx,group,lotId,opts));
+    return results.find(r=>!r.ok)??results.sort((a,b)=>(b.ok?b.arriveAt:0)-(a.ok?a.arriveAt:0))[0];
+  }
+  ids.splice(0,ids.length,...people.map(p=>p.id));
+  const held=onStreet(state,ids[0]);
+  const start=held&&sample(held.stops,ctx.now);
   const built = ensureLotBuilt(state, ctx.content, lotId);
   if (!built.ok) return { ok: false, reason: built.reason };
   if (built.built) ctx.nav.invalidate(lotId);
   const from = originOf(state, people[0]!);
   const minutes=duration(state,from,lot)
   const arriveAt = ctx.now + minutes;
-  const occurrence = `travel:${ids[0]}:${Math.round(ctx.now)}`;
+  const occurrence = 'travel:'+ids[0]+':'+ctx.now;
   for (const p of people) {
     if (lotLoc(p)) {
       abortQueue(ctx, p, null);
@@ -132,9 +142,11 @@ export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allow
     occurrence, at: arriveAt, kind: 'travelArrive',
     data: {
       lotId, personIds: ids.join(','), fromLotId: origin.id, start: ctx.now,
-      mode: transport(state, origin, lot), bikes: !!state.journal?.coast.trips[state.activeHouseholdId]?.bikes,
+      ...(start?{originX:start.x,originZ:start.z}:{}),
+      ...(opts.walking?{walk:true}:{}),mode: opts.walking?0:transport(state, origin, lot), bikes: !!state.journal?.coast.trips[state.activeHouseholdId]?.bikes,
     },
   });
+  if(held)clearJourney(state,ids[0]);
   addFeed(state, ctx.events, 'info', `${names(people)} set off for ${lot.name} (about ${minutes} minutes).`, people[0]!.id);
   ctx.events.emit({ type: 'travel', what: 'departed', personIds: ids, lotId });
   return { ok: true, minutes, arriveAt, occurrence };
@@ -147,7 +159,7 @@ export function startTripHome(ctx: SimCtx, personIds?: Id[]): TripResult {
   if (!hh?.homeLotId) return { ok: false, reason: 'There is no home to go to.' };
   const ids = personIds ?? hh.memberIds.filter((id) => {
     const p = state.people[id];
-    return !!p && lotLoc(p) !== null && lotLoc(p)!.lotId !== hh.homeLotId;
+    return !!p && (!!onStreet(state,id)||lotLoc(p) !== null && lotLoc(p)!.lotId !== hh.homeLotId);
   });
   if (ids.length === 0) return { ok: false, reason: 'Everybody is already home.' };
   return startTrip(ctx, ids, hh.homeLotId);
@@ -175,7 +187,31 @@ export function completeTrip(ctx: SimCtx, e: ScheduledEvent): void {
     addFeed(state, ctx.events, 'info', 'The trip was called off.');
     return;
   }
-  const r = activateLot(ctx, lotId, arrivals);
+  const ride=state.passages?.[e.occurrence];
+  if(ride?.stand){
+    for(const p of arrivals){
+      p.location={kind:'offlot',place:'errand',lotId,since:ctx.now,until:null};
+      ctx.events.emit({type:'person.changed',personId:p.id,what:'location'});
+    }
+    ctx.events.emit({type:'travel',what:'arrived',personIds:arrivals.map(p=>p.id),lotId});
+    return;
+  }
+  if(state.passages)delete state.passages[e.occurrence];
+  const r = activateLot(ctx, lotId, arrivals, !e.data?.background);
+  const task=ride?.target??eventGoal(e);
+  if(r.ok)for(const p of arrivals){
+    if(task){
+       const target=task.objectId&&lot.objects[task.objectId]&&task.interactionId?
+         {kind:'object' as const,objectId:task.objectId,slotId:null}:
+         task.personId&&state.people[task.personId]&&task.interactionId?
+         {kind:'person' as const,personId:task.personId}:
+         {kind:'tile' as const,x:task.x,z:task.z,level:task.level,at:task.at};
+       insertAction(ctx,p,makeAction(ctx,p,{interactionId:target.kind==='tile'?'goHere':task.interactionId!,target},'player'));
+    }else if(!p.queue.length&&e.data?.walk){
+       const tile=walkInTile(ctx,p);
+       if(tile)insertAction(ctx,p,makeAction(ctx,p,{interactionId:'goHere',target:{kind:'tile',x:tile.x,z:tile.z,at:tile.at,level:lot.entry.level}},'schedule'));
+    }
+  }
   if (!r.ok) {
     // Could not open the lot: everybody goes home instead (never leave anybody in limbo).
     for (const p of arrivals) p.location = homeLocation(state, p, ctx.now);
@@ -185,18 +221,9 @@ export function completeTrip(ctx: SimCtx, e: ScheduledEvent): void {
 
 export type ActivateResult = { ok: true } | { ok: false; reason: string };
 
-/** Where an NPC rests when the lot they are on stops being simulated in detail. */
-function restingLocation(state: WorldState, p: Person, fromLot: Lot, now: number) {
-  if (fromLot.kind === 'venue') return visitingLocation(fromLot.id, now);
-  return homeLocation(state, p, now);
-}
+// Focus changes are independent of residence and never end an action.
+export function activateLot(ctx: SimCtx, lotId: Id, arrivals: Person[],focus=true): ActivateResult {
 
-/**
- * Makes `lotId` the active lot. Travellers (`arrivals`, already off-lot in transit or just returning) are placed at its
- * entry. Everyone else on the lot being left goes off-lot, and the people who were already at the new lot are placed on it.
- * Nothing is generated: this only moves people between the state's on-lot and off-lot locations.
- */
-export function activateLot(ctx: SimCtx, lotId: Id, arrivals: Person[]): ActivateResult {
   const state = ctx.state;
   const lot = state.lots[lotId];
   if (!lot) return { ok: false, reason: 'There is no such place.' };
@@ -206,52 +233,18 @@ export function activateLot(ctx: SimCtx, lotId: Id, arrivals: Person[]): Activat
   const fromId = state.activeLotId;
   const keep = new Set(arrivals.map((p) => p.id));
 
-  // 1. Whoever is on a lot that is not the new one leaves it.
-  for (const p of Object.values(state.people)) {
-    const loc = lotLoc(p);
-    if (!loc || loc.lotId === lotId || keep.has(p.id)) continue;
-    const left = state.lots[loc.lotId] ?? lot;
-    const to = p.householdId === state.activeHouseholdId ? homeLocation(state, p, ctx.now) : restingLocation(state, p, left, ctx.now);
-    takeOffLot(ctx, p, to);
-  }
-  state.activeLotId = lotId;
+  // Changing the view must not evict residents of another block.
+  if(focus)state.activeLotId=lotId;
 
-  // 2. The light schedule catches up so the new lot shows who is really there.
-  syncPresence(ctx, true);
-
-  // 3. People who were already at this lot (home, or at the venue) are placed on it.
   const present = Object.values(state.people).filter((p) => {
     const loc = p.location;
-    return loc.kind === 'offlot' && !loc.transit && loc.lotId === lotId && (loc.place === 'home' || loc.place === 'visiting') && !keep.has(p.id);
+    return loc.kind === 'offlot' && !loc.transit && !passageFor(state,p.id) && loc.lotId === lotId && (loc.place === 'home' || loc.place === 'visiting') && !keep.has(p.id);
   });
-  const spots = scatterSpots(ctx, lot, present.map((p) => p.id));
-  const leases=state.journal?.square?.leases.filter(a=>a.lot===lotId&&a.tenant)||[]
-  const used=new Set<string>()
-  present.forEach((p,i)=>{
-    const own=leases.find(a=>a.tenant===p.householdId)
-    let pos=spots[i]!
-    const tile=own?.tiles.find(k=>{
-      const [l,x,z]=k.split(':').map(Number)
-      return !used.has(k)&&ctx.nav.isWalkable(lot.id,l,x,z)
-    })
-    if(tile){
-      const [level,x,z]=tile.split(':').map(Number)
-      used.add(tile)
-      placeOnLot(ctx,p,lot,{...pos,x:x+.5,z:z+.5})
-      if(p.location.kind==='lot')p.location.level=level
-    }else{
-      const k=lot.entry.level+':'+Math.floor(pos.x)+':'+Math.floor(pos.z)
-      if(leases.some(a=>a.tiles.includes(k)))pos=entrySpots(ctx,lot,i+1)[i]||pos
-      placeOnLot(ctx,p,lot,pos)
-    }
-  })
+  placeResidents(ctx,lot,present);
+  placeResidents(ctx,lot,arrivals,true);
 
-  // 4. The travellers arrive at the entry.
-  const entries = entrySpots(ctx, lot, arrivals.length);
-  arrivals.forEach((p, i) => placeOnLot(ctx, p, lot, entries[Math.min(i, entries.length - 1)]!));
-
-  gatherAtVenue(ctx, lotId);
-  if (fromId !== lotId) ctx.events.emit({ type: 'lot.activated', lotId, fromLotId: fromId });
+  if(focus)gatherAtVenue(ctx,lotId);
+  if (focus&&fromId !== lotId) ctx.events.emit({ type: 'lot.activated', lotId, fromLotId: fromId });
   if (arrivals.length > 0) {
     ctx.events.emit({ type: 'travel', what: 'arrived', personIds: arrivals.map((p) => p.id), lotId });
     const home = state.households[state.activeHouseholdId]?.homeLotId === lotId;

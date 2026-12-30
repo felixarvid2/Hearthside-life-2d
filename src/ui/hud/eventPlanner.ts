@@ -97,7 +97,7 @@ export function openEventPlanner(sh: Shell, hostId: Id): void {
       return;
     }
     guestBox.replaceChildren(...people.map((g) => {
-      const a = guestAvailability(g);
+      const a = guestAvailability(g,st,lotId||st.activeLotId);
       const on = chosen.has(g.id);
       const label: RelLabel = shownLabel(st, host.id, g.id);
       const url = api.portrait(g.id);
