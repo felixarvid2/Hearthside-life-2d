@@ -1,3 +1,7 @@
+import { boundaries } from '../world/free/edges'
+import { intersect } from '../world/free/math'
+import { poseOf } from '../world/free/pose'
+import { splitHeight } from '../world/free/steps'
 import {ingredients} from '../life/produce'
 // Cooking chain and meals: fridge -> stove -> serve a meal item (portions for the household) on the
 // nearest free surface, then the cook eats. Groceries are charged once when cooking actually starts
@@ -325,11 +329,24 @@ function itemOf(ctx: SimCtx, a: ActionInstance): WorldItem | undefined {
   return a.target.kind === 'item' ? ctx.state.items[a.target.itemId] : undefined;
 }
 
-/** The table the seat's front point lies on, if any. */
-export function tableAtSeat(ctx: SimCtx, lotId: Id, level: number, slot: { x: number; z: number; facing: number }): ObjRef | null {
-  const f = facingDir(slot.facing);
-  const fx = slot.x + f.x * 0.75, fz = slot.z + f.z * 0.75;
-  return lotObjects(ctx, lotId, level).find((r) => r.obj.level === level && isTable(r.def) && insideFootprint(r, fx, fz)) ?? null;
+// The edge must be within reach, at dining height and on this side of a wall.
+// Work in metres, including on scaled, mirrored and independently rotated sets.
+export function tableAtSeat(ctx: SimCtx, lotId: Id, level: number, slot: { x: number; z: number; facing: number;height?:number }): ObjRef | null {
+  const f = facingDir(slot.facing),lot=ctx.state.lots[lotId]
+  const tables=lotObjects(ctx,lotId,level).filter(r=>r.obj.level===level&&isTable(r.def))
+  if(!tables.length)return null
+  for(const reach of [.45,.6,.75,.9,1.05]){
+    const target={x:slot.x+f.x*reach,z:slot.z+f.z*reach};
+    for(const r of tables){
+      if(!insideFootprint(r,target.x,target.z))continue
+      const pose=poseOf(r.obj,r.def.footprint)
+      const delta=splitHeight(lot,level,pose)+pose.lift+pose.sy*r.def.surfaceHeight!-(splitHeight(lot,level,slot)+(slot.height??.46))
+      if(delta<-.24||delta>.66)continue
+      if(boundaries(lot,level,ctx.content).some(w=>!w.door&&intersect(slot,target,w.a,w.b)))return null
+      return r
+    }
+  }
+  return null
 }
 
 /** True when the seat's front point lies on a table. */

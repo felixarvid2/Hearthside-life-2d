@@ -1,3 +1,4 @@
+import {position} from '../world/free/pose'
 import {privateSpace} from './square/privacy'
 import {livesHere} from '../sim/city/residents';
 import {passageFor} from '../sim/city/connections';
@@ -15,7 +16,7 @@ import type { WorldState, Person } from '../core/types';
 import type { Tile } from '../core/nav';
 import type { Lot } from '../core/types';
 import { stairLinks } from '../world/levels';
-import { cell, floorNode, sameCell } from '../sim/cafeTraffic';
+import { cell, floorNode, sameCell,reached } from '../sim/cafeTraffic';
 import { computeRooms, type Room } from '../world/rooms';
 import { transact } from '../core/state';
 import { isAdult } from '../core/relations';
@@ -114,13 +115,14 @@ export function customerPath(
     if (p.id !== guest && loc.kind === 'lot' && loc.lotId === lot.id && loc.posture !== 'walking')
       busy.add(cell(loc));
   }
+  const walkable=(t:Tile)=>t.at?nav.isClear?.(lot.id,t.level??0,t.at)??nav.isWalkable(lot.id,t.level??0,t.x,t.z):nav.isWalkable(lot.id,t.level??0,t.x,t.z)
   const free = (t: Tile) =>
     accepts(t) &&
     !busy.has(cell(t)) &&
     !blocked.has(cell(t)) &&
-    nav.isWalkable(lot.id, t.level ?? 0, t.x, t.z);
+    walkable(t);
   const start =
-    from && nav.isWalkable(lot.id, from.level ?? 0, from.x, from.z) && !blocked.has(cell(from))
+    from && walkable(from) && !blocked.has(cell(from))
       ? from
       : lot.entry;
   const groups: Tile[][] = [];
@@ -159,7 +161,7 @@ function order(c: LifeContext, v: Cafe, t: Tab) {
     dest = t.walk?.at(-1);
   if (!kitchen(v) || !dest) return;
   t.table =
-    dining(c, t.guest, new Set()).find((d) => sameCell(d.slot.approach, dest))?.table ??
+    dining(c, t.guest, new Set()).find((d) => reached(dest,d.slot.approach))?.table ??
     Object.values(lot.objects).find(
       (o) =>
         o.defId.startsWith('table-dining') &&
@@ -341,7 +343,7 @@ function settle(c: LifeContext, v: Cafe, t: Tab, p: Person) {
     log(s, p, guest.firstName + ' märkte prishöjningen', guest.firstName + ' noticed the higher price');
   const place = t.walk?.at(-1);
   if (place && kitchen(v) && t.servedAt !== undefined)
-    c.sim.cafeDishes(s.activeLotId, place.x, place.z, t.portions ?? t.served, place.level,s.activeHouseholdId);
+    c.sim.cafeDishes(s.activeLotId, place.x, place.z, t.portions ?? t.served, place.level,s.activeHouseholdId,place.at);
   v.total += net;
   v.tabs.splice(v.tabs.indexOf(t), 1);
   v.closed++;
@@ -816,7 +818,7 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
         .map((t) => floorNode(t))
         .filter(
           (t) =>
-            !reserved.has(cell(t)) && !closed.has(cell(t)) && nav.isWalkable(l.id, t.level ?? 0, t.x, t.z),
+            !reserved.has(cell(t)) && !closed.has(cell(t)) && (nav.isClear?.(l.id,t.level??0,position(t))??nav.isWalkable(l.id, t.level ?? 0, t.x, t.z)),
         );
       if (!open.length) return false;
       if (
@@ -826,7 +828,8 @@ function serviceRoutes(c: LifeContext, v: Cafe) {
         (u.cafeVisit?.waiting || 0) < 8
       )
         return true;
-      const path = nav.findPath(l.id, at.level ?? 0, at, open, { blocked: closed });
+      const privacy=privateSpace(s,u,l,nav)
+      const path = nav.findPath(l.id, at.level ?? 0, at, open, { blocked: privacy?.blocked.size?new Set([...closed,...privacy.blocked]):closed,access:privacy?.access });
       if (!path) return false;
       paths[id] = { start: now, job, target, path: [at, ...path].map((t) => floorNode(t, at.level ?? 0)) };
       return true;

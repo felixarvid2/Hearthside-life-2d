@@ -184,9 +184,9 @@ export class Simulation {
     Object.assign(visit,{seatObj:slot.objectId,seatSlot:slot.slotId,approach:slot.approach})
     return true
   }
-  cafeDishes(lot:string,x:number,z:number,n:number,level=0,owner?:string){
+  cafeDishes(lot:string,x:number,z:number,n:number,level=0,owner?:string,at?:{x:number;z:number}){
     const c=this.ctx()
-    return addDirtyDishes(c,lot,level,null,x+.5,z+.5,n,'cafe',owner??c.state.activeHouseholdId)
+    return addDirtyDishes(c,lot,level,null,at?.x??x+.5,at?.z??z+.5,n,'cafe',owner??c.state.activeHouseholdId)
   }
   practice(p:Person,id:string,xp:number){addSkillXp(this.ctx(),p,id,xp)}
   classmate(p:Person,accept:(o:Person)=>boolean){return findPeer(this.ctx(),p,undefined,accept)}

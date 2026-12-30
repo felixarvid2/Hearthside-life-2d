@@ -11,8 +11,15 @@ export const floorNode = (t: Tile, level = 0): Tile => ({
   z: Math.floor(t.z),
   level: t.level ?? level,
   ...(t.rise ? { rise: t.rise } : {}),
+  ...(t.at ? {at:{...t.at}}:{}),
 });
 export const sameCell = (a: Tile, b?: Tile) => !!b && cell(a) === cell(b);
+
+export function reached(a:Tile,b?:Tile) {
+  if(!b||!sameCell(a,b))return false
+  if(!b.at)return true
+  return Math.hypot((a.at?.x??a.x+.5)-b.at.x,(a.at?.z??a.z+.5)-b.at.z)<.025
+}
 
 // Only populated between the action and final event phases of one simulation tick.
 // The view reads actual positions, so moving within a lot never requires invalidation.

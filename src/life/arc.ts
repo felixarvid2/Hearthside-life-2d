@@ -125,6 +125,7 @@ function map<T>(m: Record<string, T> | undefined, check: (x: T, k: string) => bo
 const validNode = (k: Tile) =>
   k &&
   [k.x, k.z].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 64) &&
+  (k.at===undefined||(!!k.at&&Number.isFinite(k.at.x)&&Number.isFinite(k.at.z)&&Math.floor(k.at.x)===k.x&&Math.floor(k.at.z)===k.z)) &&
   (k.level === undefined || (Number.isInteger(k.level) && k.level >= 0 && k.level <= 4)) &&
   (k.rise === undefined || (Number.isFinite(k.rise) && k.rise >= 0 && k.rise <= 3));
 export function readArc(s: WorldState, x?: Arc): Arc {

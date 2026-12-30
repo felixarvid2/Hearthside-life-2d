@@ -1,3 +1,4 @@
+import {exact,position} from '../world/free/pose'
 import {premises} from './venueContext';
 import {passageFor} from '../sim/city/connections';
 import {localOrGuest} from '../sim/city/residents';
@@ -6,7 +7,7 @@ import type { Person, WorldState } from '../core/types';
 import type { Tile } from '../core/nav';
 import type { Cafe, Tab, ServiceRoute } from './arc';
 import type { LifeContext } from './shared';
-import { cell as key, floorNode, occupiedTiles, claimStep, stairRun } from '../sim/cafeTraffic';
+import { cell as key, reached,floorNode, occupiedTiles, claimStep, stairRun } from '../sim/cafeTraffic';
 import { arriveHeight } from '../sim/stairs';
 import { facingTo } from '../core/geometry';
 import { stairLinks } from '../world/levels';
@@ -14,8 +15,11 @@ import { setAnim } from '../sim/context';
 import { isVisitPending } from '../sim/visitors';
 import { applyRelDelta } from '../sim/relationships';
 
+function actual(loc:Tile){
+ return {...floorNode(loc),...exact(loc)}
+}
 export const cafePosition = (p: Person,lot?:string) =>
-  p?.location.kind === 'lot'&&(!lot||p.location.lotId===lot) ? (p.cafeVisit?.approach ?? floorNode(p.location)) : undefined;
+  p?.location.kind === 'lot'&&(!lot||p.location.lotId===lot) ? (p.cafeVisit?.approach ?? actual(p.location)) : undefined;
 export function available(s: WorldState, p: Person) {
  if(p.householdId===s.activeHouseholdId)return false;
  const route=passageFor(s,p.id);
@@ -34,7 +38,7 @@ export function arrived(p: Person, path?: Tile[]) {
     !p.cafeVisit.crossing &&
     !!at &&
     !!end &&
-    key(at) === key(end) &&
+    reached(at,end) &&
     !p.queue.length
   );
 }
@@ -76,7 +80,7 @@ function activity(c: LifeContext, v: Cafe, p: Person, occupied: Set<string>, t?:
   const visit = p.cafeVisit!;
   if (t?.table && !visit.seatObj) {
     const seat = dining(c, p.id, new Set()).find(
-      (d) => d.table === t.table && key(d.slot.approach) === key(loc),
+      (d) => d.table === t.table && reached(actual(loc),d.slot.approach),
     )?.slot;
     if (seat && !occupied.has(key(seat)) && c.sim.cafeSeat(p, seat))
       Object.assign(loc, { x: seat.x, z: seat.z, facing: seat.facing });
@@ -239,8 +243,7 @@ function moveInRoom(c: LifeContext) {
       }
 
       if (at) {
-        loc.x = at.x + 0.5;
-        loc.z = at.z + 0.5;
+        Object.assign(loc,position(at));
       }
 
       sim.cafeSeat(p);
@@ -251,9 +254,9 @@ function moveInRoom(c: LifeContext) {
       activity(c, role.v, p, occupied, role.t, role.r);
       continue;
     }
-    const from = floorNode(loc),
+    const from = actual(loc),
       goal = path?.at(-1) || lot.entry;
-    if (!role && !active.crossing && (key(from) === key(goal) || (active.waiting || 0) > 48)) {
+    if (!role && !active.crossing && (reached(from,goal) || (active.waiting || 0) > 48)) {
       delete p.cafeVisit;
       leave(p);
       continue;
@@ -287,7 +290,8 @@ function moveInRoom(c: LifeContext) {
       const passing = neighbors.some((k) => occupied.has(key(k)));
       if (landings.has(key(from)) || passing)
         next = neighbors.find(
-          (k) => !blocked.has(key(k)) && !landings.has(key(k)) && sim.nav.canStep(lot.id, loc.level, from, k),
+          (k) => !blocked.has(key(k)) && !landings.has(key(k)) && sim.nav.canStep(lot.id, loc.level, from, k) &&
+          (sim.nav.isClear?.(lot.id,loc.level,loc,position(k))??true) && (!privacy?.access||privacy.access(loc.level,loc,position(k))),
         );
     }
     if (!next || !claimStep(s, p, next, occupied, flight)) {
@@ -305,9 +309,9 @@ function moveInRoom(c: LifeContext) {
       if (!active.crossing.length) delete active.crossing;
     } else if (flight.length > 1) active.crossing = flight.slice(1);
     active.waiting = 0;
-    loc.facing = facingTo(loc.x, loc.z, next.x + 0.5, next.z + 0.5);
-    loc.x = next.x + 0.5;
-    loc.z = next.z + 0.5;
+    const aim=position(next)
+    loc.facing = facingTo(loc.x, loc.z, aim.x, aim.z);
+    Object.assign(loc,aim);
     arriveHeight(loc, next);
     loc.posture = 'walking';
     setAnim(p, 'walk', now);

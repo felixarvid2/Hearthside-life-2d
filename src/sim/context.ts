@@ -8,7 +8,7 @@ import type { AnimId } from '../core/anim';
 import { LOOPING_ANIMS } from '../core/anim';
 import type { EventBus } from '../core/events';
 import type { NavProvider, Tile, WorldSlot } from '../core/nav';
-import { rotatedSize } from '../core/geometry';
+import { poseOf,worldToLocal } from '../world/free/pose';
 import { connectedLevels } from '../world/levels';
 import type { Rng } from '../core/rng';
 import type {
@@ -112,14 +112,14 @@ export function lotObjects(ctx: Pick<SimCtx, 'state' | 'content'>, lotId: Id, le
 
 /** Centre of an object's rotated footprint in lot metres. */
 export function objectCenter(r: ObjRef): { x: number; z: number } {
-  const s = rotatedSize(r.def.footprint, r.obj.rot);
-  return { x: r.obj.x + s.w / 2, z: r.obj.z + s.d / 2 };
+  const {x,z}=poseOf(r.obj,r.def.footprint);
+  return {x,z};
 }
 
 /** True when the point (metres) lies inside the object's rotated footprint. */
 export function insideFootprint(r: ObjRef, x: number, z: number): boolean {
-  const s = rotatedSize(r.def.footprint, r.obj.rot);
-  return x >= r.obj.x && x < r.obj.x + s.w && z >= r.obj.z && z < r.obj.z + s.d;
+  const fp=r.def.footprint,p=worldToLocal(poseOf(r.obj,fp),fp,{x,z});
+  return p.x>=0&&p.x<fp.w&&p.z>=0&&p.z<fp.d&&!r.def.openCells?.some(([u,v])=>Math.floor(p.x)===u&&Math.floor(p.z)===v);
 }
 
 export function findSlot(ctx: Pick<SimCtx, 'nav'>, lotId: Id, objectId: Id, slotId: string): WorldSlot | undefined {

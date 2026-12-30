@@ -1,3 +1,4 @@
+import { position } from '../world/free/pose'
 // Milestone 13: behaviours of the furnishings that gained interactions (pottery, laundry) and the object test shared by the
 // two-player game socials. Pure simulation.
 
@@ -50,7 +51,7 @@ export function reserveGameSpots(ctx: SimCtx, p: Person, partner: Person, a: Act
     const theirs: UseCandidate[] = [
       ...objectCandidates(ctx, loc.lotId, ref.obj.id, ['use']).filter((u) => u.slot && u.slot.slotId !== a.data.useSlot),
       ...standCandidates(ctx, loc.lotId, ref.obj.id).filter((u) => u.tile
-        && !insideFootprint(ref, u.tile.x + 0.5, u.tile.z + 0.5) && !(at && u.tile.x === at.x && u.tile.z === at.z)),
+        && !insideFootprint(ref, position(u.tile).x,position(u.tile).z) && !(at && u.tile.x === at.x && u.tile.z === at.z)),
     ];
     const from = at ? { x: 2 * c.x - (at.x + 0.5), z: 2 * c.z - (at.z + 0.5) } : c;
     const other = pickUsePoint(ctx, partner, a, 'mate', theirs, { plan: false, what, from });
