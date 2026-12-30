@@ -1,5 +1,6 @@
 // Joining a party does not move anyone to the leader. Each walker takes
 // their own navigable path from the place they were standing or sitting.
+import { frontage, standing } from './gates';
 import type { Person } from '../../core/types';
 import type { SimCtx } from '../context';
 import { entrySpots } from '../places';
@@ -22,19 +23,17 @@ export type Departure = Point & {
   rise?: number;
   standFrom?: Point & { level: number; rise?: number };
 };
-export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure) {
+export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure, actor?: Person) {
   const { lot } = site,
     a = lot.entry;
-  const src = exact ? { x: Math.floor(exact.x), z: Math.floor(exact.z), at: exact } : a;
   const first = exact?.level ?? a.level;
   const height = (l: number, r = 0) => (l === 4 ? -3 : l * 3) + r;
   const at: StreetPoint = exact
     ? { ...worldPoint(site, exact), height: height(first, exact.rise) }
     : site.entry;
-  if (!exact && a.z === lot.depth - 1) return [at];
-  const goal = { x: a.x, z: lot.depth - 1, level: a.level };
-  const steps = ctx.nav.findPath(lot.id, first, src, [goal]);
-  if (!steps) return [at, site.entry];
+  const egress = frontage(ctx, lot, exact, actor);
+  if (!egress) return [];
+  const { gate, steps } = egress;
   const stand = exact?.standFrom;
   const out = stand ? [{ ...worldPoint(site, stand), height: height(stand.level, stand.rise) }, at] : [at];
   for (const p of steps)
@@ -42,6 +41,8 @@ export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure) {
       ...worldPoint(site, p.at ?? point(p.x + 0.5, p.z + 0.5)),
       height: height(p.level ?? first, p.rise),
     });
+  // The footpath across the frontage is outside the fence.
+  if (gate.x !== a.x) out.push({ x: site.x + gate.x + 0.5, z: site.bottom + 0.36, height: 0 });
   return out;
 }
 
@@ -70,7 +71,8 @@ export function waiting(p: Person | undefined, site: Plot): Departure | undefine
 const where = (p: Person | undefined, site: Plot): Departure | undefined => {
   const loc = bodyOf(p);
   if (!loc || loc.lotId !== site.id) return waiting(p, site);
-  const seat = postOf(p)?.back;
+  const exit = p && standing(p);
+  const seat = postOf(p)?.back ?? (exit && exit !== loc ? exit : undefined);
   return seat ? { ...seat, level: seat.level ?? loc.level, standFrom: loc } : loc;
 };
 export function approachSpots(ctx: SimCtx, site: Plot, count: number, except: string[] = []) {
@@ -95,7 +97,7 @@ export function approachSpots(ctx: SimCtx, site: Plot, count: number, except: st
   }
   return free.length >= count ? free : tiles;
 }
-function timed(walk: StreetPoint[], t0: number, t1: number, delay = 0) {
+export function timed(walk: StreetPoint[], t0: number, t1: number, delay = 0) {
   const out: Stop[] = [];
   const parts = [0];
   for (let i = 1; i < walk.length; i++) {
@@ -117,7 +119,7 @@ function timed(walk: StreetPoint[], t0: number, t1: number, delay = 0) {
   go(walk.at(-1)!, t1);
   return out;
 }
-function rendezvous(r: Passage, site: Plot, out: boolean) {
+export function rendezvous(r: Passage, site: Plot, out: boolean) {
   let at: number | undefined,
     best = 1.9001;
   const walk = r.stops;
@@ -148,12 +150,14 @@ export function gather(ctx: SimCtx, from: Plot, to: Plot, party: Party) {
   const paths = party.origin
     ? []
     : people.map((p, i) => {
-        const exact = (i === 0 && party.exact) || where(p, from);
-        const approach = exitPath(ctx, from, exact);
+        const start = where(p, from);
+        const exact = start?.standFrom ? start : (i === 0 && party.exact) || start;
+        const approach = exitPath(ctx, from, exact, p);
         // Walkers that reached the same frontage earlier can join directly
         // without first turning back onto the entry tile.
         if (
           group &&
+          approach.length === 1 &&
           exact &&
           Math.abs(exact.z - from.lot.depth + 0.5) < 0.01 &&
           Math.abs(exact.x - from.lot.entry.x - 0.5) < 2.1
@@ -200,7 +204,9 @@ export function gather(ctx: SimCtx, from: Plot, to: Plot, party: Party) {
     }
     return r;
   }
-  return { lead: first, tail, join };
+  const blocked =
+    paths.some((path) => !path.length) || tail?.length === 0 || !!(ends && ends.some((path) => !path.length));
+  return { lead: first, tail, join, blocked };
 }
 
 // For a cancelled circuit follow each individual approach home, including

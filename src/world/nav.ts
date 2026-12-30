@@ -11,7 +11,7 @@ import type { Id, Lot, WorldState } from '../core/types';
 import { findPathAll, usableLinks, type MultiGoal } from './levelNav';
 import { stairLinks, type StairLink } from './levels';
 import { hasLevel } from './lots';
-import { buildNavGrid, canStepGrid, findPathGrid, isFree, type NavGrid } from './navgrid';
+import { buildNavGrid, canStepGrid, edgePassable, findPathGrid, isFree, type NavGrid } from './navgrid';
 import { standTiles, usableSlots } from './slots';
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -89,6 +89,13 @@ export class LotNav implements NavProvider {
     return links;
   }
 
+  streetEdge(lotId: Id, level: number, x: number) {
+    const g=this.grid(lotId,level);
+    if(!g||!isFree(g,x,g.depth-1))return false;
+    const z=g.depth-1;
+    return g.space ? !g.space.hit({x:x+.5,z:z+.5},{x:x+.5,z:z+1.4},undefined,undefined,undefined,true)
+                   : edgePassable(g,{x,z},{x,z:z+1})
+  }
   isClear(lotId: Id, level: number, p: {x:number;z:number}, other?:{x:number;z:number}) {
     return this.grid(lotId,level)?.space?.clear(p,other);
   }

@@ -1,5 +1,6 @@
 // Travel is a queue action up to the property line and a timed route beyond
 // it. An activated lot is the camera/edit target. Other homes keep running.
+import {clearToLeave,frontage} from './city/gates';
 import {placeResidents} from './city/residents';
 import {clearJourney,travelFor,passageFor,onStreet,syncDeparture,eventGoal,travellers} from './city/connections';
 import {sample} from '../world/city/itinerary';
@@ -104,6 +105,11 @@ export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allow
   const lot = state.lots[lotId]!;
   const ids = [...new Set(personIds)];
   const people = ids.map((id) => state.people[id]!).filter(p=>opts.street||lotLoc(p)?.lotId!==lotId);
+  for(const p of people){
+    if(!clearToLeave(ctx,p)) return {ok:false,reason:p.firstName+' cannot reach the street. Open a path at the front of the lot.'};
+  }
+  if(!opts.street&&lot.built!==false&&!frontage(ctx,lot))
+    return {ok:false,reason:'The entrance at '+lot.name+' is blocked.'};
   const parties=new Map<string,Id[]>();
   for(const p of people){
     const from=onStreet(state,p.id)?.id??originOf(state,p)?.id??'';
@@ -179,11 +185,7 @@ export function completeTrip(ctx: SimCtx, e: ScheduledEvent): void {
     if (!p) continue;
     const loc = p.location;
     if (loc.kind === 'offlot' && loc.transit && loc.lotId === lotId) arrivals.push(p);
-    else if (lotLoc(p) && p.queue.some((a) => a.interactionId === 'travelTo' && a.data.trip === e.occurrence)) {
-      // Still on the way to the door: the car came, they are on it.
-      takeOffLot(ctx, p, { kind: 'offlot', place: 'errand', lotId, since: ctx.now, until: e.at, transit: true });
-      arrivals.push(p);
-    }
+
   }
   const lot = state.lots[lotId];
   if (!lot || arrivals.length === 0) {
@@ -249,7 +251,7 @@ export function activateLot(ctx: SimCtx, lotId: Id, arrivals: Person[],focus=tru
   placeResidents(ctx,lot,present);
   placeResidents(ctx,lot,arrivals,true);
 
-  if(focus)gatherAtVenue(ctx,lotId);
+  gatherAtVenue(ctx,lotId);
   if (focus&&fromId !== lotId) ctx.events.emit({ type: 'lot.activated', lotId, fromLotId: fromId });
   if (arrivals.length > 0) {
     ctx.events.emit({ type: 'travel', what: 'arrived', personIds: arrivals.map((p) => p.id), lotId });

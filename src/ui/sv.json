@@ -1,4 +1,9 @@
 {
+  "@ cannot reach the street. Open a path at the front of the lot.": "$1 kan inte nå gatan. Öppna en väg vid tomtens framsida.",
+  "@ cannot reach the street.": "$1 kan inte ta sig ut till gatan.",
+  "The entrance at @ is blocked.": "Entrén vid $1 är blockerad.",
+  "Waiting outside @ until a path opens.": "Väntar utanför $1 tills det finns en väg in.",
+  "That line has changed. Taking a direct route.": "Linjen har ändrats. Tar en direktväg.",
   "\"@\" (@) will be replaced. This cannot be undone.": "\"$1\" ($2) kommer att ersättas. Detta kan inte ångras.",
   "\"@\" is not a household in this world": "\"$1\" är inte ett hushåll i denna värld",
   "\"@\" is not a lot in this world": "\"$1\" är inte mycket i denna värld",

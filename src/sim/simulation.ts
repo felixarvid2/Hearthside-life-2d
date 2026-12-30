@@ -4,6 +4,7 @@ import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
 import {steer,sailTick,type HelmInput} from './city/sailing'
+import { reviseEntrance, waitAtGate } from './city/arrival';
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
 import {direct,type StreetMove} from './city/directions';
 import {cleanJourneys,physicalDepartures} from './city/connections';
@@ -197,6 +198,7 @@ export class Simulation {
     // 2. Schedule
     furnishCity(ctx);
     sailTick(ctx);
+    waitAtGate(ctx);
     doorstep(ctx);
     ensureFirstVisit(ctx);
     approachAppointments(ctx);
@@ -351,6 +353,7 @@ export class Simulation {
   onLotChanged(lotId: Id): void {
     const ctx = this.ctx();
     this.nav.invalidate(lotId);
+    reviseEntrance(ctx,lotId);
     for (const item of Object.values(ctx.state.items)) {
       if (item.lotId === lotId && item.position.onObjectId && !ctx.state.lots[lotId]?.objects[item.position.onObjectId]) {
         delete item.position.onObjectId;

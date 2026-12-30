@@ -93,8 +93,8 @@ export class Space {
   }
   /** Sweep the whole path, not just its end. Standing and path queries use
    * the same test. Optional ignore is for stepping into one's own seat. */
-  hit(a: Point, b = a, r = BODY, ignore?: string, also?: string): string | undefined {
-    if (!this.inBounds(a, r) || !this.inBounds(b, r)) return '__void__';
+  hit(a: Point, b = a, r = BODY, ignore?: string, also?: string, leaving = false): string | undefined {
+    if (!this.inBounds(a, r) || (!leaving && !this.inBounds(b, r))) return '__void__';
     if (
       this.slab &&
       (!this.slab.some((s) => contains(s, a)) || (a !== b && !this.slab.some((s) => contains(s, b))))

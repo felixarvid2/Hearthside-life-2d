@@ -42,6 +42,8 @@ export interface NavProvider {
    * every node carries its `level` (stair nodes also a `rise`).
    */
   findPath(lotId: Id, level: number, from: Tile, goals: Tile[], opts?: { blocked?: ReadonlySet<string> }): Tile[] | null;
+  /** A route from the centre of a frontage tile across the lot boundary. */
+  streetEdge?(lotId:Id,level:number,x:number):boolean;
   isClear?(lotId: Id, level: number, p: {x:number;z:number}, other?: {x:number;z:number}): boolean | undefined;
   isWalkable(lotId: Id, level: number, x: number, z: number): boolean;
   /** True when a person can step between two adjacent tiles (walls, doors, corners). */

@@ -74,6 +74,9 @@ export type Passage = {
   ticket?: Ticket;
   changes?: Ticket[];
   stand?: boolean;
+  // Last leg interrupted by a build change. Remain outside until the
+  // gate opens again or the player steers to another address.
+  outside?: boolean;
   arrival?: 'home' | 'visiting' | 'work' | 'school';
   appointment?: string;
 };
@@ -382,6 +385,7 @@ export function validPassage(r: Passage) {
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&
+    (r.outside===undefined||typeof r.outside==="boolean") &&
     (!r.approaches ||
       (typeof r.approaches === 'object' &&
         Object.entries(r.approaches).every(

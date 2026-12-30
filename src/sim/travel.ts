@@ -4,6 +4,7 @@ import {livesHere,localOrGuest,neighbourTrip} from './city/residents';
 // Moving around and leaving the lot: goHere, goToWork, leaveLot (visitors going home), and the phone
 // interactions that reach people off-lot (phoneInvite schedules a visit, phoneChat keeps in touch).
 
+import {frontage, clearToLeave} from './city/gates'
 import { addFeed } from '../core/state';
 import type { Tile } from '../core/nav';
 import type { ActionInstance, Person } from '../core/types';
@@ -59,7 +60,8 @@ function entryGoal(ctx: SimCtx, p: Person): Step['goal'] | string {
         return {kind:'tile',tile,label:'street'}
     }
   }
-  return { kind: 'tile', tile: { x: lot.entry.x, z: lot.entry.z, level: lot.entry.level }, label: 'street' };
+  const route=frontage(ctx,lot,loc,p);
+  return route?{kind:'tile',tile:route.gate,label:'street'} : p.firstName+" cannot reach the street.";
 }
 
 function walkStep(goal: Step['goal']): Step {
@@ -130,13 +132,13 @@ export const goToSchoolBehavior: Behavior = {
   apply(ctx, p, a) { startSchoolDay(ctx, p, a.id); },
 };
 
-/** Walk to the lot entry and go home (visitors). Leaves even when the way is blocked. */
+/** Walk to the lot entry and go home (visitors). Use another gate when the main entrance is blocked. */
 export const leaveLotBehavior: Behavior = {
   check: () => null,
   reserve: () => null,
   step: (ctx, p) => { const g = entryGoal(ctx, p); return typeof g === 'string' ? g : walkStep(g); },
   apply(ctx, p, a) { leaveForHome(ctx, p, a); },
-  end(ctx, p, a, result) { if (result === 'failed') leaveForHome(ctx, p, a); },
+  end(ctx, p, a, result) { if (result === 'failed' && clearToLeave(ctx,p)) leaveForHome(ctx, p, a); },
 };
 
 /**
@@ -145,15 +147,16 @@ export const leaveLotBehavior: Behavior = {
  */
 function leaveForHome(ctx: SimCtx, p: Person, a: ActionInstance): void {
   if (!lotLoc(p)) return;
-  const from=lotLoc(p)!.lotId;
+  const here=lotLoc(p)!;
+  const from=here.lotId;
   const to = a.data.to;
   const venueId = typeof a.data.lotId === 'string' && ctx.state.lots[a.data.lotId] ? a.data.lotId : null;
-  if (to === 'venue' && venueId) {goOffLot(ctx, p, 'visiting', a.id, venueId);neighbourTrip(ctx,p,from,venueId,'visiting')}
-  else if (to === 'work') { goOffLot(ctx, p, 'work', a.id); beginLightShift(ctx, p,from); }
+  if (to === 'venue' && venueId) {goOffLot(ctx, p, 'visiting', a.id, venueId);neighbourTrip(ctx,p,from,venueId,'visiting',here)}
+  else if (to === 'work') { goOffLot(ctx, p, 'work', a.id); beginLightShift(ctx, p,from,here); }
   else if (to === 'school') { goOffLot(ctx, p, 'school', a.id); beginLightSchool(ctx, p,from); }
   else {
     goOffLot(ctx, p, 'home', a.id);
-    neighbourTrip(ctx,p,from,ctx.state.households[p.householdId]?.homeLotId??'','home');
+    neighbourTrip(ctx,p,from,ctx.state.households[p.householdId]?.homeLotId??'','home',here);
     if (to === undefined) addFeed(ctx.state, ctx.events, 'social', `${p.firstName} went home.`, p.id);
   }
 }
@@ -166,10 +169,10 @@ export const travelToBehavior: Behavior = {
   reserve: () => null,
   step: (ctx, p) => { const g = entryGoal(ctx, p); return typeof g === 'string' ? g : walkStep(g); },
   apply(ctx, p, a) { departForTrip(ctx, p, a); },
-  end(ctx, p, a, result) { if (result === 'failed') departForTrip(ctx, p, a); },
+  end(ctx, p, a, result) { if (result === 'failed' && clearToLeave(ctx,p)) departForTrip(ctx, p, a); },
 };
 
-/** Puts the person in transit to data.lotId (arriving at data.arriveAt). Leaves even when the way is blocked. */
+/** Puts the person in transit to data.lotId (arriving at data.arriveAt). Only the route to a reachable gate may start the passage. */
 export function departForTrip(ctx: SimCtx, p: Person, a: ActionInstance): void {
   if (!lotLoc(p)) return;
   const lotId = typeof a.data.lotId === 'string' ? a.data.lotId : undefined;

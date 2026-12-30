@@ -116,7 +116,8 @@ export function planPassage(ctx: SimCtx, o: Create) {
     from = city.plots.get(o.from),
     to = city.plots.get(o.to);
   if (!from || !to) return;
-  const { lead, tail, join } = gather(ctx, from, to, o);
+  const { lead, tail, join, blocked } = gather(ctx, from, to, o);
+  if(blocked)return;
   if (o.publicUntil && (o.mode === BUS || o.mode === FERRY) && !o.finish) {
     const leg = rideTo(ctx, o, { lead, tail }, o.mode, o.publicUntil);
     if (leg) {
@@ -310,7 +311,7 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
     if (e.at < ctx.now + 2) assignEnd(s, e, ctx.now + 2);
     return;
   }
-  if (!ready.length) return;
+  if (!ready.length || (typeof d.retryPath==='number' && d.retryPath>ctx.now)) return;
   const now = ctx.now,
     origin = planned
       ? sample(planned.stops, now)
@@ -347,7 +348,7 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
       b = city.plots.get(to);
     if (a && b) {
       const party = gather(ctx, a, b, base);
-      const ticket = (d.network ? withTransfers : lineJourney)(
+      const ticket = !party.blocked && (d.network ? withTransfers : lineJourney)(
         ctx,
         base,
         { board: d.board, line: d.line },
@@ -369,7 +370,16 @@ export function syncDeparture(ctx: SimCtx, e: ScheduledEvent) {
     addFeed(s, ctx.events, 'info', 'That line has changed. Taking a direct route.', base.people[0]);
   }
   const required = planPassage(ctx, base);
-  if (!required) return;
+  if (!required) {
+    // Somebody built a fence between issuing the order and boarding.
+    // Wait with the group at the gate. A schedule timestamp alone never
+    // moves a person past the missing street segment.
+    if(!d.retryPath) addFeed(s,ctx.events,'warning','Waiting outside '+s.lots[to].name+' until a path opens.',base.people[0]);
+    d.retryPath=ctx.now+1;
+    assignEnd(s,e,Math.max(e.at,ctx.now+2));
+    return;
+  }
+  delete d.retryPath;
   // Local pavement stops last as long as their path. There is no
   // neighbourhood travel minimum for a few metres outside the gate.
   if (finish) {

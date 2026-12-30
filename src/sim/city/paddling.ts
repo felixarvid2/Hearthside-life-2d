@@ -35,7 +35,7 @@ export function launch(ctx: SimCtx, owner: string, people: Person[], course: Cir
   if (source.kind !== 'lot') return;
   const party=gather(ctx,plot,plot,{people:people.map(p=>p.id),exact:source})
   const lead=party.lead!
-  if(!lead?.length)return
+  if(party.blocked||!lead?.length)return
   const path = streetPlan(city, {
     from: plot,
     to: plot,

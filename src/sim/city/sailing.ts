@@ -82,7 +82,10 @@ export function steer(ctx: SimCtx, p: Person, input: HelmInput, q?: Point) {
   const underway = current?.by === CANOE;
   if (old && current && !underway && old.stops.slice(0, current.leg).some((t) => t.by === CANOE))
     return false;
-  const first = current || (board && origin.kind === 'lot' && exitPath(ctx, plot, origin)[0]) || pier;
+  const walkOut=board && origin.kind==='lot'?exitPath(ctx,plot,origin):undefined;
+  const walkIn=exitPath(ctx,plot).reverse();
+  if(walkOut?.length===0 || !walkIn.length)return false;
+  const first = current || walkOut?.[0] || pier;
   const traffic = Object.values(s.passages || {}).filter((r) => r !== old);
   // A turn across an approaching ferry might be unsafe now. Keep the
   // collision-free portion of the old course until a turn is possible.
@@ -126,7 +129,7 @@ export function steer(ctx: SimCtx, p: Person, input: HelmInput, q?: Point) {
           go(d);
         }
       } else if (origin.kind === 'lot') {
-        walk(exitPath(ctx, plot, origin));
+        walk(walkOut!);
         go(plot.curb);
         walk(access);
         go(pier);
@@ -146,7 +149,7 @@ export function steer(ctx: SimCtx, p: Person, input: HelmInput, q?: Point) {
       go(gate);
       walk([...access].reverse());
       go(plot.curb);
-      walk(exitPath(ctx, plot).reverse());
+      walk(walkIn);
     }
     if (stops.length < 2) return;
     last().at = Math.max(start + 0.25, Math.ceil(last().at * 4) / 4);
