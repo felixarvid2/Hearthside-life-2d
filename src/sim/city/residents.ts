@@ -1,3 +1,5 @@
+import {planFrom} from '../movement'
+import type {Tile} from '../../core/nav'
 import { gatherAtVenue } from '../events';
 import {approachSpots} from './assembly';
 import { disembark } from './paddling';
@@ -78,8 +80,20 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
     used.add(level + ':' + Math.floor(pos.x) + ':' + Math.floor(pos.z));
     placeOnLot(ctx, p, lot, pos);
     if (p.location.kind === 'lot') p.location.level = level;
-    if (throughGate && p.isNpc && !p.cafeVisit) {
-      const t = walkInTile(ctx, p);
+    if (throughGate && (p.isNpc||p.moveOrder) && !p.cafeVisit) {
+      // Tenants approach a tile inside their own flat instead of stopping
+      // in front of a neighbour's door on the ground floor.
+      const unit=leases.find(a=>a.tenant===p.householdId)
+      let goal:Tile|undefined
+      if(unit&&p.location.kind==='lot'){
+        const targets=unit.tiles.filter(k=>!used.has(k)).map(k=>{
+          const [level,x,z]=k.split(':').map(Number)
+          return {x,z,level}
+        }).filter(t=>ctx.nav.isWalkable(lot.id,t.level,t.x,t.z))
+        if(targets.length)goal=planFrom(ctx,p,p.location,targets)?.at(-1)
+        if(goal)used.add([goal.level??level,goal.x,goal.z].join(':'))
+      }
+      const t = goal??walkInTile(ctx, p);
       if (t)
         insertAction(
           ctx,
@@ -89,6 +103,7 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
             p,
             {
               interactionId: 'goHere',
+              ...(p.moveOrder?{data:{moveKeys:true}}:{}),
               target: { kind: 'tile', x: t.x, z: t.z, level: t.level ?? level, at: t.at },
             },
             'schedule',

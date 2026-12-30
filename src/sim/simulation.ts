@@ -1,3 +1,4 @@
+import {relocate,relocationTick,afterMoving} from './city/relocation'
 import { launch,type Circuit } from './city/paddling';
 import {operate} from './city/services';
 import {approachAppointments} from './city/appointments';
@@ -208,6 +209,7 @@ export class Simulation {
     approachAppointments(ctx);
     physicalDepartures(ctx);
     processSchedule(ctx);
+    relocationTick(ctx);
     // 3. Careers and household bills
     updateCareers(ctx);
     if(Number.isInteger(ctx.now))syncGuests(ctx);
@@ -564,8 +566,10 @@ export class Simulation {
        (ctx.state.activeLotId!==state.activeLotId&&personIds.every(id=>state.people[id]?.location.lotId!==ctx.state.activeLotId))
     return startTrip({...ctx,state},personIds,lotId,{background})
   }
+  moveResidents(ids:Id[]){relocate(this.ctx(),ids)}
   travel(personIds: Id[], lotId: Id): TripResult {
-    return startTrip(this.ctx(), personIds, lotId);
+    const ctx=this.ctx()
+    return afterMoving(ctx.state,personIds,lotId)??startTrip(ctx, personIds, lotId);
   }
 
   /** Everybody who is out goes home (or just `personIds`). */

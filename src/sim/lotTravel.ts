@@ -48,7 +48,7 @@ function originOf(state: WorldState, p: Person): Lot | undefined {
 }
 
 /** Why these people cannot set out for the lot now, or null. Pure. */
-function duration(state:WorldState,from:Lot|undefined,lot:Lot){
+export function duration(state:WorldState,from:Lot|undefined,lot:Lot){
  const coast=state.journal?.coast
  if(coast&&(coast.lots.includes(lot.id)||coast.lots.includes(from?.id||'')))return coast.trips[state.activeHouseholdId]?.bikes?35:45
  const city=state.journal?.city

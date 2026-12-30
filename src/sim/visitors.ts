@@ -193,7 +193,7 @@ function introduce(ctx: SimCtx, visitor: Person): boolean {
 
 function depart(ctx: SimCtx, p: Person): void {
   if(p.cafeVisit||ctx.state.households[p.householdId]?.homeLotId===p.location.lotId)return
-  if(booked(ctx.state,p)||p.queue.some(a=>a.interactionId==='travelTo'))return
+  if(p.moveOrder||booked(ctx.state,p)||p.queue.some(a=>a.interactionId==='travelTo'))return
   if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return;
   if (!lotLoc(p)) return;
   const activity=ctx.state.journal?.chapters?.jobs.find(j=>j.lot===p.location.lotId&&j.who.includes(p.id));
@@ -235,7 +235,7 @@ export function ensureDepartures(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const loc = lotLoc(p);
     if (!loc || ctx.state.households[p.householdId]?.homeLotId === loc.lotId) continue;
-    if(booked(ctx.state,p)||p.queue.some(a=>a.interactionId==='travelTo'))continue
+    if(p.moveOrder||booked(ctx.state,p)||p.queue.some(a=>a.interactionId==='travelTo'))continue
     if(Object.entries(ctx.state.journal?.evening.legacy.flats??{}).some(([h,t])=>t.payer===p.id&&ctx.state.households[h]?.homeLotId===loc.lotId))continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
     if (p.cafeVisit || !p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;

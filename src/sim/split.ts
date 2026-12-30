@@ -25,7 +25,7 @@ import { inActiveEvent } from './events';
 import { isVacant, SALE_RATE } from './households';
 import { activeTrip } from './lotTravel';
 import { addMoodlet } from './mood';
-import { entrySpots, homeLocation, placeOnLot, takeOffLot } from './places';
+import {relocate} from './city/relocation';
 import { addMemory } from './relationships';
 import { settleBaby } from './care';
 import { MAX_HOUSEHOLD_SIZE } from './tuning';
@@ -184,13 +184,13 @@ export function splitHousehold(ctx: SimCtx, personIds: Id[], target: SplitTarget
     p.householdId = dest.id;
     if (!dest.memberIds.includes(p.id)) dest.memberIds.push(p.id);
     p.isNpc = true;
-    takeOffLot(ctx, p, homeLocation(state, p, ctx.now));
     addMoodlet(ctx.content, p, 'movedOut', ctx.now, 'family');
     for (const other of membersOf(state, hh)) {
       addMemory(state, other, { kind: 'movedOut', importance: 2, withId: p.id, text: `${p.firstName} moved out.` });
     }
     addMemory(state, p, { kind: 'movedOut', importance: 3, text: lot ? `Moved into ${lot.name}.` : `Moved in with the ${dest.name} household.` });
   }
+  relocate(ctx,movers.map(p=>p.id));
   if (target.kind === 'lot' && state.neighbourhood && !state.neighbourhood.npcHouseholdIds.includes(dest.id)) state.neighbourhood.npcHouseholdIds.push(dest.id);
   addFeed(state, ctx.events, 'family', lot
     ? `${names(movers)} moved out to ${lot.name} and now ${movers.length === 1 ? 'has' : 'have'} a household of their own.`
@@ -264,8 +264,6 @@ export function moveInNpc(ctx: SimCtx, actor: Person, target: Person): Person[] 
     const out = transact(state, ctx.events, theirs.id, -share, 'family', `Share of the funds for ${names(group)}`, { occurrence: `${tag}:out`, allowDebt: true });
     if (out.ok) transact(state, ctx.events, mine.id, share, 'family', `Share of the funds from ${names(group)}`, { occurrence: `${tag}:in` });
   }
-  const lot = state.lots[mine.homeLotId ?? ''];
-  const here = lotLoc(actor);
   for (const p of group) {
     theirs.memberIds = theirs.memberIds.filter((m) => m !== p.id);
     p.householdId = mine.id;
@@ -273,11 +271,9 @@ export function moveInNpc(ctx: SimCtx, actor: Person, target: Person): Person[] 
     p.isNpc = false;
     addMoodlet(ctx.content, p, 'newFamily', ctx.now, 'family');
     addMemory(state, p, { kind: 'movedIn', importance: 3, withId: actor.id, text: `Moved in with ${actor.firstName}'s household.` });
-    if (lot && here && here.lotId === lot.id) {
-      if (!lotLoc(p)) { const spot = entrySpots(ctx, lot, 1)[0]; if (spot) placeOnLot(ctx, p, lot, spot); }
-    } else p.location = homeLocation(state, p, ctx.now);
-    if (p.lifeStage === 'baby' && lotLoc(p)) settleBaby(ctx, p);
+    if (p.lifeStage === 'baby' && lotLoc(p)?.lotId===mine.homeLotId) settleBaby(ctx, p);
   }
+  relocate(ctx,group.map(p=>p.id));
   for (const m of mine.memberIds) { const mp = state.people[m]; if (mp && !group.includes(mp)) addMoodlet(ctx.content, mp, 'newFamily', ctx.now, 'family'); }
   // Nobody left at their old home: the household is gone and the home is empty again.
   if (theirs.memberIds.length === 0) dissolveHousehold(state, theirs);

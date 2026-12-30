@@ -7,7 +7,6 @@ import { type View, type Option, add, book, bond, clamp, log, pay, rentDue } fro
 import { cafeRooms, roomCode } from '../cafe';
 import { cell } from '../../sim/cafeTraffic';
 import { newId } from '../../core/ids';
-import { homeLocation } from '../../sim/places';
 import { fail } from '../shared';
 import { isAdult } from '../../core/relations';
 import { buyObject } from '../../building/commands';
@@ -253,11 +252,7 @@ export function townPage(v: View) {
             a.since = day;
             a.debt = 0;
             a.issue = 0;
-            for (const who of hh.memberIds) {
-              const q = s.people[who];
-              if (q.location.kind === 'offlot' && q.location.place === 'home')
-                q.location = homeLocation(s, q, s.clock.minutes);
-            }
+            c.sim.moveResidents(hh.memberIds);
             log(s, id, s.households[a.owner].name, label);
           },
           {
@@ -293,13 +288,9 @@ export function townPage(v: View) {
               !!x.books[a.tenant]?.n.notice &&
               day + 1 - x.books[a.tenant].n.notice >= 2))
         )
-          act('end.' + a.id, '✕ ' + label, () => {
+          act('end.' + a.id, '✕ ' + label, (c) => {
             tenant.homeLotId = a.previous!;
-            for (const id of tenant.memberIds) {
-              const q = s.people[id];
-              if (q.location.kind === 'offlot' && q.location.place === 'home')
-                q.location = homeLocation(s, q, s.clock.minutes);
-            }
+            c.sim.moveResidents(tenant.memberIds);
             const b = book(x, tenant.id);
             for (const k of Object.keys(b.n)) if (k.startsWith('key.') || k === 'notice') delete b.n[k];
             delete b.t.noise;

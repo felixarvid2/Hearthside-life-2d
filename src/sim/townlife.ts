@@ -1,3 +1,6 @@
+import {bodyOf} from '../world/city/body'
+import {computeRooms,roomAtPoint} from '../world/rooms'
+import {setThought} from './context'
 import {booked} from './city/commitments';
 import {travelFor} from './city/connections';
 // The light schedule chooses an address. Residents use real street routes
@@ -246,7 +249,7 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
 export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
-    if(onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue;
+    if(p.moveOrder||onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue;
     if(booked(ctx.state,p,45)||ctx.state.journal?.chapters.jobs.some(j=>j.who.includes(p.id)))continue
     if(p.location.kind==='offlot'&&p.location.place==='school'&&(p.location.until??0)>ctx.now)continue;
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
@@ -331,26 +334,43 @@ export function lightBills(ctx: SimCtx): void {
   }
 }
 
-/** Townies who spend the same block at an inactive venue get to know each other a little (bounded). */
+// A neighbour can return a greeting while working at a counter or
+// standing in a queue. Only a nearby person in the same room hears it.
+// Choose a single partner per round, independently of camera ownership.
 export function lightSocial(ctx: SimCtx): void {
   const here = new Map<Id, Person[]>();
   for (const p of npcPeople(ctx.state)) {
-    const loc = p.location;
-    if (loc.kind !== 'offlot' || loc.place !== 'visiting' || loc.transit || !loc.lotId || loc.lotId === ctx.state.activeLotId) continue;
-    const list = here.get(loc.lotId) ?? [];
+    const loc=bodyOf(p);
+    if(!loc||loc.posture==='lying'||loc.posture==='walking'||isDependentStage(p.lifeStage)||p.queue[0]?.data.social||p.moveOrder)continue
+    const key=loc.lotId+'/'+loc.level
+    const list=here.get(key)??[];
     list.push(p);
-    here.set(loc.lotId, list);
+    here.set(key,list)
   }
   for (const list of here.values()) {
-    for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; j++) {
-        const a = list[i]!, b = list[j]!;
-        if (a.householdId === b.householdId) continue;
+    if(list.length<2)continue
+    const grouped=new Set<Id>()
+    let rooms:ReturnType<typeof computeRooms>|undefined
+    const pairs:{a:Person;b:Person;gap:number}[]=[]
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+       const a=list[i],b=list[j]
+       if(a.householdId===b.householdId)continue
+       const x=bodyOf(a)!,y=bodyOf(b)!
+       const gap=Math.hypot(x.x-y.x,x.z-y.z)
+       if(gap>2.65||Math.abs((x.rise||0)-(y.rise||0))>.75)continue
+       rooms??=computeRooms(ctx.state.lots[x.lotId],x.level)
+       if(roomAtPoint(rooms,x)!==roomAtPoint(rooms,y))continue
+       pairs.push({a,b,gap})
+    }
+    for(const {a,b} of pairs.sort((x,y)=>x.gap-y.gap)){
+       if(grouped.has(a.id)||grouped.has(b.id))continue
+       grouped.add(a.id);grouped.add(b.id)
         for (const [x, y] of [[a, b], [b, a]] as const) {
           if (peekRel(ctx.state, x.id, y.id).friendship >= LIGHT_FRIENDSHIP_CAP) continue;
           applyRelDelta(ctx.state, x.id, y.id, { familiarity: 1, friendship: 0.4 }, ctx.now);
+          x.needs.social=Math.min(100,x.needs.social+1.25)
+          if(!x.thought&&!x.queue.length)setThought(x,'social',y.firstName,ctx.now+3)
         }
-      }
     }
   }
 }

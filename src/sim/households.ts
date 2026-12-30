@@ -147,7 +147,9 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   const camping=camp?.people.find(id=>state.people[id]?.location.kind==='lot')
   const gathering=activeEvents(state).find(e=>(e.householdId===next.id||e.arrivedIds.some(id=>next.memberIds.includes(id)))&&
      next.memberIds.some(id=>{const loc=state.people[id]?.location;return loc?.kind==='lot'&&loc.lotId===e.lotId}))
-  const address=String(underway?.data?.fromLotId || (camping&&state.people[camping]?.location.lotId) ||
+  // During a removal the address book and build tools belong to the
+  // new home. The follow camera still tracks everyone from the old door.
+  const address=String((underway?.data?.moving?homeLot.id:underway?.data?.fromLotId) || (camping&&state.people[camping]?.location.lotId) ||
       (trip?.aboard&&trip.lot)||(summer?.n.campBack&&summer.t.site)||visit?.lotId||gathering?.lotId||homeLot.id)
   const location=state.lots[address]??homeLot
   const r=activateLot(ctx,location.id,[])

@@ -130,7 +130,7 @@ function animal(g, name, x, y, t, age) {
 }
 export function yard(view, s, lot, add) {
   const records = s.journal?.square,
-    home = s.households?.[lot.ownerHouseholdId] || Object.values(s.households).find(x=>x.homeLotId===lot.id)||s.households?.[s.activeHouseholdId],
+    home = s.households?.[lot.ownerHouseholdId] || Object.values(s.households||{}).find(x=>x.homeLotId===lot.id)||s.households?.[s.activeHouseholdId],
     g = view.ctx;
   if (!records || !home) return;
   const b = records.books[home.id],
