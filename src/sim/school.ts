@@ -23,7 +23,7 @@ import type { GameMinutes, Person, SchoolState, WorldState } from '../core/types
 import { abortQueue, requestCancel } from './actions';
 import type { SimCtx } from './context';
 import { clamp, householdOf, lotLoc, setAnim } from './context';
-import {advanceSchoolTrips,schoolOut,schoolBack} from './schoolTravel'
+import {advanceSchoolTrips,schoolOut,schoolBack,cancelPickup} from './schoolTravel'
 import {returnHome} from './careers';
 import { addMoodlet, computeMood } from './mood';
 import { insertAction, makeAction } from './queue';
@@ -156,6 +156,21 @@ export function completeHomework(ctx: SimCtx, p: Person, help = false): boolean 
 
 /** Per-tick school processing for the household the player runs (simulation flow step 3). */
 export function updateSchool(ctx: SimCtx): void {
+  const trips=ctx.state.journal?.chapters
+  if(trips)for(const e of [...trips.rides]){
+    if(e.data?.leg!=='out'||!e.personId)continue
+    const p=ctx.state.people[e.personId]
+    if(!p)continue
+    const w=schoolDayOn(ctx.content,p,dayIndex(Number(e.data.start)))
+    if(!w||ctx.now<missDeadline(w))continue
+    // A gate may still be closed after the register closes. Keep the
+    // passenger in the world and start the return at their real position.
+    trips.rides.splice(trips.rides.indexOf(e),1)
+    if(!isProcessed(ctx.state,w.occurrence))missSchoolDay(ctx,p,w)
+    const b=trips.weeks[p.householdId]?.pickup
+    if(b?.child===p.id&&!b.done&&dayIndex(b.at)===w.day)cancelPickup(ctx,b)
+    returnHome(ctx,p)
+  }
   advanceSchoolTrips(ctx)
   const today = dayIndex(ctx.now);
   for (const p of Object.values(ctx.state.people)) {
@@ -252,7 +267,7 @@ function missSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
   for (const a of [...p.queue]) if (a.interactionId === 'goToSchool') requestCancel(ctx, p, a.id);
   addMoodlet(ctx.content, p, 'missedSchool', ctx.now, 'school');
   ctx.events.emit({ type: 'school', personId: p.id, what: 'missed' });
-  addFeed(ctx.state, ctx.events, 'warning', `${p.firstName} missed school today.`, p.id);
+  if(!p.isNpc)addFeed(ctx.state, ctx.events, 'warning', `${p.firstName} missed school today.`, p.id);
 }
 
 /**

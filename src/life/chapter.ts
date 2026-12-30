@@ -1,3 +1,4 @@
+import {tileKey} from '../core/ids';
 import {atVenue} from './venueContext';
 import type { WorldState, Person, TilePos, PlacedObject } from '../core/types';
 import { active, fail, ok, type LifeContext, ref, natural } from './shared';
@@ -109,19 +110,39 @@ export const point = (x: number, z: number, level = 0): TilePos => ({
   z: Math.floor(z),
   level,
 });
-export function nearby(c: LifeContext, p: Person, center: TilePos, used: TilePos[] = [], exact = false) {
+// The seat is inside the furniture. Plan a subsequent task from the
+// position the person will occupy after standing up.
+export function walkingStart(p:Person){
+ const l=p.location,a=p.queue[0]?.data
+ if(l.kind!=='lot')return
+ const x=typeof a?.backX==='number'?a.backX:l.x,z=typeof a?.backZ==='number'?a.backZ:l.z
+ return {...point(x,z,l.level),at:{x,z}}
+}
+export function nearby(c: LifeContext, p: Person, center: TilePos, used: TilePos[] = [], exact = false, keepClear?:Set<string>) {
   const l = p.location,
     nav = c.sim.nav;
   if (l.kind !== 'lot') return;
-  for (let r = 0; r <= (exact ? 0 : 4); r++)
+  // A partner who has already arrived cannot step out of the way of the
+  // next one. Prefer reachable positions on this side of the group.
+  const from=walkingStart(p)!;
+  const blocked = new Set(used.map(t=>tileKey(t.level,t.x,t.z)));
+  let fallback:TilePos|undefined;
+  for (let r = 0; r <= (exact ? 0 : 4); r++) {
+    let best:TilePos|undefined,bestN=Infinity;
     for (let i = -r; i <= r; i++)
       for (let j = -r; j <= r; j++) {
         if (Math.abs(i) + Math.abs(j) !== r) continue;
         const q = point(center.x + i, center.z + j, center.level);
-        if (used.some((t) => t.x === q.x && t.z === q.z) || !nav.isWalkable(l.lotId, q.level, q.x, q.z))
+        if (blocked.has(tileKey(q.level,q.x,q.z)) || !nav.isWalkable(l.lotId, q.level, q.x, q.z))
           continue;
-        if (nav.findPath(l.lotId, l.level, point(l.x, l.z, l.level), [q])) return q;
+        const path=nav.findPath(l.lotId, l.level, from, [q],{blocked});
+        if(!path)continue
+        if(keepClear?.has(tileKey(q.level,q.x,q.z))){fallback??=q; continue}
+        if(path.length<bestN){best=q;bestN=path.length}
       }
+    if(best)return best
+  }
+  return fallback
 }
 export function spot(c: LifeContext, p: Person, obj?: PlacedObject) {
   const l = p.location;
@@ -152,9 +173,15 @@ export function task(
     return fail('Someone is busy or away.');
   const where = goal || spot(c, who[0])!;
   const positions: TilePos[] = [];
+  const approach = new Set<string>();
   for (const p of who) {
-    const next = nearby(c, p, where, positions);
+    const next = nearby(c, p, where, positions,false,approach);
     if (!next) return fail('No clear path.');
+    const l=p.location;
+    if(l.kind==='lot'&&who.length>1){
+      const path=c.sim.nav.findPath(l.lotId,l.level,walkingStart(p)!,[next],{blocked:new Set(positions.map(t=>tileKey(t.level,t.x,t.z)))});
+      for(const q of path??[])approach.add(tileKey(q.level??l.level,q.x,q.z))
+    }
     positions.push(next);
   }
   const job: Job = {

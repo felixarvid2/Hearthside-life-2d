@@ -5,7 +5,8 @@ import {restricted} from '../life/square/model'
 // cover sqrt 2 tiles), bounded replanning when the way gets blocked, and freeing people who end up on
 // a blocked tile after a build change.
 
-import { cafeTraffic, occupiedTiles, claimStep, stairRun, cell } from './cafeTraffic'
+import {insertAction,makeAction} from './queue'
+import { obstacle,occupiedTiles, claimStep, stairRun, cell } from './cafeTraffic'
 import { TICK_MINUTES } from '../core/clock';
 import { facingTo } from '../core/geometry';
 import {buildNavGrid,isFree} from '../world/navgrid'
@@ -119,6 +120,48 @@ function blockedText(goal: Goal): string {
   return `Couldn't get to ${what}: the way is blocked.`;
 }
 
+// A standing neighbour may be the only thing blocking a doorway or a seat.
+// Take an ordinary step to the side. Never interrupt a task, force a door,
+// move a carried child or start the step from the middle of a staircase.
+function giveWay(ctx:SimCtx,other:Person,a:ActionInstance,traffic:Set<string>,here:LotLocation){
+ const u=lotLoc(other)
+ if(!u||u.rise||u.posture!=='standing'||other.carriedBy||other.cafeVisit||other.queue.length||other.lifeStage==='baby')return false
+ const level=u.level,avoid=new Set(traffic)
+ avoid.add(cell(here))
+ avoid.delete(cell(u))
+ for(const t of a.route.slice(1,4))avoid.add(cell(t,here.level))
+ const tile=stepAside(ctx,other,u,avoid)?.at(-1)
+ if(!tile)return false
+ return insertAction(ctx,other,makeAction(ctx,other,{interactionId:'goHere',target:{...tile,kind:'tile',level},data:{sidestep:true}},'schedule'))
+}
+function stepAside(ctx:SimCtx,other:Person,u:LotLocation,avoid:Set<string>){
+ const at=tileOfLoc(u),level=u.level
+ const candidates:Tile[]=[]
+ for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]){
+   const t={x:at.x+dx,z:at.z+dz,level}
+   if(!avoid.has(cell(t))&&ctx.nav.canStep(u.lotId,level,at,t))candidates.push(t)
+ }
+ if(!candidates.length)return
+ const path=planFrom(ctx,other,u,candidates,avoid)
+ if(path?.length&&path.length<=3&&!path.some(t=>t.rise))return path
+}
+function passingBay(ctx:SimCtx,p:Person,a:ActionInstance,loc:LotLocation,traffic:Set<string>,other:Person){
+ const line=other.queue[0]?.route
+ if(!line?.length||p.id>other.id||!line.slice(0,2).some(t=>cell(t,loc.level)===cell(loc)))return false
+ // Two neighbours swapping cells have no initially unoccupied goal.
+ // Walk into a passing space, then replan when the other has gone by.
+ const avoid=new Set(traffic)
+ for(const t of line.slice(0,3))avoid.add(cell(t,loc.level))
+ avoid.delete(cell(loc))
+ const path=stepAside(ctx,p,loc,avoid)
+ if(!path)return false
+ const prefix=routeFromPath(loc,tileOfLoc(loc),path)
+ const q=prefix.at(-1)!
+ a.data.bayX=q.x;a.data.bayZ=q.z
+ a.route=[...prefix,...prefix.slice(0,-1).reverse(),{x:loc.x,z:loc.z,level:loc.level},...a.route]
+ return true
+}
+
 export type RouteResult = 'arrived' | 'moving' | { fail: string };
 
 /**
@@ -130,6 +173,8 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
   const loc = lotLoc(p);
   if (!loc) return { fail: `${p.firstName} isn't here.` };
   if (goal.kind === 'here') { stopWalking(p, ctx); return 'arrived'; }
+  if(Number(a.data.letPass)>ctx.now)return 'moving'
+  delete a.data.letPass
   const goals = goalTiles(ctx, p, goal);
   if (typeof goals === 'string') return { fail: goals };
   if (goals.length === 0) return { fail: unreachableText(goal) };
@@ -152,7 +197,7 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
   let budget = WALK_TILES_PER_MINUTE * TICK_MINUTES * pace;
   loc.posture = 'walking';
   setAnim(p, a.data.moveAnim === 'jog' ? 'jog' : 'walk', ctx.now);
-  const traffic = cafeTraffic(ctx.state,loc.lotId)?occupiedTiles(ctx.state,loc.lotId,p.id):null
+  const traffic = occupiedTiles(ctx.state,loc.lotId,p.id)
   while (budget > EPS && a.route.length > 0) {
     const wp = a.route[0]!;
     if(!isStairStep(loc,wp)&&ctx.nav.isClear?.(loc.lotId,loc.level,loc,wp)===false){
@@ -166,14 +211,20 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
       if(!loc.rise){
         const waits=Number(a.data.trafficWait||0)+1
         a.data.trafficWait=waits
-        if(waits===1||waits%4===0){
+        const other=obstacle(ctx.state,loc.lotId,wp,loc.level,p.id)
+        // Break symmetry on a head-on meeting. Otherwise both walkers can
+        // continuously choose the same detour and meet again a metre later.
+        const yieldFirst=other&&other.queue[0]?.route.length&&p.id>other.id&&waits<4
+        if(!yieldFirst&&(waits===1||waits%4===0)){
           const detour=planRoute(ctx,p,goals,traffic)
           if(detour){
             a.route=routeFromPath(loc,tileOfLoc(loc),detour)
             if(!a.route.length){stopWalking(p,ctx);return 'arrived'}
+          }else if(other&&!a.data.sidestep&&!passingBay(ctx,p,a,loc,traffic,other)){
+            giveWay(ctx,other,a,traffic,loc)
           }
         }
-        if(waits>48)return {fail:blockedText(goal)}
+        if(waits>48||a.data.sidestep&&waits>3)return {fail:blockedText(goal)}
       }
       stopWalking(p,ctx)
       return 'moving'
@@ -191,6 +242,12 @@ export function routeTick(ctx: SimCtx, p: Person, a: ActionInstance, goal: Goal)
       arriveHeight(loc, wp);
       budget -= cost;
       a.route.shift();
+      if(wp.x===a.data.bayX&&wp.z===a.data.bayZ){
+        delete a.data.bayX;delete a.data.bayZ
+        a.data.letPass=ctx.now+0.75
+        stopWalking(p,ctx)
+        return 'moving'
+      }
       const nxt = a.route[0];
       if (nxt) {
         const from = { x: Math.floor(wp.x), z: Math.floor(wp.z) };

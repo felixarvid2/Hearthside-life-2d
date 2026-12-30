@@ -12,7 +12,7 @@ import { position } from '../../world/free/pose';
 import { type SimCtx, hashString, setAnim } from '../context';
 import { slotKey } from '../reservations';
 import { entrySpots } from '../places';
-import { occupiedTiles, claimStep, cell, floorNode, stairRun } from '../cafeTraffic';
+import { registerBody, occupiedTiles, claimStep, cell, floorNode, stairRun } from '../cafeTraffic';
 import { arriveHeight, progressHeight, isStairStep, STAIR_SLOWDOWN } from '../stairs';
 import { planFrom, routeFromPath } from '../movement';
 import { WALK_TILES_PER_MINUTE } from '../tuning';
@@ -72,6 +72,7 @@ export function beginPost(ctx: SimCtx, p: Person, lot: Lot, type: Post['type'], 
     route: [],
   };
   l.post = d;
+  registerBody(ctx.state, p);
   setAnim(p, 'idle', ctx.now);
   return d;
 }

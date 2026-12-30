@@ -1,4 +1,4 @@
-import {cafeTraffic,occupiedTiles,cell} from './cafeTraffic'
+import {registerBody,cafeTraffic,occupiedTiles,cell} from './cafeTraffic'
 // Location badges read actual residences, venues and street passages.
 // A change of focus has no effect on a resident's position or queue.
 
@@ -127,10 +127,11 @@ export function scatterSpots(ctx: Pick<SimCtx, 'nav' | 'state'>, lot: Lot, salts
 }
 
 /** Puts a person on a lot, standing, with an empty queue. */
-export function placeOnLot(ctx: Pick<SimCtx, 'events' | 'now'>, p: Person, lot: Lot, spot: Spot): void {
+export function placeOnLot(ctx: Pick<SimCtx, 'events' | 'now'>&Partial<Pick<SimCtx,'state'>>, p: Person, lot: Lot, spot: Spot): void {
   p.queue = [];
   p.thought = null;
   p.location = { kind: 'lot', lotId: lot.id, level: lot.entry.level, x: spot.x, z: spot.z, facing: spot.facing, posture: 'standing' };
+  if(ctx.state)registerBody(ctx.state,p)
   setAnim(p, 'idle', ctx.now);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
 }

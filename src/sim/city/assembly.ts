@@ -93,7 +93,9 @@ export function approachSpots(ctx: SimCtx, site: Plot, count: number, except: st
       return entry ? [cell(entry)] : [];
     }),
   );
-  const tiles = entrySpots(ctx, site.lot, count + used.size + 8);
+  // Positions for a party must stay fixed as its own members approach the gate.
+  // We have already excluded everyone else and parked passengers in used.
+  const tiles = entrySpots({ nav: ctx.nav }, site.lot, count + used.size + 8);
   const free = tiles.filter((t) => !used.has(cell(t, site.lot.entry.level)));
   // Families first step onto the pavement in pairs. Use the same order at
   // the gate so nobody has to walk through their travelling companion.

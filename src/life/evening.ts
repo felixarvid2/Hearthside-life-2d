@@ -5,7 +5,9 @@ import { pairMoment, together } from './village';
 import type { WorldState, Person, TilePos } from '../core/types';
 import { active, member, fail, natural, ok, ref, type LifeContext } from './shared';
 import { rotatedSize, facingTo } from '../core/geometry';
-import { routeTo } from './studio/storeys';
+import { walkingStart } from './chapter';
+import { tileKey } from '../core/ids';
+import type { Tile } from '../core/nav';
 import { scheduleVisit, isVisitPending } from '../sim/visitors';
 import { hashString } from '../sim/context';
 import { transact } from '../core/state';
@@ -230,10 +232,28 @@ export function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
         [x, z - 1],
       ];
   if (kind === 'dishes') spots.push([x - 1, z + d], [x + w, z + d], [x - 1, z - 1], [x + w, z - 1]);
-  for (const [u, v] of spots) {
-    if (u < 0 || v < 0 || u >= l.width || v >= l.depth || goals.some((t) => t.x === u && t.z === v)) continue;
-    if (routeTo(l, db, { level, x: u, z: v })) goals.push({ level, x: u, z: v });
-    if (goals.length === 2) break;
+  // For a rotated table use its actual edge. Assign the pair together,
+  // avoiding positions which would block a partner who has further to walk.
+  const options = near && o.pose ? c.sim.nav.standTilesNear(l.id,o.id).map(t=>({...t,level}))
+    :spots.map(([x,z])=>({x,z,level}))
+  const walks = [p,q].map(who => {
+    const start=walkingStart(who)
+    return options.map(t=>{
+      if(!start||(!('at' in t)&&!c.sim.nav.isWalkable(l.id,t.level,t.x,t.z)))return null
+      return c.sim.nav.findPath(l.id,start.level,start,[t])
+    })
+  })
+  let best=Infinity
+  const contains=(walk:Tile[],tile:TilePos)=>walk.some(t=>tileKey(t.level??level,t.x,t.z)===tileKey(tile.level,tile.x,tile.z))
+  for(const [i,a] of options.entries())for(const [j,b] of options.entries()){
+    if(a.x===b.x&&a.z===b.z)continue
+    const u=walks[0][i],v=walks[1][j]
+    if(!u||!v)continue
+    const penalty=Number(contains(u,b))+Number(contains(v,a))
+    const separation=Math.hypot(a.x-b.x,a.z-b.z)
+    const score=Math.max(u.length,v.length)+.3*(u.length+v.length)+12*penalty+
+      (game?Math.max(0,1.8-separation)*2:3*Math.abs(separation-1))
+    if(score<best){best=score;goals=[a,b]}
   }
   if (goals.length < 2) return fail('Leave two free spaces beside the table.');
   const handoff = ['passCup', 'bread', 'parcel'].includes(kind);
@@ -292,7 +312,8 @@ export function start(c: LifeContext, a: EventAction, p: Person, q: Person) {
       interactionId: 'playTogether',
       source: who.isNpc ? 'schedule' : 'player',
       target: { kind: 'tile', ...goals[i] },
-      data: { duet: kind, table: pair.table },
+      // A brisk walk to the table keeps both players ready together.
+      data: { duet: kind, table: pair.table, ...(game?{pace:1.1}:{}) },
     });
     if (!result.ok) {
       if (i) c.sim.cancel(p.id, pair.ids[0]);

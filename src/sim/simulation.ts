@@ -1,3 +1,4 @@
+import {beginTraffic,endTraffic} from './cafeTraffic'
 import {relocate,relocationTick,afterMoving} from './city/relocation'
 import { launch,type Circuit } from './city/paddling';
 import {operate} from './city/services';
@@ -222,6 +223,7 @@ export class Simulation {
     // 4. Needs
     const people = Object.values(state.people);
     for (const p of people) decayNeeds(ctx, p);
+    beginTraffic(state,people);
     // 5. Actions
     for (const p of people) if (state.people[p.id] && lotLoc(p)) runPerson(ctx, p);
     physicalDepartures(ctx);
@@ -248,6 +250,7 @@ export class Simulation {
     }
     spoilMeals(ctx);
     this.events.emit({ type: 'tick', minutes: ctx.now });
+    endTraffic(state);
     this.lastTickMs = performance.now() - t0;
   }
 

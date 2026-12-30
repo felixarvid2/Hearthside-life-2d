@@ -284,7 +284,7 @@ function canMeet(p: Person) {
     ? !p.queue.some((q) => ['goToWork', 'travelTo'].includes(q.interactionId))
     : !l.transit && ['home', 'visiting', 'errand'].includes(l.place);
 }
-function cancelPickup(ctx: SimCtx, b: Pickup) {
+export function cancelPickup(ctx: SimCtx, b: Pickup) {
   const f = ctx.state.journal!.family;
   f.stays = f.stays.filter((x) => x.child !== b.child || x.helper !== b.helper || x.start !== b.end);
   b.done = true;
