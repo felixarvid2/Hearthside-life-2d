@@ -43,7 +43,19 @@ export class LotNav implements NavProvider {
     if (g) {
       const blocked = opts?.blocked;
       const freeOn = (l: number, gr: NavGrid) => {
-        const permit=(x:number,z:number)=> !blocked?.size || (!blocked.has(tileKey(l,x,z)) && !(l===level && blocked.has(x+','+z)));
+        // Encode the blocked tiles once per floor. Testing string keys on
+        // every side of every explored diagonal dominates crowded schools.
+        if(!blocked?.size)return (x:number,z:number)=>isFree(gr,x,z);
+        const w=gr.width,mask=new Uint8Array(w*gr.depth);
+        const prefix=l+':';
+        for(const key of blocked){
+          let i=key.startsWith(prefix)?prefix.length:0;
+          const j=i?key.indexOf(':',i):level===l?key.indexOf(','):-1;
+          if(j<0)continue;
+          const x=Number(key.slice(i,j)),z=Number(key.slice(j+1));
+          if(Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<w&&z<gr.depth)mask[z*w+x]=1;
+        }
+        const permit=(x:number,z:number)=>!mask[z*w+x];
         return Object.assign((x:number,z:number)=>isFree(gr,x,z)&&permit(x,z),{permit});
       };
       const here = goals.filter((t) => (t.level ?? level) === level);

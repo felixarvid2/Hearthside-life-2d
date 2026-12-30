@@ -140,7 +140,7 @@ export function runWeek(c: LifeContext, a: Choice) {
       if(!child||!pupil(child)||n>2)return conflict()
       s.journal!.chapters.schoolModes[child.id]=n
       return ok
-    case 'visitSchool': return c.sim.travel([p.id],campus(s,db).id)
+    case 'visitSchool': return c.sim.travel([p.id],campus(s,db,child?.school?child:p.school?p:kids.find(q=>q.school)).id)
     case 'breakfast': {
       const diners = members(s).filter((q) => q.lifeStage !== 'baby' && (!a.ids || a.ids.includes(q.id)));
       if (!diners.length) return fail('Choose diners.');
@@ -243,7 +243,7 @@ export function runWeek(c: LifeContext, a: Choice) {
       }
       if (!at) return fail('No school day found.');
       if (!available(db, other, at)||!available(db,other,at-20)||!available(db,other,at+20)) return fail('Work overlaps pickup. Choose another adult or time.');
-      const from=campus(s,db)
+      const from=campus(s,db,child)
       const to = s.households[other.householdId].homeLotId!;
       const old = w.pickup;
       const fam = s.journal!.family,

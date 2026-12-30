@@ -15,7 +15,7 @@ export function nearby(s: WorldState, event: ScheduledEvent) {
   const q = at ?? from.curb;
   const d = at?.direction ?? unit(sub(to.curb, from.curb));
   const sites = [...city.plots.values()].filter(
-    (p) => !p.lot.buildSiteFor && p.island === from.island && p.id !== s.journal?.chapters.school,
+    (p) => !p.lot.buildSiteFor && p.island === from.island && p.lot.venueType !== "school",
   );
   const ranked = sites
     .map((p) => {

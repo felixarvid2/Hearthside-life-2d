@@ -302,6 +302,7 @@ export interface FurniturePose extends PointXZ {
 export interface Lot {
   /** Live workstation IDs in walk order. Shared public workplaces keep their address between shifts. */
   employment?:{key:string;stations:string[]};
+  schoolCatchment?:Id;
   strokes?: Record<Id, Stroke>;
   patches?: FinishPatch[];
   platforms?:Platform[];
@@ -626,6 +627,8 @@ export interface Person {
 
 /** Milestone 8: school attendance and performance (children and teens). */
 export interface SchoolState {
+  /** Stable school building and roll, independent of the current household. */
+  campusId?:Id;
   /** SchoolDef id ('elementary' for children, 'high' for teens). */
   schoolId: string;
   /** -100..100; drives the grade letter and report cards. */

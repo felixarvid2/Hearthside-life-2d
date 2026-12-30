@@ -9,7 +9,7 @@ import { currentOutfit } from '../../characters/outfits';
 
 export function followPupil(b: Book) {
   const { api, s, p } = b,
-    lot = s.lots[s.journal!.chapters.school];
+    lot = s.lots[p.school?.campusId??s.journal!.chapters.school];
   if (!lot || !attending(p)) return;
   const background = api.thumbnails.blueprint?.({
     kind: 'house',
@@ -63,7 +63,7 @@ export function followPupil(b: Book) {
     t('Rast', 'Recess'),
     profile(s, p).choice.locker || t('Skåp', 'Locker'),
   ];
-  const peers = Object.values(s.people).filter((u) => u !== p && attending(u));
+  const peers = Object.values(s.people).filter((u) => u !== p && attending(u)&&u.location.lotId===lot.id);
   const friend = select(personOptions(peers)),
     status = line(''),
     notice = muted('');

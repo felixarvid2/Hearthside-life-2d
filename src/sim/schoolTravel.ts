@@ -5,12 +5,12 @@ import type { SchoolWindow } from './school';
 import { createLot } from '../world/lots';
 import { buildHouse } from '../world/housekit';
 import { F, P, outline } from '../world/planKit';
-import {planPassage,attach,passageFor} from './city/connections';
-import {placeResidents} from './city/residents';
-import {keepAddresses} from '../world/city/blocks';
-import {beginPost,leavePost} from './city/duty';
-import {bodyOf} from '../world/city/body';
-import {takeOffLot} from './places';
+import { planPassage, attach, passageFor } from './city/connections';
+import { placeResidents } from './city/residents';
+import { cityOf, keepAddresses } from '../world/city/blocks';
+import { beginPost, leavePost } from './city/duty';
+import { bodyOf } from '../world/city/body';
+import { takeOffLot } from './places';
 import { addFeed } from '../core/state';
 import { schoolClub, CLUB_MINUTES } from '../life/clubs';
 import { insertAction, makeAction } from './queue';
@@ -18,13 +18,24 @@ import { log } from '../life/year';
 
 export const dismissal = (s: WorldState, db: ContentDB, p: Person, w: SchoolWindow) =>
   w.end + (schoolClub(s, db, p, w) ? CLUB_MINUTES : 0);
-export function campus(s: WorldState, db: ContentDB) {
+const names = [
+  'Björkbackens skola',
+  'Ekängens skola',
+  'Vidablicks skola',
+  'Sjöviksskolan',
+  'Linddalens skola',
+  'Backaskolan',
+];
+function schoolLot(s: WorldState, db: ContentDB, index: number, near?: string) {
   const k = s.journal!.chapters;
-  if (s.lots[k.school]) return s.lots[k.school];
+  const area = near && cityOf(s).plots.get(near);
+  const name =
+    names[index % names.length] + (index >= names.length ? ' ' + Math.floor(1 + index / names.length) : '');
+
   const copy = { ...s, lots: { ...s.lots } };
   const l = createLot(copy, {
-    name: 'Björkbackens skola',
-    address: 'Skolvägen 1',
+    name,
+    address: 'Skolvägen ' + (index + 1),
     kind: 'venue',
     venueType: 'school',
     entry: { x: 12, z: 23, level: 0 },
@@ -43,20 +54,36 @@ export function campus(s: WorldState, db: ContentDB) {
       walls: outline(5, 5, 19, 17),
       openings: [
         { dir: 'h', x: 12, z: 17, defId: 'door-glazed', flip: true },
+        ...[5, 19].map((x) => ({ dir: 'v' as const, x, z: 14, defId: 'door-glazed', flip: x === 19 })),
         ...[6, 9, 15, 17].map((x) => ({ dir: 'h' as const, x, z: 17, defId: 'window-wide' })),
         ...[7, 10, 13].map((z) => ({ dir: 'v' as const, x: 5, z, defId: 'window-sash' })),
       ],
       rooms: [
-        { name: 'Klassrum', probe: { x: 8, z: 8 }, wall: P('plain-paint', 4), floor: P('oak-planks', 2) },
+        {
+          name: 'Klassrum',
+          probe: { x: 8, z: 8 },
+          wall: P('plain-paint', [4, 2, 7][index % 3]),
+          floor: P('oak-planks', [2, 1, 3][index % 3]),
+        },
       ],
       exterior: P('brick-classic', 2),
       path: { to: { x: 12, z: 17 }, finish: P('stone-pavers') },
       furniture: [
         ...desks,
-        F('table-dining-oak',9,14),
-        F('fridge-standard',5,15),
-        F('chair-dining-oak',9,15,2),
-        F('chair-dining-oak',10,13),
+        // Extra lunch tables flank the two side doors. Keep a lane at
+        // the gates so a child going to recess cannot block a lunch seat.
+        ...[2, 20].flatMap((x) =>
+          [10, 16].flatMap((z) => [
+            F('table-dining-oak', x, z),
+            F('chair-dining-oak', x, z + 1, 2),
+            F('chair-dining-oak', x + 1, z - 1),
+            F('plant-potted', x + (x === 2 ? -1 : 2), z),
+          ]),
+        ),
+        F('table-dining-oak', 9, 14),
+        F('fridge-standard', 5, 15),
+        F('chair-dining-oak', 9, 15, 2),
+        F('chair-dining-oak', 10, 13),
         F('bookcase-open', 6, 5),
         F('bookcase-open', 8, 5),
         F('bookcase-open', 16, 5),
@@ -68,15 +95,64 @@ export function campus(s: WorldState, db: ContentDB) {
         F('plant-potted', 10, 18),
       ],
     },
-    'Björkbacken',
+    index ? name : 'Björkbacken',
   );
   l.built = true;
-  l.map = { x: 49, y: 12 };
+  l.map = area && area.lot.map ? { ...area.lot.map } : { x: 49, y: 12 };
+  if (near) l.schoolCatchment = near;
   s.lots[l.id] = l;
   s.nextId = copy.nextId;
-  k.school = l.id;
+  if (!index) k.school = l.id;
   keepAddresses(s);
   return l;
+}
+// One register per real building. Keep old enrollments, favour siblings,
+// then proximity by address. When the desks fill up, open a local school
+// instead of crowding pupils together on the same nine chairs.
+export function campus(s: WorldState, db: ContentDB, pupil?: Person) {
+  const k = s.journal!.chapters;
+  const present = pupil?.location;
+  const now =
+    present?.kind === 'offlot' && present.place === 'school' && present.lotId && s.lots[present.lotId];
+  if (pupil?.school && now && now.venueType === 'school') {
+    pupil.school.campusId = now.id;
+    return now;
+  }
+  const prior = pupil?.school?.campusId;
+  if (prior && s.lots[prior]?.venueType === 'school') return s.lots[prior];
+  const main = s.lots[k.school] || schoolLot(s, db, 0);
+  if (!pupil?.school) return main;
+  const origin = s.households[pupil.householdId]?.homeLotId ?? '';
+  const city = cityOf(s),
+    a = city.plots.get(origin);
+  const places = Object.values(s.lots).filter((o) => o.venueType === 'school');
+  const enrollments = Object.values(s.people).filter(
+    (p) => p.school && (p.lifeStage === 'teen' || p.lifeStage === 'child'),
+  );
+  const district = s.journal!.districts.find((d) => d.plots.includes(a?.root ?? origin));
+  const inCatchment =
+    district &&
+    enrollments.filter((p) => district.plots.includes(s.households[p.householdId]?.homeLotId ?? '')).length >=
+      4;
+  let best: typeof main | undefined,
+    score = -Infinity;
+  for (const school of places) {
+    const roll = enrollments.filter((p) => p.school!.campusId === school.id);
+    const capacity = Object.values(school.objects).filter((o) => o.defId.startsWith('chair-desk')).length;
+    if (roll.length >= Math.max(1, capacity)) continue;
+    const site = city.plots.get(school.id);
+    if (inCatchment && site && a && Math.abs(site.row - a.row) + Math.abs(site.col - a.col) > 6) continue;
+    const rank =
+      (roll.some((q) => q.householdId === pupil.householdId) ? 100 : 0) -
+      (site && a ? Math.abs(site.row - a.row) + Math.abs(site.col - a.col) : 0);
+    if (rank > score) {
+      best = school;
+      score = rank;
+    }
+  }
+  const assigned = best ?? schoolLot(s, db, places.length, origin);
+  pupil.school.campusId = assigned.id;
+  return assigned;
 }
 type Pickup = NonNullable<import('../life/week').Week['pickup']>;
 export function retime(s: WorldState, b: Pickup, at: number) {
@@ -118,22 +194,32 @@ function ride(
       personIds: riders.map((p) => p.id).join(','),
     },
   };
-  const exact=leavePost(ctx,riders[0])??bodyOf(riders[0]);
+  const exact = leavePost(ctx, riders[0]) ?? bodyOf(riders[0]);
 
-  if(from!==to){
-    const street=planPassage(ctx,{id:e.occurrence,from,to,start:ctx.now,end,strict:true,mode,
-      people:riders.map(q=>q.id),exact:exact?.lotId===from?exact:undefined,
-      purpose:leg==='meet'||leg==='back'&&others.length?'pickup':'school'});
-    if(street){
-      e.at=end=street.end;
-      attach(s,street);
+  if (from !== to) {
+    const street = planPassage(ctx, {
+      id: e.occurrence,
+      from,
+      to,
+      start: ctx.now,
+      end,
+      strict: true,
+      mode,
+      people: riders.map((q) => q.id),
+      exact: exact?.lotId === from ? exact : undefined,
+      purpose: leg === 'meet' || (leg === 'back' && others.length) ? 'pickup' : 'school',
+    });
+    if (street) {
+      e.at = end = street.end;
+      attach(s, street);
     }
   }
-  for(const person of riders.slice(1))leavePost(ctx,person);
+  for (const person of riders.slice(1)) leavePost(ctx, person);
   k.rides.push(e);
   for (const p of riders) {
-    if((leg==='meet'||leg==='back'&&others.includes(p))&&p.location.kind==='lot')takeOffLot(ctx,p,{kind:'offlot',place:'errand',lotId:to,since:ctx.now,until:end});
-    else{
+    if ((leg === 'meet' || (leg === 'back' && others.includes(p))) && p.location.kind === 'lot')
+      takeOffLot(ctx, p, { kind: 'offlot', place: 'errand', lotId: to, since: ctx.now, until: end });
+    else {
       p.location = { kind: 'offlot', place: 'errand', lotId: to, since: ctx.now, until: end };
       ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
     }
@@ -146,12 +232,12 @@ function arrive(ctx: SimCtx, p: Person, id: string) {
     p.location = { kind: 'offlot', place: 'home', since: ctx.now, until: null };
     return;
   }
-  leavePost(ctx,p);
-  placeResidents(ctx,l,[p],true);
+  leavePost(ctx, p);
+  placeResidents(ctx, l, [p], true);
 }
 export function schoolOut(ctx: SimCtx, p: Person, w: SchoolWindow, origin: string) {
   const s = ctx.state,
-    l = campus(s, ctx.content),
+    l = campus(s, ctx.content, p),
     k = s.journal!.chapters;
   const at = dismissal(s, ctx.content, p, w),
     b = k.weeks[p.householdId]?.pickup;
@@ -166,7 +252,7 @@ export function schoolOut(ctx: SimCtx, p: Person, w: SchoolWindow, origin: strin
 export function schoolBack(ctx: SimCtx, p: Person) {
   const s = ctx.state,
     k = s.journal!.chapters,
-    l = campus(s, ctx.content),
+    l = campus(s, ctx.content, p),
     b = k.weeks[p.householdId]?.pickup;
   const staying = s.journal!.family.stays.find(
     (x) => x.child === p.id && x.start <= ctx.now && ctx.now < x.end,
@@ -175,7 +261,13 @@ export function schoolBack(ctx: SimCtx, p: Person) {
   const companions: Person[] = [];
   if (b?.child === p.id && !b.done && Math.floor(b.at / 1440) === Math.floor(ctx.now / 1440)) {
     const helper = s.people[b.helper];
-    if (helper && !passageFor(s,helper.id) && canMeet(helper) && helper.location.lotId === l.id && s.lots[b.to]) {
+    if (
+      helper &&
+      !passageFor(s, helper.id) &&
+      canMeet(helper) &&
+      helper.location.lotId === l.id &&
+      s.lots[b.to]
+    ) {
       companions.push(helper);
       dest = b.to;
       b.started = ctx.now;
@@ -213,7 +305,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
   for (const e of [...k.rides]) {
     if (e.at > ctx.now) continue;
     k.rides.splice(k.rides.indexOf(e), 1);
-    if(s.passages)delete s.passages[e.occurrence];
+    if (s.passages) delete s.passages[e.occurrence];
     const d = e.data!,
       p = s.people[e.personId!];
     for (const id of String(d.personIds).split(',')) {
@@ -223,7 +315,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
         q.location = {
           kind: 'offlot',
           place: 'school',
-          lotId: k.school,
+          lotId: String(d.lotId),
           since: ctx.now,
           until: Number(d.until),
         };
@@ -233,17 +325,20 @@ export function advanceSchoolTrips(ctx: SimCtx) {
         if (!b || b.done || b.helper !== id) arrive(ctx, q, s.households[q.householdId].homeLotId!);
         else {
           q.location.until = b.at;
-          if(s.lots[k.school])beginPost(ctx,q,s.lots[k.school],'pickup');
+          if (s.lots[String(d.lotId)]) beginPost(ctx, q, s.lots[String(d.lotId)], 'pickup');
         }
-      } else if(d.leg!=='back')arrive(ctx, q, String(d.lotId));
+      } else if (d.leg !== 'back') arrive(ctx, q, String(d.lotId));
     }
-    if(d.leg==='back'){
-      const arrived=String(d.personIds).split(',').map(id=>s.people[id]).filter(q=>q?.location.kind==='offlot'&&q.location.place==='errand')
-      const destination=s.lots[String(d.lotId)]
-      if(destination){
-        for(const q of arrived)leavePost(ctx,q)
-        placeResidents(ctx,destination,arrived,true)
-      }else for(const q of arrived)arrive(ctx,q,String(d.lotId))
+    if (d.leg === 'back') {
+      const arrived = String(d.personIds)
+        .split(',')
+        .map((id) => s.people[id])
+        .filter((q) => q?.location.kind === 'offlot' && q.location.place === 'errand');
+      const destination = s.lots[String(d.lotId)];
+      if (destination) {
+        for (const q of arrived) leavePost(ctx, q);
+        placeResidents(ctx, destination, arrived, true);
+      } else for (const q of arrived) arrive(ctx, q, String(d.lotId));
     }
     if (d.leg === 'back' && p) {
       const b = k.weeks[p.householdId]?.pickup;
@@ -253,7 +348,8 @@ export function advanceSchoolTrips(ctx: SimCtx) {
         log(s, p, 'Hämtad av ' + name, 'Collected by ' + name);
       }
       ctx.events.emit({ type: 'school', personId: p.id, what: 'returned' });
-      if(!p.isNpc)addFeed(s, ctx.events, 'info', p.firstName + ' came home from school with homework.', p.id);
+      if (!p.isNpc)
+        addFeed(s, ctx.events, 'info', p.firstName + ' came home from school with homework.', p.id);
     }
   }
   for (const w of Object.values(k.weeks)) {
@@ -267,7 +363,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
       continue;
     }
     if (b.meeting) continue;
-    if (ctx.now >= b.at && q.location.lotId !== k.school) {
+    if (ctx.now >= b.at && q.location.lotId !== b.from) {
       cancelPickup(ctx, b);
       continue;
     }
@@ -275,7 +371,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
       if (ctx.now >= b.at) cancelPickup(ctx, b);
       continue;
     }
-    if (!canMeet(q)||passageFor(s,q.id)) continue;
+    if (!canMeet(q) || passageFor(s, q.id)) continue;
     if (ctx.now < b.at - 20) {
       if (!b.called && q.location.kind === 'lot' && !q.queue.length) {
         const entry = s.lots[q.location.lotId].entry;
@@ -289,7 +385,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
       continue;
     }
     const from = q.location.lotId || b.to;
-    b.from = campus(s, ctx.content).id;
+    b.from = campus(s, ctx.content, p).id;
     b.meeting = true;
     if (from === b.from) continue;
     if (ctx.now < b.at) ride(ctx, p, [q], from, b.from, 'meet', b.at);

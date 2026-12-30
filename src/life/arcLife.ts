@@ -1011,7 +1011,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
       }
       if (n === 4) {
         p.needs.social = Math.min(100, p.needs.social + 20);
-        if (q && pupil(q) && q !== p && q.location.kind === 'offlot' && q.location.place === 'school')
+        if (q && pupil(q) && q !== p && q.location.kind === 'offlot' && q.location.place === 'school'&&q.location.lotId===p.location.lotId)
           bond(s, p, q, z.benefit === 2 ? 6 : 3);
       }
       return ok;

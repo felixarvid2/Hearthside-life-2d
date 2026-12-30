@@ -129,6 +129,9 @@ function locate(s: WorldState, city: City, lot: Lot) {
   } else if (before(s, lot.id)) {
     tr = 4 - deep;
     tc = 2;
+  } else if(lot.venueType==='school'&&lot.schoolCatchment&&s.addresses?.[lot.schoolCatchment]&&city.plots.has(lot.schoolCatchment)){
+    const address=city.plots.get(lot.schoolCatchment)!;
+    tc=address.col+1;tr=address.row;
   } else if (s.journal?.chapters?.school === lot.id) {
     tr = 1;
     tc = 1;

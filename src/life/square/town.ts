@@ -21,7 +21,7 @@ export function walkStops(s: WorldState, from = s.activeLotId) {
       !l.buildSiteFor &&
       !skip.includes(l.id) &&
       l.id !== s.journal?.chapters.island &&
-      l.id !== s.journal?.chapters.school,
+      l.venueType !== "school",
   );
 }
 export function townPage(v: View) {

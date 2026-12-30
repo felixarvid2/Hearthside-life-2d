@@ -339,36 +339,41 @@ export function isOutdoors(ctx: Pick<SimCtx, 'state'>, p: Person): boolean {
  * A walkable outdoor tile the person can walk to on this lot (the nearest by straight-line distance), or null.
  * Used by the outdoor activities to step outside before they begin.
  */
+const clearings=new WeakMap<object,Tile[]>();
 export function nearestOutdoorTile(ctx: Pick<SimCtx, 'state' | 'nav'>, p: Person): Tile | null {
   const loc = lotLoc(p);
   if (!loc) return null;
   const lot = ctx.state.lots[loc.lotId];
   if (!lot) return null;
   const from = { x: Math.floor(loc.x), z: Math.floor(loc.z), level: loc.level };
-  // Compute the room map and the roofs for this level once: outdoorsAt() does both per call, which made the
-  // per-tile scan quadratic (O(width * depth) room computations) and dominated long simulations. (Task O.)
-  const rooms = computeRooms(lot, loc.level);
-  const index = roomIndex(rooms, lot.width, lot.depth);
-  const roofs = Object.values(lot.roofs ?? {}).filter((r) => r.level === loc.level);
-  const open = (x: number, z: number): boolean => {
-    const room = rooms[index[z * lot.width + x] ?? -1];
-    if (!room || !room.outdoor) return false;
-    for (const r of roofs) if (coveredBy(r,{x:x+.5,z:z+.5})) return false;
-    return true;
-  };
-  let best: { x: number; z: number; level: number } | null = null;
-  let bestD = Infinity;
-  for (let z = 0; z < lot.depth; z++) {
-    for (let x = 0; x < lot.width; x++) {
-      if (!open(x, z)) continue;
-      if (!ctx.nav.isWalkable(lot.id, loc.level, x, z)) continue;
-      if (x === from.x && z === from.z) return { x, z, level: loc.level };
-      const d = (x - from.x) ** 2 + (z - from.z) ** 2;
-      if (d < bestD) { bestD = d; best = { x, z, level: loc.level }; }
+  // The footprint, roof and walking grid share the same invalidation.
+  // Time, precipitation and people do not change which tiles are open.
+  const stamp=ctx.nav.geometryStamp?.(lot.id,loc.level)
+  let tiles=stamp&&clearings.get(stamp);
+  if(!tiles){
+    const rooms=computeRooms(lot,loc.level),index=roomIndex(rooms,lot.width,lot.depth)
+    const roofs=Object.values(lot.roofs??{}).filter(r=>r.level===loc.level)
+    tiles=[]
+    for(let z=0;z<lot.depth;z++)for(let x=0;x<lot.width;x++){
+      const room=rooms[index[z*lot.width+x]??-1]
+      if(!room?.outdoor||!ctx.nav.isWalkable(lot.id,loc.level,x,z))continue;
+      if(roofs.some(r=>coveredBy(r,{x:x+.5,z:z+.5})))continue;
+      tiles.push({x,z,level:loc.level})
     }
+    if(stamp)clearings.set(stamp,tiles)
   }
-  if (!best) return null;
-  return ctx.nav.findPath(lot.id, loc.level, from, [best]) ? best : null;
+  let best:Tile|null=null, bestD=Infinity
+  for(const t of tiles){
+    const distance=(t.x-from.x)**2+(t.z-from.z)**2;
+    if(!distance)return {...t}
+    if(distance<bestD){bestD=distance;best=t}
+  }
+  if(!best)return null;
+  if(ctx.nav.findPath(lot.id,loc.level,from,[best]))return {...best};
+  // A sealed courtyard may be nearer than the accessible garden.
+  const walk=ctx.nav.findPath(lot.id,loc.level,from,tiles)
+  const end=walk?.at(-1)
+  return end?{...end,level:loc.level}:null;
 }
 
 /** A 'winter' or 'coat' tagged garment in the outfit currently worn. */

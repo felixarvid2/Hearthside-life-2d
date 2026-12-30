@@ -37,12 +37,12 @@ export function leaveDesk(ctx: SimCtx, p: Person) {
 }
 export function leavePost(ctx: SimCtx, p: Person) {
   if (p.location.kind === 'lot') return;
-  const seat=p.location.post;
-  const standFrom=seat?.back?{x:seat.x,z:seat.z,level:seat.level,rise:seat.rise}:undefined
+  const seat = p.location.post;
+  const standFrom = seat?.back ? { x: seat.x, z: seat.z, level: seat.level, rise: seat.rise } : undefined;
   leaveDesk(ctx, p);
   const d = p.location.post;
   delete p.location.post;
-  return d&&standFrom?{...d,standFrom}:d;
+  return d && standFrom ? { ...d, standFrom } : d;
 }
 export function beginPost(ctx: SimCtx, p: Person, lot: Lot, type: Post['type'], exact?: Mark) {
   const l = p.location;
@@ -227,6 +227,9 @@ function seatAt(ctx: SimCtx, p: Person, d: Post, lot: Lot, test: RegExp, aim: Ai
   }
   return false;
 }
+// A full room should not retry every unavailable chair four times per
+// minute. Stagger retries by pupil, and never delay a manual request.
+const nextAttempt = new WeakMap<Post, { at: number; manual: Post['manual'] }>();
 function lesson(ctx: SimCtx, p: Person, d: Post, lot: Lot) {
   const time = ctx.now % 1440;
   if (d.manual && d.manual.until !== undefined && d.manual.until <= ctx.now) delete d.manual;
@@ -378,7 +381,7 @@ export function runPosts(ctx: SimCtx) {
         l.place === 'work' && p.career
           ? workplace(s, ctx.content, p.career.careerId)
           : l.place === 'school' && s.journal?.chapters
-            ? campus(s, ctx.content)
+            ? campus(s, ctx.content, p)
             : l.lotId && s.lots[l.lotId];
       if (lot) d = beginPost(ctx, p, lot, l.place);
     }
@@ -389,7 +392,14 @@ export function runPosts(ctx: SimCtx) {
       continue;
     }
     if (!d.rise) {
-      if (d.type === 'school') lesson(ctx, p, d, lot);
+      if (d.type === 'school') {
+        const wait = nextAttempt.get(d);
+        if (!wait || wait.manual !== d.manual || wait.at <= ctx.now) {
+          if (!lesson(ctx, p, d, lot))
+            nextAttempt.set(d, { manual: d.manual, at: ctx.now + 0.75 + (hashString(p.id) % 6) * 0.25 });
+          else if (wait) nextAttempt.delete(d);
+        }
+      }
       if (d.type === 'work') work(ctx, p, d, lot);
       if (d.type === 'pickup' && !d.key)
         aimAt(ctx, p, d, {

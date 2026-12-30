@@ -17,7 +17,7 @@ export function pupilPosition(s: WorldState, p: Person) {
   const d=postOf(p);
   if(d?.type==='school')return {x:Math.floor(d.x),z:Math.floor(d.z)};
   const z = s.journal?.arc?.people[p.id]?.score;
-  const lot = s.lots[s.journal!.chapters.school];
+  const lot = s.lots[p.school?.campusId??s.journal!.chapters.school];
   const day = Math.floor(s.clock.minutes / 1440);
   return z?.walkDay === day
     ? { x: z.schoolX, z: z.schoolZ }
@@ -27,12 +27,13 @@ export function schoolWalk(c: LifeContext, p: Person, n: number, v: string, othe
   const { s } = c,
     b = profile(s, p),
     z = b.score,
-    lot = s.lots[s.journal!.chapters.school];
+    lot = s.lots[p.school?.campusId??s.journal!.chapters.school];
   if (!p.school || !attending(p) || !lot || !Number.isInteger(n) || n<0 || n > 6 || z.lesson > s.clock.minutes)
     return fail('Wait for a free school period.');
   const [x, y] = n === 6 ? v.split(',').map(Number) : stations[n];
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= lot.width || y < 0 || y >= lot.depth)
     return fail('Choose a school tile.');
+  if(n===4&&other&&(!s.people[other]||!attending(s.people[other])||s.people[other].location.lotId!==lot.id))return fail('Choose a classmate here.');
   const grid = buildNavGrid(lot, c.db, 0);
   const goals = [{ x, z: y }];
   if (n !== 6)

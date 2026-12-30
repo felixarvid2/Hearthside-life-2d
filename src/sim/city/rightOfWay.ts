@@ -116,6 +116,63 @@ function sweep(a: Point, b: Point, c: Point, d: Point) {
 const separateStoreys = (a: Stop, b: Stop, c: Stop, d: Stop) =>
   Math.max(a.height ?? 0, b.height ?? 0) + 1.85 < Math.min(c.height ?? 0, d.height ?? 0) ||
   Math.max(c.height ?? 0, d.height ?? 0) + 1.85 < Math.min(a.height ?? 0, b.height ?? 0);
+// A late bus on the other side of town never constrains this road.
+// Cache conservative spatial bounds, then use continuous collision tests
+// on every pair that could actually touch.
+type Envelope = {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  first: Stop;
+  last: Stop;
+  n: number;
+  people: number;
+};
+const boxes = new WeakMap<Stop[], Envelope>();
+function envelope(r: Passage) {
+  const a = r.stops,
+    count = r.people.length,
+    prev = boxes.get(a);
+  if (
+    prev &&
+    prev.people === count &&
+    prev.n === a.length &&
+    prev.first === a[0] &&
+    prev.last === a[a.length - 1]
+  )
+    return prev;
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity,
+    rad = 0,
+    last = -1;
+  for (const q of a) {
+    if (q.by !== last) {
+      last = q.by;
+      rad = Math.max(rad, radius(r, q.by));
+    }
+    x0 = Math.min(x0, q.x);
+    x1 = Math.max(x1, q.x);
+    z0 = Math.min(z0, q.z);
+    z1 = Math.max(z1, q.z);
+  }
+  rad += 0.02;
+  const box = {
+    x0: x0 - rad,
+    x1: x1 + rad,
+    z0: z0 - rad,
+    z1: z1 + rad,
+    first: a[0],
+    last: a[a.length - 1],
+    n: a.length,
+    people: count,
+  };
+  boxes.set(a, box);
+  return box;
+}
+const overlaps = (a: Envelope, b: Envelope) => a.x0 <= b.x1 && a.z0 <= b.z1 && a.x1 >= b.x0 && a.z1 >= b.z0;
 export function conflict(a: Passage, b: Passage) {
   if (a.end <= b.start || b.end <= a.start) return;
   const aa = a.stops,
@@ -257,6 +314,7 @@ function slot(plan: Passage, traffic: Passage[], maximum: number) {
   const NO = 1000000000;
   for (let k = 0; k < size; k++) cost[k] = k * 5; // a departure may wait at its origin
   const nearby = traffic.filter((p) => p.start < plan.end + maximum);
+  const slices = nearby.map((r) => ({ r, bounds: envelope(r), from: 1 }));
   const margin = 0.012;
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1],
@@ -265,9 +323,25 @@ function slot(plan: Passage, traffic: Passage[], maximum: number) {
     const radiusA = radius(path, b.by) + margin;
     allow.fill(0);
     wait.fill(0);
-    for (const r of nearby) {
-      if (r.end <= a.at || r.start >= b.at + maximum) continue;
-      for (let j = 1; j < r.stops.length; j++) {
+    const x0 = Math.min(a.x, b.x) - radiusA,
+      x1 = Math.max(a.x, b.x) + radiusA;
+    const z0 = Math.min(a.z, b.z) - radiusA,
+      z1 = Math.max(a.z, b.z) + radiusA;
+    for (const index of slices) {
+      const { r, bounds } = index;
+      if (
+        r.end <= a.at ||
+        r.start >= b.at + maximum ||
+        x0 > bounds.x1 ||
+        x1 < bounds.x0 ||
+        z0 > bounds.z1 ||
+        z1 < bounds.z0
+      )
+        continue;
+      // The window moves only forwards along a path. Never revisit an
+      // earlier segment after its latest possible time has passed.
+      while (index.from < r.stops.length && r.stops[index.from].at < a.at) index.from++;
+      for (let j = index.from; j < r.stops.length; j++) {
         const c = r.stops[j - 1],
           d = r.stops[j];
         if (c.at > b.at + maximum) break;
@@ -350,8 +424,13 @@ function slot(plan: Passage, traffic: Passage[], maximum: number) {
 /** Only recalculate when two swept shapes really meet. The common case
  * has no extra allocation and keeps the original timing exactly. */
 export function reserve(plan: Passage, traffic: Passage[]) {
+  const box = envelope(plan);
   const other = traffic.filter(
-    (p) => p.id !== plan.id && p.end > plan.start && !p.people.some((id) => plan.people.includes(id)),
+    (p) =>
+      p.id !== plan.id &&
+      p.end > plan.start &&
+      overlaps(box, envelope(p)) &&
+      (!plan.people.length || !p.people.some((id) => plan.people.includes(id))),
   );
   if (!other.some((r) => conflict(plan, r))) return plan;
   const result = slot(plan, other, 7) ?? slot(plan, other, 32);

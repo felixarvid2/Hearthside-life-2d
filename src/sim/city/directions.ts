@@ -118,7 +118,7 @@ export function direct(ctx: SimCtx, action: StreetMove) {
   }
   // Free steering is pedestrian. Bookings for a boat or a car stay intact
   // until the selected travel party can walk from a landing or exit stop.
-  if (d.mode !== WALKING || source.island !== plot.island || s.journal?.chapters?.school === id)
+  if (d.mode !== WALKING || source.island !== plot.island || plot.lot.venueType === "school")
     return fail('Choose a street address.');
   const people = travellers(trip),
     loc = who.location;
