@@ -136,6 +136,7 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
     if (!def) return [];
     if (atFestival(s,lot.id))add('7')
     if (lot.id===s.journal?.square.books.town?.t.site0)add('8')
+    if(object.joinery)add('45 48 43 atelier materials')
     if(object.artwork)add('32 26 heirlooms 8')
     const station = stations.find((z) => def.id === 'square-' + z.id);
     if (station) add(String(station.chapter));

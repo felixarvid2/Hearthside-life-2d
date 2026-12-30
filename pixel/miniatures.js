@@ -2,6 +2,7 @@
 // buffer as the furniture. Animation is computed before projection, so a
 // train follows its track and balls stay on the felt at any table bearing.
 import {shotFrame,fullRack} from '../src/world/tenpin'
+import {carpentry} from './woodshop'
 import {handmade} from './handmade'
 import raster from './raster.cjs';
 import { canvas, rgb, tone } from './figures';
@@ -102,7 +103,8 @@ export function miniatureGeometry(id, time = 0, dyes, layout, design, finish) {
     }
     plane(...q, color);
   }
-  if(design?.handmade)handmade(design.handmade,{block,ball,post,lathe,plane})
+  if(design?.joinery)carpentry(design.joinery,design.def,{block,ball,post,lathe,plane})
+  else if(design?.handmade)handmade(design.handmade,{block,ball,post,lathe,plane})
   else if (design&&!design.shot) {
     const b = design,
       body = ['#d59350', '#90472f', '#e3c88a'][b.wood] || wood;
@@ -613,7 +615,7 @@ const brightness = [0.46, 0.54, 0.64, 0.73, 0.85, 0.96, 1.08, 1.2];
 export function sculpt(def, pose, view, phase, dyes, layout, design, finish) {
   const base = def.finishes?.[0],
     wood = base?.swatches.find((s) => s.id === finish[base.id])?.color;
-  const { faces, colors } = miniatureGeometry(def.id, phase, dyes, layout, design, wood);
+  const { faces, colors } = miniatureGeometry(def.id, phase, dyes, layout, design?.joinery?{joinery:design.joinery,def}:design, wood);
   if (!faces.length) return;
   const layers = {},
     fp = def.footprint;

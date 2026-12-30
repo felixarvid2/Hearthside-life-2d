@@ -14,6 +14,7 @@ import {carried,supported} from '../src/world/free/fit';
 import { flatten } from '../src/world/free/math';
 import { sketches } from '../src/building/sketch';
 import { trace,guideGrid,preview as freePreview,surfaces,contourScene,freeWalls,sunlight,clipLamp} from './contours';
+import {joinery} from '../src/world/woodshop'
 import {pixelMesh,printSurface} from './mesh';
 import {footprint,poseOf,localToWorld} from '../src/world/free/pose';
 import {creature} from './fieldGuide'
@@ -1068,7 +1069,8 @@ export class GameView {
     if (!def) return;
     const { w, d } = rotatedSize(def.footprint, o.rot);
     const support = o.previewBase??this.lot.objects[o.supportId];
-    const shape=(o.pose||o.trim||o.facings?.length)?poseOf(o,def.footprint):null;
+    const craft=joinery(o)
+    const shape=(craft||o.pose||o.trim||o.facings?.length)?poseOf(o,def.footprint):null;
     const supportDef=support&&this.content.objects[support.defId];
     const lift=(supportDef?(supportDef.surfaceHeight||supportDef.height||.7)*(support.pose?.sy||1):0)+(shape?.lift??support?.pose?.lift??0);
     const [x,y]=this.project(shape?.x??o.x+w*.5,shape?.z??o.z+d*.5,lift);
@@ -1083,7 +1085,7 @@ export class GameView {
     })
     const artwork=artOf(o)
     const lane=o.defId==='square-bowling'&&!ghost&&onLane(this.displayed,this.lot.id,o.id,this.opts.reducedMotion)
-    const design=lane?{shot:lane.shot}:artwork?{handmade:artwork}:benchPlan(this,o)
+    const design=craft?{joinery:craft}:lane?{shot:lane.shot}:artwork?{handmade:artwork}:benchPlan(this,o)
     const img = design&&!artwork&&!lane&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,lane?lane.frame:station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design,o.facings),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')

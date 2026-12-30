@@ -1,3 +1,4 @@
+import {workshop} from './woodshop'
 import {fieldNotes} from './ruins'
 import {forestDay} from './forestDay'
 import {campWeek} from './campWeek'
@@ -66,6 +67,7 @@ function creators(b: Book, v: View) {
     preview = box();
   const install = (pack: Pack) =>
     b.run({ kind: 'square', step, personId: b.p.id, key: 'install', value: JSON.stringify(pack) });
+  if(step===45)area.append(workshop(b,v,install))
   if (step === 42 || step === 49) area.append(remotePanel(b, v));
   if (step === 43 || step === 49) {
     area.append(gallery(b));
@@ -372,6 +374,7 @@ export const square: Page = {
     if(pieces)main.append(pieces.before,pieces.after)
     const buttons = grid();
     for (const a of v.actions) {
+      if(step===45&&a.key.startsWith('craft.')&&packs(v.h).some(e=>e.a.type==='furniture'&&a.key==='craft.'+e.k))continue
       if(binder?.taken.has(a.key))continue
       if(step===31&&a.key==='bowl'){main.append(shotControl(b,v,a));continue}
       if(pieces&&a.key==='paintStyle')continue

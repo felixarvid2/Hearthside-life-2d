@@ -1,4 +1,5 @@
 import {isGallery,caseNo,collections} from '../../life/square/museum'
+import {joinery} from '../../world/woodshop'
 import {artistLabel,artOf} from '../../world/handmade'
 import {activityList} from '../live/nearby'
 import {titleOf,iconOf} from '../live/apps'
@@ -71,7 +72,7 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
           if (o) {
             const index=caseNo(o)
             if(lot.id===st.journal?.square.books.town?.t.site0&&index>=0&&st.journal?.square.books.town?.n['find'+index])return collections[index][+(document.documentElement.lang!=='sv')]
-            const name = st.journal?.heirlooms.find(x=>x.objectId===o.id)?.name ?? (artistLabel(o,document.documentElement.lang!=='sv')||api.content.objects[o.defId]?.name||humanize(o.defId));
+            const name = st.journal?.heirlooms.find(x=>x.objectId===o.id)?.name ?? (joinery(o)?.name||artistLabel(o,document.documentElement.lang!=='sv')||api.content.objects[o.defId]?.name||humanize(o.defId));
             // Condition shows in the title so a disabled "Broken" entry is easy to understand.
             return o.condition?.broken ? `${name} (broken)` : (o.condition?.dirt ?? 0) >= 0.6 ? `${name} (filthy)` : (o.condition?.dirt ?? 0) >= 0.35 ? `${name} (dirty)` : name;
           }

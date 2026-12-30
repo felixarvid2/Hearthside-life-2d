@@ -1,4 +1,5 @@
 import { type View, type Entry, add, book, clamp, bond, pay, log, clean } from './model';
+import {readShape,type Shape,type Frame,frames} from '../../world/woodshop'
 import { makePlacedObject } from '../../world/objects';
 import { agenda } from '../calendar';
 import { peekRel } from '../../sim/relationships';
@@ -12,7 +13,7 @@ export const bases = [
   'sofa-tweed',
   'bench-garden',
 ];
-export const kinds = ['chair', 'job', 'social', 'wish', 'rule', 'ink'];
+export const kinds = ['chair','furniture', 'job', 'social', 'wish', 'rule', 'ink'];
 import {inkPattern,keepDesign} from './ink'
 export { inkPattern }
 export type Pack = {
@@ -30,6 +31,7 @@ export type Pack = {
   scope?: string;
   days?: string;
   hour?: number;
+  shape?:Shape;
   base?: string;
   colour?: string;
   branch?: string;
@@ -57,6 +59,8 @@ export function parsePack(text: string): Pack | undefined {
       (obj.hour !== undefined && (!Number.isInteger(obj.hour) || obj.hour < 6 || obj.hour > 20)) ||
       (obj.branch !== undefined && !clean(obj.branch, 28)) ||
       (obj.answer !== undefined && !clean(obj.answer, 36)) ||
+      (obj.type==='furniture'&&(!frames.includes(obj.base)||!readShape(obj.base,obj.shape)||
+          obj.scope==='friend'||!Number.isInteger(obj.cost)||obj.cost<40||obj.cost>2000))||
       (obj.type === 'chair' &&
         (!bases.includes(obj.base) ||
           !/^#[0-9a-f]{6}$/i.test(obj.colour) ||
@@ -80,6 +84,7 @@ export function parsePack(text: string): Pack | undefined {
       dependency: obj.dependency || '',
       scope: obj.scope || 'all',
       ...(obj.type === 'job' ? { days: obj.days || '', hour: obj.hour ?? 9, branch: obj.branch || '★' } : {}),
+      ...(obj.type==='furniture'?{base:obj.base,cost:obj.cost,shape:readShape(obj.base,obj.shape)}:{}),
       ...(obj.type === 'chair' ? { base: obj.base, colour: obj.colour, cost: obj.cost } : {}),
       ...(obj.type === 'social' ? { answer: obj.answer || '✓' } : {}),
     };
@@ -165,7 +170,7 @@ export function studioPage(v: View, end = false, startedAt?: number) {
     if (
       ![48, 49].includes(step) &&
       !(
-        (step === 45 && ['rule', 'chair'].includes(a.type)) ||
+        (step === 45 && ['rule','chair','furniture'].includes(a.type)) ||
         (step === 46 && a.type === 'job') ||
         (step === 47 && ['social', 'wish'].includes(a.type)) ||
         (step === 44 && a.type === 'ink')
@@ -208,9 +213,9 @@ export function studioPage(v: View, end = false, startedAt?: number) {
       ['baby', 'toddler'].includes(p.lifeStage)
     )
       continue;
-    if (a.type === 'chair' && a.base && a.cost) {
+    if ((a.type === 'chair'||a.type==='furniture') && a.base && a.cost) {
       const def = db.objects[a.base];
-      if (!def || !def.slots.some((z) => z.kind === 'sit')) {
+      if (!def || a.type==='chair'&&!def.slots.some((z) => z.kind === 'sit')) {
         show('⚠ ' + a.base);
         continue;
       }
@@ -235,11 +240,14 @@ export function studioPage(v: View, end = false, startedAt?: number) {
             { x: 0, z: 0, level: 0, rot: 0 },
             { ownerHouseholdId: home.id, purchasePrice: a.cost! * 100 },
           );
-          obj.dyes = { body: a.colour!, detail: '#ffd395' };
+          if(a.shape){
+             obj.joinery={name:a.name,scope:a.scope==='adult'?'adult':a.scope==='teen'?'teen':'all',frame:a.base as Frame,shape:a.shape}
+             obj.dyes={body:a.shape.primary,detail:a.shape.accent}
+          }else obj.dyes = { body: a.colour!, detail: '#ffd395' };
           home.inventory.push({ object: obj, storedAt: now });
           const world = book(x, 'town');
-          world.t['piece.' + obj.id] = a.name;
-          world.t['age.' + obj.id] = a.scope || 'all';
+          if(!obj.joinery)world.t['piece.' + obj.id] = a.name;
+          if(!obj.joinery)world.t['age.' + obj.id] = a.scope || 'all';
           log(s, home.id, p.firstName, a.name + ' → ⌂');
         },
         { cost: a.cost },

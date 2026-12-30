@@ -481,6 +481,7 @@ export interface Opening {
 }
 
 export interface PlacedObject {
+  joinery?: import('../world/woodshop').Joinery;
   artwork?: import('../world/handmade').WorkOfArt;
   pose?: FurniturePose;
   foldedBed?:boolean;

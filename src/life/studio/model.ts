@@ -1,3 +1,4 @@
+import {joinery,type Joinery} from '../../world/woodshop'
 import {validLayers} from '../../building/facings';
 import {roomContours,geometryValue,validContours,type Contours} from './contours';
 import {validPose} from '../../world/free/fit';
@@ -45,6 +46,7 @@ export interface Aperture extends TilePos {
   flip: boolean;
 }
 export interface Piece extends TilePos {
+  joinery?:Joinery;
   pose?:import('../../core/types').FurniturePose;
   trim?: import('../../core/types').PlacedObject['trim'];
   dyes?: Dyes;
@@ -123,6 +125,7 @@ export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): 
       defId: o.defId,
       rot: o.rot,
       finishes: o.finishes,
+      joinery:o.joinery,
       dyes: o.dyes,
       facings:o.facings,
       trim: o.trim,
@@ -380,6 +383,7 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       (o) =>
         inside(o) &&
         (o.pose===undefined||validPose(o.pose))&&
+        (o.joinery===undefined||!!joinery(o))&&
         (o.facings===undefined||validLayers(o.facings))&&
         (o.trim === undefined ||
           ([o.trim.dx, o.trim.dz, o.trim.lift, o.trim.size, o.trim.angle ?? 0].every(

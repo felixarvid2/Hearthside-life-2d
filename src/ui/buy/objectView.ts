@@ -1,3 +1,5 @@
+import {joinery} from '../../world/woodshop'
+import {sculpt} from '../../../pixel/miniatures'
 // OWNER: UI editors agent. Card for the object selected in Buy mode (api.selectedObject()): name, values,
 // Move, Sell (shows api.saleValue, asks to confirm), Store in inventory, finish swatches per region, Close.
 
@@ -84,7 +86,7 @@ export function objectView(api: GameAPI): ObjectView {
     const o = findObject(api, objectId);
     if (!o) return false;
     const def = api.content.objects[o.defId];
-    const nm = def?.name ?? 'Unknown object';
+    const nm = joinery(o)?.name??def?.name ?? 'Unknown object';
     titleText = nm;
     const value = api.saleValue(objectId);
     const key = `${objectId}|${o.defId}`;
@@ -142,7 +144,10 @@ export function objectView(api: GameAPI): ObjectView {
       materialKey=key;
       const material=def?.model?.asset&&api.thumbnails.material?.(o,o.facings??[],o.rot);
       edit.hidden=!material;
-      setChildren(thumbHost,thumbImg(()=>material?material.image.toDataURL():api.thumbnails.furniture(o.defId)));
+      const craft=joinery(o)
+      const built=craft&&def&&sculpt(def,undefined,o.rot,0,o.dyes,undefined,{joinery:craft},o.finishes)?.c
+      if(built)built.className='thumb'
+      setChildren(thumbHost,built||thumbImg(()=>material?material.image.toDataURL():api.thumbnails.furniture(o.defId)));
     }
     for (const g of grids) {
       const region = def?.finishes.find((r) => r.id === g.regionId);

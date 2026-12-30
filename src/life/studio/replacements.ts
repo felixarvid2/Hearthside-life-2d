@@ -76,6 +76,7 @@ export function recoverPlan(
       info.count++;
       o.defId = info.chosen;
       o.finishes = defaultFinishes(db.objects[info.chosen]);
+      delete o.joinery;
       delete o.facings;
       delete o.trim;
       delete o.dyes;

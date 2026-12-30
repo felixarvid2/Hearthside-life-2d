@@ -1,3 +1,4 @@
+import {joinery} from '../../world/woodshop'
 import {copyLayers} from '../../building/facings';
 import {barePose,geometry} from './contours';
 import type { ContentDB } from '../../content/types';
@@ -70,6 +71,7 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
             },
           }
         : {}),
+      ...(o.joinery?{joinery:joinery(o)}:{}),
       ...(o.facings?{facings:copyLayers(o.facings)}:{}),
       ...(o.dyes ? { dyes: { body: o.dyes.body, detail: o.dyes.detail } } : {}),
     })),

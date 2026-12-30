@@ -196,6 +196,7 @@ export function propose(
       );
       if(req.pose)obj.pose=copy(req.pose);
       if (piece.trim) obj.trim = copy(piece.trim);
+      if(piece.joinery)obj.joinery=copy(piece.joinery);
       if(piece.facings)obj.facings=copy(piece.facings);
       if (piece.dyes) obj.dyes = copy(piece.dyes);
       lot.objects[obj.id] = obj;

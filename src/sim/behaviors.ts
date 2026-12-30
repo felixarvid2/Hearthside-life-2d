@@ -90,7 +90,7 @@ export function interactionCheck(ctx: SimCtx, p: Person, a: ActionInstance, igno
   const def = interactionDef(ctx, a.interactionId);
   if (!def) return 'That interaction is not available.';
   if(a.target.kind==='object'){
-    const scope=ctx.state.journal?.square?.books.town?.t['age.'+a.target.objectId]
+    const scope=ctx.state.lots[p.location.lotId??'']?.objects[a.target.objectId]?.joinery?.scope??ctx.state.journal?.square?.books.town?.t['age.'+a.target.objectId]
     if(scope==='adult'&&!['adult','youngAdult','elder'].includes(p.lifeStage)||scope==='teen'&&['child','baby','toddler'].includes(p.lifeStage))return 'Check the age requirement.'
   }
   if (isVisitor(ctx, p) && !def.allowVisitors) {

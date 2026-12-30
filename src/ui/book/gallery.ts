@@ -1,3 +1,4 @@
+import {furnitureSwatch} from './woodshop'
 import {
   type Book,
   h,
@@ -148,6 +149,7 @@ function decision(b: Book, e: Edition) {
   const p = e.pack!;
   const result = box();
   const existing = packs(b.s.journal!.square.books[b.home.id]).find((a) => a.a.name === p.name);
+  if (p.type==='furniture')result.append(furnitureSwatch(b,p))
   if (p.type === 'ink') {
     const c = h('canvas', { class: 'market-ink' });
     const n = Math.sqrt(p.pattern.length);
@@ -183,6 +185,7 @@ function badges(b: Book, e: Edition) {
   if (e.family) return familyCard(e.family);
   if (e.archive) return miniature(b, e.archive.plan, false);
   if (!e.pack) return box();
+  if(e.pack.type==='furniture')return furnitureSwatch(b,e.pack)
   const c = e.pack.type;
   const label =
     c === 'chair'

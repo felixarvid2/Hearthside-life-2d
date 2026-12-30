@@ -15,6 +15,7 @@ export interface InventoryView {
   refresh(): number;
 }
 
+import {joinery} from '../../world/woodshop'
 import {artistLabel,artOf} from '../../world/handmade'
 import {sculpt} from '../../../pixel/miniatures'
 export function inventoryView(api: GameAPI): InventoryView {
@@ -25,7 +26,7 @@ export function inventoryView(api: GameAPI): InventoryView {
 
   function row(entry: InventoryEntry, index: number): HTMLElement {
     const def = api.content.objects[entry.object.defId];
-    const nm = api.state()?.journal?.heirlooms.find(x=>x.objectId===entry.object.id)?.name ?? (artistLabel(entry.object,document.documentElement.lang!=='sv')||def?.name||'Unknown object');
+    const nm = api.state()?.journal?.heirlooms.find(x=>x.objectId===entry.object.id)?.name ?? (joinery(entry.object)?.name||artistLabel(entry.object,document.documentElement.lang!=='sv')||def?.name||'Unknown object');
     const place = button({
       icon: 'move', label: 'Place', variant: 'primary',
       onClick: () => {
@@ -35,7 +36,8 @@ export function inventoryView(api: GameAPI): InventoryView {
     });
     place.setAttribute('aria-label', `Place ${nm}`);
     const work=artOf(entry.object)
-    const preview=work&&def&&sculpt(def,undefined,0,0,entry.object.dyes,undefined,{handmade:work},entry.object.finishes)?.c
+    const craft=joinery(entry.object)
+    const preview=(craft||work)&&def&&sculpt(def,undefined,0,0,entry.object.dyes,undefined,craft?{joinery:craft}:{handmade:work},entry.object.finishes)?.c
     if(preview)preview.className='thumb'
     return h('li', { class: 'bb-inv-row' },
       h('div', { class: 'bb-inv-thumb' }, preview||thumbImg(() => api.thumbnails.furniture(entry.object.defId))),
