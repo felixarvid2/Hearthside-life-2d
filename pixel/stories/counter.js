@@ -15,9 +15,13 @@ export function workSurface(v, p, loc) {
     )
   )
     id = a.target.objectId;
+  if (a.interactionId === 'washHands') id = a.target.objectId;
+  if (a.interactionId === 'washDishes' && d.stage === 1) id = d.washObj;
   const meal =
     a.interactionId === 'eatMeal' && d.stage === 1 && Number.isFinite(d.dishX) && Number.isFinite(d.dishZ);
   if (meal) id = d.diningTable;
+  const pond = a.interactionId === 'fishPond' || a.interactionId === 'fishVenue';
+  if (pond) id = d.useObj || a.target.objectId;
   if (!id) return;
   const o = v.lot.objects[id],
     def = o && v.content.objects[o.defId];
@@ -25,9 +29,9 @@ export function workSurface(v, p, loc) {
   const c = poseOf(o, def.footprint);
   const [x, y] = meal
     ? v.project(d.dishX, d.dishZ, c.lift + c.sy * (def.surfaceHeight || 0.78))
-    : v.project(c.x, c.z, c.lift + c.sy * 1.03);
+    : v.project(c.x, c.z, c.lift + c.sy * (pond ? 0.25 : 1.03));
   const depth = v.project(c.x, c.z)[1] + (o.supportId ? 13 : 0);
-  return { x, y, meal, depth, paint: null };
+  return { x, y, meal, pond, depth, paint: null };
 }
 
 // Retarget an authored gesture to the use side of a rotated surface.
@@ -35,6 +39,15 @@ export function workSurface(v, p, loc) {
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 export function workAt(m, target) {
   const { x, y } = target;
+  if (target.pond) {
+    const px = x - Math.round(m.hipX),
+      py = y - Math.round(m.hipY) + 9;
+    m.pond = {
+      x: px * Math.cos(m.tilt) + py * Math.sin(m.tilt),
+      y: py * Math.cos(m.tilt) - px * Math.sin(m.tilt) - 9,
+    };
+    return m;
+  }
   const dir = Math.sign(x) || 1;
   const spread = clamp(Math.abs(x), 13, 18);
   m.target = target;

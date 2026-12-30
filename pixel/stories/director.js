@@ -39,6 +39,7 @@ export function eventScene(s, p, a, seat, m) {
   const d = a.data || {};
   if (d.cosy || d.spectator) return;
   const id = a.interactionId;
+  if ((id === 'washDishes' || id === 'storeFish') && d.stage === 0) return;
   if (id === 'cookMeal') return d.stage === 1 && route.get('cook.' + d.recipeId);
   if (id === 'eatMeal') {
     if (d.stage !== 1) return;

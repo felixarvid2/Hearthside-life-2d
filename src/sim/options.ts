@@ -90,6 +90,11 @@ export function optionsFor(ctx: SimCtx, p: Person, target: ActionInstance['targe
       if (!ref) return [];
       const out: InteractionOption[] = [];
       const t: ActionInstance['target'] = { kind: 'object', objectId: target.objectId, slotId: target.slotId ?? null };
+      if (ref.def.id === 'garden-pond-fishing') {
+        const d = interactionDef(ctx,'fishVenue');
+        if (d && stageAllows(d,p.lifeStage) && !venueRestriction(ctx,p,d))
+          out.push(option(ctx,p,d.id,d.name,d.icon,'object',{kind:'self'},{pondId:ref.obj.id}));
+      }
       for (const iid of offeredInteractionIds(ref.def)) {
         const def = interactionDef(ctx, iid);
         if (!def || def.status !== 'ready') continue;

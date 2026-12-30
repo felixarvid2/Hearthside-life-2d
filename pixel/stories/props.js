@@ -1,9 +1,11 @@
+import { garden } from './props/garden';
+import { chores } from './props/chores';
 import { meals } from './props/meals';
 import { kitchen } from './props/kitchen';
 import { effects } from './effects';
 import { box, r } from './brush';
 
-export const tools = { ...meals, ...kitchen };
+export const tools = { ...garden, ...chores, ...meals, ...kitchen };
 export { effects };
 const smooth = (x) => x * x * (3 - 2 * x);
 export function paintTools(g, m, cloth, left, right, front) {

@@ -303,6 +303,8 @@ export interface FurniturePose extends PointXZ {
 }
 
 export interface Lot {
+  /** Preserve a player removal after the public fishing spot upgrade. */
+  pondChecked?: boolean;
   /** Live workstation IDs in walk order. Shared public workplaces keep their address between shifts. */
   employment?:{key:string;stations:string[]};
   schoolCatchment?:Id;

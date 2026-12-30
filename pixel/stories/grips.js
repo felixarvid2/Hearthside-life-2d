@@ -1,6 +1,7 @@
 // Hand-to-hand contacts are specified at the working end of a tool, never
 // at the centre of its bounding box. Keep targets independent of frame rate.
 const surfaces = {
+  dirty: [0, -3, 6],
   meal: [0, -4, 5],
   cup: [0, -7, 3],
   glass: [0, -9, 3],
@@ -26,6 +27,8 @@ const surfaces = {
 };
 // Rest angle, working radius, permanent contact and axial range for a stroke.
 const tips = {
+  sponge: [-2, 0, true, 3],
+  spatula: [-10, -8, false, 2],
   whisk: [-3, 7, true, 2],
   spoon: [-5, 6, false, 4],
   ladle: [-6, 5, false, 3],

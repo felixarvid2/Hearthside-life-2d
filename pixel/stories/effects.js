@@ -134,7 +134,83 @@ function leap(g, m, colors, fried) {
     disk(g, x, y, 2, 1 + (i % 2), colors[i % colors.length]);
   }
 }
+import { pole } from './props/garden';
+function fishing(g, m) {
+  const [dx, dy] = pole(m),
+    fx = m.clip.fx;
+  const p = m.pond || { x: 32, y: -1 },
+    t = m.t;
+  const sx = r(m.x) + dx,
+    sy = r(m.y) + dy;
+  const k = fx === 'cast' ? limit((t - 0.18) * 2.1) : fx === 'bank' ? 1 - limit((t - 0.35) * 1.8) : 1;
+  const x = sx + (p.x + sin(t * tau) * (fx === 'wake' ? 6 : 2) - sx) * k;
+  const y =
+    sy + (p.y + sin(t * tau * 2) * 0.75 - sy) * k + 5 * (1 - k) - (fx === 'cast' ? sin(k * Math.PI) * 14 : 0);
+  const sag = 2 + 2 * sin(t * Math.PI);
+  let a = sx,
+    b = sy;
+  for (let i = 1; i <= 8; i++) {
+    const f = i / 8,
+      u = sx + (x - sx) * f,
+      v = sy + (y - sy) * f + sag * 4 * f * (1 - f);
+    line(g, a, b, u, v, cream);
+    a = u;
+    b = v;
+  }
+  if (k === 1) {
+    const l = 2 + ((t * 2) % 1) * 5;
+    for (const dir of [-1, 1]) line(g, x + dir * l * 0.45, y + 2, x + dir * l, y, sky);
+  }
+  disk(g, x, y - 1, 2, 2, snow);
+  box(g, x - 1, y - 3, 3, 2, red);
+}
 export const effects = {
+  soil: shower([chestnut, wood, tan], 7),
+  seed: shower([gold, cream, wood], 4),
+  leaves: shower([honey, red, tan, leaf], 12, true),
+  sprinkle(g, m) {
+    const c = cos(m.twist),
+      s = sin(m.twist),
+      size = 0.65 + 0.35 * m.scale;
+    const x = m.x + (11 * c + 5 * s) * size,
+      y = m.y + (11 * s - 5 * c) * size;
+    const dy = (9 - r(m.hipY) - sin(m.tilt) * x) / cos(m.tilt) - 9 - y;
+    if (dy <= 1) return;
+    for (let i = 0; i < 9; i++) {
+      const f = (i / 9 + m.t * 3) % 1;
+      box(g, x + f * (2 + 3 * sin(i * 3.1)), y + dy * f * f, 1, 2, i % 2 ? sky : blue);
+    }
+  },
+  cast: fishing,
+  float: fishing,
+  wake: fishing,
+  bank: fishing,
+  stream(g, m) {
+    const x = (m.x + m.l) * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const y = (m.t * 3 + i / 4) % 1;
+      line(g, x + cos(y * 8), m.y - 2 + y * 11, x, m.y + y * 11, i % 2 ? sky : snow, 2);
+    }
+  },
+  lather(g, m) {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * tau + m.t * tau;
+      oval(g, (m.x + m.l) * 0.5 + 5 * cos(a), (m.h + m.y) * 0.5 - 2 + 3 * sin(a), 2, 2, i % 2 ? cream : sky);
+    }
+  },
+  mist(g, m) {
+    for (let i = 0; i < 8; i++) {
+      const d = (m.t * 2 + i / 8) % 1;
+      box(g, m.x - 6 - 10 * d, m.y - 10 + sin(i * 4) * 6 * d, 1, 1 + d, i % 3 ? sky : snow);
+    }
+  },
+  beam(g, m) {
+    g.save();
+    g.translate(m.x, m.y);
+    g.rotate(m.twist);
+    for (let i = 0; i < 17; i++) line(g, 9 + i, -2 - i * 0.39, 9 + i, 2 + i * 0.39, '#fff6b04c');
+    g.restore();
+  },
   popToast(g, m) {
     const t = limit((m.t - 0.15) / 0.65);
     const h = t * (1 - t) * 4;

@@ -166,7 +166,8 @@ function postureAt(goal: Step['goal'], def: InteractionDef): Posture {
 /** Step at the primary use point (or in place for self interactions). */
 export function primaryStep(ctx: SimCtx, p: Person, a: ActionInstance): Step | string {
   const def = defOf(ctx, a);
-  if (def.kind === 'self' || def.kind === 'tile' || !hasUsePoint(a, 'use')) {
+  if (def.id === 'fishVenue' && !hasUsePoint(a,'use')) return 'Needs a fishing pond in the park.';
+  if ((def.kind === 'self' && def.id !== 'fishVenue') || def.kind === 'tile' || !hasUsePoint(a, 'use')) {
     if (def.kind === 'object') return 'It is gone.';
     const posture = def.posture === 'walking' ? 'standing' : def.posture;
     return {
@@ -565,7 +566,16 @@ const fishBehavior: Behavior = {
     if (defOf(ctx, a).id === 'fishVenue' && (p.skills.fishing?.level ?? 1) < 2) return 'Needs Fishing level 2.';
     return null;
   },
-  reserve: (ctx, p, a) => (defOf(ctx, a).kind === 'object' ? reservePrimary(ctx, p, a) : null),
+  reserve(ctx,p,a) {
+    if(defOf(ctx,a).kind==='object')return reservePrimary(ctx,p,a);
+    const loc=lotLoc(p);
+    if(!loc)return 'Needs a fishing pond in the park.';
+    const candidates=Object.values(ctx.state.lots[loc.lotId].objects)
+      .filter(o=>o.defId==='garden-pond-fishing' && (!a.data.pondId || o.id===a.data.pondId))
+      .flatMap(o=>objectCandidates(ctx,loc.lotId,o.id,['use']));
+    if(!candidates.length)return 'Needs a fishing pond in the park.';
+    return pickUsePoint(ctx,p,a,'use',candidates,{plan:true,what:'pond'});
+  },
   step: primaryStep,
   begin: chargeCost,
   apply(ctx, p, a) {

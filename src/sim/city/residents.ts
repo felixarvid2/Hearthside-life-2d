@@ -7,6 +7,8 @@ import { disembark } from './paddling';
 // street roster. A location, shift, passenger list and queue always share ids.
 import type { WorldState, Person, Lot, PersonLocation } from '../../core/types';
 import type { SimCtx } from '../context';
+import { makePlacedObject } from '../../world/objects';
+import { validatePlacement } from '../../world/placement';
 import { ensureLotBuilt } from '../../world/lotBuilders';
 import { placeOnLot, entrySpots, takeOffLot, scatterSpots, homeLocation } from '../places';
 import { keepAddresses, cityOf } from '../../world/city/blocks';
@@ -164,6 +166,21 @@ export function furnishCity(ctx: SimCtx, init = false) {
       const built = ensureLotBuilt(s, ctx.content, l.id);
       if (built.ok && built.built) ctx.nav.invalidate(l.id);
     }
+  // Upgrade the original public park once, including pre-30.2 worlds.
+  // Leave privately owned parks, rebuilt lots and occupied ground alone.
+  for (const l of Object.values(s.lots)) {
+    if (l.kind !== 'venue' || l.venueType !== 'park' || l.name !== 'Lakeside Park' || l.ownerHouseholdId ||
+        l.width !== 32 || l.depth !== 32 || l.pondChecked || s.journal?.square?.books[l.id]?.n.revision) continue;
+    const items = Object.values(l.objects);
+    if (!items.some(o=>o.defId==='fountain-park' && o.x===15 && o.z===15)) continue;
+    const at = {defId:'garden-pond-fishing',level:0,x:18,z:23,rot:0 as const};
+    if (items.some(o=>o.defId===at.defId)) { l.pondChecked = true; continue; }
+    if (!ctx.content.objects[at.defId] || !validatePlacement(s,ctx.content,l.id,at).ok) continue;
+    const pond = makePlacedObject(s,ctx.content.objects[at.defId],at,{ownerHouseholdId:null});
+    l.objects[pond.id] = pond;
+    l.pondChecked = true;
+    ctx.nav.invalidate(l.id);
+  }
   keepAddresses(s);
   for (const [id, people] of missing(ctx)) placeResidents(ctx, s.lots[id], people);
   known.set(s, { lots: n, people: m });

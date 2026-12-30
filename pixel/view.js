@@ -1387,7 +1387,7 @@ export class GameView {
     }else if(gesture){
        if(surface){
           const sign=Math.sin(dir)<Math.cos(dir)?-1:1
-          workAt(gesture,{x:(surface.x-u)*sign/size,y:(surface.y-y)/size,meal:surface.meal})
+          workAt(gesture,{x:(surface.x-u)*sign/size,y:(surface.y-y)/size,meal:surface.meal,pond:surface.pond})
           if(surface.above){
             const saved=g.getTransform()
             surface.paint=()=>{
