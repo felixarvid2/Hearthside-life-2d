@@ -1916,20 +1916,39 @@ export class GameView {
   drawBubbles(){
     const g=this.ctx;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    for (const [id, b] of this.bubbles) {
+    if(!this.bubbles.size)return;
+    const shown = new Set(), labels=[];
+    // Speakers at a crowded table can share one line. Keep the selected
+    // resident's words in view and stack distinct nearby replies.
+    const speakers=[...this.bubbles.entries()].sort(([i,a],[j,b])=>
+      Number(j===this.selected)-Number(i===this.selected)||b.end-a.end);
+    for (const [id, b] of speakers) {
       if (b.end < this.clock) {
         this.bubbles.delete(id);
         continue;
       }
       const anchor = this.anchorOf({ personId: id });
-      if (!anchor?.visible) continue;
+      if (!anchor?.visible || shown.has(b.text)) continue;
       g.font = '16px Pixel';
       const limit = clamp(this.canvas.width - 34, 32, 336);
       if (b.layout?.limit !== limit) b.layout = this.speechLines(b.text, limit);
       const { lines, width: w } = b.layout;
       const h = 9 + 18 * lines.length;
       const x = Math.round(clamp(anchor.x - w / 2, 8, this.canvas.width - w - 8));
-      const y = Math.round(Math.max((this.inset.top || 0) + 4, anchor.y - h - 7));
+      const top=(this.inset.top || 0)+4;
+      const bottom=this.canvas.height-(this.inset.bottom||0)-6;
+      const natural=Math.round(Math.max(top,anchor.y-h-11));
+      const y=[natural,...labels.map(q=>q.y-h-6),Math.round(anchor.y+50)]
+        .filter(k=>k>=top&&k+h<=bottom&&Math.abs(k-natural)<145)
+        .find(k=>labels.every(q=>q.x+q.w+5<=x||q.x>=x+w+5||q.y+q.h+4<=k||q.y>=k+h+4));
+      if(y===undefined)continue;
+      labels.push({x,y,w,h});
+      shown.add(b.text);
+      if(y===natural&&y+h+5<anchor.y){
+        const tail=Math.round(clamp(anchor.x,x+11,x+w-11));
+        for(let i=0;i<5;i++)this.box(tail-6+i,y+h+2*i,13-2*i,2,'#563234');
+        for(let i=0;i<4;i++)this.box(tail-4+i,y+h+2*i-2,9-2*i,2,'#fff2c9');
+      }
       this.box(x, y, w, h, '#563234');
       this.box(x + 2, y + 2, w - 4, h - 4, '#fff2c9');
       g.fillStyle = '#563234';

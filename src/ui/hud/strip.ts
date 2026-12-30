@@ -113,7 +113,14 @@ export function createStrip(sh: Shell): Strip {
       const sig = `${trip?.end}|${leg?.line}|${selected}|${tone}|${mood.label}|${away?.label ?? ''}|${away?.back ?? ''}`;
       if (sig === v.sig) continue;
       v.sig = sig;
+      const changing = selected && !v.btn.classList.contains('is-selected');
       toggleClass(v.btn, 'is-selected', selected);
+      if (changing) {
+        const left=v.btn.offsetLeft-list.offsetLeft;
+        const overflow=left+v.btn.offsetWidth+4-el.clientWidth;
+        if(left < el.scrollLeft || overflow>el.scrollLeft)
+          el.scrollLeft=Math.max(0, Math.min(left-2, overflow));
+      }
       toggleClass(v.btn, 'is-away', !!away && !trip && !(p.location.kind==='offlot' && p.location.post));
       toggleClass(v.btn, 'is-travelling', !!trip);
       v.btn.setAttribute('aria-pressed', String(selected));

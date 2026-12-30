@@ -3,7 +3,7 @@
 import { cityOf, worldPoint, BLOCK } from '../../src/world/city/blocks';
 import { passenger } from '../../src/world/city/itinerary';
 import { bodyOf } from '../../src/world/city/body';
-import { journey, following, followEvent } from '../../src/sim/journey';
+import { journey, following, followEvent, focusJourney } from '../../src/sim/journey';
 import { passageFor } from '../../src/sim/city/connections';
 import { clamp } from '../figures';
 
@@ -65,8 +65,7 @@ export function focusResident(v, id) {
   st.follow = id;
   st.held = false;
   st.lock = true;
-  const trip = journey(s);
-  if (trip?.people.some((p) => p.id === id)) followEvent(trip.event, true);
+  focusJourney(s,id);
   v.x = q.x - plot.x;
   v.z = q.z - plot.z;
   if (q.lotId === plot.id) v.level = q.level;
@@ -80,8 +79,7 @@ export function cityPan(v, dx, dz) {
     plot = city.plots.get(v.lot.id);
   if (!plot) return;
   const state = cameraState(v);
-  const trip = journey(s);
-  if (trip) followEvent(trip.event, false);
+  focusJourney(s);
   state.follow = '';
   state.held = true;
   state.lock = false;
@@ -113,7 +111,7 @@ export function cityCamera(v, dt) {
   const now = s.clock.minutes + (v.betweenTicks || 0);
   const trip = journey(s);
   const focus = trip?.event?.occurrence || '';
-  const track = trip && following(trip.event);
+  let track = trip && following(trip.event);
   const member = trip?.people.find((p) => p.id === v.selected) ?? trip?.people[0];
   const change = !!trip && (state.marked !== focus || (!state.wasTracking && track));
   if (state.user !== v.selected) {
@@ -136,6 +134,14 @@ export function cityCamera(v, dt) {
       }
     }
   }
+  if (change && track && member && state.lock && state.follow && !trip.people.some(p=>p.id===state.follow)) {
+    // Following an explicitly chosen neighbour is sticky across somebody
+    // else's automatic commute. The journey control can still switch back.
+    if (state.marked!==focus && trip.event.kind === 'custom') {
+      followEvent(trip.event,false);
+      track=false;
+    }
+  }
   if (change && track && member) {
     state.follow = member.id;
     state.held = false;
@@ -153,15 +159,15 @@ export function cityCamera(v, dt) {
   }
   if (!trip && state.arrived !== undefined && !state.lock && !state.held && now - state.arrived > 12) {
     const p = s.people[state.follow];
-    const loc = bodyOf(p);
-    if (loc && loc.posture !== 'walking' && p.location.kind === 'lot') {
+    const loc = p && bodyOf(p);
+    if (!p || (loc && loc.posture !== 'walking' && p.location.kind === 'lot')) {
       state.follow = '';
       delete state.arrived;
     }
   }
   state.marked = focus;
   state.wasTracking = !!track;
-  v.following = !!track && !!state.follow;
+  v.following = !!track && trip.people.some(p=>p.id===state.follow);
   const q = state.follow && personPoint(s, city, s.people[state.follow], now);
   let altitude = storey(v.level);
   if (q) {

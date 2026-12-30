@@ -171,6 +171,36 @@ def transit(p):
     shot(p,'destination')
     print("PASS phone tap on sign, pick a companion and line, follow both to the destination",flush=True)
 
+def parallel(p):
+    js=p.evaluate
+    js("""()=>{
+        window.kid=house().memberIds[1];
+        window.to1=Object.values(s.lots).find(o=>o.venueType==='park').id;
+        window.to2=Object.values(s.lots).find(o=>o.venueType==='library').id;
+        window.go=who=>g.manage({kind:'streetMove',personId:who,lotId:who===kid?to2:to1,walk:true});
+        s.clock.minutes=5*1440+600;
+    }""")
+    assert js("go(id).ok && go(kid).ok")
+    assert js('walkUntil(()=>ride()&&Object.values(s.passages).some(r=>r.people.includes(kid)))')[1]
+    for i in [1,0]:
+        p.locator('.member').nth(i).tap()
+        p.wait_for_function('v.following && v.cityState.follow===g.selected()')
+        assert js("document.querySelector('.hud-trip').innerText.includes(s.lots[g.selected()===id?to1:to2].name)")
+        shot(p,'follow'+str(i))
+    assert js('walkUntil(()=>!ride()&&!Object.values(s.passages).some(r=>r.people.includes(kid)))')[1]
+    assert js("actor.location.lotId===to1 && s.people[kid].location.lotId===to2 && s.activeLotId===to1")
+    print("PASS independent trips, change camera from person to person without changing either journey",flush=True)
+    for w,h in [(1440,810),(1210,769),(1100,765),(1060,640),(960,680),(841,471),(736,414),(660,320),(570,320),(430,915),(390,844),(360,700),(320,620)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        p.wait_for_timeout(240)
+        gap=js("""()=>{
+            const q=n=>document.querySelector(n),r=n=>q(n).getBoundingClientRect();
+            const strip=q('.hud-strip'),bar=q('.hud-bottom'), top=q('.hud-top');
+            return [strip.scrollWidth-strip.clientWidth,bar.scrollWidth-bar.clientWidth,top.scrollWidth-top.clientWidth,r('.book-btn').left-r('.member:nth-child(2)').right];
+        }""")
+        assert max(gap[:3])<2 and gap[-1]>=0,(w,h,gap)
+    print("PASS both portraits and the journal fit in 13 landscape and portrait viewports",flush=True)
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=open_game(browser,True)
@@ -183,6 +213,11 @@ with sync_playwright() as pw:
         p.set_default_timeout(12000)
         start(p)
         transit(p)
+        p.close()
+        p=open_game(browser,True)
+        p.set_default_timeout(12000)
+        start(p)
+        parallel(p)
     finally:
         shot(p,'last')
         browser.close()

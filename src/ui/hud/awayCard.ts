@@ -1,9 +1,8 @@
 import {openBook} from '../book/book'
 import { openWorkplace } from './workplace';
 import { t } from '../book/text';
-// "Where is X" card (Milestone 7): tapping a household member who is not on the active lot cannot centre the camera on
-// them, so a small card says where they are and offers "Go to <place>" (opens the neighbourhood map on that place) and
-// "Details" (the person panel). Not modal: any tap elsewhere, Esc, or a change of lot closes it.
+// The portrait follows the person. The card adds arrival, work, school
+// and destination details while leaving the world interactive.
 
 import { h } from '../kit/dom';
 import { icon } from '../kit/icons';

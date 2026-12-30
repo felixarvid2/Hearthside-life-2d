@@ -269,7 +269,7 @@ export interface AwayInfo {
 export function awayInfo(state: WorldState, p: Person): AwayInfo | null {
   if (p.location.kind === 'lot') return null;
   const place = placeOf(state, p);
-  const until = p.location.until;
+  const until = place.arrivesAt ?? p.location.until;
   const transit = place.kind === 'transit';
   return {
     kind: place.kind, text: place.text, lotId: place.lotId, lotName: place.lotName,

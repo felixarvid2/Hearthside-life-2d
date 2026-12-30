@@ -41,6 +41,7 @@ import type { MoveOptions, MovePreview, SwitchPreview } from '../sim/households'
 import type { SplitPreview, SplitTarget } from '../sim/split';
 import type { NeighbourhoodInfo } from '../sim/neighbourhoodView';
 import type { PersonPlace } from '../sim/places';
+import { focusJourney } from '../sim/journey';
 import { Simulation } from '../sim/simulation';
 import { LotNav } from '../world/nav';
 import type {
@@ -510,6 +511,7 @@ export class GameCore {
     }
     if(this.world&&personId&&this.mode()==='live'){
       const world=this.world,loc=world.people[personId]?.location;
+      focusJourney(world,personId);
       for(const e of world.schedule)if(e.kind==='travelArrive'&&e.data){
         e.data.background=!String(e.data.personIds).split(',').includes(personId);
       }

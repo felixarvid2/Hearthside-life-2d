@@ -10,12 +10,23 @@ export function followEvent(trip:ScheduledEvent,show:boolean){
 }
 export const following = (trip: ScheduledEvent) => !minimised.has(trip);
 const selected = new WeakMap<WorldState, ScheduledEvent>();
+// Local camera state is separate from movement orders. Picking a resident
+// with a different destination should leave every travel party intact.
+export function focusJourney(s: WorldState, id?: string) {
+  const view = journey(s);
+  if (!view) return;
+  const choice = id && view.events.find(e => String(e.data?.personIds ?? e.personId).split(',').includes(id));
+  for (const e of view.events) followEvent(e, e === choice);
+  if (choice) selected.set(s, choice);
+  else selected.delete(s);
+}
 export function toggleJourney(trip: ScheduledEvent, s?: WorldState) {
   if (s) {
     const route = journey(s);
     if (route && route.events.length > 1) {
       const next = following(trip) ? route.events[route.events.indexOf(trip) + 1] : route.events[0];
       if (next) {
+        for(const e of route.events) followEvent(e, e===next);
         selected.set(s, next);
         minimised.delete(next);
         return;
@@ -57,7 +68,8 @@ function forPassage(s:WorldState,r:Passage){
 export function journey(s: WorldState) {
   const ch = s.journal?.chapters,
     h = s.activeHouseholdId;
-  const events = (s.schedule || []).filter((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes);
+  const events = (s.schedule || []).filter((e) => e.kind === 'travelArrive' && e.at > s.clock.minutes &&
+    String(e.data?.personIds).split(',').some(id => s.people[id]?.householdId===h));
   const rides = ch?.rides.filter((r) => r.householdId === h && r.at > s.clock.minutes) || [];
   const together = (a: ScheduledEvent, b: ScheduledEvent) =>
     a.data?.leg === b.data?.leg &&
@@ -74,7 +86,8 @@ export function journey(s: WorldState) {
       ||!r.people.some(id=>s.people[id]?.householdId===h)||events.some(e=>e.occurrence===r.id))continue;
     events.push(forPassage(s,r));
   }
-  const event = events.find((e) => e === selected.get(s)) || events[0];
+  const event = events.find((e) => e === selected.get(s)) ||
+    events.find(e=>!e.data?.background) || events[0];
   if (!event?.data) return;
   const d = event.data,
     from = s.lots[String(d.fromLotId)] || s.lots[s.activeLotId],

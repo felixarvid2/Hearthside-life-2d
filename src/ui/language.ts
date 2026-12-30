@@ -41,6 +41,14 @@ function match(text: string, parts: string[]): string[] | null {
 function phrase(text: string, depth = 0): string {
   if (!text || depth > 4 || text.length > 600) return text;
   if (Object.prototype.hasOwnProperty.call(strings, text)) return strings[text]!;
+  if (text.startsWith('On the way to ')) return 'På väg till '+text.slice(14);
+  if (text.startsWith('Go to ')) return 'Åk till '+text.slice(6);
+  if (/^Arrives [0-2]?[0-9]:[0-5][0-9]$/.test(text)) return 'Framme '+text.slice(8);
+  if (/^Back around [0-2]?[0-9]:[0-5][0-9]$/.test(text)) return 'Tillbaka cirka '+text.slice(12);
+  if (text==='That line has changed. Taking a direct route.') return 'Linjen har ändrats. Vi tar en direktresa.';
+  if (text==='Choose a street address.') return 'Välj en adress i staden.';
+  if (text==='Choose who goes.') return 'Välj vilka som följer med.';
+
   if (!/[a-zA-Z]/.test(text)) return text;
   const step = text.match(/^(\d+) of (\d+)( done)?$/);
   if (step) return step[1] + ' av ' + step[2] + (step[3] ? ' klara' : '');
