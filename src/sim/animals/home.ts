@@ -51,6 +51,23 @@ function interested(ctx: SimCtx, a: Creature, session: Session) {
     else delete a.goal;
     begin(a, task, ctx.now, 0);
   }
+  const station = a.course?.target;
+  if (
+    station &&
+    task === 'agility' &&
+    (station.level !== a.level || Math.hypot(a.x - station.x - 0.5, a.z - station.z - 0.5) > 0.14)
+  ) {
+    if (!a.route.length && ctx.now >= a.change) {
+      if (!walk(ctx, a, [station], task, 0.75, true)) a.change = ctx.now + 1;
+    }
+    return;
+  }
+  if (station && task === 'agility') {
+    a.route = [];
+    a.posture = 'standing';
+    a.facing = Math.atan2(l.x - a.x, l.z - a.z);
+    return;
+  }
   if (reach(ctx, a.lotId, a, l, 1.77) && cell(a) !== cell(l)) {
     a.route = [];
     a.facing = Math.atan2(l.x - a.x, l.z - a.z);
@@ -182,6 +199,14 @@ export function animalTick(ctx: SimCtx) {
     const job = assignments.get(a.id);
     if (a.rise && a.route.length) {
       advance(ctx, a);
+      continue;
+    }
+    if (a.course && !job) {
+      a.route = [];
+      delete a.term;
+      delete a.goal;
+      a.posture = 'standing';
+      if (a.task !== 'wait') begin(a, 'wait', now, 1);
       continue;
     }
     if (job) interested(ctx, a, job);

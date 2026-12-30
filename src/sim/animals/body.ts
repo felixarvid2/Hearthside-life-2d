@@ -32,6 +32,19 @@ export type Drive =
   | 'come'
   | 'wash'
   | 'wait';
+export type Course = {
+  host: string;
+  began: number;
+  stops: string[];
+  i: number;
+  origin: string;
+  next: number;
+  cancelled?: boolean;
+  wait?: string;
+  count?: number;
+  target?: { x: number; z: number; level: number };
+  trick?: number;
+};
 export type Creature = LotLocation & {
   id: string;
   house: string;
@@ -55,6 +68,7 @@ export type Creature = LotLocation & {
   fatigue?: number;
   term?: string;
   bound?: string;
+  course?: Course;
   goal?: string;
   touch?: number;
 };
@@ -96,6 +110,23 @@ export function occupied(ctx: SimCtx, a: Creature) {
 }
 export function validBody(s: WorldState, a: Creature) {
   if (!a || typeof a !== 'object' || !s.lots[a.lotId] || !s.households[a.house]) return false;
+  const run = a.course;
+  if (
+    run &&
+    (!s.people[run.host] ||
+      s.people[run.host].householdId !== a.house ||
+      !s.lots[run.origin] ||
+      !Array.isArray(run.stops) ||
+      run.stops.length < 2 ||
+      run.stops.length > 24 ||
+      !run.stops.every((id) => typeof id === 'string' && id.length <= 120) ||
+      !Number.isInteger(run.i) ||
+      run.i < 0 ||
+      run.i > run.stops.length ||
+      ![run.began, run.next].every(Number.isFinite) ||
+      (run.target && ![run.target.x, run.target.z, run.target.level].every(Number.isInteger)))
+  )
+    delete a.course;
   const l = s.lots[a.lotId];
   const inBounds = (t: Tile) =>
     t &&

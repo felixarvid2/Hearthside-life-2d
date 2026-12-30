@@ -1,3 +1,4 @@
+import {board as agilityBoard} from './agility'
 import { capture } from './album';
 import {
   type Book,
@@ -454,8 +455,10 @@ export const square: Page = {
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
+    if(step===18)main.append(agilityBoard(b,v))
     const buttons = grid();
     for (const a of v.actions) {
+      if(step===18&&/^(?:agility|obstacle|earlierObstacle|leadObstacle|removeObstacle|endRound)\d+$/.test(a.key))continue
       if (['motif', 'install'].includes(a.key)) continue;
       const input = a.input
         ? textInput('', 36)
@@ -475,6 +478,11 @@ export const square: Page = {
             { kind: 'square', step, key: a.key, personId: b.p.id, value: input?.value || '' },
             a.minutes ? t('Tillagd i kön', 'Queued') : undefined,
           );
+          if(success&&/^agility[0-9]+$/.test(a.key)){
+             b.close()
+             b.api.view.focusPerson(b.p.id)
+             return
+          }
           if (
             success &&
             (a.minutes || ['visit', 'walk', 'leave', 'sail', 'return', 'office', 'festival'].includes(a.key))

@@ -7,7 +7,7 @@ import {runRetail} from './city/retail';
 import {animalTick} from './animals/home'
 import {clampToFloor} from './animals/path'
 import {companion,restoreAnimals} from './animals/body'
-import {reachDoor,walkTogether,turnBack} from './animals/travel'
+import {escort,reachDoor,walkTogether,turnBack} from './animals/travel'
 import {runPosts,restorePosts} from './city/duty';
 import {steer,sailTick,type HelmInput} from './city/sailing'
 import { domesticShifts } from './city/staff';
@@ -146,6 +146,11 @@ export class Simulation {
 
   /** One fixed tick (TICK_MINUTES game minutes). */
   syncAnimals(){restoreAnimals(this.ctx())}
+  guidePet(p:Person,index:number,to:string){
+    const c=this.ctx()
+    const a=companion(c.state,p.householdId,index)
+    return a&&escort(c,p,a,to)
+  }
   walkPet(p:Person,index:number,back=false){
     const c=this.ctx()
     restoreAnimals(c)

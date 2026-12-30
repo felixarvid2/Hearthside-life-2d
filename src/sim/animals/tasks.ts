@@ -16,6 +16,10 @@ export function matchAnimal(
   s: WorldState,
   j: Job,
 ): { a?: Creature; task: Drive; variation?: string } | undefined {
+  if (j.key === 'pet.agility') {
+    const a = companion(s, j.house, j.n);
+    return { a, task: 'agility', variation: String(a?.course?.trick ?? 1) };
+  }
   if (j.key.startsWith('pet.')) return { a: companion(s, j.house, j.n), task: j.key.slice(4) as Drive };
   const exercise = /^square\.(?:agility(\d+)|pet(\d+)trick(\d+))$/.exec(j.key);
   if (exercise)
@@ -58,6 +62,12 @@ export function readyAnimal(s: WorldState, j: Job) {
     a.route.length ||
     a.term !== j.pending[0] ||
     Math.hypot(a.x - l.x, a.z - l.z) > 1.78
+  )
+    return false;
+  const t = a.course?.target;
+  if (
+    j.key === 'pet.agility' &&
+    (!t || t.level !== a.level || Math.hypot(a.x - t.x - 0.5, a.z - t.z - 0.5) > 0.15)
   )
     return false;
   l.facing = Math.atan2(a.x - l.x, a.z - l.z);

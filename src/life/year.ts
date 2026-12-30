@@ -1,3 +1,4 @@
+import { circuits, completed } from './agility';
 import { caller, homeVet, houseCalls, cancelCall } from './callout';
 import { book, add } from './square/model';
 import { task, type Job } from './chapter';
@@ -135,7 +136,10 @@ export function yearEvent(c: LifeContext, e: GameEvent) {
   const { s } = c;
   if (!s.journal) return;
   if (e.type === 'tick') {
-    if (Number.isInteger(s.clock.minutes)) houseCalls(c);
+    if (Number.isInteger(s.clock.minutes)) {
+      houseCalls(c);
+      circuits(c);
+    }
     const day = dayOf(s);
     for (const [house, y] of Object.entries(s.journal.years)) {
       if (!s.households[house] || !y) continue;
@@ -272,6 +276,7 @@ export function yearAction(c: LifeContext, a: YearAction) {
       if (
         !animal ||
         animal.bound ||
+        animal.course ||
         boarding(s, animal) ||
         caller(s, animal) ||
         animal.term ||
@@ -393,6 +398,7 @@ export function finishPet(c: LifeContext, j: Job) {
     a = companion(s, j.house, j.n),
     pet = year(s, j.house).pets[j.n];
   if (!p || !a || !pet || a.id !== j.id || a.lotId !== j.lot) return;
+  if (j.key === 'pet.agility') return completed(c, j);
   const verb = j.key.slice(4);
   if (verb === 'exam') {
     if (!transact(s, c.events, j.house, -2500, 'family', 'Veterinarian').ok) {

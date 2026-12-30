@@ -55,6 +55,14 @@ function lookingAfter(b: Book, pet: Pet, index: number) {
     if (action === 'walk' || action === 'turnBack') follow(r?.people[0] ?? b.p.id);
     else b.close();
   };
+  if (a?.course) {
+    const c = a.course;
+    return row(
+      tag('Agility · ' + c.i + '/' + c.stops.length),
+      btn(t('Följ', 'Follow'), () => follow(c.host)),
+      btn(t('Bana', 'Course'), () => b.go('square', b.p.id, '18')),
+    );
+  }
   const doctor = a && caller(b.s, a);
   if (doctor) {
     const journey = passageFor(b.s, doctor.id);
@@ -117,6 +125,7 @@ function lookingAfter(b: Book, pet: Pet, index: number) {
             : [
                 btn(t('Lek', 'Play'), () => choose('play')),
                 btn(t('Promenera', 'Walk'), () => choose('walk')),
+                btn('Agility', () => b.go('square', b.p.id, '18')),
                 btn(t('Träna', 'Train'), () => choose('train')),
               ]),
           btn(t('Kalla hit', 'Call over'), () => choose('come')),

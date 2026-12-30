@@ -1,4 +1,5 @@
 import { traces, beginInquiry, testimony } from './testimony';
+import {companion} from '../../sim/animals/body'
 import { booked, ward, release } from './cases';
 import { condition, triage, tests, diagnoses, discharged } from './medicine';
 import { referred } from './profession';
@@ -633,7 +634,7 @@ export function workPage(v: View) {
     link('pets', 'Adoptera och sköt om|Adopt and care');
     for (const [i, pet] of pets.entries()) {
       const k = 'pet' + i;
-      show(pet.name + ' · ' + (h.t[k] || pet.species) + ' · ♥ ' + pet.health + ' · ★ ' + pet.skill);
+      if(step===17)show(pet.name+' · '+(h.t[k]||(pet.species==='dog'?'Hund':'Katt'))+' · ♥ '+pet.health+' · ★ '+pet.skill+'|'+pet.name+' · '+(h.t[k]||pet.species)+' · ♥ '+pet.health+' · ★ '+pet.skill);
       if (step === 17) {
         for (const [j, options] of [
           ['Collie', 'Spets', 'Rex', 'Tabby'],
@@ -674,7 +675,7 @@ export function workPage(v: View) {
               pet.playing = s.clock.minutes + 20;
               pet.last = s.clock.minutes + 60;
             },
-            { why: pet.last > s.clock.minutes ? '⏳' : h.n[a] >= 5 ? '★' : '' },
+            { why: companion(s,home.id,i)?.course||pet.last > s.clock.minutes ? '⏳' : h.n[a] >= 5 ? '★' : '' },
           );
         }
     }

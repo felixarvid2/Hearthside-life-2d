@@ -1618,11 +1618,15 @@ export class GameView {
     if(mode==='live')outside(this,s,lot,add,island)
     const focus=bodyOf(s.people?.[this.selected])
     const centre=mode==='live'&&this.walls==='cutaway'&&focus?.kind==='lot'&&focus.lotId===lot.id&&focus.level===this.level?this.project(focus.x,focus.z):null
+    const companions=mode==='live'&&this.walls!=='up'?Object.values(s.animals??{}).filter(a=>
+      a.lotId===lot.id&&!a.bound&&a.level===this.level&&(a.house===s.activeHouseholdId||a.term||a.course?.host===this.selected))
+      .map(a=>this.project(a.x,a.z,a.rise||0)):[]
     const fadeMode=document.documentElement.dataset.fade
     const blend=this.opts.reducedMotion||fadeMode==='instant'?1:1-Math.exp(-dt*(fadeMode==='slow'?3:10))
     if(this.fadeLot!==lot){this.fadeLot=lot;this.fades=new Map()}
     const occlusion=(id,x,y,w,h,draw)=>{
-      const blocked=centre&&Math.abs(x-centre[0])<w&&y>centre[1]&&y-centre[1]<h
+      const blocked=centre&&Math.abs(x-centre[0])<w&&y>centre[1]&&y-centre[1]<h||
+         companions.some(([cx,cy])=>Math.abs(x-cx)<w&&y>=cy-1&&y-cy<h)
       const previous=this.fades.get(id)??1
       const alpha=previous+((blocked ? .28 : 1)-previous)*blend
       if(!blocked&&alpha>.995){this.fades.delete(id);draw();return}
@@ -1651,8 +1655,10 @@ export class GameView {
       if(this.inCity&&this.cityPart&&!this.cityFrame.visible(x,depth,side+76,side+150+Math.abs(o.pose?.lift||0)*30))continue;
       if (o.defId.includes('rug') || o.defId === 'picnic-blanket' || def.layer === 'rug') depth = -1000;
       if (o.supportId) depth += 13;
-      if(/plant|tree|bookcase|wardrobe|cabinet|fridge/.test(o.defId)){
+      if(/plant|tree|bookcase|wardrobe|cabinet|fridge|fountain/.test(o.defId)){
         add(depth,()=>occlusion(o.id,x,depth,22*(w+d),72,()=>this.object(o)))
+      }else if(companions.length&&depth!==-1000&&companions.some(([cx,cy])=>Math.abs(x-cx)<16*(w+d)&&depth>cy&&depth-cy<42)){
+        add(depth,()=>occlusion(o.id,x,depth,16*(w+d),42,()=>this.object(o)))
       }else add(depth, () => this.object(o));
     }
     if(mode==='live'){

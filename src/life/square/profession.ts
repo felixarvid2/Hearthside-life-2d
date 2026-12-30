@@ -1,3 +1,4 @@
+import {training} from '../agility'
 import { trace } from './testimony';
 import { condition } from './medicine';
 import type { WorldState, Person } from '../../core/types';
@@ -229,53 +230,7 @@ export function professions(v: View) {
             },
           );
       }
-      if (step === 18) {
-        const course = Object.values(lot.objects).filter((o) =>
-          /bench|chair|stool|coffee|square-wall/.test(o.defId),
-        );
-        const stops = (h.t[k + 'course'] || '').split(',').filter((id) => lot.objects[id]);
-        act(
-          'obstacle' + i,
-          '＋ ' + pet.name + ' · ' + stops.length + '/6',
-          (_, id) => {
-            h.t[k + 'course'] = [...stops, id].slice(-6).join(',');
-            h.n[k + 'lap'] = 0;
-          },
-          {
-            options: course
-              .filter((o) => !stops.includes(o.id))
-              .map((o) => [o.id, db.objects[o.defId].name + ' ' + o.x + ',' + o.z]),
-          },
-        );
-        show(
-          pet.name +
-            ' · ' +
-            (pet.last > now ? '💤 ' + Math.ceil(pet.last - now) + ' min' : '♥ ' + pet.bond) +
-            ' · ' +
-            p.firstName +
-            ' ★ ' +
-            (n[k + 'team'] || 0),
-        );
-        if (stops.length >= 2) {
-          const z = lot.objects[stops[(h.n[k + 'lap'] || 0) % stops.length]];
-          work(
-            'agility' + i,
-            pet.name + ' · ' + (((h.n[k + 'lap'] || 0) % stops.length) + 1) + '/' + stops.length,
-            55,
-            () => {
-              add(h, k + 'lap');
-              train(k + 'team');
-              pet.skill = clamp(pet.skill + 1);
-              pet.bond = clamp(pet.bond + 3);
-              pet.playing = now + 12;
-              pet.last = now + (pet.trait === 'calm' ? 25 : 15);
-              if (h.n[k + 'lap'] % stops.length === 0)
-                log(s, home.id, p.firstName, '🏆 ' + pet.name + ' · ' + n[k + 'team']);
-            },
-            { goal: point(z.x, z.z + 1, z.level), why: pet.last > now ? '💤' : '' },
-          );
-        }
-      }
+      if(step===18)training(v,pet,i)
     }
   }
   if (step === 19 && adult) {

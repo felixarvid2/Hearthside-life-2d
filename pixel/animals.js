@@ -27,7 +27,8 @@ function stamp(view, s, a, x, y, dx, dz, walking) {
   const cat = a.species === 'cat';
   const rest = !walking && a.task === 'sleep';
   const food = !walking && a.task === 'eat';
-  const move = !walking && a.term && (a.task === 'agility' ? '1' : a.task === 'train' ? a.goal || '0' : '');
+  const move =
+    !walking && a.term && (a.task === 'agility' ? a.goal || '1' : a.task === 'train' ? a.goal || '0' : '');
   const leap = move === '1' ? Math.round(13 * Math.max(0, Math.sin(cycle))) : 0;
   const weave = move === '2' ? Math.round(Math.sin(cycle) * 6) : 0;
   const frolic = !walking && a.task === 'play';

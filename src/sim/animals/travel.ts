@@ -44,8 +44,50 @@ export function transfer(ctx: SimCtx, a: Creature, to: string) {
   if (!r) return false;
   a.bound = r.id;
   a.route = [];
+  delete a.destination;
   attach(s, r);
   return true;
+}
+
+// The route is shared, but every participant keeps a personal approach from
+// their actual floor. Never use an unrelated household member as the pet.
+export function escort(ctx: SimCtx, p: Person, a: Creature, to: string) {
+  const s = ctx.state,
+    city = cityOf(s),
+    l = p.location;
+  if (
+    l.kind !== 'lot' ||
+    l.lotId !== a.lotId ||
+    l.rise ||
+    a.rise ||
+    a.bound ||
+    to === l.lotId ||
+    passageFor(s, p.id)
+  )
+    return;
+  const from = l.lotId;
+  const across = city.plots.get(from)?.island !== city.plots.get(to)?.island;
+  const r = planPassage(ctx, {
+    id: tripKey(a, ctx.now),
+    people: [p.id, a.id],
+    start: ctx.now,
+    from,
+    to,
+    starts: { [p.id]: l, [a.id]: a },
+    exact: l,
+    mode: across ? FERRY : WALKING,
+    purpose: 'animal',
+  });
+  if (!r || r.waitingExit || r.outside) return;
+  a.route = [];
+  a.bound = r.id;
+  delete a.goal;
+  delete a.destination;
+  delete a.term;
+  begin(a, 'walk', ctx.now, r.end - r.start);
+  takeOffLot(ctx, p, { kind: 'offlot', place: 'errand', lotId: to, since: ctx.now, until: r.end });
+  setAnim(p, 'walk', ctx.now);
+  return attach(s, r);
 }
 
 export function walkTogether(ctx: SimCtx, p: Person, a: Creature) {
@@ -225,6 +267,11 @@ export function reachDoor(ctx: SimCtx, a: Creature) {
     placeOnLot(ctx, p, plot.lot, { ...t, facing: Math.PI });
     const l = bodyOf(p);
     if (l) l.level = t.level;
+    if (a.course) {
+      begin(a, 'wait', ctx.now, 1);
+      ctx.events.emit({ type: 'travel', what: 'arrived', lotId: plot.id, personIds: [p.id] });
+      return;
+    }
     const full = !!a.goal;
     p.needs.fun = clamp(p.needs.fun + (full ? 14 : 3), 0, 100);
     p.needs.social = clamp(p.needs.social + (full ? 10 : 2), 0, 100);

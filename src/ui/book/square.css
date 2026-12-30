@@ -183,3 +183,15 @@ body.is-portrait .hud .sq-boat:not([hidden]) {
 @media (max-width:320px) {
   .hud .sq-boat button, .hud .sq-boat button:nth-child(2){min-width:36px;padding:4px;}
 }
+
+.sq-agility,.sq-stage-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.sq-agility .hb-card {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.sq-stage{display:flex;align-items:center;gap:4px;padding-block:5px;border-bottom:1px solid #99573158}
+.sq-stage.next{background:#e5b4544a;box-shadow:inset 4px 0 #338974;padding-inline-start:8px}
+.sq-stage>button{min-width:33px;padding-inline:5px}
+.sq-agility select{max-width:100%;width:100%;text-overflow:ellipsis}
+.sq-obstacle{display:flex;min-width:0;gap:6px;align-items:center;flex:1}
+.sq-obstacle img{width:42px;height:42px;object-fit:contain;image-rendering:pixelated;background:#edb55944;border:2px solid #9c573a66;border-radius:6px}
+.sq-obstacle b,.sq-obstacle small{display:block;overflow-wrap:anywhere;font-size:12px;line-height:1.28}
+.sq-obstacle small{font-size:11px;margin-top:3px}
+
