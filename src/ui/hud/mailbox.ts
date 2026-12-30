@@ -1,3 +1,4 @@
+import {doorId} from '../../world/city/blocks';
 import type { Shell } from './shell';
 import type { Person } from '../../core/types';
 import { button, modal, toast } from '../kit/components';
@@ -16,7 +17,7 @@ export function mailbox(sh: Shell, p: Person, id: string, route?: string) {
   if (!home || !s.journal) return;
   const m = modal({ title: t('Brevlåda', 'Mailbox') });
   m.el.classList.add('mailbox');
-  const own = id === home;
+  const own = id === home || doorId(s,home)===id;
   const people = Object.values(s.people).filter(
     (o) => o.householdId !== owner && !!s.households[o.householdId]?.homeLotId,
   );

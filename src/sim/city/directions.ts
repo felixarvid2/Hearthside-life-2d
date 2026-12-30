@@ -77,7 +77,7 @@ export function direct(ctx: SimCtx, action: StreetMove) {
   )
     return fail('Choose a street address.');
   const next = action.transit?.network
-    ? connectionsFrom(s, action.transit.board, now, action.transit.line).get(id)?.legs[0]?.exit
+    ? connectionsFrom(s, action.transit.board, now, action.transit.line).get(plot.root ?? id)?.legs[0]?.exit
     : id;
   const transit = action.transit && next && sharedLine(s, action.transit.board, next, action.transit.line);
   if (action.transit && (!transit || !!finish || !!trip || transit.origin.plot.island !== source.island))
@@ -86,7 +86,7 @@ export function direct(ctx: SimCtx, action: StreetMove) {
     const members = [...new Set([who.id, ...(action.together ?? [])])];
     if (
       members.length > 1 &&
-      (!transit ||
+      (!!finish ||
         !members.every((k) => {
           const p = s.people[k],
             l = p?.location;

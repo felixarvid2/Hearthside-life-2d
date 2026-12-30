@@ -137,7 +137,7 @@ export type RouteSpec = {
 export function streetPlan(city: City, spec: RouteSpec) {
   const { mode, from, to } = spec,
     start = spec.origin ?? spec.lead?.[0] ?? from.entry,
-    finish = spec.finish ?? to.entry;
+    finish = spec.finish ?? spec.tail?.at(-1) ?? to.entry;
   const path: Waypoint[] = [waypoint(start, WALKING)];
   const here = () => path.at(-1)!;
   const go = (q: StreetPoint, by = WALKING) => {
@@ -365,7 +365,7 @@ function validWalk(r: Passage, a: Stop[]) {
         Math.max(Math.abs(t.x), Math.abs(t.z)) < 6500 &&
         t.at >= r.start &&
         t.at <= r.end &&
-        (t.height === undefined || (Number.isFinite(t.height) && Math.abs(t.height) < 24)) &&
+        (t.height === undefined || (Number.isFinite(t.height) && Math.abs(t.height) < 128)) &&
         (!i || a[i - 1].at <= t.at),
     )
   );
@@ -385,7 +385,7 @@ export function validPassage(r: Passage) {
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&
-    (r.outside===undefined||typeof r.outside==="boolean") &&
+    (r.outside === undefined || typeof r.outside === 'boolean') &&
     (!r.approaches ||
       (typeof r.approaches === 'object' &&
         Object.entries(r.approaches).every(
@@ -431,7 +431,7 @@ export function validPassage(r: Passage) {
         v.by <= 7 &&
         Number.isFinite(v.at) &&
         (v.call === undefined || (typeof v.call === 'string' && v.call.length <= 128)) &&
-        (v.height === undefined || (Number.isFinite(v.height) && Math.abs(v.height) < 24)) &&
+        (v.height === undefined || (Number.isFinite(v.height) && Math.abs(v.height) < 128)) &&
         Number.isFinite(v.x) &&
         Number.isFinite(v.z) &&
         Math.max(Math.abs(v.x), Math.abs(v.z)) < 6500 &&

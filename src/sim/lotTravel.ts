@@ -1,3 +1,4 @@
+import {internalFloors} from '../world/city/blocks'
 // Travel is a queue action up to the property line and a timed route beyond
 // it. An activated lot is the camera/edit target. Other homes keep running.
 import {clearToLeave,frontage} from './city/gates';
@@ -52,7 +53,8 @@ function duration(state:WorldState,from:Lot|undefined,lot:Lot){
  if(coast&&(coast.lots.includes(lot.id)||coast.lots.includes(from?.id||'')))return coast.trips[state.activeHouseholdId]?.bikes?35:45
  const city=state.journal?.city
  const mode=city?.vehicles[state.activeHouseholdId]??0
- if(from&&(city?.cellars[from.id]===lot.id||city?.cellars[lot.id]===from.id||city?.apartments[from.id]?.includes(lot.id)||city?.apartments[lot.id]?.includes(from.id)))return 2
+ const floors=from&&internalFloors(state,from.id,lot.id)
+ if(floors)return Math.ceil(1+floors*1.5)
  return Math.max(5,Math.round((from?travelMinutes(from,lot):20)*[1,.76,.62,.44][mode]*(city?.projects.includes(0)?.8:1)))
 }
 export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean; movingIn?: boolean;street?:boolean;walking?:boolean } = {}): string | null {

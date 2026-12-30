@@ -26,6 +26,8 @@ export function reviseEntrance(ctx: SimCtx, id: string) {
   for (const r of Object.values(s.passages ?? {})) {
     if (r.to !== id || r.end <= ctx.now || r.stand || !r.people.length || r.helm || r.purpose === 'paddle')
       continue;
+    if (r.mode === 5 && r.from !== r.to && site.steps && cityOf(s).plots.get(r.from)?.steps === site.steps)
+      continue;
     const cross = r.outside ? r.stops.at(-2)?.at : rendezvous(r, site, false);
     if (!cross && !r.outside) continue;
     const leave = Math.max(...r.people.map((id) => r.approaches?.[id]?.leave?.at(-1)?.at ?? r.start));

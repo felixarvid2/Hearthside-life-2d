@@ -1,5 +1,5 @@
 import type { WorldState } from '../../core/types';
-import { BLOCK, LANE, WALK, BANK, QUAY, ISLAND, cityOf, type City, type Plot } from './blocks';
+import { BLOCK, LANE, WALK, doorId, BANK, QUAY, ISLAND, cityOf, type City, type Plot } from './blocks';
 import { BUS, FERRY, CAR, VAN, legAt, type Stop, type Passage, type PublicRun } from './itinerary';
 import { type Point, point, near, dist, clamp } from '../free/math';
 import { roads, turnCorners } from './pavement';
@@ -135,7 +135,7 @@ function build(city: City): Lines {
   };
   const groups = new Map<number, Station[]>();
   for (const p of city.plots.values()) {
-    if (p.lot.buildSiteFor) continue;
+    if (p.root || p.lot.buildSiteFor) continue;
     const stop = stopFor(p),
       group = p.front;
     stops.set(p.id, stop);
@@ -197,6 +197,13 @@ function build(city: City): Lines {
       add(makeLine(city, 'F' + (i + 1), 'ferry', docks(home, islands[i]), 9 + i * 11, 35));
     }
   }
+  for (const p of city.plots.values())
+    if (p.root) {
+      const l = connections.get(p.root),
+        q = stops.get(p.root);
+      if (l) connections.set(p.id, l);
+      if (q) stops.set(p.id, q);
+    }
   return { list, stops, connections };
 }
 export function lineMap(city: City) {
@@ -217,6 +224,7 @@ export function calls(run: Passage) {
   return result;
 }
 export function nextRuns(s: WorldState, stop: string, mode = BUS) {
+  stop = doorId(s, stop);
   const list = Object.values(s.passages ?? {}).filter(
     (r) => !!r.publicRun && r.mode === mode && r.end > s.clock.minutes,
   );
@@ -236,6 +244,8 @@ export function nextRuns(s: WorldState, stop: string, mode = BUS) {
     .sort((a, b) => a.p.close - b.p.close || a.q.open - b.q.open);
 }
 export function sharedLine(s: WorldState, start: string, end: string, code: string) {
+  start = doorId(s, start);
+  end = doorId(s, end);
   const lines = lineMap(cityOf(s)).connections.get(start);
   const line = lines?.find((l) => l.code === code && l.stations.some((p) => p.id === end));
   if (!line || start === end) return;

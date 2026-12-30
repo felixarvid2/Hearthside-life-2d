@@ -2,7 +2,7 @@
 // bus sign and a ferry jetty. Changing platforms includes the actual walk.
 import type { WorldState } from '../../core/types';
 import type { SimCtx } from '../context';
-import { cityOf } from '../../world/city/blocks';
+import { cityOf, doorId } from '../../world/city/blocks';
 import { type Station, lineMap } from '../../world/city/lines';
 import { tickets, type StreetPoint, type Passage, streetPlan, WALKING } from '../../world/city/itinerary';
 import { point, near } from '../../world/free/math';
@@ -23,6 +23,7 @@ function walkTime(s: WorldState, a: Station | undefined, b: Station) {
   return !path ? Infinity : path.reduce((n, q) => n + q.weight, 0) / 4.2;
 }
 export function connectionsFrom(s: WorldState, board: string, ready = s.clock.minutes, first?: string) {
+  board = doorId(s, board);
   const network = lineMap(cityOf(s)),
     todo: Label[] = [{ stop: board, at: ready, legs: [] }];
   const reached = new Map<string, Label>(),
@@ -68,7 +69,9 @@ export function withTransfers(
   booking: LineChoice,
   gate: { lead?: StreetPoint[]; tail?: StreetPoint[] },
 ) {
-  const route = connectionsFrom(ctx.state, booking.board, trip.start, booking.line).get(trip.to);
+  const route = connectionsFrom(ctx.state, doorId(ctx.state, booking.board), trip.start, booking.line).get(
+    doorId(ctx.state, trip.to),
+  );
   if (!route) return;
   const rides: Passage[] = [];
   for (const [i, leg] of route.legs.entries()) {
@@ -81,7 +84,7 @@ export function withTransfers(
       {
         ...trip,
         from: first ? trip.from : leg.board,
-        to: leg.exit,
+        to: final ? trip.to : leg.exit,
         start: last?.end ?? trip.start,
         origin: halt ? point(halt.x, halt.z) : trip.origin,
       },

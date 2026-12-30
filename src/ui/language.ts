@@ -40,7 +40,15 @@ function match(text: string, parts: string[]): string[] | null {
 }
 function phrase(text: string, depth = 0): string {
   if (!text || depth > 4 || text.length > 600) return text;
-  if (Object.prototype.hasOwnProperty.call(strings, text)) return strings[text]!;
+  const exact=Object.prototype.hasOwnProperty.call(strings, text);
+  const departure=text.match(/^(.+) set off for (.+) \(about (\d+) minutes\)\.$/);
+  if(departure)return departure[1]+' gav sig av till '+departure[2]+' (cirka '+departure[3]+' minuter).';
+  const arrival=text.match(/^(.+) arrived at (.+)\.$/);
+  if(arrival)return arrival[1]+' kom fram till '+arrival[2]+'.';
+  const bill=text.match(/^A household bill is overdue\. A (.+) late fee was added \((.+) due\)\.$/);
+  if(bill)return 'En räkning har förfallit. Avgiften på '+bill[1]+' gör att du nu ska betala '+bill[2]+'.';
+  if(text==='The utilities were cut off: an unpaid bill passed its grace period. Electronics and appliances will not work until it is paid.')return 'Elen är avstängd på grund av en obetald räkning. Betala för att kunna använda elektronik och vitvaror igen.';
+  if(exact)return strings[text]!;
   if (text.startsWith('On the way to ')) return 'På väg till '+text.slice(14);
   if (text.startsWith('Go to ')) return 'Åk till '+text.slice(6);
   if (/^Arrives [0-2]?[0-9]:[0-5][0-9]$/.test(text)) return 'Framme '+text.slice(8);

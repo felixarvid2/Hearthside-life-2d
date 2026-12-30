@@ -2,6 +2,11 @@
 // a visible label or aria-label.
 
 const P: Record<string, string> = {
+  walk:'<circle cx="13" cy="4" r="2"/><path d="M5 13l1-4 5-1 4 4 4 1M11 8l-1 6 5 3 1 4M10 14l-2 4-4 2"/>',
+  bike:'<circle cx="6" cy="16.5" r="4"/><circle cx="18" cy="16.5" r="4"/><path d="M6 16.5l4-7h6l-4.5 7zM11.5 16.5L9 6H7m11 10L15 5h4"/>',
+  bus:'<rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 13h16M4 7h16M8 16h1m6 0h1M7 19v2m10-2v2"/>',
+  ferry:'<path d="M5 17l-3-5 10-3 10 3-3 5M6 11V5h12v6M12 5V2m0 7v7M2 20q3-3 7 0 3 2 6 0 3-3 7 0"/>',
+  boat:'<path d="M2 14h20l-4 5H6zM12 14V3L4 11h7m2-6 6 6h-6"/>',
   train: '<path d="M5 17V4h14v13zM5 10h14m-7 0V4m-4 9v1m8-1v1M9 17l-4 4m10-4 4 4M7 20h10"/>',
   billiards:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.5"/><circle cx="12" cy="14.5" r="3"/>',
   pot: '<path d="M5 11h14v6l-2 3H7l-2-3zM2 12h3m14 0h3M4 8h16M8 5V2m4 3V3m4 2V2"/>',

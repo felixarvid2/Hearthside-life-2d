@@ -1,7 +1,7 @@
 import type { WorldState } from '../../core/types';
 import type { SimCtx } from '../context';
 import { type Line, lineMap, calls } from '../../world/city/lines';
-import { cityOf, type City } from '../../world/city/blocks';
+import { cityOf, doorId, type City } from '../../world/city/blocks';
 import { vehicle, waterborne, type Passage } from '../../world/city/itinerary';
 import { reserve } from './rightOfWay';
 
@@ -96,6 +96,7 @@ export function operate(s: WorldState) {
 // Upcoming services include the already delayed run and the next scheduled
 // one. The final gate choice is re-checked when a person reaches the street.
 export function departures(s: WorldState, line: Line, station: string, ready = s.clock.minutes, count = 3) {
+  station = doorId(s, station);
   const id = runId;
   const runs = s.passages ?? {};
   const result = Object.values(runs).filter((r) => r.publicRun?.line === line.code && r.end > ready);

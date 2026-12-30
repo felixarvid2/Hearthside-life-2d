@@ -26,6 +26,13 @@ export type Plot = Parcel & {
   entry: Point;
   curb: Point;
   island: boolean;
+  // Linked homes share a parcel and a stop. Each has its own rooms, leases,
+  // entry and level navigation, at this base height in city metres.
+  root?: string;
+  lift?: number;
+  levels?: string[];
+  steps?: { x: number; z: number };
+  storeys?: number;
 };
 export type City = {
   plots: Map<string, Plot>;
@@ -57,7 +64,7 @@ function available(city: City, p: Parcel) {
     for (let z = p.row; z < p.row + p.deep; z++) if (city.blocks.has(cell(x, z))) return false;
   return true;
 }
-function include(city: City, lot: Lot, p: Parcel) {
+function include(city: City, lot: Lot, p: Parcel, stair?: Plot, lift = 0) {
   const { col, row, wide, deep } = p;
   const front = (row + deep) * BLOCK,
     back = row * BLOCK,
@@ -86,6 +93,15 @@ function include(city: City, lot: Lot, p: Parcel) {
     island: row >= 5,
   };
   city.plots.set(lot.id, plot);
+  if (stair) {
+    plot.root = stair.id;
+    plot.lift = lift;
+    plot.curb = stair.curb;
+    plot.steps = stair.steps;
+    plot.storeys = lot.levels;
+    stair.levels!.push(lot.id);
+    return plot;
+  }
   for (let i = col; i < col + wide; i++)
     for (let j = row; j < row + deep; j++) city.blocks.set(cell(i, j), plot);
   city.west = Math.min(city.west, col);
@@ -149,12 +165,50 @@ const cached = new WeakMap<WorldState, { city: City; records: Record<string, Par
 function calculate(s: WorldState) {
   const city: City = { plots: new Map(), blocks: new Map(), west: 0, east: 2, north: 0, south: 4 };
   const pending: Lot[] = [];
+  const links = s.journal?.city;
+  const joined = new Map<string, string[]>(),
+    secondary = new Set<string>();
+  for (const [id, lot] of Object.entries(s.lots)) {
+    if (secondary.has(id)) continue;
+    const set = [links?.cellars?.[id], ...(links?.apartments?.[id] ?? [])].filter((x): x is string => {
+      const a = x && s.lots[x];
+      return (
+        !!a &&
+        x !== id &&
+        !secondary.has(x) &&
+        !joined.has(x) &&
+        spans(a.width) <= spans(lot.width) &&
+        spans(a.depth) <= spans(lot.depth)
+      );
+    });
+    if (set.length) {
+      joined.set(id, [...new Set(set)]);
+      for (const q of set) secondary.add(q);
+    }
+  }
   for (const l of Object.values(s.lots)) {
+    if (secondary.has(l.id)) continue;
     const old = s.addresses?.[l.id];
     if (old && parcelOk(old, l, beyondChannel(s, l.id)) && available(city, old)) include(city, l, old);
     else pending.push(l);
   }
   for (const l of pending) locate(s, city, l);
+  for (const [id, units] of joined) {
+    const base = city.plots.get(id);
+    if (!base) continue;
+    base.steps = point(base.entry.x, base.bottom + 0.39);
+    base.storeys = base.lot.levels;
+    base.levels = [id];
+    const above = (l: Lot) => (l.basement ? Math.max(1, l.levels - 1) : Math.max(1, l.levels));
+    let at = above(base.lot);
+    for (const key of units) {
+      const lot = s.lots[key];
+      const basement = links?.cellars[id] === key;
+      include(city, lot, base, base, 3 * (basement ? -above(lot) : at));
+      if (!basement) at += above(lot);
+    }
+    base.levels.sort((a, b) => (city.plots.get(a)?.lift ?? 0) - (city.plots.get(b)?.lift ?? 0));
+  }
   return city;
 }
 /** Read-only, safe in the render loop and on a world that has never been ticked. */
@@ -167,6 +221,10 @@ export function cityOf(s: WorldState): City {
     Array.from(old.city.plots.values()).every(
       (p) =>
         s.lots[p.id] === p.lot &&
+        (p.storeys === undefined || p.storeys === p.lot.levels) &&
+        (!p.root ||
+          s.journal?.city?.cellars?.[p.root] === p.id ||
+          s.journal?.city?.apartments?.[p.root]?.includes(p.id)) &&
         p.island === beyondChannel(s, p.id) &&
         p.lot.width === p.right - p.x &&
         p.lot.depth === p.bottom - p.z &&
@@ -196,6 +254,20 @@ export function keepAddresses(s: WorldState) {
     cached.set(s, { city, records: s.addresses });
   }
   return city;
+}
+export const doorId = (s: WorldState, id: string) => cityOf(s).plots.get(id)?.root ?? id;
+export const internalFloors = (s: WorldState, a: string, b: string) => {
+  const city = cityOf(s),
+    from = city.plots.get(a),
+    to = city.plots.get(b);
+  if (from && to && sameBuilding(from, to)) return Math.abs((from.lift ?? 0) - (to.lift ?? 0)) / 3;
+  return 0;
+};
+export const streetId = (p: Plot) => p.root ?? p.id;
+export const sameBuilding = (a: Plot, b: Plot) => a.id !== b.id && streetId(a) === streetId(b);
+export function flats(city: City, p: Plot) {
+  const tower = city.plots.get(streetId(p));
+  return (tower?.levels ?? [p.id]).map((id) => city.plots.get(id)).filter((v): v is Plot => !!v);
 }
 export function cityAt(city: City, q: Point) {
   const p = city.blocks.get(cell(Math.floor(q.x / BLOCK), Math.floor(q.z / BLOCK)));

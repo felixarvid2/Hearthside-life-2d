@@ -3,7 +3,7 @@ import { insertAction, makeAction } from '../queue';
 // diverted round cannot deliver anything by the old printed timetable.
 import type { WorldState, Person } from '../../core/types';
 import type { SimCtx } from '../context';
-import { cityOf } from '../../world/city/blocks';
+import { cityOf, doorId } from '../../world/city/blocks';
 import { lineMap, calls } from '../../world/city/lines';
 import { schedule, geometry, runId } from './services';
 import { book, add } from '../../life/square/model';
@@ -46,11 +46,13 @@ const trim = (v: string) =>
     .trim()
     .slice(0, 200);
 export function postService(s: WorldState, id: string) {
+  id = doorId(s, id);
   return lineMap(cityOf(s)).list.find(
     (v) => v.service === 'post' && v.stations.some((stop) => stop.id === id),
   );
 }
 export function eta(s: WorldState, id: string) {
+  id = doorId(s, id);
   const line = postService(s, id);
   if (!line) return;
   const now = s.clock.minutes,
@@ -258,7 +260,10 @@ export function deliveries(ctx: SimCtx) {
       for (const m of pending) {
         if (m.at !== undefined) continue;
         if (m.picked === undefined) {
-          if (addressOf(s, m.sender) === stop.id && m.created <= (stop.open + stop.close) / 2) {
+          if (
+            doorId(s, addressOf(s, m.sender) ?? '') === stop.id &&
+            m.created <= (stop.open + stop.close) / 2
+          ) {
             m.picked = now;
             m.pickedBy = r.id;
           }
@@ -267,7 +272,7 @@ export function deliveries(ctx: SimCtx) {
         // If the addresses are on different rounds, the parcel must first
         // get to the sorting depot. Never transfer in the middle of a run.
         if (m.pickedBy && r.id !== m.pickedBy && (s.passages?.[m.pickedBy] || r.start < m.picked)) continue;
-        if (m.picked <= (stop.open + stop.close) / 2 && addressOf(s, m.to) === stop.id) {
+        if (m.picked <= (stop.open + stop.close) / 2 && doorId(s, addressOf(s, m.to) ?? '') === stop.id) {
           m.at = now;
           m.carriedBy = r.id;
           const p = s.people[m.to];

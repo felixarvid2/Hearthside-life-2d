@@ -317,7 +317,7 @@ export function outside(view, s, lot, add, island) {
       c.y = c.h = y;
       propArt(g, c);
     });
-  if (v.crowd) {
+  if (v.crowd&&!view.cityPart?.lift) {
     if (island || (lot.pools && Object.keys(lot.pools).length)) nature(67, -2, 2.4);
     if (dark) nature(69, -3, 1);
     else if (!wet) {
@@ -379,7 +379,7 @@ export function outside(view, s, lot, add, island) {
   const garden = v.garden[lot.id],
     bird = v.feeders[lot.id] || 0,
     flowers = v.flowers[lot.id] || 0;
-  if (v.crowd && !island) {
+  if (v.crowd && !island && !view.cityPart?.lift) {
     const minute = Math.floor(now / 30);
     const busy = bird === 1 && Object.values(s.passages || {}).some(
       trip => trip.start <= now && now < trip.end && (trip.to === lot.id || trip.from === lot.id),

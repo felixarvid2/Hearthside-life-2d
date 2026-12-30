@@ -135,7 +135,7 @@ function lamp(f, a, b, sign = false) {
     [x, y] = f.project(a, b);
   if (!f.visible(x, y, 40, 90)) return;
   f.lights.push([x, y - 61]);
-  f.queue.push([
+  streetProp(f,x,[
     y,
     () => {
       v.oval(x + 3, y, 10, 4, '#40263944');
@@ -168,7 +168,7 @@ function boardSign(f, stop, routes) {
     g = v.ctx,
     [x, y] = f.project(stop.sign.x, stop.sign.z);
   if (!f.visible(x, y, 60, 112) || v.scale < 0.29) return;
-  f.queue.push([
+  streetProp(f,x,[
     y + 1,
     () => {
       const line = routes[0],
@@ -203,7 +203,7 @@ function canopy(f, a, b, n, tree = false, scale = 1) {
   const w = Math.round(picture.width * scale),
     h = Math.round(picture.height * scale);
   const feet = tree ? 115 : 40;
-  f.queue.push([
+  streetProp(f,x,[
     y + (tree ? -4 : 0),
     () => {
       const g = v.ctx;
@@ -312,13 +312,13 @@ function court(f, i, j) {
       stop = side === 1 ? plot.right : px - 1.6;
     for (let k = start; k < stop; k += 1.35) {
       const n = hash(k * 10, plot.front, 23);
-      if (n % 5 === 1 || n % 7 === 3 || Math.abs(k - px) < 3) continue;
+      if (n % 5 === 1 || n % 7 === 3 || Math.abs(k - px) < (plot.steps?4.7:3)) continue;
       canopy(f, k, plot.front - 5.12, n, false, 0.5 + (n % 29) / 100);
     }
   }
   for (const q of [-1.6, 1.6]) {
     const [x, y] = f.project(px + q, plot.front - 5.02);
-    f.queue.push([
+    streetProp(f,x,[
       y,
       () => {
         v.oval(x, y, 9, 3, '#562d3e51');
@@ -330,9 +330,9 @@ function court(f, i, j) {
       },
     ]);
   }
-  if (plot.lot.kind === 'residential' && !plot.lot.buildSiteFor) {
+  if ((plot.lot.kind === 'residential'||plot.levels?.some(id=>f.s.lots[id]?.kind==='residential')) && !plot.lot.buildSiteFor) {
     const [x, y] = f.project(px + 2.6, plot.front - 4.88);
-    f.queue.push([
+    streetProp(f,x,[
       y,
       () => {
         v.oval(x, y, 7, 3, '#5333484a');
@@ -343,7 +343,7 @@ function court(f, i, j) {
         v.box(x - 6, y - 26, 12, 7, '#4ba39b');
         v.box(x - 4, y - 28, 8, 3, '#8fd2b2');
         v.box(x - 5, y - 25, 7, 2, '#23474a');
-        const owner=f.s.households[f.s.activeHouseholdId], mine=owner?.homeLotId===plot.id;
+        const owner=f.s.households[f.s.activeHouseholdId], mine=owner?.homeLotId===plot.id||plot.levels?.includes(owner?.homeLotId);
         const mail=mine&&f.s.post?.some(a=>a.at!==undefined&&a.opened===undefined&&owner.memberIds.includes(a.to));
         const flag=mail||mine&&f.s.post?.some(a=>a.picked===undefined&&owner.memberIds.includes(a.sender));
         if(flag){
@@ -425,7 +425,7 @@ function seafront(f, l, r) {
       for (const side of [-1, 1])
         for (const offset of [5.26, 7.88]) {
           const [px, py] = f.project(x + side * 1.45, z + offset * sign);
-          f.queue.push([
+          streetProp(f,px,[
             py,
             () => {
               v.oval(px, py + 1, 6, 3, '#33496188');
@@ -442,7 +442,7 @@ function seafront(f, l, r) {
       for (let j = 0; j < 9; j++) {
         if (j === 4 || j === 5) continue;
         const [a, b] = f.project(i * BLOCK + j * 4.85, z + 5.25 * sign);
-        f.queue.push([
+        streetProp(f,a,[
           b,
           () => {
             v.oval(a, b, 8, 2, '#734d4859');
@@ -578,8 +578,8 @@ export function addresses(f) {
   for (const p of candidates) {
     if (p.lot.buildSiteFor) continue;
     const dest = p.id === f.trip?.to.id;
-    if (v.scale > 0.56 && !dest && (p === plot || p.id === state.look?.lotId)) continue;
-    const [u, w] = f.project(p.entry.x, p.bottom);
+    if (v.scale > 0.56 && !dest && (p === plot || p.id === state.inspect || p.id === state.look?.lotId)) continue;
+    const [u, w] = f.project(p.entry.x, p.bottom,p.lift||0);
     const x = Math.round(v.cx + u * v.scale),
       y = Math.round(v.cy + w * v.scale + 24 * v.scale);
     const name = p.lot.name;
@@ -610,4 +610,9 @@ export function addresses(f) {
     });
   }
   g.restore();
+}
+
+function streetProp(f,x,item) {
+  item[2]=x;
+  f.queue.push(item);
 }

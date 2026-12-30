@@ -1,3 +1,5 @@
+import { landings } from '../../world/city/landing';
+import { sameBuilding } from '../../world/city/blocks';
 // Joining a party does not move anyone to the leader. Each walker takes
 // their own navigable path from the place they were standing or sitting.
 import { frontage, standing } from './gates';
@@ -23,14 +25,14 @@ export type Departure = Point & {
   rise?: number;
   standFrom?: Point & { level: number; rise?: number };
 };
-export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure, actor?: Person) {
+export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure, actor?: Person, street = true) {
   const { lot } = site,
     a = lot.entry;
   const first = exact?.level ?? a.level;
-  const height = (l: number, r = 0) => (l === 4 ? -3 : l * 3) + r;
+  const height = (l: number, r = 0) => (l === 4 ? -3 : l * 3) + r + (site.lift || 0);
   const at: StreetPoint = exact
     ? { ...worldPoint(site, exact), height: height(first, exact.rise) }
-    : site.entry;
+    : { ...site.entry, height: site.lift || 0 };
   const egress = frontage(ctx, lot, exact, actor);
   if (!egress) return [];
   const { gate, steps } = egress;
@@ -42,7 +44,13 @@ export function exitPath(ctx: SimCtx, site: Plot, exact?: Departure, actor?: Per
       height: height(p.level ?? first, p.rise),
     });
   // The footpath across the frontage is outside the fence.
-  if (gate.x !== a.x) out.push({ x: site.x + gate.x + 0.5, z: site.bottom + 0.36, height: 0 });
+  if (gate.x !== a.x) out.push({ x: site.x + gate.x + 0.5, z: site.bottom + 0.36, height: site.lift || 0 });
+  if (site.steps) {
+    if (out.at(-1)?.x !== site.steps.x)
+      out.push({ x: out.at(-1)!.x, z: site.steps.z, height: site.lift || 0 });
+    out.push({ ...site.steps, height: site.lift || 0 });
+    if (street && site.lift) out.push(...landings(site, site.lift, 0).slice(1));
+  }
   return out;
 }
 
@@ -197,7 +205,7 @@ export function gather(ctx: SimCtx, from: Plot, to: Plot, party: Party) {
           end = walk.at(-1)!;
         // The kerb is outside the plot. A clear front tile can be
         // approached straight from the public footpath.
-        const open = Math.abs(end.z - to.bottom + 0.5) < 0.01 && Math.abs(q.x - end.x) < 2.6;
+        const open = !to.steps && Math.abs(end.z - to.bottom + 0.5) < 0.01 && Math.abs(q.x - end.x) < 2.6;
         branch.arrive = timed(open ? [q, end] : [q, ...walk], finish, r.end);
       }
       if (branch.leave || branch.arrive) (r.approaches ??= {})[id] = branch;
@@ -229,4 +237,83 @@ export function retrace(plot: Plot, outward: Passage, back: Passage) {
     if (!points.length) points.push(leave[0]);
     back.approaches[id] = { arrive: timed([q, ...points], a, back.end) };
   }
+}
+
+// Trips between two dwellings on the same stair never board transport or
+// visit the street. Every resident walks from their own position, with a
+// separate entry at the far end. The stairs are narrow, so use single file.
+export function stairsPassage(
+  ctx: SimCtx,
+  from: Plot,
+  to: Plot,
+  party: Party & Pick<Passage, 'id' | 'start' | 'target' | 'purpose'> & { end?: number },
+): Passage | undefined {
+  const { start, people, id, purpose, target } = party;
+  if (!sameBuilding(from, to) || !people.length) return;
+  const slots = approachSpots(ctx, to, people.length, people);
+  const routes = people.map((pid, i) => {
+    const p = ctx.state.people[pid],
+      a = where(p, from);
+    const enter = exitPath(ctx, from, a?.standFrom ? a : (i === 0 && party.exact) || a, p, false);
+    const slot = slots[i];
+    const depart = exitPath(
+      ctx,
+      to,
+      slot ? { ...slot, level: to.lot.entry.level } : undefined,
+      p,
+      false,
+    ).reverse();
+    return { enter, depart };
+  });
+  if (routes.some(({ enter, depart }) => !enter.length || !depart.length)) return;
+  const middle = landings(from, from.lift ?? 0, to.lift ?? 0);
+  if (!middle.length) return;
+  const travel = (points: StreetPoint[]) => Math.max(0.18, distance(points) / 5.5);
+  const leave = Math.max(...routes.map((r) => travel(r.enter))),
+    arrive = Math.max(...routes.map((r) => travel(r.depart)));
+  const interval = 0.24,
+    span = travel(middle) + Math.abs((from.lift ?? 0) - (to.lift ?? 0)) * 0.13;
+  let first = start + leave;
+  for (const other of Object.values(ctx.state.passages ?? {})) {
+    if (other.id === id || other.end <= first) continue;
+    if (
+      other.from !== from.id &&
+      other.to !== to.id &&
+      other.from !== to.id &&
+      other.to !== from.id &&
+      !other.stops.some((t) => t.x === from.steps!.x && t.z === from.steps!.z)
+    )
+      continue;
+    for (const t of other.stops)
+      if (t.x === from.steps!.x && t.z === from.steps!.z && t.at > first - 0.35) first = t.at + 0.35;
+  }
+  const end = Math.max(
+    party.end ?? 0,
+    Math.ceil(4 * (first + span + (people.length - 1) * interval + arrive)) / 4,
+  );
+  const rise = end - first - (people.length - 1) * interval - arrive;
+  const walks = routes.map(({ enter, depart }, i) => {
+    const gate = first + i * interval,
+      door = gate + rise;
+    return [
+      ...timed(enter, start, gate, Math.max(0, gate - start - travel(enter))),
+      ...timed(middle, gate, door).slice(1),
+      ...timed(depart, door, end).slice(1),
+    ];
+  });
+  return {
+    id,
+    people,
+    from: from.id,
+    to: to.id,
+    start,
+    end,
+    mode: 5,
+    purpose,
+    stops: walks[0],
+    ...(target ? { target } : {}),
+    ...(people.length > 1
+      ? { approaches: Object.fromEntries(walks.map((leave, i) => [people[i], { leave }])) }
+      : {}),
+  };
 }

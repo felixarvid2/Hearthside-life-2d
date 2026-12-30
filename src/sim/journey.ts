@@ -1,3 +1,4 @@
+import {internalFloors} from '../world/city/blocks'
 import type { WorldState, ScheduledEvent, Lot } from '../core/types';
 import type {Passage} from '../world/city/itinerary';
 import { formatClock } from '../core/clock';
@@ -43,13 +44,7 @@ export function transport(s: WorldState, from: Lot, to: Lot) {
   if (port === from.id || port === to.id || [from.id,to.id].includes(j?.square?.books.town?.t.site2||'')) return 4;
   if (j?.coast.lots.some((id) => id === from.id || id === to.id)) return 4;
   const city = j?.city;
-  if (
-    city?.cellars[from.id] === to.id ||
-    city?.cellars[to.id] === from.id ||
-    city?.apartments[from.id]?.includes(to.id) ||
-    city?.apartments[to.id]?.includes(from.id)
-  )
-    return 5;
+  if(internalFloors(s,from.id,to.id))return 5;
   return city?.vehicles[h] || 0;
 }
 // The normal journey UI follows people going to work too. A stable identity

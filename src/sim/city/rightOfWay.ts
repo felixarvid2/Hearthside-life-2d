@@ -113,6 +113,9 @@ function sweep(a: Point, b: Point, c: Point, d: Point) {
     z = r.z + v.z * f;
   return x * x + z * z;
 }
+const separateStoreys = (a: Stop, b: Stop, c: Stop, d: Stop) =>
+  Math.max(a.height ?? 0, b.height ?? 0) + 1.85 < Math.min(c.height ?? 0, d.height ?? 0) ||
+  Math.max(c.height ?? 0, d.height ?? 0) + 1.85 < Math.min(a.height ?? 0, b.height ?? 0);
 export function conflict(a: Passage, b: Passage) {
   if (a.end <= b.start || b.end <= a.start) return;
   const aa = a.stops,
@@ -126,7 +129,7 @@ export function conflict(a: Passage, b: Passage) {
       t = bb[j];
     const start = Math.max(u.at, s.at),
       end = Math.min(v.at, t.at);
-    if (end > start) {
+    if (end > start && !separateStoreys(u, v, s, t)) {
       const gap = radius(a, v.by) + radius(b, t.by);
       if (
         Math.max(u.x, v.x) + gap > Math.min(s.x, t.x) &&
@@ -175,6 +178,7 @@ function forbidden(
   unavailable: Uint8Array,
   waiting = false,
 ) {
+  if (separateStoreys(a, b, c, d)) return;
   let square: Pair[] = [
     { u: 0, v: 0 },
     { u: 1, v: 0 },

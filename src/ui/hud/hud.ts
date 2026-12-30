@@ -443,6 +443,11 @@ export function createHud(sh: Shell): Hud {
       const wait=ticket&&typeof departure==='number'&&st&&st.clock.minutes<departure
       const mode=ticket?ticket+(wait?' '+formatClock(departure)+' →':' ·'):riding?.ticket?localText('Går','Walking')+' ·':localText(sv,en)+' ·'
       const caption=mode+' '+route.arrival+' · '+choice
+      const glyph=['walk','bus','bike','car','ferry','stairs','boat','car'][route.mode]||'walk'
+      if(tripChip.dataset.vehicle!==glyph){
+        tripChip.dataset.vehicle=glyph
+        tripChip.firstElementChild?.replaceWith(icon(glyph,22))
+      }
       setText(tripTitle,title)
       setText(tripSub,caption)
       tripChip.setAttribute('aria-label',[title,route.people.map(p=>p.firstName).join(', '),caption].join('. '))

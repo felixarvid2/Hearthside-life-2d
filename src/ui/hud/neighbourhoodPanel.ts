@@ -4,6 +4,7 @@
 // (travelProblem, switchPreview, movePreview). It is a modal that works in portrait, landscape and on the desktop:
 // narrow screens show the detail sheet over the map, wide screens beside it.
 
+import { cityOf,flats,streetId } from '../../world/city/blocks'
 import type { Id } from '../../core/types';
 import type { FurnitureChoice, LotInfo, NeighbourhoodInfo } from '../../game/api';
 import { button, modal, toast, type Modal } from '../kit/components';
@@ -283,6 +284,11 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
         hours ? h('span', { class: 'nbm-fact' }, icon('clock', 14), h('span', { text: hours.replace(/^(Open|Closed) /, '') })) : null,
         travel ? h('span', { class: 'nbm-fact' }, icon('car', 14), h('span', { text: travel })) : null),
     ];
+    const city=cityOf(st),parcel=city.plots.get(lot.id);
+    if(parcel?.steps){
+      const levels=flats(city,parcel).filter(q=>q.id!==lot.id&&info.lots.some(x=>x.id===q.id))
+      if(levels.length)parts.push(h('div',{class:'nbm-chips'},...levels.map(q=>button({icon:'stairs',label:q.lot.name,small:true,variant:'secondary',onClick:()=>select(q.id)}))))
+    }
     if (lot.blurb) parts.push(h('p', { class: 'nbm-blurb', text: lot.blurb }));
     if (tenure) parts.push(h('p', { class: 'nbm-tenure', text: tenure }));
     if (household && lot.tenure !== 'yours') {
@@ -377,7 +383,12 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     if(view==='map'){
       const sites=info.lots.filter(l=>area.value==='*'||groupOf(l.id)===area.value);
       street=streetMap(mapEl,st,sites.map(l=>l.id));
-      mapEl.append(...sites.map(pin));
+      const city=cityOf(st),addresses=new Map<Id,LotInfo>();
+      for(const a of sites){
+        const p=city.plots.get(a.id),key=p?streetId(p):a.id,prev=addresses.get(key)
+        if(!prev||a.id===selectedId||(prev.id!==selectedId&&(a.active||(!prev.active&&a.isHome))))addresses.set(key,a)
+      }
+      mapEl.append(...Array.from(addresses.values(),pin));
     }
     listEl.replaceChildren(...lotSections(info.lots).flatMap((s) => [h('h4', { class: 'nbm-subhead', text: s.title }), ...s.lots.map(row)]));
     renderDetail(info);

@@ -499,6 +499,7 @@ export class GameView {
     const plot=this.cityFrame.city.plots.get(id);
     if(!plot)return;
     cityPan(this,0,0);
+    this.cityState.inspect=id;
     const here=this.cityFrame.plot;
     this.x=plot.x+plot.lot.width/2-here.x;
     this.z=plot.z+plot.lot.depth/2-.8-here.z;

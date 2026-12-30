@@ -509,8 +509,8 @@ function one(f, r, people, q) {
   const motorised = vehicle(q.by),
     boat = waterborne(q.by),
     bike = q.by === CYCLE;
-  f.queue.push([
-    y + (boat || motorised ? 6 : 1),
+  const item=[
+    y + (boat || motorised ? 6 : 1)+(q.height||0)*30,
     () => {
       if (!motorised && !boat && !bike) {
         if (people[0]) walker(f, people[0], q, r);
@@ -538,7 +538,9 @@ function one(f, r, people, q) {
       }
       if (pt && people.length) key(f, people, q, pt, true);
     },
-  ]);
+  ];
+  if(!q.height&&!people.some(p=>p.id===f.v.selected||p.id===f.state.follow))item.push(x)
+  f.queue.push(item)
 }
 const bikeDraw = bike;
 function footprints(f, r) {
@@ -581,7 +583,7 @@ export function traffic(f) {
     if (!people.length && trip.helm && trip.start > now) continue;
     if (!people.length && trip.purpose !== 'vehicle' && !trip.helm) continue;
     for (const p of people) present.add(p.id);
-    footprints(f, trip);
+    if(trip.people.includes(f.v.selected)) (f.trails??=[]).push(()=>footprints(f,trip));
     const q = passenger(trip, now, 0);
     if (vehicle(q.by) || waterborne(q.by)) one(f, trip, people, q);
     else people.forEach((p, i) => one(f, trip, [p], i ? passenger(trip, now, i) : q));

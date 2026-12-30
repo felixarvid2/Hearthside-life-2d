@@ -4,7 +4,7 @@ import type { Shell } from './hud/shell';
 import type { PickResult, Result } from '../game/api';
 import type { Person } from '../core/types';
 import { bodyOf, postOf } from '../world/city/body';
-import { cityOf } from '../world/city/blocks';
+import { cityOf, flats } from '../world/city/blocks';
 import { passageFor, travelFor } from '../sim/city/connections';
 import { sample } from '../world/city/itinerary';
 import { stations } from '../life/schoolDay';
@@ -59,6 +59,15 @@ function address(sh: Shell, p: Person, lotId: string, done: (r: Result) => boole
   );
   if(lot.kind==='residential'&&!lot.buildSiteFor)
     rows.append(rowButton({icon:'letter',title:t('Brevlåda','Mailbox'),onClick:()=>{m.close();mailbox(sh,p,lotId)}}))
+  const site=city.plots.get(lotId);
+  if(site?.steps){
+    for(const unit of flats(city,site))if(unit.id!==lotId){
+      const label=unit.lift?unit.lift<0?t('Källare','Cellar'):t('Våning ','Floor ')+unit.lift/3:t('Entréplan','Ground floor')
+      rows.append(rowButton({icon:'stairs',title:unit.lot.name,subtitle:label,onClick:()=>{
+        m.close();api.view.focusPlot(unit.id);address(sh,p,unit.id,done)
+      }}))
+    }
+  }
   const timetableRow = lineChoice(sh, p, lotId, () => m.close());
   if (timetableRow) rows.append(timetableRow);
   const go = (walk: boolean) => {
@@ -67,13 +76,15 @@ function address(sh: Shell, p: Person, lotId: string, done: (r: Result) => boole
     done(r);
   };
   if (p.location.kind !== 'lot' || p.location.lotId !== lot.id) {
-    if (mode && !travelFor(s, p.id)) {
+    if(mode===5){
+      rows.append(rowButton({icon:'stairs',title:t('Ta trappan','Take the stairs'),subtitle:p.firstName,onClick:()=>go(false)}))
+    } else if (mode && !travelFor(s, p.id)) {
       const [sv, en] = routeModes[mode].split('|');
       rows.append(
         rowButton({ icon: 'car', title: t(sv, en), subtitle: p.firstName, onClick: () => go(false) }),
       );
     }
-    if (!mode || city.plots.get(from.id)?.island === city.plots.get(lot.id)?.island) {
+    if (mode!==5&&(!mode || city.plots.get(from.id)?.island === city.plots.get(lot.id)?.island)) {
       rows.append(
         rowButton({
           icon: 'walk',

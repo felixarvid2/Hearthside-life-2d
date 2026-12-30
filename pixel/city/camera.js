@@ -40,7 +40,7 @@ export function personPoint(s, city, p, now) {
         ...worldPoint(plot, d),
         lotId: d.lotId,
         level: d.level,
-        height: storey(d.level) + (d.rise || 0),
+        height:(plot.lift||0)+storey(d.level) + (d.rise || 0),
       };
   }
   const route = passageFor(s, p.id);
@@ -52,12 +52,12 @@ export function personPoint(s, city, p, now) {
     const wait=p.location.boarding
     const site=wait&&city.plots.get(wait.lotId)
     if(site&&Number.isFinite(wait.x)&&Number.isFinite(wait.z))
-       return {...worldPoint(site,wait),lotId:site.id,level:wait.level,height:storey(wait.level)+(wait.rise||0),waiting:true,ready:true}
+       return {...worldPoint(site,wait),lotId:site.id,level:wait.level,height:(site.lift||0)+storey(wait.level)+(wait.rise||0),waiting:true,ready:true}
     const trip = s.schedule.find(
       (e) => e.kind === 'travelArrive' && String(e.data?.personIds).split(',').includes(p.id),
     );
     const plot = city.plots.get(trip?.data?.fromLotId);
-    if (plot) return { ...plot.entry, level: 0, height: 0, waiting: true };
+    if (plot) return { ...plot.entry, level: 0, height: plot.lift||0, waiting: true };
   }
 }
 export function focusResident(v, id) {
@@ -71,6 +71,7 @@ export function focusResident(v, id) {
   st.follow = id;
   st.held = false;
   st.lock = true;
+  stateClear(st);
   focusJourney(s,id);
   v.x = q.x - plot.x;
   v.z = q.z - plot.z;
@@ -79,6 +80,7 @@ export function focusResident(v, id) {
   st.height = q.height || 0;
   return true;
 }
+function stateClear(st){delete st.inspect}
 export function cityPan(v, dx, dz) {
   const s = v.displayed,
     city = cityOf(s),
@@ -100,6 +102,7 @@ export function moveReference(v, lot) {
     next = city.plots.get(lot.id);
   if (!prev || !next) return;
   const st = cameraState(v);
+  stateClear(st);
   v.x += prev.x - next.x;
   v.z += prev.z - next.z;
   // Explicitly opening another property is a focus command. At a normal
@@ -185,7 +188,12 @@ export function cityCamera(v, dt) {
     state.held=false;state.lock=false;state.follow=''
   }
   const q = state.watchBoat?{...sample(yacht.stops,now),trip:yacht.id}: state.follow && personPoint(s, city, s.people[state.follow], now);
-  let altitude = storey(v.level);
+  let altitude = storey(v.level)+(plot.lift||0);
+  if(state.inspect&&!q){
+    const viewing=city.plots.get(state.inspect)
+    if(!viewing)stateClear(state);
+    else if(viewing.id!==plot.id)altitude=viewing.lift||0
+  }
   if (q) {
     const x = q.x - plot.x,
       z = q.z - plot.z;
@@ -195,11 +203,12 @@ export function cityCamera(v, dt) {
     v.z += easing * (z - v.z);
     if (q.lotId === plot.id && q.level !== undefined) v.level = q.level;
     altitude = q.height ?? 0;
+    stateClear(state);
     state.look = q;
   } else state.look = null;
   state.height += (altitude - state.height) * (v.opts.reducedMotion || !dt ? 1 : 1 - Math.exp(-dt * 12));
   if (Math.abs(state.height - altitude) < 0.001) state.height = altitude;
-  v.shiftY = (state.height - storey(v.level)) * 30;
+  v.shiftY = (state.height - storey(v.level)-(plot.lift||0)) * 30;
   const at = centre(v, plot),
     height = state.height;
   const rect = {

@@ -1,5 +1,6 @@
 import { cityAt, centerOf, channel } from '../../src/world/city/blocks';
 import { bodyOf } from '../../src/world/city/body';
+import {storeyAt,podium,frontStair} from './stacks'
 import { cityCamera, storey } from './camera';
 import { ground, lamps, addresses } from './streets';
 import { traffic } from './traffic';
@@ -92,7 +93,7 @@ function layer(frame, plot, level, below = false) {
     child.fades = new Map();
   }
   const lot = plot.lot,
-    base = storey(level);
+    base = storey(level)+(plot.lift||0);
   const main = lot.id === v.lot.id && level === v.level;
   const near = plot.id === st.look?.lotId || plot.id === v.lot.id;
   const wall = below ? 'up' : v.walls;
@@ -164,7 +165,7 @@ function chooseLevel(f, plot) {
 }
 function inFrame(f, p) {
   const q = centerOf(p),
-    [x, y] = f.project(q.x, q.z);
+    [x, y] = f.project(q.x, q.z,p.lift||0);
   const margin = (p.lot.width + p.lot.depth) * 12;
   const u = Math.abs(p.lot.width - p.lot.depth) * 6;
   if (
@@ -190,11 +191,30 @@ export function drawCity(v, dt, speed) {
   v.cityFrame = f;
   g.setTransform(v.scale, 0, 0, v.scale, v.cx, v.cy);
   g.imageSmoothingEnabled = false;
-  const visible = [...city.plots.values()].filter((p) => inFrame(f, p));
+  const visible = [];
+  for(const p of city.plots.values())if(!p.root){
+    const show=p.steps?storeyAt(f,p):p;
+    if(inFrame(f,show)||(show!==p&&inFrame(f,p)))visible.push(show)
+  }
   f.visiblePlots = visible;
   ground(f);
+  traffic(f);
+  // The cut faces conceal the props behind them. A tree on the far
+  // pavement should never be drawn through an upper apartment.
+  const sides=visible.filter(q=>q.lift).map(q=>{
+    const corners=[f.project(q.x,q.z),f.project(q.right,q.z),f.project(q.x,q.bottom),f.project(q.right,q.bottom)];
+    return {width:Math.min(...corners.map(a=>a[0])),right:Math.max(...corners.map(a=>a[0])),front:corners.sort((a,b)=>b[1]-a[1])[0],rise:q.lift};
+  });
+  if(sides.length){
+    const under=(x,y)=>sides.some(({width,right,front,rise})=>x>=width-8&&x<=right+8&&y<front[1]-Math.abs(front[0]-x)*.5+(rise<0?92:0));
+    const back=[];
+    for(let i=queue.length-1;i>=0;i--)if(under(queue[i][2],queue[i][0]))back.push(...queue.splice(i,1));
+    flush(back);
+    f.lights=f.lights.filter(([x,y])=>!under(x,y+64))
+  }
   const upper = [];
   for (const p of visible) {
+    if(p.lift)podium(f,p)
     const level = chooseLevel(f, p);
     if (level > 0 && level !== 4) {
       upper.push([p, level]);
@@ -202,7 +222,8 @@ export function drawCity(v, dt, speed) {
     }
     layer(f, p, level);
   }
-  traffic(f);
+  for(const p of visible)if(p.steps)frontStair(f,p);
+  for(const trail of f.trails??[])trail();
   flush(queue);
   for (const entry of f.layers) if (!entry.view.level) entry.view.drawTop('live');
   for (const [p, level] of upper) {
@@ -229,7 +250,7 @@ export function cityPick(v, x, y, cycle) {
   const q = f.inverse(x, y);
   const addressed = cityAt(f.city, q);
   for (const { plot, view } of f.picks.slice().reverse()) {
-    if (!view.level && addressed !== plot && !plot.lot.elevations && !plot.lot.platforms?.length) continue;
+    if (!view.level && !plot.root && addressed !== plot && !plot.lot.elevations && !plot.lot.platforms?.length) continue;
     const pos = view.groundPointAt(x, y);
     if (pos.x < 0 || pos.z < 0 || pos.x >= plot.lot.width || pos.z >= plot.lot.depth) continue;
     const tile = { x: Math.floor(pos.x), z: Math.floor(pos.z) };
