@@ -66,8 +66,6 @@ export function switchProblem(ctx: SimCtx, householdId: Id): string | null {
   if (!target.homeLotId || !state.lots[target.homeLotId]) return `The ${target.name} household has no home to switch to.`;
   const members = target.memberIds.map((id) => state.people[id]).filter((p): p is Person => !!p);
   if (!members.some((p) => p.lifeStage === 'adult' || p.lifeStage === 'youngAdult' || p.lifeStage === 'elder')) return `Nobody in the ${target.name} household is old enough to run it.`;
-  const busy = activeEvents(state, state.activeHouseholdId).find((e) => e.status === 'running' || e.status === 'invited');
-  if (busy && !['visit', 'welcomeWagon', 'dropIn', 'reconciliation'].includes(busy.type)) return `Finish or cancel "${busy.title}" before switching households.`;
   return null;
 }
 
@@ -147,8 +145,10 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
   const summer=state.journal?.square.books[next.id]
   const underway=activeTrip(state)
   const camping=camp?.people.find(id=>state.people[id]?.location.kind==='lot')
+  const gathering=activeEvents(state).find(e=>(e.householdId===next.id||e.arrivedIds.some(id=>next.memberIds.includes(id)))&&
+     next.memberIds.some(id=>{const loc=state.people[id]?.location;return loc?.kind==='lot'&&loc.lotId===e.lotId}))
   const address=String(underway?.data?.fromLotId || (camping&&state.people[camping]?.location.lotId) ||
-      (trip?.aboard&&trip.lot)||(summer?.n.campBack&&summer.t.site)||visit?.lotId||homeLot.id)
+      (trip?.aboard&&trip.lot)||(summer?.n.campBack&&summer.t.site)||visit?.lotId||gathering?.lotId||homeLot.id)
   const location=state.lots[address]??homeLot
   const r=activateLot(ctx,location.id,[])
   if (!r.ok) return { ok: false, reason: r.reason };

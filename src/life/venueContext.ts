@@ -1,11 +1,16 @@
+import type { WorldState } from '../core/types';
 import type { LifeContext } from './shared';
 
 // Scope only the owner and premises. Everything else, including the ledger,
 // next object id, dishes, routes and reservations, belongs to one shared town.
 // Synchronous event listeners still see the player's real camera address.
 export function atVenue(c: LifeContext, owner: string, lot: string): LifeContext {
-  if (c.s.activeHouseholdId === owner && c.s.activeLotId === lot) return c;
-  const s = new Proxy(c.s, {
+  const s = scopedWorld(c.s, owner, lot);
+  return s === c.s ? c : { ...c, s };
+}
+export function scopedWorld(state: WorldState, owner: string, lot: string): WorldState {
+  if (state.activeHouseholdId === owner && state.activeLotId === lot) return state;
+  return new Proxy(state, {
     get(target, key) {
       if (key === 'activeLotId') return lot;
       if (key === 'activeHouseholdId') return owner;
@@ -16,7 +21,6 @@ export function atVenue(c: LifeContext, owner: string, lot: string): LifeContext
       return Reflect.set(target, key, value);
     },
   });
-  return { ...c, s };
 }
 export function premises(c: LifeContext) {
   const s = c.s,

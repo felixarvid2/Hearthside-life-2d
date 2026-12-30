@@ -30,8 +30,10 @@ import { isBroken } from './housekeeping';
 import { addMoodlet, computeMood } from './mood';
 import { beginCeremony, endCeremonyActions } from './ceremony';
 import { changeNeed } from './needs';
-import { homeLocation, takeOffLot, visitingLocation } from './places';
-import { startTrip, startTripHome } from './lotTravel';
+import { scopedWorld } from '../life/venueContext';
+import { passageFor, travelFor } from './city/connections';
+import { booked } from './city/commitments';
+import { startTrip } from './lotTravel';
 import { addMemory, applyRelDelta, ensureRel, hasRecentMemory, peekRel, setBondStatus } from './relationships';
 import {
   EVENT_ARRIVE_EARLY, EVENT_ARRIVE_SPREAD, EVENT_GOAL_SHARE, EVENT_HISTORY, EVENT_LEAVE_SPREAD, EVENT_MAX_LEAD_DAYS, EVENT_RATING,
@@ -109,13 +111,12 @@ export function atVenueEvent(state: WorldState, personId: Id, now: GameMinutes):
   return eventsOf(state).some((e) => isActive(e) && e.guestIds.includes(personId) && isVenueEvent(state, e) && now >= (e.departAt ?? e.startAt));
 }
 
-const guestIsAt = (p: Person, lotId: Id): boolean => (p.location.kind === 'lot' ? p.location.lotId === lotId
-  : !p.location.transit && p.location.place === 'visiting' && p.location.lotId === lotId);
+const guestIsAt = (p: Person, lotId: Id): boolean => lotLoc(p)?.lotId === lotId;
 
 // Keep the spelling of neighbourhood and family names in the event feed.
 const eventName = (ev: HomeEvent) => ev.title.includes(' · ') ? ev.title : ev.title.toLowerCase();
 
-/** Marks the guests of active events at this lot as arrived when they are there (on it, or at the venue off-lot). */
+/** Marks the guests of active events at this lot as arrived once they reach the door. */
 export function gatherAtVenue(ctx: SimCtx, lotId: Id): void {
   for (const ev of eventsOf(ctx.state)) {
     if (!isActive(ev) || ev.lotId !== lotId || !isVenueEvent(ctx.state, ev)) continue;
@@ -137,13 +138,15 @@ function memberIds(ctx: SimCtx, ev: HomeEvent): Id[] {
   return [ev.hostId, ...group.filter(id => id !== ev.hostId && ctx.state.people[id]?.householdId === ev.householdId)];
 }
 
-/** The guests go home from the venue: those on the lot leave by the door, those off-lot are simply home again. */
+/** Schedule departures at the door, also for late guests still travelling. */
 function sendGuestsHome(ctx: SimCtx, ev: HomeEvent, spread: boolean): void {
   for (const gid of ev.guestIds) {
     const g = ctx.state.people[gid];
-    if (!g || g.householdId === ev.householdId || !guestIsAt(g, ev.lotId)) continue;
-    if (lotLoc(g)) setDeparture(ctx, gid, ctx.now + 5 + (spread ? hashString(gid + ev.id) % EVENT_LEAVE_SPREAD : 0));
-    else { g.location = homeLocation(ctx.state, g, ctx.now); ctx.events.emit({ type: 'person.changed', personId: g.id, what: 'location' }); }
+    if (!g || g.householdId === ev.householdId) continue;
+    const journey = passageFor(ctx.state, gid);
+    const incoming = journey?.to === ev.lotId ? journey.end : null;
+    if (!guestIsAt(g, ev.lotId) && !incoming) continue;
+    setDeparture(ctx, gid, Math.max(ctx.now,incoming ?? 0) + 5 + (spread ? hashString(gid + ev.id) % EVENT_LEAVE_SPREAD : 0),ev);
   }
 }
 
@@ -156,14 +159,16 @@ function failVenueEvent(ctx: SimCtx, ev: HomeEvent, why: string): void {
 function departForVenue(ctx: SimCtx, ev: HomeEvent): void {
   if (ev.status !== 'invited') return;
   const hh = ctx.state.households[ev.householdId];
-  if (!hh?.isPlayable || ctx.state.activeHouseholdId !== hh.id) { cancelEvent(ctx, ev.id); return; }
+  if (!hh?.homeLotId || !ctx.state.people[ev.hostId]) { cancelEvent(ctx, ev.id); return; }
+  const background = ctx.state.activeHouseholdId !== hh.id;
+  const local = {...ctx,state:scopedWorld(ctx.state,hh.id,ctx.state.people[ev.hostId]!.location.lotId ?? hh.homeLotId)};
   const people = memberIds(ctx, ev).map((id) => ctx.state.people[id]).filter((p): p is Person => !!p);
   const host = ctx.state.people[ev.hostId]!;
   const goers = people.filter((p) => (lotLoc(p) ? lotLoc(p)!.lotId !== ev.lotId : p.location.kind === 'offlot' && !p.location.transit && p.location.place === 'home'));
   const hostThere = lotLoc(host)?.lotId === ev.lotId;
   let ok = hostThere;
   if (goers.some((p) => p.id === host.id)) {
-    const r = startTrip(ctx, goers.map((p) => p.id), ev.lotId, { allowHosting: true });
+    const r = startTrip(local, goers.map((p) => p.id), ev.lotId, { allowHosting: true, background });
     ok = r.ok;
     if (!r.ok) {
       if (ctx.now + 10 < ev.startAt) {
@@ -185,21 +190,22 @@ function departForVenue(ctx: SimCtx, ev: HomeEvent): void {
   for (const gid of ev.guestIds) {
     const g = ctx.state.people[gid];
     if (!g || g.householdId === ev.householdId || guestIsAt(g, ev.lotId)) continue;
-    if (lotLoc(g)) neighbourTrip(ctx,g,lotLoc(g)!.lotId,ev.lotId,'visiting',lotLoc(g)!);
-    else if (g.location.kind === 'offlot' && !g.location.transit && (g.location.place === 'home' || g.location.place === 'visiting')) {
-      g.location = visitingLocation(ev.lotId, ctx.now);
-      ctx.events.emit({ type: 'person.changed', personId: g.id, what: 'location' });
-    }
+    const loc = lotLoc(g);
+    if (!loc || booked(ctx.state,g) || travelFor(ctx.state,g.id) || passageFor(ctx.state,g.id)) continue;
+    neighbourTrip(ctx,g,loc.lotId,ev.lotId,'visiting',loc);
   }
   gatherAtVenue(ctx, ev.lotId);
 }
 
 /** eventTravel 'home': when the event is over the household goes home from the venue (a few tries if a trip is under way). */
 function returnFromVenue(ctx: SimCtx, ev: HomeEvent, attempt: number): void {
-  if (ctx.state.activeLotId !== ev.lotId) return;
+  const home=ctx.state.households[ev.householdId]?.homeLotId;
+  if (!home) return;
+  const background = ctx.state.activeHouseholdId !== ev.householdId || ctx.state.activeLotId !== ev.lotId;
+  const local = {...ctx,state:scopedWorld(ctx.state,ev.householdId,ev.lotId)};
   const ids = memberIds(ctx, ev).filter((id) => { const p = ctx.state.people[id]; return !!p && lotLoc(p)?.lotId === ev.lotId; });
   if (ids.length === 0) return;
-  const r = startTripHome(ctx, ids);
+  const r = startTrip(local,ids,home,{allowHosting:true,background});
   if (!r.ok && attempt < 4) {
     ctx.state.schedule.push({ occurrence: `evtravel:${ev.id}:home:${attempt + 1}`, at: ctx.now + 15, kind: 'eventTravel', data: { eventId: ev.id, phase: 'home', attempt: attempt + 1 } });
   }
@@ -319,9 +325,9 @@ export function holdVisitor(ctx: SimCtx, personId: Id, until: GameMinutes): void
 }
 
 /** Moves a visitor's departure to `at` (earlier or later). */
-function setDeparture(ctx: SimCtx, personId: Id, at: GameMinutes): void {
+function setDeparture(ctx: SimCtx, personId: Id, at: GameMinutes,ev?:HomeEvent): void {
   ctx.state.schedule = ctx.state.schedule.filter((e) => !(e.kind === 'visitLeave' && e.personId === personId));
-  ctx.state.schedule.push({ occurrence: `leave:${personId}:${Math.round(ctx.now)}`, at, kind: 'visitLeave', personId });
+  ctx.state.schedule.push({ occurrence: `leave:${personId}:${Math.round(ctx.now)}`, at, kind: 'visitLeave', personId,...(ev ? {householdId: ev.householdId,data:{lotId:ev.lotId}} : {}) });
 }
 
 export interface PlanRequest { type: HomeEventType; hostId: Id; guestIds: Id[]; startAt?: GameMinutes; lotId?: Id }
@@ -370,13 +376,13 @@ export function planEvent(ctx: SimCtx, req: PlanRequest, opts: { skipConsent?: b
     applyRelDelta(ctx.state, host.id, g.id, { familiarity: 1 }, ctx.now);
     applyRelDelta(ctx.state, g.id, host.id, { familiarity: 1, friendship: 1 }, ctx.now);
     if (atVenue) continue;
-    if (lotLoc(g)) {
+    if (guestIsAt(g, ev.lotId)) {
       ev.arrivedIds.push(g.id);
       if (g.householdId !== host.householdId) holdVisitor(ctx, g.id, ev.endAt + (hashString(g.id + ev.id) % EVENT_LEAVE_SPREAD));
     } else {
       const at = Math.max(ctx.now + 1, startAt - EVENT_ARRIVE_EARLY + (hashString(g.id + ev.id) % EVENT_ARRIVE_SPREAD));
       ctx.state.schedule.push({
-        occurrence: `evarrive:${ev.id}:${g.id}`, at, kind: 'visitArrive', personId: g.id, data: { invitedBy: host.id, eventId: ev.id },
+        occurrence: `evarrive:${ev.id}:${g.id}`, at, kind: 'visitArrive', personId: g.id, householdId: ev.householdId, data: { invitedBy: host.id, lotId:ev.lotId, eventId: ev.id },
       });
     }
   }
@@ -414,7 +420,7 @@ export function cancelEvent(ctx: SimCtx, id: Id): { ok: boolean; reason?: string
     const g = ctx.state.people[gid];
     if (!g) continue;
     applyRelDelta(ctx.state, gid, ev.hostId, { friendship: ev.arrivedIds.includes(gid) ? -2 : -1, trust: -1 }, ctx.now);
-    if (ev.arrivedIds.includes(gid) && lotLoc(g)) setDeparture(ctx, gid, ctx.now + 5 + (hashString(gid + id) % EVENT_LEAVE_SPREAD));
+    if (g.householdId!==ev.householdId && ev.arrivedIds.includes(gid) && guestIsAt(g,ev.lotId)) setDeparture(ctx, gid, ctx.now + 5 + (hashString(gid + id) % EVENT_LEAVE_SPREAD),ev);
   }
   if (isVenueEvent(ctx.state, ev)) sendGuestsHome(ctx, ev, false);
   if (playableHost(ctx, ev)) addFeed(ctx.state, ctx.events, 'social', `The ${eventName(ev)} was called off.`, ev.hostId);

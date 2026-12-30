@@ -1,3 +1,4 @@
+import { gatherAtVenue } from '../events';
 import {approachSpots} from './assembly';
 import { disembark } from './paddling';
 // Every resident is a real Person. Do not copy a character into a separate
@@ -210,7 +211,10 @@ export function doorstep(ctx: SimCtx) {
         placeResidents(ctx, lot, [person], true);
       }
       if (r.purpose === 'neighbour') {
-        if (lot && person.location.lotId === r.to) placeResidents(ctx, lot, [person], true);
+        if (lot && person.location.lotId === r.to) {
+          placeResidents(ctx, lot, [person], true);
+          if(r.arrival==='visiting')gatherAtVenue(ctx,lot.id);
+        }
         else person.location = homeLocation(s, person, ctx.now);
       }
     }

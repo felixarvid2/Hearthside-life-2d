@@ -176,7 +176,7 @@ export function departForTrip(ctx: SimCtx, p: Person, a: ActionInstance): void {
   const until = typeof a.data.arriveAt === 'number' ? a.data.arriveAt : ctx.now;
   abortQueue(ctx, p, null, a.id);
   const {lotId:from,x,z,level,rise}=lotLoc(p)!;
-  p.location = { kind: 'offlot', place: 'errand', ...(lotId ? { lotId } : {}), since: ctx.now, until, transit: true, boarding:{lotId:from,x,z,level,rise} };
+  p.location = { kind: 'offlot', place: 'errand', ...(lotId ? { lotId } : {}), since: ctx.now, until, transit: true, boarding:{lotId:from,x,z,level,...(rise==null?{}:{rise})} };
   p.thought = null;
   setAnim(p, 'idle', ctx.now);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });

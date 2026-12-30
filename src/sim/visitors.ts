@@ -1,3 +1,4 @@
+import { scopedWorld } from '../life/venueContext';
 import {booked} from './city/commitments';
 import {passageFor} from './city/connections';
 import {neighbourTrip} from './city/residents';
@@ -93,8 +94,12 @@ export function processSchedule(ctx: SimCtx): void {
     if (isProcessed(ctx.state, e.occurrence)) continue;
     markProcessed(ctx.state, e.occurrence);
     const p = e.personId ? ctx.state.people[e.personId] : undefined;
-    if (e.kind === 'visitArrive' && p) arrive(ctx, p, e);
-    else if (e.kind === 'visitLeave' && p && (!e.data?.lotId || e.data.lotId===p.location.lotId)) depart(ctx, p);
+    if (p && (e.kind === 'visitArrive' || e.kind === 'visitLeave')) {
+      const host = e.householdId && ctx.state.households[e.householdId];
+      const visit = host ? {...ctx,state:scopedWorld(ctx.state,host.id,String(e.data?.lotId??host.homeLotId??ctx.state.activeLotId))} : ctx;
+      if (e.kind==='visitArrive') arrive(visit,p,e);
+      else if (!e.data?.lotId || e.data.lotId===p.location.lotId) depart(visit,p);
+    }
     else if (e.kind === 'eventStart' || e.kind === 'eventEnd' || e.kind === 'eventStage' || e.kind === 'eventTravel') runEventEntry(ctx, e);
     else if (e.kind === 'custom') runScheduledTask(ctx, e);
     else if (e.kind === 'travelArrive') completeTrip(ctx, e);
@@ -143,7 +148,7 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
     startAmbientEvent(ctx, type, p, leaveAt);
     addFeed(ctx.state, ctx.events, 'social', invited ? `${p.firstName} came over.` : `${p.firstName} dropped by.`, p.id);
   }
-  ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: leaveAt, kind: 'visitLeave', personId: p.id, data:{lotId:lot.id} });
+  ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: leaveAt, kind: 'visitLeave', personId: p.id, householdId:host.id, data:{lotId:lot.id} });
   // A newcomer introduces themself right away when someone is free; otherwise they walk in and greet
   // people later through visitor autonomy (strangers prefer greetings).
   if (!(e.data?.first === true && introduce(ctx, p))) {
