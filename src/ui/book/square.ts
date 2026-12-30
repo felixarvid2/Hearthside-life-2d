@@ -48,6 +48,8 @@ const sw = (a: string) => {
   return eng ? t(sv, eng) : tr(sv);
 };
 const title = (i: number) => t(titles[i], en[i]);
+export const squareTitle = title;
+export const optionLabel = sw;
 const version = (i: number) => Math.floor((i + 241) / 10) + '.' + ((i + 1) % 10);
 function motif(b: Book, v: View) {
   const bits = (inkPattern.test(v.h.t.motif) ? v.h.t.motif : '0'.repeat(64)).split('');
@@ -372,7 +374,8 @@ export const square: Page = {
   draw(b) {
     const step = Math.max(0, Math.min(59, parseInt(b.focus || '0', 10) || 0)),
       part = Math.floor(step / 10);
-    const v = spread(b.s, b.api.content, b.p, step);
+    const selected=b.target&&b.s.lots[b.s.activeLotId]?.objects[b.target]?.defId.startsWith('square-')?b.target:undefined
+    const v = spread(b.s, b.api.content, b.p, step,false,undefined,selected);
     const go = (i: number) => b.go('square', b.p.id, String(i));
     const tabs = h(
       'div',
@@ -394,7 +397,7 @@ export const square: Page = {
       String(step),
     );
     pages.onchange = () => go(+pages.value);
-    const content = box(
+    const content = b.live ? box() : box(
       tabs,
       h(
         'div',
@@ -483,7 +486,7 @@ export const square: Page = {
             return;
           }
           const success = b.run(
-            { kind: 'square', step, key: a.key, personId: b.p.id, value: input?.value || '' },
+            { kind: 'square', step, key: a.key, personId: b.p.id, value: input?.value || '',station:a.station },
             a.minutes ? t('Tillagd i kön', 'Queued') : undefined,
           );
           if(success&&(/^agility[0-9]+$/.test(a.key)||step===22&&['ride','race'].includes(a.key))){
@@ -499,6 +502,7 @@ export const square: Page = {
         },
         a.minutes ? 'clock' : a.link ? 'book' : undefined,
       );
+      button.dataset.key=a.key
       button.disabled = !!a.why || a.options?.length === 0;
       const empty =
         step === 19

@@ -1,3 +1,5 @@
+import {activityList} from '../live/nearby'
+import {titleOf,iconOf} from '../live/apps'
 import {cosies} from '../live/cosy'
 import {isAdult} from '../../core/relations'
 import {partnerFor} from '../../life/couple'
@@ -5,7 +7,7 @@ import {stations} from '../../content/square'
 import { programmes, sameScreen, screenContent } from '../../content/programmes';
 import { readToken } from '../../game/core/menu';
 import { picture } from '../../../pixel/screens';
-import {openBook} from '../book/book'
+import {activities} from '../live/phone'
 import {t} from '../book/text'
 // Context menu for Live mode: api.options(person, pick) grouped, disabled entries with their reason, anchored
 // near the target with api.view.anchorOf(pick) and kept inside the visible area. Closes on outside tap
@@ -120,7 +122,8 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     const atMirror = object && api.content.objects[object.defId]?.tags.includes('mirror');
     const changeHair = actor && actor.lifeStage !== 'baby' && actor.householdId === st?.activeHouseholdId &&
       (atMirror || (pick.kind === 'person' && pick.personId === personId));
-    if (!options.length && !changeHair) {
+    const extra=actor&&st&&!remote?activityList(sh,st,actor,pick):[]
+    if (!options.length && !changeHair && !extra.length) {
       close();
       toast(`Nothing ${actor?.firstName ?? 'they'} can do with that right now.`, 'info', 2500);
       return;
@@ -215,22 +218,37 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
       fold.open = false;
       body = [fold];
     }
-    const shortcut=(key:string,label:string,glyph:string,focus?:string)=>body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,key,focus)}},icon(glyph,20),label))
+    const target=object?.id
+    const shortcuts=new Set<string>()
+    const shortcut=(key:string,label:string,glyph:string,focus?:string)=>{
+      shortcuts.add(key)
+      body.unshift(h('button',{class:'ctx-item',role:'menuitem',dataset:{activity:key},onClick:()=>{close();activities(sh,key,focus,{target})}},icon(glyph,20),label))
+    }
     const world=api.state()!, chapters=world.journal?.chapters
     if(pick.kind==='person'&&world.people[pick.personId]?.householdId===world.activeHouseholdId){
       shortcut('together',t('Tillsammans','Together'),'people')
-      shortcut('camp','Tallskär','map')
+      if(pick.personId===personId)shortcut('taxi',titleOf('taxi'),'car')
       shortcut('week',t('Familjeveckan','Family week'),'family',pick.personId)
     }
     if(!remote&&pick.kind==='object'){
       const id=pick.objectId,def=world.lots[world.activeLotId].objects[id]?.defId||''
       const station=stations.find(z=>def==='square-'+z.id)
-      if(station)shortcut('square',t('Livet vid torget','Life on the square'),'book',String(station.chapter))
+      if(station)shortcut(String(station.chapter),titleOf(String(station.chapter)),iconOf(String(station.chapter)))
       if(/fridge|stove/.test(def))shortcut('pantry',t('Skafferi','Pantry'),'hunger')
       if(/billiard-table|counter/.test(def))shortcut('cafe',t('Eget kafé','My café'),'money')
       if(/fridge/.test(def))shortcut('week',t('Gemensam frukost','Breakfast together'),'hunger')
       if(/workbench|table-dining|desk-|bench-|chair-|sofa/.test(def)||chapters?.shops[world.activeHouseholdId]?.placed.some(x=>x.ids.includes(id)))shortcut('wood',t('Snickeriet','Workshop'),'build',id)
       if(/bed-/.test(def))shortcut('week',t('Kvällsrutin','Bedtime'),'book','night')
+    }
+    if(extra.length){
+      const focus=pick.kind==='person'?pick.personId:target
+      const first=extra.find(id=>!shortcuts.has(id)&&!['materials','cosy','wood','clubhouse'].includes(id))
+      if(first&&pick.kind==='object'&&!shortcuts.size)shortcut(first,titleOf(first),iconOf(first),focus)
+      const more=h('button',{class:'ctx-item ctx-activities',role:'menuitem',onClick:()=>{
+        close()
+        activities(sh,'nearby',focus,{title,list:extra,target})
+      }},icon('list',20),t('Fler aktiviteter','More activities'))
+      body.splice(shortcuts.size,0,more)
     }
     if (changeHair) {
       body.unshift(h('button', {
@@ -241,13 +259,13 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
     if(pick.kind==='person'){
       if(personId!==pick.personId)shortcut('heart',t('Relationer','Relationships'),'heart',pick.personId)
       else shortcut('details24',t('Min stil','My style'),'person')
-      body.push(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'village',pick.personId)}},icon('social',20),t('Kvartersliv','Neighbourhood life')))
+      body.push(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();activities(sh,'village',pick.personId)}},icon('social',20),t('Kvartersliv','Neighbourhood life')))
     }
     if(!remote&&pick.kind==='object'){
       const state=api.state(),id=pick.objectId,def=state?.lots[state.activeLotId].objects[id]?.defId
       if(def==='billiard-table'||def==='model-railway'){
         const train=def==='model-railway'
-        body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'clubhouse',id)}},icon(train?'train':'billiards',20), t(train?'Bygg tågbana':'Spela tillsammans',train?'Edit railway':'Play together')))
+        body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();activities(sh,'clubhouse',id)}},icon(train?'train':'billiards',20), t(train?'Bygg tågbana':'Spela tillsammans',train?'Edit railway':'Play together')))
       }
     }
     if(!remote&&actor&&isAdult(actor)&&(

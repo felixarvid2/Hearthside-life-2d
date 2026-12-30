@@ -1,4 +1,4 @@
-import {openBook} from './book/book'
+import {activities} from './live/phone'
 import {cityTap} from './cityTap'
 // World input on #game-canvas: pointer events (with capture) go through the pure InputMachine
 // (src/ui/input/machine.ts); its effects become GameAPI calls depending on the mode.
@@ -34,6 +34,7 @@ const KEY_PAN_SPEED = 640; // CSS px per second
 
 export function pickKey(p: PickResult): string {
   switch (p.kind) {
+    case 'animal': return 'animal:'+p.animalId;
     case 'person': return `p:${p.personId}`;
     case 'object': return `o:${p.objectId}`;
     case 'item': return `i:${p.itemId}`;
@@ -139,6 +140,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
         return;
       }
       case 'object':
+      case 'wall':
       case 'item':
         if (!sel) { needSelection(); return; }
         sh.openContextMenu(sel, pick, at);
@@ -147,7 +149,7 @@ export function attachWorldInput(sh: Shell, canvas: HTMLElement, isBlocked: () =
         if (!sel) { needSelection(); return; }
         const lot = st.lots[st.activeLotId];
         const chapters=st.journal?.chapters,k=chapters?.camps[st.activeHouseholdId]
-        if(k&&lot.id===chapters?.island&&[...k.sites,k.pier,k.kitchen,{x:25,z:21}].some(q=>q.x===pick.tile.x&&q.z===pick.tile.z)){openBook(sh,'camp');return}
+        if(k&&lot.id===chapters?.island&&[...k.sites,k.pier,k.kitchen,{x:25,z:21}].some(q=>q.x===pick.tile.x&&q.z===pick.tile.z)){activities(sh,'camp');return}
         if (lot && poolAt(lot, pick.level, pick.tile.x, pick.tile.z)) {
           sh.openContextMenu(sel, pick, at);
           return;

@@ -821,6 +821,13 @@ function buildRegistry(): Record<string, Behavior> {
       step(ctx,p,a){
         const walk=goHereBehavior.step(ctx,p,a)
         if(typeof walk==='string')return walk
+        if(a.data.station){
+          const l=lotLoc(p),station=String(a.data.station)
+          const job=ctx.state.journal?.chapters.jobs.find(j=>j.pending.includes(a.id)&&j.station===station)
+          const slot=l&&ctx.nav.slotsOf(l.lotId,station).find(g=>g.kind==='use'&&g.slotId===a.data.useSlot)
+          if(!job||!l||!slot||ctx.state.lots[l.lotId]?.objects[station]?.condition.broken)return 'Activity cancelled.'
+          return {...walk,goal:{kind:'slot',slot,objectId:station,label:'station'},posture:'standing',performAnim:'interact',duration:{kind:'fixed',minutes:job.duration}}
+        }
         if(a.data.chapter==='couple'){
           const l=lotLoc(p)
           const bed=String(a.data.useObj)

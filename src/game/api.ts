@@ -112,6 +112,7 @@ export type Result = { ok: true } | { ok: false; reason: string };
 export type PickResult = (
   | { kind: 'person'; personId: Id }
   | { kind: 'object'; objectId: Id }
+  | { kind: 'animal'; animalId: Id }
   | { kind: 'item'; itemId: Id }
   | { kind: 'wall'; wallId: string; side: 'a' | 'b'; tile: Tile; level: number }
   | { kind: 'floor'; tile: Tile; level: number }

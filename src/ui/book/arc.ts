@@ -1,3 +1,4 @@
+import {stageName} from '../hud/familyModel'
 import {mailbox} from '../hud/mailbox';
 import {localOrGuest} from '../../sim/city/residents';
 import { displayArea } from '../../world/rooms';
@@ -157,14 +158,14 @@ function draw(b: Book, i: number) {
       ),
     ),
   );
-  group.append(tabs);
+  if(!b.live)group.append(tabs);
   const choose = (list: Person[], id = pages[i]) => {
     const sel = select(personOptions(list), b.focus);
     sel.onchange = () => b.go(id, p.id, sel.value);
     if (list.length) group.append(field(sw('Välj person|Choose person'), sel));
     return list.find((x) => x.id === sel.value);
   };
-  const show = (a: Person) => row(portrait(a, s), heading(role(a)), tag(tr(a.lifeStage)));
+  const show = (a: Person) => row(portrait(a, s), heading(role(a)), tag(tr(stageName(a.lifeStage))));
   const teen = p.lifeStage === 'teen';
   if (i === 0) {
     const picks = people

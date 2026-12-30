@@ -1,4 +1,4 @@
-import {openBook} from '../book/book'
+import {activities} from '../live/phone'
 import { openWorkplace } from './workplace';
 import { t } from '../book/text';
 // The portrait follows the person. The card adds arrival, work, school
@@ -54,7 +54,7 @@ export function createAwayCard(sh: Shell): AwayCard {
         h('div', { class: 'away-text' }, h('strong', { text: `${p.firstName} ${p.lastName}`.trim() }), h('span', { class: 'away-where', text: info.text }), info.when ? h('span', { class: 'away-when', text: info.when }) : null),
         close),
       h('div', { class: 'away-actions' }, ...(goTo ? [goTo] : []),p.career?.shift?.status==='atWork' && api.content.careers[p.career.careerId]?.active ?
-        button({label:t('Till arbetsplatsen','Enter workplace'),variant:'primary',small:true,onClick:()=>openWorkplace(sh,p)}) : null, p.location.kind==='offlot'&&p.location.place==='school'?button({label:t('Skoldagen','School day'),variant:'primary',small:true,onClick:()=>{hide();api.select(personId);openBook(sh,'class')}}):null, details));
+        button({label:t('Till arbetsplatsen','Enter workplace'),variant:'primary',small:true,onClick:()=>openWorkplace(sh,p)}) : null, p.location.kind==='offlot'&&p.location.place==='school'?button({label:t('Skoldagen','School day'),variant:'primary',small:true,onClick:()=>{hide();api.select(personId);activities(sh,'class')}}):null, details));
     el.hidden = false;
     place(anchor);
   };

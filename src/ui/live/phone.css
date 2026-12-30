@@ -1,0 +1,359 @@
+body .hud .phone-btn {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: #337681;
+  color: #fff4ce;
+  border: 2px solid #502b31;
+  box-shadow:
+    inset 0 2px #8bc6b6,
+    inset 0 -3px #264e5e,
+    0 3px #502b31;
+}
+.hud-row2 .phone-btn {
+  margin: 8px 0 0;
+}
+body .hud .phone-btn:hover {
+  background: #418693;
+}
+body .hud .phone-btn svg {
+  width: 26px;
+  height: 26px;
+}
+.life-sheet.phone-sheet {
+  width: min(402px, 100%);
+  height: min(704px, 100%);
+  border: 4px solid #622f31;
+  border-radius: 17px;
+  box-shadow:
+    0 4px #412431,
+    inset 0 0 0 2px #e3a15c;
+  background: #fff0cd;
+  color: #472e32;
+  overflow: hidden;
+}
+.life-sheet.phone-sheet.phone-form {
+  width: min(585px, 100%);
+  height: min(824px, 100%);
+  border-radius: 11px;
+}
+.phone-sheet .modal-header {
+  padding: 4px 6px;
+  gap: 4px;
+  border-bottom: 3px solid #854233;
+  background: #f4c578;
+  color: #51262a;
+  flex: none;
+}
+.phone-sheet .modal-header h2 {
+  flex: 1;
+  min-width: 0;
+  padding: 0 5px;
+  font: 1.04rem/1.2 Pixel;
+  overflow-wrap: anywhere;
+}
+.phone-sheet .modal-header .btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  min-height: 40px;
+}
+.phone-sheet .modal-body {
+  padding: 8px 13px 15px;
+  overflow-x: hidden;
+  background: transparent;
+  overscroll-behavior: contain;
+}
+.phone-sheet .sheet-info {
+  margin: 0;
+  padding: 5px 12px;
+  color: #1f5141;
+  background: #cce0ac;
+  flex: none;
+  max-height: 24%;
+  overflow-y: auto;
+}
+.phone-sheet .sheet-info.bad {
+  background: #ffd3ae;
+  color: #95252c;
+}
+.phone-sheet .life-form {
+  gap: 9px;
+}
+.phone-sheet .phone-users {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  touch-action: pan-x pan-y;
+  padding: 0 1px 3px;
+  scrollbar-width: thin;
+}
+.phone-users button {
+  flex: none;
+  padding: 2px 8px 2px 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  min-height: 40px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: #ffe1a6;
+  font: 1rem/1.1 inherit;
+}
+.phone-users button[aria-pressed='true'] {
+  background: #36776a;
+  color: #fff3cb;
+  border-color: #603232;
+}
+.phone-users button .hb-face {
+  height: 30px;
+  width: 30px;
+  object-fit: contain;
+  background: #fdd486;
+  border-radius: 50%;
+  border: 1px solid #663a35;
+  image-rendering: pixelated;
+}
+.phone-users button span {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-search {
+  display: flex;
+  align-items: center;
+  background: #fffae9;
+  border: 2px solid #b4774c;
+  border-radius: 9px;
+  padding-left: 9px;
+  min-width: 0;
+}
+.phone-sheet .phone-search .text-input {
+  display: block;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  min-height: 40px;
+  padding-block: 4px;
+}
+.phone-sheet .phone-search:focus-within {
+  border-color: #2a806e;
+}
+.phone-start {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: 100%;
+}
+.phone-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.phone-quick,
+.phone-all,
+.phone-op,
+.phone-jump button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px;
+  min-height: 40px;
+  line-height: 1.22;
+  border: 2px solid #7d4636;
+  color: #4f2c30;
+  background: #ffdaa1;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 2px #fff3cb,
+    inset 0 -2px #e5a464;
+}
+.phone-bar .phone-quick {
+  flex: 1 0 28%;
+  font-size: 0.88rem;
+  text-align: center;
+  padding: 5px;
+  min-height: 43px;
+  overflow-wrap: anywhere;
+}
+.phone-bar .phone-quick:first-child {
+  background: #377c71;
+  box-shadow:
+    inset 0 2px #7bb89a,
+    inset 0 -2px #205344;
+  color: #fff3cf;
+}
+.phone-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px 3px;
+}
+.phone-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  padding: 2px;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: clamp(0.8rem, 3.55vw, 0.96rem);
+}
+.phone-tile {
+  display: grid;
+  place-items: center;
+  width: clamp(43px, 13vw, 56px);
+  aspect-ratio: 1;
+  border: 2px solid #642f2d;
+  background: var(--swatch);
+  border-radius: 12px;
+  color: #4d2a2a;
+  box-shadow:
+    inset 0 3px #fff7,
+    inset 0 -4px #53263c33,
+    0 2px #854733;
+}
+.phone-grid button:hover .phone-tile,
+.phone-grid button:focus-visible .phone-tile {
+  background: #ffe5a0;
+}
+.phone-sheet .phone-op {
+  justify-content: flex-start;
+  background: #ffe1a9;
+  padding: 5px 9px;
+  gap: 11px;
+  min-height: 51px;
+  text-align: left;
+  width: 100%;
+  font-size: 1rem;
+  border-color: #ab673e;
+}
+.phone-op > :first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: var(--swatch, #e3b57d);
+  color: #4d2729;
+}
+.phone-op > :nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.phone-list {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.phone-sheet button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.phone-sheet button:disabled {
+  cursor: default;
+}
+.phone-sheet :is(.phone-op, .phone-all, .phone-quick, .phone-jump button):hover {
+  background: #ffcb86;
+}
+.phone-sheet .phone-jump {
+  display: flex;
+  overflow-x: auto;
+  padding-block: 2px 4px;
+  gap: 6px;
+  touch-action: pan-y pan-x;
+  scrollbar-width: thin;
+}
+.phone-jump button {
+  flex: none;
+  background: #f8cf98;
+  min-height: 36px;
+  font-size: 0.88rem;
+  padding: 6px;
+}
+.phone-controls,
+.phone-controls > * {
+  min-width: 0;
+}
+.phone-controls :is(h3, summary, label, .btn) {
+  scroll-margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.phone-sheet.phone-form .phone-controls .hb-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.phone-controls :is(.hb-field, .hb-row, .hb-grid, .hb-stack, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+.phone-controls :is(select, input, textarea) {
+  min-width: 0;
+}
+.phone-controls canvas {
+  max-width: 100%;
+}
+.phone-sheet :is(.phone-bar, .phone-jump, .phone-grid, .phone-op, .phone-users) button:focus-visible {
+  outline: 2px solid #186961;
+  outline-offset: -2px;
+}
+html.high-contrast .phone-sheet {
+  color: #261e19;
+}
+@media (max-width: 365px) {
+  .phone-sheet .modal-body {
+    padding-inline: 8px;
+  }
+  .phone-bar .phone-quick {
+    flex-direction: column;
+    font-size: 0.84rem;
+    gap: 3px;
+  }
+  .hud-row2 {
+    gap: 3px;
+  }
+  .phone-sheet .modal-header h2 {
+    font-size: 0.96rem;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .life-sheet.phone-sheet {
+    width: min(580px, 100%);
+  }
+  .phone-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .phone-grid .phone-tile {
+    width: 41px;
+    border-radius: 9px;
+  }
+  .phone-grid button {
+    font-size: 0.8rem;
+  }
+  .phone-users button {
+    min-height: 36px;
+  }
+  .phone-sheet .life-form {
+    gap: 5px;
+  }
+  .phone-sheet .phone-search .text-input {
+    min-height: 34px;
+  }
+}

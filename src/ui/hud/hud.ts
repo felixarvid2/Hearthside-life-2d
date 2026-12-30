@@ -1,3 +1,4 @@
+import {activities} from '../live/phone'
 import {alarmStrip} from './alarm'
 import {reins} from './reins'
 import {toast} from '../kit/components'
@@ -121,6 +122,7 @@ export function createHud(sh: Shell): Hud {
     if (sh.isPanelOpen('feed')) { sh.closePanels(); sh.sound('close'); } else { sh.openPanel('feed'); sh.sound('open'); }
   });
 
+  const phone = hudButton({icon:'phone',label:'Phone',showLabel:false,className:'phone-btn',onClick:()=>{sh.sound('open');activities(sh)}})
   const journal = hudButton({icon:'book',label:'Household book',showLabel:true,className:'book-btn',onClick:()=>{sh.sound('open');openBook(sh);}});
   const clothes = hudButton({icon:'shirt',label:'Wardrobe',showLabel:true,className:'clothes',onClick:()=>{
     const personId = api.selected();
@@ -244,10 +246,10 @@ export function createHud(sh: Shell): Hud {
   const cluster = h('div', { class: 'camera-cluster' });
   const rail=actionRail(sh);
   const noticeText=h('span',{})
-  const streetNotice=h('button',{class:'village-alert',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'village')},icon('star',18),noticeText)
+  const streetNotice=h('button',{class:'village-alert',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>activities(sh,'village')},icon('star',18),noticeText)
   streetNotice.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const scoreText=h('span',{})
-  const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
+  const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>activities(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const alarm=alarmStrip(sh)
   const horseback=reins(sh)
@@ -295,7 +297,7 @@ export function createHud(sh: Shell): Hud {
       // Reuse the same buttons and meters across rotations. Keep the floor picker independent of the drawer.
       dock.replaceChildren(vitals.el, cameraToggle);
       topBar.replaceChildren(menuBtn, clock, spacer(), speedGroup, pausedNote);
-      row2.replaceChildren(strip.el, journal, spacer(), fundsBtn);
+      row2.replaceChildren(strip.el, journal, phone, spacer(), fundsBtn);
       bottomBar.replaceChildren(modeBar, spacer(), clothes, mapBtn, feedBtn);
       dockRow.replaceChildren(dock, levelSel.el);
       cluster.replaceChildren(dockRow, camGroup);
@@ -304,7 +306,7 @@ export function createHud(sh: Shell): Hud {
     } else {
       // landscape: the floor selector sits in the top bar (the bottom bar is full with the member strip, modes and camera)
       topBar.replaceChildren(menuBtn, clock, speedGroup, pausedNote, levelSel.el, spacer(), clothes, mapBtn, feedBtn, fundsBtn);
-      bottomBar.replaceChildren(strip.el, journal, modeBar, camGroup);
+      bottomBar.replaceChildren(strip.el, journal, phone, modeBar, camGroup);
       el.appendChild(vitals.el);
       row2.replaceChildren();
       row2.hidden = true;
@@ -511,7 +513,7 @@ export function createHud(sh: Shell): Hud {
       toggleClass(b, 'is-active', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    journal.hidden = m !== 'live';
+    phone.hidden = journal.hidden = m !== 'live';
     strip.el.hidden = m !== 'live';
     clothes.disabled = m !== 'live';
     mapBtn.disabled = m !== 'live';

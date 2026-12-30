@@ -14,6 +14,8 @@ export { h, icon, t };
 export { localize as tr } from '../language';
 export { formatMoney as money } from '../../core/money';
 export interface Book {
+  live?: boolean;
+  target?: string;
   chapters: Page[];
   section: (group: Page['group']) => string;
   sh: Shell;

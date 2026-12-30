@@ -34,7 +34,7 @@ export type Square = ClimateBook & FairBook & IncidentLog & {
   leases: Lease[];
   history: { home: string; day: number; name: string; text: string }[];
 };
-export type Command = { kind: 'square'; personId: string; step: number; key: string; value?: string };
+export type Command = { kind: 'square'; personId: string; step: number; key: string; value?: string; station?:string };
 export const clean = (v: unknown, max = 80): v is string =>
   typeof v === 'string' && v.length <= max && !/[\x00-\x1f<>|]/.test(v);
 export function restore(s: WorldState, raw?: Square) {
@@ -141,6 +141,7 @@ export type Action = {
   minutes?: number;
   options?: Option[];
   binding?:string;
+  station?:string;
   goal?: import('../../core/types').TilePos;
   input?: string;
   group?: Person[];

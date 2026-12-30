@@ -29,6 +29,7 @@ export function spread(
   step: number,
   end = false,
   startedAt?: number,
+  station?:string,
 ) {
   const v = view(s, db, p, step);
   if (step < 10) townPage(v);
@@ -46,13 +47,15 @@ export function spread(
   const active = stations.filter((z) => step === z.chapter);
   if (active.length)
     for (const z of active) {
-      const o = Object.values(v.lot.objects).find((a) => a.defId === 'square-' + z.id && !a.condition.broken);
+      const o = Object.values(v.lot.objects).find((a) => (!station||a.id===station)&&a.defId === 'square-' + z.id && !a.condition.broken);
+      if(!o&&station)for(const a of v.actions)if(z.keys.includes(a.key))a.why='Stationen är inte tillgänglig.|This station is unavailable.'
       if (!o) continue;
       const slot = resolveSlots(v.lot, o, db.objects[o.defId])[0];
       if (!slot) continue;
       for (const a of v.actions)
         if (z.keys.includes(a.key)) {
           a.goal = { ...slot.approach, level: o.level };
+          a.station=o.id
           a.minutes = Math.max(5, Math.round((a.minutes || 25) * 0.75));
         }
     }
@@ -87,11 +90,12 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       s.activeLotId!==s.journal?.square?.books.town?.t.site2)return fail('Choose a point in the sea.')
     return c.sim.steer(p,'course',{x:+pair[0],z:+pair[1]})?ok:fail('Wait for a safe opening on the water.')
   }
-  const page = spread(s, c.db, p, a.step, end, startedAt),
+  const page = spread(s, c.db, p, a.step, end, startedAt,a.station),
     action = page.actions.find((z) => z.key === a.key),
     value = a.value ?? '';
   if (
     !action ||
+    (a.station!==undefined&&(!ref(a.station)||a.station!==action.station))||
     action.link ||
     action.why ||
     !clean(value, a.key === 'install' ? 900 : 320) ||
@@ -138,6 +142,8 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       action.goal,
       action.binding??value,
       a.step,
+      'family',
+      action.station,
     );
   }
   if (end && !action.minutes) return fail('Activity cancelled.');
@@ -153,7 +159,7 @@ export function finishSquare(c: LifeContext, j: Job) {
   if (j.house !== c.s.activeHouseholdId || j.lot !== c.s.activeLotId) return;
   const result = runSquare(
     c,
-    { kind: 'square', personId: j.who[0], step: j.n, key: j.key.slice(7), value: j.id },
+    { kind: 'square', personId: j.who[0], step: j.n, key: j.key.slice(7), value: j.id, station:j.station },
     true,
     j.at,
   );

@@ -32,6 +32,7 @@ export type Job = {
   at: number;
   duration: number;
   started?: number;
+  station?:string;
 };
 export type Chapters = {
   jobs: Job[];
@@ -167,16 +168,19 @@ export function task(
   id = '',
   n = 0,
   icon = 'family',
+  station?:string,
 ) {
   const { s } = c,
     j = s.journal!.chapters;
   if (!who.length || new Set(who).size !== who.length || who.some((p) => !free(s, p)))
     return fail('Someone is busy or away.');
-  const where = goal || spot(c, who[0])!;
+  const slot=station?c.sim.nav.slotsOf(s.activeLotId,station).find(z=>z.kind==='use'):undefined
+  if(station&&(!slot||!c.sim.cafeSeatFree(slot,'')||j.jobs.some(z=>z.station===station)))return fail('Already in use.')
+  const where = slot?{...slot.approach,level:slot.level||0}:goal || spot(c, who[0])!;
   const positions: TilePos[] = [];
   const approach = new Set<string>();
   for (const p of who) {
-    const next = nearby(c, p, where, positions,false,approach);
+    const next = slot&&p===who[0]?where:nearby(c, p, where, positions,false,approach);
     if (!next) return fail('No clear path.');
     const l=p.location;
     if(l.kind==='lot'&&who.length>1){
@@ -193,6 +197,7 @@ export function task(
     key,
     id,
     n,
+    station,
     at: s.clock.minutes,
     duration,
   };
@@ -201,7 +206,7 @@ export function task(
       interactionId: 'chapterTask',
       target: { kind: 'tile', ...positions[i] },
       source: p.isNpc ? 'schedule' : 'player',
-      data: { chapter: key, scene, minutes: duration, icon, roleIndex: i, propIndex: n },
+      data: { chapter: key, scene, minutes: duration, icon, roleIndex: i, propIndex: n, ...(slot&&i===0?{station,useObj:station,useSlot:slot.slotId}:{}) },
     });
     if (!r.ok) {
       job.pending.forEach((v, k) => c.sim.cancel(who[k].id, v));
@@ -231,6 +236,10 @@ export function syncJobs(c: LifeContext) {
   for (const job of [...s.journal!.chapters.jobs]) {
     const who = job.who.map((id) => s.people[id]);
     const here=atVenue(c,job.house,job.lot);
+    if(job.station){
+      const o=s.lots[job.lot]?.objects[job.station]
+      if(!o||o.condition.broken){stop(c,job);continue}
+    }
     if(job.key==='arc.exercise' || job.key==='first.movie'){
       const screen=s.lots[job.lot]?.objects[job.id]
       if(!screen||screen.condition?.broken||s.households[job.house]?.powerOff){stop(c,job);continue}

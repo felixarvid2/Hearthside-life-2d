@@ -15,6 +15,7 @@ export function sheet(sh: Shell, title: string, name: string) {
   sh.dismissHint();
   if (api.mode() === 'live') api.setSpeed(0);
   const box = modal({
+    prompt:false,
     title,
     onClose: () => {
       if (api.mode() === 'live' && speed !== 0 && api.state() === world) api.setSpeed(speed);

@@ -1,3 +1,4 @@
+import {atAddress,animalChoices} from './live/nearby'
 import {mailbox} from './hud/mailbox';
 import { lineChoice, timetable } from './hud/timetable';
 import type { Shell } from './hud/shell';
@@ -14,7 +15,7 @@ import { rowButton } from './kit/controls';
 import { modal, toast } from './kit/components';
 import { h } from './kit/dom';
 import { openWorkplace } from './hud/workplace';
-import { openBook } from './book/book';
+import { activities } from './live/phone';
 import { hoursText, venueInfo } from '../world/neighbourhood';
 import { formatClock } from '../core/clock';
 import { transport, routeModes } from '../sim/journey';
@@ -95,6 +96,10 @@ function address(sh: Shell, p: Person, lotId: string, done: (r: Result) => boole
       );
     }
   }
+  if(s.journal)rows.append(rowButton({icon:'list',title:t('Aktiviteter här','Things to do here'),onClick:()=>{
+    m.close()
+    activities(sh,'nearby',lotId,{title:lot.name,list:atAddress(s,lot)})
+  }}))
   for (const other of visitors) {
     const mine = other.householdId === s.activeHouseholdId && !other.isNpc;
     rows.append(
@@ -138,7 +143,7 @@ function onTheMove(sh: Shell, p: Person, other: Person, done: (r: Result) => boo
     }),
   );
   if (route?.purpose==='paddle' && s.journal?.chapters?.camps[s.activeHouseholdId]?.paddle?.occurrence===route.id) {
-    rows.append(rowButton({icon:'map',title:t('Kanottur','Canoe trip'), onClick:()=>{m.close();openBook(sh,'camp');}}));
+    rows.append(rowButton({icon:'map',title:t('Kanottur','Canoe trip'), onClick:()=>{m.close();activities(sh,'camp');}}));
   }
   if (lot && other !== p) {
     rows.append(
@@ -178,7 +183,7 @@ function onTheMove(sh: Shell, p: Person, other: Person, done: (r: Result) => boo
         title: t('Kvartersliv', 'Neighbourhood life'),
         onClick: () => {
           m.close();
-          openBook(sh, 'village', other.id);
+          activities(sh, 'village', other.id);
         },
       }),
     );
@@ -202,6 +207,10 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
      clue.n.traceLevel===pick.level&&pick.tile.x===clue.n.traceX&&pick.tile.z===clue.n.traceZ&&
      loc?.kind==='lot'&&loc.lotId===lotId&&lotId===s.activeLotId){
     done(api.manage({kind:'square',step:13,key:'evidence',personId:id}))
+    return true
+  }
+  if(pick.kind==='animal'){
+    animalChoices(sh,pick.animalId)
     return true
   }
   if(pick.kind==='mailbox'){
@@ -278,7 +287,7 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     if (loc.kind === 'lot' && loc.lotId === lotId) return done(api.goTo(id, target));
     return done(api.manage({ kind: 'streetMove', personId: id, lotId, target }));
   }
-  if (['object', 'item', 'floor', 'person'].includes(pick.kind)) {
+  if (['object', 'item', 'floor', 'person','wall'].includes(pick.kind)) {
     const choice = { ...pick, lotId };
     if (!api.options(id, choice).length) address(sh, actor, lotId, done);
     else sh.openContextMenu(id, choice, at);

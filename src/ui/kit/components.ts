@@ -306,7 +306,7 @@ export function panel(o: { title: string; onClose?: () => void; className?: stri
 
 export interface Modal { el: HTMLElement; body: HTMLElement; footer: HTMLElement; close(): void }
 
-export function modal(o: { title: string; onClose?: () => void; wide?: boolean }): Modal {
+export function modal(o: { title: string; onClose?: () => void; wide?: boolean; prompt?: boolean }): Modal {
   const body = h('div', { class: 'modal-body' });
   const footer = h('div', { class: 'modal-footer' });
   const backdrop = h('div', { class: 'modal-backdrop' });
@@ -338,7 +338,7 @@ export function modal(o: { title: string; onClose?: () => void; wide?: boolean }
   document.addEventListener('keydown', onKey);
   (document.getElementById('ui-root') ?? document.body).appendChild(backdrop);
   // Focus a text field first (prompts), else the first body/footer control, else the close button.
-  queueMicrotask(() => ((box.querySelector('.modal-body input, .modal-body select, .modal-body textarea') ?? box.querySelector('.modal-body button, .modal-footer button') ?? box.querySelector('button')) as HTMLElement | null)?.focus({ preventScroll: true }));
+  queueMicrotask(() => (((o.prompt===false?null:box.querySelector('.modal-body input, .modal-body select, .modal-body textarea')) ?? box.querySelector('.modal-body button, .modal-footer button') ?? box.querySelector('button')) as HTMLElement | null)?.focus({ preventScroll: true }));
   return { el: box, body, footer, close };
 }
 

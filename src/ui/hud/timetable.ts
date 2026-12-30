@@ -1,4 +1,4 @@
-import { openBook } from '../book/book';
+import { activities } from '../live/phone';
 import type { Shell } from './shell';
 import type { Person } from '../../core/types';
 import { cityOf } from '../../world/city/blocks';
@@ -66,7 +66,7 @@ export function timetable(sh: Shell, p: Person, lotId: string, onlyLine?: string
     });
     if (!result.ok && result.reason === 'Book the ferry first.') {
       m.close();
-      openBook(sh, s.journal?.chapters?.island === id ? 'camp' : 'coast', id);
+      activities(sh, s.journal?.chapters?.island === id ? 'camp' : 'coast', id);
       return;
     }
     if (!result.ok) {

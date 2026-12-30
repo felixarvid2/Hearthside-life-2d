@@ -104,9 +104,12 @@ export function localAnimals(v, s, lot, add) {
     if (a.bound || a.lotId !== lot.id || a.level !== v.level) continue;
     const walking = a.posture === 'walking';
     const [x, y] = v.project(a.x, a.z, a.rise || 0);
-    add(y + (a.rise || 0) * 30 + 1, () =>
-      stamp(v, s, a, x, y, Math.sin(a.facing), Math.cos(a.facing), walking),
-    );
+    add(y + (a.rise || 0) * 30 + 1, () => {
+      stamp(v, s, a, x, y, Math.sin(a.facing), Math.cos(a.facing), walking);
+      const large = a.species === 'horse' || a.species === 'cow';
+      v.hits.push({p:{kind:'animal',animalId:a.id},
+        test:(u,w)=>Math.abs(u-x)<(large?19:12)&&w<y+3&&w>y-(large?29:19)})
+    });
   }
 }
 export function animalTravel(f, r) {
