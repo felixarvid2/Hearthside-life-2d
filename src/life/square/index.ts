@@ -1,3 +1,4 @@
+import {setOut,trailControl} from './summit'
 import {takeLift,skiSignal} from './piste'
 import {rangeJobs,beginTrial} from './forest'
 import {launch,command as flyCommand} from './rocketry'
@@ -84,6 +85,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     s.journal!.chapters.jobs.some((j) => j.house === p.householdId && j.key === 'square.pass')
   )
     return fail('Handing over keys.');
+  if(a.step===39&&a.key==='summitCue'&&!end)return trailControl(s,p,a.value??'')
   if(a.step===39&&a.key==='skiCue'&&!end)return skiSignal(s,p,a.value??'')
   if(a.step===36&&a.key==='steer'&&!end)return flyCommand(s,p,a.value??'')
   if(a.step===22&&!end&&['dismount','assist','stride','cue'].includes(a.key))return signal(s,p,a.key,a.value??'')?ok:fail('Wait until you approach the marker.')
@@ -122,6 +124,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
   if (action.cost && home.funds < action.cost * 100) return fail('Not enough funds.');
   if (!end && action.minutes) {
     if(a.step===36&&a.key==='space')return launch(c,page)
+    if(a.step===39&&a.key==='peak')return setOut(c,page,value,attended)
     if(a.step===39&&/^snow[012]$/.test(a.key))return takeLift(c,page,a.key,value)
     if(a.step===38&&rangeJobs.includes(a.key))return beginTrial(c,page,a.key,value)
     const shared = [

@@ -1,3 +1,4 @@
+import {outingQueue} from './resort'
 import {liftQueue} from './piste'
 import {campPulse} from './camps'
 import {breakUpTables} from './cards'
@@ -249,7 +250,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
       }
     }
     if(e.minutes%15===0)campPulse(c)
-    if(Number.isInteger(e.minutes)){liftQueue(c);festivalTick(c);tourTick(c);breakUpTables(s)}
+    if(Number.isInteger(e.minutes)){liftQueue(c);outingQueue(c);festivalTick(c);tourTick(c);breakUpTables(s)}
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
     if (e.minutes % 5 === 0) {heatStep(s,c.db); streetSounds(s,c.db); householdTick(c, now);}

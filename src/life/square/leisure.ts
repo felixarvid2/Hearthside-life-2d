@@ -223,18 +223,6 @@ export function leisurePage(v: View) {
         },
       );
     }
-    work(
-      'peak',
-      'Topptur|Summit',
-      68,
-      () => {
-        if ((n.climb || 0) + (h.n.med || 0) + group.length < 3) return fail('★ 3 · climbing / herbs / team');
-        if (h.n.med) add(h, 'med', -1);
-        train('peak');
-        add(h, 'prestige');
-      },
-      { group, why: climate(s)[0] < -10 ? '❄❄' : '' },
-    );
     for (const [i, title] of ['Varm källa|Hot spring', 'Bastu|Sauna', 'Massage', 'Nagelvård|Nails'].entries())
       work(
         'spa' + i,

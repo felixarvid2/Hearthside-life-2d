@@ -340,6 +340,10 @@ export function activities(sh: Shell, key = 'launcher', focus?: string, options?
       d.body.scrollTop = scroll;
       outline(root, reset && !scroll ? rt.query : undefined);
       if (!reset || !rt.query) d.body.scrollTop = scroll;
+      if(reset&&rt.target?.startsWith('resort.')){
+        const action=Array.from(root.querySelectorAll<HTMLElement>('[data-key]')).find(el=>el.dataset.key===rt.target!.slice(7))
+        if(action)reveal(action.closest<HTMLElement>('.hb-row')||action)
+      }
       return;
     }
     d.body.scrollTop = scroll;

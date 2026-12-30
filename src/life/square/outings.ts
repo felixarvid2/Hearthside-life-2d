@@ -1,3 +1,4 @@
+import {mountainPanel} from './summit'
 import {liftPass} from './piste'
 import {launchPanel} from './rocketry'
 import {sendBall,fullRack} from '../../world/tenpin'
@@ -241,22 +242,9 @@ export function outing(v: View) {
   if (step === 39) {
     const here = siteLink(v, 1, true);
     liftPass(v)
-    show(sky + ' · ' + local.map((q) => q.firstName + ' ⚡' + Math.round(q.needs.energy)).join(' · '));
-    if (!h.n.gear)
-      act(
-        'kit',
-        'Köp rep och hjälmar|Buy ropes and helmets',
-        () => {
-          h.n.gear = 1;
-        },
-        { cost: 45 },
-      );
-    const peak = a('peak')!;
-    if (local.some((q) => q.needs.energy < 30) || storm || !h.n.gear)
-      peak.why = storm ? sky : !h.n.gear ? '⛑' : '⚡ 30';
+    mountainPanel(v)
     if (here) {
       for (const [k, goal] of [
-        ['peak', point(12, 4)],
         ['snow0', point(7, 6)],
         ['snow1', point(10, 6)],
         ['snow2', point(14, 6)],

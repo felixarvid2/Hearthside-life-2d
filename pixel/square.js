@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {ridge} from './ridge'
 import {mountain} from './piste'
 import {rangeScene} from './woodland'
 import {campScene} from './camps'
@@ -319,6 +320,7 @@ function districtArt(view, s, lot, add, t, b, town) {
   }
   if (lot.id === town.t.site1) {
     mountain(view,s,lot,add,t)
+    ridge(view,s,lot,add,t)
     view.tile(15, 11, 5, 3.8, '#7a615a');
     view.tile(15.25, 11.25, 4.5, 3.3, '#5bbbbd', '#cae7d5');
     for (let i = 0; i < 12; i++) {

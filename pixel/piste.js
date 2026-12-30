@@ -1,3 +1,4 @@
+import {ridgeHeight} from '../src/world/ridge'
 import { startZ, boardZ, baseZ, runX, terrain, course } from '../src/world/downhill';
 const ink = '#44283a',
   snow = '#fffce7',
@@ -8,13 +9,13 @@ const flag = ['#248064', '#345cac', '#b44250'];
 const mix = (a, b, t) => a + (b - a) * t;
 export function elevation(s, loc) {
   if (loc.level !== 0 || s.journal?.square?.books.town?.t.site1 !== loc.lotId) return 0;
-  return terrain(loc.x, loc.z);
+  return terrain(loc.x, loc.z)||ridgeHeight(loc.x,loc.z);
 }
-const pixels = (g) => (x, y, w, h, c) => {
+export const pixels = (g) => (x, y, w, h, c) => {
   g.fillStyle = c;
   g.fillRect(Math.round(x), Math.round(y), w, h);
 };
-function stripe(g, a, b, width, color) {
+export function stripe(g, a, b, width, color) {
   const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), 1);
   const pixel = pixels(g);
   for (let j = 0; j <= n; j++) {
@@ -22,7 +23,7 @@ function stripe(g, a, b, width, color) {
     pixel(mix(a[0], b[0], u) - width * 0.5, mix(a[1], b[1], u) - width * 0.5, width, width, color);
   }
 }
-function inside(x, y, points) {
+export function inside(x, y, points) {
   let hit = false;
   for (let i = 0, k = points.length - 1; i < points.length; k = i++) {
     const [a, b] = points[i],

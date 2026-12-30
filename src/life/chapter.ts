@@ -1,3 +1,4 @@
+import {validTrek,type Trek} from '../world/ridge'
 import {type Descent,validRun} from '../world/downhill'
 import {type Practice,checkPractice} from '../world/woodland'
 import {rangeClosed} from './square/forest'
@@ -36,6 +37,7 @@ export type Job = {
   at: number;
   duration: number;
   started?: number;
+  ascent?:Trek;
   descent?:Descent;
   practice?:Practice;
   orbit?:FlightPlan;
@@ -103,6 +105,7 @@ export function chapters(s: WorldState, x?: Chapters): Chapters {
       ) &&
       Number.isFinite(a.at) &&
       natural(a.duration) &&
+      (a.ascent===undefined||(a.who.length>0&&validTrek(a.ascent)&&a.key==='mountain.team'))&&
       (a.descent===undefined||(a.who.length===1&&validRun(a.descent)&&a.key==='square.snow'+a.descent.sport))&&
       (a.practice===undefined||(['square.bow','square.round','square.plants'].includes(a.key)&&checkPractice(a.practice,a.who,s.lots[a.lot].width,s.lots[a.lot].depth))) &&
       (a.orbit===undefined||(a.key==='square.space'&&a.who.length>=1&&a.who.length<=4&&new Set(a.who).size===a.who.length&&

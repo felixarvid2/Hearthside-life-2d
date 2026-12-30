@@ -1,4 +1,5 @@
 import type { WorldState } from '../../core/types';
+import { expedition } from '../../life/square/summit';
 import { skiJob } from '../../life/square/piste';
 import { forecast, winterGear } from '../../world/downhill';
 import { h, setText } from '../kit/dom';
@@ -67,7 +68,7 @@ export function skiControls(sh: Shell) {
       !!rec?.n.snowResultAt &&
       s.clock.minutes - rec.n.snowResultAt < 18 &&
       ack !== id + ':' + rec.n.snowResultAt;
-    el.hidden = !r && !latest;
+    el.hidden = (!r && !latest)||!!s&&!!expedition(s,id);
     if (!s || el.hidden) {
       stamp = '';
       return;
