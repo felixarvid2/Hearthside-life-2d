@@ -105,7 +105,7 @@ export function motion(view, p, s, id, act, moving, lying, water, age = p.lifeSt
     still,
   };
 }
-function tools(g, p, color) {
+function tools(g, p, color, tattoos) {
   const box = (x, y, w, h, c) => {
     g.fillStyle = c;
     g.fillRect(round(x), round(y), round(w), round(h));
@@ -125,15 +125,17 @@ function tools(g, p, color) {
     line(ex, ey, x, y, 2, p.appearance.skin);
     box(x - 2, y - 2, 5, 5, ink);
     box(x - 1, y - 1, 3, 3, p.appearance.skin);
+    tattoos?.arm(side,from,-16,ex,ey,x,y);
   };
   return { box, hand, line };
 }
-export function pose(g, fig, m, outfit, seat, lying, water, back) {
+export function pose(g, fig, m, outfit, seat, lying, water, back, tattoos = null) {
   const { t, id, p, act, beat } = m;
   const { box, hand, line } = tools(
     g,
     p,
     (outfit.layers.outer || outfit.layers.top || outfit.layers.full)?.color || p.appearance.skin,
+    tattoos,
   );
   if (p.lifeStage === 'baby') {
     littleOne(g, fig, m, hand, back);
@@ -186,6 +188,13 @@ export function pose(g, fig, m, outfit, seat, lying, water, back) {
   if (special && !water) g.drawImage(fig, 12, 31 + lift, 16, 10, shift - 8, -19 + lift, 16, 11);
   else g.drawImage(fig, 0, 31 + lift, 40, 11, shift - 20, base + 31 + lift, 40, 11);
   g.drawImage(fig, 0, 0, 40, 32 + lift, shift * 2 - 20, base + m.nod, 40, 32 + lift);
+  if(tattoos&&!water){
+    tattoos.core(shift,-17+lift)
+    for(const side of [-1,1]){
+      tattoos.leg(side,side*3+(seat?3:0),seat?-8:-5)
+      if(!special)tattoos.arm(side,shift+side*7,-16,shift+side*8,-13,shift+side*9,-9)
+    }
+  }
   const baby = p.lifeStage === 'toddler';
   if (water) {
     if (!seat)

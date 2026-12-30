@@ -1,0 +1,105 @@
+.hb .ink-shop .ink-paper {
+  width: min(100%, 328px);
+  max-width: 328px;
+  gap: 0;
+  touch-action: none;
+  user-select: none;
+  aspect-ratio: 1;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.hb .ink-shop .ink-paper button {
+  min-width: 0;
+  min-height: 0;
+  touch-action: none;
+  width: 100%;
+  height: 100%;
+  box-shadow: inset 0 0 0 0.45px #6d3e2d38;
+}
+.hb .ink-paper button:focus-visible {
+  outline: 2px solid #fff;
+  z-index: 2;
+}
+.hb .ink-shop .ink-size {
+  width: 7.3rem;
+  flex: none;
+}
+.hb .ink-shop .btn[aria-pressed='true'] {
+  background: #237463;
+  color: #ffefb0;
+}
+.hb .ink-palette {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 328px);
+  align-self: center;
+  justify-self: center;
+  margin: auto;
+}
+.hb .ink-palette button {
+  border: 2px solid #714134;
+  border-radius: 4px;
+  min-height: 28px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  font: 1rem Pixel;
+  color: #6b3b40;
+  max-width: 100%;
+  padding: 0;
+  cursor: pointer;
+}
+.hb .ink-palette button[aria-pressed='true'] {
+  outline: 2px solid #2b3d42;
+  box-shadow: inset 0 0 0 2px #fffad1;
+}
+.hb .ink-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 4px;
+}
+.hb .ink-shelf button,
+.hb .ink-swatch {
+  display: grid;
+  background: #f1ce96;
+  border: 2px solid #86483a;
+  border-radius: 6px;
+  place-items: center;
+  min-height: 42px;
+  cursor: pointer;
+  padding: 4px;
+}
+.hb .ink-shelf canvas,
+.hb .ink-swatch canvas {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.hb .ink-proof {
+  width: min(100%, 432px);
+  margin: auto;
+  height: auto;
+  image-rendering: pixelated;
+}
+.hb .ink-shop summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+
+.hb .ink-viewport {
+  width: min(100%, 328px);
+  margin: 0 auto;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+.hb .ink-viewport .ink-paper {
+  margin: 0;
+}
+.hb .ink-viewport.magnified .ink-paper {
+  width: 240%;
+  max-width: none;
+}
+.hb .ink-pan:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}

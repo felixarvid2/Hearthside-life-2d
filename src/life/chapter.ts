@@ -32,6 +32,7 @@ export type Job = {
   at: number;
   duration: number;
   started?: number;
+  design?:string;
   station?:string;
 };
 export type Chapters = {
@@ -169,6 +170,7 @@ export function task(
   n = 0,
   icon = 'family',
   station?:string,
+  design?:string,
 ) {
   const { s } = c,
     j = s.journal!.chapters;
@@ -200,6 +202,7 @@ export function task(
     station,
     at: s.clock.minutes,
     duration,
+    ...(design?{design}:{}),
   };
   for (const [i, p] of who.entries()) {
     const r = c.sim.queue(p.id, {

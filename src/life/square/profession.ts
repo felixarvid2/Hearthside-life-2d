@@ -1,3 +1,7 @@
+import { exportAppearance } from '../../characters/creator'
+import { currentOutfit } from '../../characters/outfits'
+import { positions,inkPattern,putInk } from './ink'
+import {cancelCall} from '../callout'
 import {training} from '../agility'
 import { trace } from './testimony';
 import { condition } from './medicine';
@@ -153,14 +157,15 @@ export function professions(v: View) {
         'Boka kund|Book a client',
         (_, id) => {
           t.booking = id;
-          t.requested = ['arm', 'leg', 'neck'][(day + id.length) % 3];
+          t.requested=positions[(day+Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0))%positions.length][0]
           t.pattern = h.t.motif;
         },
         { options: v.people(clients) },
       );
     const q = s.people[t.booking];
-    if (q) {
-      show(q.firstName + ' · ' + t.requested + ' · $60');
+    const part=positions.find(([k])=>k===t.requested)
+    if (q && isAdult(q) && part && inkPattern.test(t.pattern)) {
+      show(part[1].split('|').map(z=>q.firstName+' · '+z+' · $60').join('|'))
       work(
         'portrait',
         'Tatuera och fotografera|Tattoo and photograph',
@@ -169,13 +174,24 @@ export function professions(v: View) {
           if (!pay(c, q.householdId, -60, 'Studio')) return fail('Insufficient funds');
           pay(c, home.id, 60, 'Studio');
           const b = book(x, q.id);
-          b.t.ink = t.pattern;
-          b.t.placement = t.requested;
-          b.t.artist = p.id;
+          putInk(b,t.requested,t.pattern,p.id,day)
+          // Save the agreed pose and look with the proof. A change of outfit
+          // after the session must not alter an unprinted photograph.
+          const clothes=currentOutfit(q)
+          const look={...q,outfits:{...q.outfits,outfits:{...q.outfits.outfits},current:{...q.outfits.current,index:0}}}
+          for(const k of Object.keys(look.outfits.outfits) as (keyof typeof look.outfits.outfits)[])
+            look.outfits.outfits[k]=[clothes]
+          t.proofLook=JSON.stringify(JSON.parse(exportAppearance(look)))
+          t.proofStage=q.lifeStage
+          t.proofPose=id
+          t.proofPart=t.requested
+          t.proofInk=t.pattern
           t.model = q.id;
           const text = '📷 ' + q.firstName + ' · ' + id + ' · ' + p.firstName + ' · $60';
-          for (const z of [p, q])
-            addMemory(s, z, { kind: 'other', importance: 2, text, withId: z === p ? q.id : p.id });
+          for (const z of [p, q]){
+            const m=addMemory(s, z, { kind: 'other', importance: 2, text, withId: z === p ? q.id : p.id });
+            if(z===p)t.proofId=m.id
+          }
           train('ink');
           train('photo');
           delete t.booking;
@@ -184,12 +200,16 @@ export function professions(v: View) {
           options: [
             ['front', 'Porträtt|Portrait'],
             ['profile', 'Profil|Profile'],
+            ['back', 'Bakifrån|Back view'],
+            ['wave', 'Vinka|Wave'],
+            ['pose', 'Händerna på höfterna|Hands on hips'],
           ],
         },
       );
     }
     if (t.booking)
-      act('cancelBooking', 'Avboka|Cancel booking', () => {
+      act('cancelBooking', 'Avboka|Cancel booking', (c) => {
+        if(q&&x.books[q.id]?.t.callHost===p.id&&x.books[q.id].t.callCode==='square.portrait')cancelCall(c,q)
         delete t.booking;
       });
   }

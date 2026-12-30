@@ -10,6 +10,7 @@ import { sketches } from '../src/building/sketch';
 import { trace,guideGrid,preview as freePreview,surfaces,contourScene,freeWalls,sunlight,clipLamp} from './contours';
 import {pixelMesh,printSurface} from './mesh';
 import {footprint,poseOf,localToWorld} from '../src/world/free/pose';
+import {inkPainter} from './ink'
 import {actionProps,characterDetails,yard} from './square'
 import {roofDraft} from '../src/building/roofDraft'
 import {summer,details,bag,bench,benchPlan} from './summer'
@@ -1314,6 +1315,7 @@ export class GameView {
     }
     const books=s.journal?.square?.books, details=books?.[p.id]
     const form=books?.[p.householdId]?.n.magic && (details?.t.form!=='mermaid'||water) ? details?.t.form : ''
+    const tattoos=details?.t.ink&&!sleep?inkPainter(g,details,p,outfit,back,wet,Math.sin(dir)<Math.cos(dir)):null
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock)
     if(p.lifeStage==='baby'&&extra?.choice.supervisor&&!p.carriedBy&&seat){
       const offset=this.opts.reducedMotion?0:Math.sin(this.clock*7)*2
@@ -1324,8 +1326,8 @@ export class GameView {
         this.box(side*10-side*offset,-3+side*offset,5,4,p.appearance.skin)
         this.box(-11+side*5+side*offset,-4,6,5,extra?.choice.onesie||'#75b2cd')
       }
-    }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
-    else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back)
+    }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back,tattoos)
+    else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back,tattoos)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
     if(brigade||emergency)equipment(g,brigade,emergency,back)
     if(act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)

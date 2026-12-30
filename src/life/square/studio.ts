@@ -63,7 +63,8 @@ export const bases = [
   'bench-garden',
 ];
 export const kinds = ['chair', 'job', 'social', 'wish', 'rule', 'ink'];
-export const inkPattern = /^[01]{64}$/;
+import {inkPattern,keepDesign} from './ink'
+export { inkPattern }
 export type Pack = {
   format: 'hearthside-addon';
   version: 1;
@@ -112,7 +113,7 @@ export function parsePack(text: string): Pack | undefined {
           !Number.isInteger(obj.cost) ||
           obj.cost < 40 ||
           obj.cost > 2000)) ||
-      (obj.type === 'ink' && (!clean(obj.pattern) || !inkPattern.test(obj.pattern)))
+      (obj.type === 'ink' && (!clean(obj.pattern,1024) || !inkPattern.test(obj.pattern)))
     )
       return;
     return {
@@ -180,7 +181,7 @@ export function studioPage(v: View, end = false, startedAt?: number) {
   if (step === 44 || step === 15)
     act('motif', 'Spara motiv|Save motif', (_, value) => {
       if (!inkPattern.test(value)) return fail('Invalid pattern');
-      h.t.motif = value;
+      keepDesign(h,value);
     });
   if (step === 48)
     act(
@@ -194,7 +195,7 @@ export function studioPage(v: View, end = false, startedAt?: number) {
   const installed = packs(h);
   act('install', 'Lägg till|Install', (_, value) => {
     const a = parsePack(value);
-    if (!a || JSON.stringify(a).length > 900 || value.length > 900)
+    if (!a || JSON.stringify(a).length > 2048 || value.length > 2048)
       return fail('Invalid add-on or library full.');
     const old = installed.find((b) => b.a.name === a.name);
     if (old) {
@@ -208,7 +209,7 @@ export function studioPage(v: View, end = false, startedAt?: number) {
     if (installed.length >= 32) return fail('Library full.');
     const k = 'pack' + add(h, 'serial');
     h.t[k] = JSON.stringify(a);
-    if (a.type === 'ink') h.t.motif = a.pattern;
+    if (a.type === 'ink') keepDesign(h,a.pattern);
   });
   for (const { k, a } of installed) {
     if (
@@ -296,7 +297,7 @@ export function studioPage(v: View, end = false, startedAt?: number) {
     }
     if (a.type === 'ink')
       act('set.' + k, '✎ ' + a.name, () => {
-        h.t.motif = a.pattern;
+        keepDesign(h,a.pattern);
       });
     if (a.type === 'job' && (adult || p.lifeStage === 'teen')) {
       const xp = (u.n.experience || 0) + (u.n[id] || 0);

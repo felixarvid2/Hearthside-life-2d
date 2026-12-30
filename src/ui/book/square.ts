@@ -1,6 +1,7 @@
 import {thermalPanel} from './air'
 import {board as agilityBoard} from './agility'
-import { capture } from './album';
+import { motif,studioProof } from './ink'
+import { capture,encodePhoto } from './album';
 import {
   type Book,
   type Page,
@@ -23,7 +24,7 @@ import {
 } from './kit';
 import { spread } from '../../life/square';
 import { type View, type Option } from '../../life/square/model';
-import { bases, parsePack, packs, familyTemplate, inkPattern, type Pack } from '../../life/square/studio';
+import { bases, parsePack, packs, familyTemplate, type Pack } from '../../life/square/studio';
 import { writeJson, readButton, safeName } from './studio/files';
 import { importHouseholdTemplate } from '../../characters/creator';
 import { miniature } from './studio/board';
@@ -51,62 +52,6 @@ const title = (i: number) => t(titles[i], en[i]);
 export const squareTitle = title;
 export const optionLabel = sw;
 const version = (i: number) => Math.floor((i + 241) / 10) + '.' + ((i + 1) % 10);
-function motif(b: Book, v: View) {
-  const bits = (inkPattern.test(v.h.t.motif) ? v.h.t.motif : '0'.repeat(64)).split('');
-  const area = h('div', { class: 'sq-pixels' });
-  const paint = () =>
-    Array.from(area.children).forEach((a, i) => a.setAttribute('aria-pressed', String(bits[i] === '1')));
-  bits.forEach((_, i) =>
-    area.append(
-      h('button', {
-        type: 'button',
-        ariaLabel: (i % 8) + 1 + ',' + (Math.floor(i / 8) + 1),
-        onClick: () => {
-          bits[i] = bits[i] === '1' ? '0' : '1';
-          paint();
-        },
-      }),
-    ),
-  );
-  paint();
-  const name = textInput('Ink', 36);
-  return panel(
-    heading(t('Motivverkstad', 'Design studio'), 'build'),
-    area,
-    row(
-      btn(t('Rensa', 'Clear'), () => {
-        bits.fill('0');
-        paint();
-      }),
-      btn(
-        t('Spara motiv', 'Save motif'),
-        () => b.run({ kind: 'square', step: v.step, personId: v.p.id, key: 'motif', value: bits.join('') }),
-        'star',
-        true,
-      ),
-    ),
-    field(t('Namn', 'Name'), name),
-    btn(
-      t('Dela enbart motivet', 'Share pattern only'),
-      () =>
-        void writeJson(
-          b,
-          'motif.json',
-          JSON.stringify({
-            format: 'hearthside-addon',
-            version: 1,
-            type: 'ink',
-            name: name.value,
-            author: '',
-            tag: '',
-            level: 0,
-            pattern: bits.join(''),
-          }),
-        ),
-      'export',
-    ),
-  );
-}
 function creators(b: Book, v: View) {
   const { step } = v,
     area = box(),
@@ -441,6 +386,8 @@ export const square: Page = {
         .slice()
         .reverse()
         .find((a) => a.kind === 'other' && (step === 15 ? a.text.startsWith('📷 ') : a.text === v.h.t.last));
+      const proof=mem&&step===15?studioProof(b,v,mem.id):undefined
+      if(proof)main.append(proof)
       if (mem)
         main.append(
           btn(
@@ -451,7 +398,7 @@ export const square: Page = {
                 personId: b.p.id,
                 caption: mem.text.slice(0, 40),
                 sourceId: mem.id,
-                image: capture(step === 15 ? [b.s.people[v.u.t.model] || b.p] : b.people, true),
+                image: proof?encodePhoto(proof):capture(step === 15 ? [b.s.people[v.u.t.model] || b.p] : b.people, true),
               }),
             'camera',
           ),

@@ -44,7 +44,8 @@ export function agePose(age, arrive) {
 export { activityClip } from './automatic';
 import { seatOffset, natureClip } from './automatic';
 import {activityArt} from './choreography'
-export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
+/** @param {ReturnType<import('./ink').inkPainter>|null} [tattoos] */
+export function drawClip(g, fig, p, c, outfit, seat = false, back = false, tattoos = null) {
   const { down, foot, tilt, turn, head, x, y, l, h } = c;
   const top = outfit.layers.outer || outfit.layers.top || outfit.layers.full;
   const skin = p.appearance.skin,
@@ -69,6 +70,7 @@ export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
         20,
         seat ? 9 : 13,
       );
+      tattoos?.leg(side, side*3+move+r(side*foot*.58)+sw,-5+r(Math.min(0,side*foot*.6))+(seat?2:0));
     }
   }
   g.translate(move, r((seat ? 2 : 0) + down * 0.5));
@@ -81,6 +83,7 @@ export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
     g.drawImage(fig, 0, 0, 40, cut + 1, -20 + r(head * 0.75), base + r(head * 0.25), 40, cut + 1);
   }
   g.translate(0, r(shift * 0.65));
+  tattoos?.core(0,-17)
   function arm(sign, a, d) {
     const from = sign * (baby ? 7 : 6),
       ey = (-14 + d) * 0.5 + 3,
@@ -98,6 +101,7 @@ export function drawClip(g, fig, p, c, outfit, seat = false, back = false) {
     }
     rect(g, a - 2, d - 2, 5, 5, ink);
     rect(g, a - 1, d - 1, 3, 3, skin);
+    tattoos?.arm(sign,from,-15,ex,ey,a,d);
   }
   // The reader's hands and book are in front of their torso.
   if (back && seat && c.scene === 57) {

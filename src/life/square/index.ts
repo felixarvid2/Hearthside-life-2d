@@ -61,7 +61,7 @@ export function spread(
     }
   return v;
 }
-export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: number) {
+export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: number,design?:string) {
   const { s } = c,
     p = member(s, a.personId);
   if (!p || !ref(a.key) || !Number.isInteger(a.step) || a.step < 0 || a.step >= 60)
@@ -98,7 +98,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     (a.station!==undefined&&(!ref(a.station)||a.station!==action.station))||
     action.link ||
     action.why ||
-    !clean(value, a.key === 'install' ? 900 : 320) ||
+    !clean(value, a.key === 'install' ? 2048 : a.key==='motif'?1024:320) ||
     (action.input && (!value.trim() || value.length > 36)) ||
     (action.options && !action.options.some((o) => o[0] === value))
   )
@@ -144,10 +144,11 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
       a.step,
       'family',
       action.station,
+      a.step===15&&(a.key==='ink'||a.key.startsWith('client.'))?h.t.motif:undefined,
     );
   }
   if (end && !action.minutes) return fail('Activity cancelled.');
-  const result = action.run(c, value);
+  const result = action.run(c, value,design);
   if (result && !result.ok) return result;
   if (action.cost) pay(c, home.id, -action.cost, action.title.split('|')[0]);
   if (!['move0', 'move1', 'move2', 'move3'].includes(a.key))
@@ -162,6 +163,7 @@ export function finishSquare(c: LifeContext, j: Job) {
     { kind: 'square', personId: j.who[0], step: j.n, key: j.key.slice(7), value: j.id, station:j.station },
     true,
     j.at,
+    j.design,
   );
   if (!result.ok) note(c, result.reason, j.who[0]);
 }

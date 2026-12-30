@@ -73,14 +73,7 @@ export function characterDetails(g, b, form, t, front = false) {
     r(-6, -17, 13, 3, '#da4041');
     r(3, -16, 3, 6, '#a03148');
   }
-  if (b?.t.ink?.length === 64) {
-    const [x, y] = b.t.placement === 'leg' ? [1, -8] : b.t.placement === 'neck' ? [-2, -19] : [4, -14];
-    for (let j = 0; j < 16; j++) {
-      const i = (j % 4) * 2 + Math.floor(j / 4) * 16;
-      if ([0, 1, 8, 9].some((z) => b.t.ink[i + z] === '1'))
-        r(x + (j % 4), y + Math.floor(j / 4), 1, 1, '#343045');
-    }
-  }
+
 }
 import {hazard} from './brigade'
 export function yard(view, s, lot, add) {

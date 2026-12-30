@@ -1,3 +1,4 @@
+import {designSize} from './ink'
 import {recoverAir,type ClimateBook} from '../../sim/air/records'
 import {restoreTerms,type Terms} from './agreements'
 import {restoreAlerts,type IncidentLog} from '../../sim/emergency/records'
@@ -51,7 +52,7 @@ export function restore(s: WorldState, raw?: Square) {
       if ((ref(k) || ['🥚', '🥛', '🧶', '🐴'].includes(k)) && Number.isSafeInteger(v) && Math.abs(v) < 1e10)
         out.n[k] = v;
     for (const [k, v] of Object.entries(b.t || {}))
-      if (ref(k) && clean(v, /^(previous\.)?pack\d+$/.test(k) ? 900 : 320)) out.t[k] = v;
+      if (ref(k) && clean(v, designSize(k))) out.t[k] = v;
   }
   if (Array.isArray(raw?.leases))
     for (const a of raw.leases.slice(0, 100)) {
@@ -135,7 +136,7 @@ export type Option = [string, string];
 export type Action = {
   key: string;
   title: string;
-  run: (ctx: LifeContext, value: string) => Result | void;
+  run: (ctx: LifeContext, value: string, design?:string) => Result | void;
   cost?: number;
   scene?: number;
   minutes?: number;

@@ -160,6 +160,7 @@ export function ward(v: View) {
 
 export function participant(v: View, action: string) {
   const { step, u, s } = v;
+  if(step===15&&action==='portrait')return s.people[u.t.booking]
   if (step === 12) {
     if (['exam', 'sample', 'resolve'].includes(action)) return s.people[u.t.case12];
     if (action.startsWith('control.')) return s.people[action.slice('control.'.length)];

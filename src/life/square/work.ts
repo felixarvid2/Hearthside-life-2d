@@ -1,3 +1,4 @@
+import {inked,positions,putInk,removeInk} from './ink'
 import { traces, beginInquiry, testimony } from './testimony';
 import {companion} from '../../sim/animals/body'
 import { booked, ward, release } from './cases';
@@ -524,25 +525,22 @@ export function workPage(v: View) {
       show('18+');
       return;
     }
-    if (t.ink) show('✓ ' + t.placement);
+    const current=inked(t)
+    if(current.length)work('clearInk','Ta bort tatuering|Remove tattoo',37,(_,part)=>{
+      removeInk(u,part)
+    },{minutes:15,options:current})
 
     if (h.t.motif)
       work(
         'ink',
         'Tatuera|Tattoo',
         37,
-        (c, id) => {
-          t.placement = id;
-          t.ink = h.t.motif;
+        (c, id,design) => {
+          if(!putInk(u,id,design??h.t.motif,p.id,day))return fail('Invalid pattern')
           train('ink');
-          t.artist = p.id;
         },
         {
-          options: [
-            ['arm', 'Arm'],
-            ['leg', 'Ben|Leg'],
-            ['neck', 'Nacke|Neck'],
-          ],
+          options: positions,
         },
       );
     if (h.n.studio && h.t.motif)
@@ -551,19 +549,13 @@ export function workPage(v: View) {
           'client.' + a.id,
           '✎ ' + a.firstName,
           37,
-          (_, id) => {
-            const client = book(x, a.id);
-            client.t.placement = id;
-            client.t.ink = h.t.motif;
+          (_, id,design) => {
+            if(!putInk(book(x,a.id),id,design??h.t.motif,p.id,day))return fail('Invalid pattern')
             train('ink');
             bond(s, p, a, 3);
           },
           {
-            options: [
-              ['arm', 'Arm'],
-              ['leg', 'Ben|Leg'],
-              ['neck', 'Nacke|Neck'],
-            ],
+            options: positions,
             group: [a],
           },
         );

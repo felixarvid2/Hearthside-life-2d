@@ -223,6 +223,7 @@ export function houseCalls(c: LifeContext) {
     const goal = Number.isInteger(n.callX) ? { x: n.callX, z: n.callZ, level: n.callLevel } : undefined;
     if (
       t.callCode==='fair.judge'?x.entries?.[p.householdId]?.id!==t.callValue||x.entries[p.householdId].judge!==q.id:
+      t.callCode==='square.portrait'?n.callStep!==15||x.books[p.id]?.t.booking!==q.id:
       veterinary
         ? companion(s, p.householdId, n.callStep)?.id !== t.callValue
         : !/^square\.(exam|sample|witness|verify|prepare|resolve|control\.[\w.:-]+)$/.test(t.callCode) ||
