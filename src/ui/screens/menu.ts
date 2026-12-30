@@ -41,9 +41,9 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     onClick: () => {
       const m = modal({ title: t('Spelstatus', 'Game status') });
       const sections = [
-        [t('30.1.0 · Mellanversion', '30.1.0 · Preview'), t(
-          'Följ invånare mellan tomterna. Tryck på telefonen bredvid boken för aktiviteter och taxi. De 2 000 nya animationerna kommer i en senare uppdatering.',
-          'Follow residents between lots. Tap the phone beside the book for activities and taxis. The 2,000 new animations are due in a later update.')],
+        [t('30.2.0 · Mellanversion', '30.2.0 · Preview'), t(
+          '400 av 2 000 nya rörelser finns i spelet. Laga mat, städa, odla eller fiska. Se alla under Telefon → Minnen → Rörelser.',
+          'The first 400 of 2,000 new movements are here. Cook, clean, garden or fish. Try them in Phone → Memories → Movements.')],
         [t('Tillsammans', 'Together'), t(
           'Vuxna partners kan välja Myspys vid en dubbelsäng. En animerad pixelruta med hjärtan täcker båda. Välj om de ska försöka få barn.',
           'Adult partners can spend time together at a double bed under an animated mosaic of hearts. Choose whether to try for a baby.')],

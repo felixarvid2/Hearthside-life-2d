@@ -1,8 +1,8 @@
 # Hearthside Life · Pixel Edition
 
-**[Spela 30.1.0 på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/)** · [Nyheter och spelhjälp](WEBB-30.1.md)
+**[Spela 30.2.0 på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/)** · [Nyheter och spelhjälp](WEBB-30.2.md)
 
-I den här mellanversionen kan du följa invånarna mellan tomterna, öppna aktiviteter via telefonen och forma ett hus med Fribygge. Vuxna partners kan välja Myspys vid en dubbelsäng. De 2 000 nya animationerna är ett kommande steg.
+I den här mellanversionen kan du följa invånarna mellan tomterna, öppna aktiviteter via telefonen och forma ett hus med Fribygge. Vuxna partners kan välja Myspys vid en dubbelsäng. De första 400 av 2 000 nya rörelser visas i vardagen och under Telefon → Minnen → Rörelser.
 
 **Tidigare webbutgåva 30.0.0** · [Granskning av utgåvan](GRANSKNING-30.md) · [Spelguide och omfattning för 60 nya kapitel](STATUS-30.md) · [Frivillig lagringstjänst](services/README.md)
 
