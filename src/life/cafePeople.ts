@@ -19,7 +19,8 @@ export const cafePosition = (p: Person,lot?:string) =>
 export function available(s: WorldState, p: Person) {
  if(p.householdId===s.activeHouseholdId)return false;
  const route=passageFor(s,p.id);
- if(route)return route.purpose==='cafe'&&route.to===s.activeLotId;
+ if(route)return route.purpose==='cafe'&&route.to===s.activeLotId||
+    route.purpose==='neighbour'&&!p.moveOrder&&!isVisitPending(s,p.id)&&!route.outside&&!route.waitingExit;
  if(p.cafeVisit)return p.cafeVisit.owner===s.activeHouseholdId&&p.cafeVisit.lot===s.activeLotId;
  if(isVisitPending(s,p.id)||p.queue.some(a=>a.source==='player'||a.data.social||a.data.role==='listen'))return false;
  return p.location.kind==='lot'&&p.location.lotId===s.activeLotId?!p.queue.length:localOrGuest(s,p);
@@ -153,10 +154,13 @@ function moveInRoom(c: LifeContext) {
       visit = p.cafeVisit;
     if(visit&&(visit.owner!==owner||visit.lot!==lot.id))continue;
     const transfer=passageFor(s,p.id);
+    // A guest can accept an invitation on a bus or in a car. Finish
+    // that leg before leaving for the café. Time in transit is never billed.
+    if(!visit&&role?.t&&(transfer||p.location.lotId!==lot.id))
+      role.t.away=Math.max(role.t.away??0,now-role.t.start);
     if(transfer)continue;
     if(role&&!visit&&p.location.lotId!==lot.id&&available(s,p)){
-      const until=sim.inviteTo([p],lot.id,'cafe');
-      if(until>now&&role.t)role.t.away=(role.t.away??0)+until-now;
+      sim.inviteTo([p],lot.id,'cafe');
       continue;
     }
     if (

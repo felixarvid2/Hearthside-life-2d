@@ -1001,7 +1001,8 @@ export function venueTick(c: LifeContext, v: Cafe, owner: Person) {
   for (const t of [...v.tabs]) {
     if (t.paused !== undefined) continue;
     const person = s.people[t.guest];
-    if(person&&passageFor(s,person.id)?.purpose==='cafe')continue;
+    const route=person&&passageFor(s,person.id)
+    if(route&&(route.purpose==='cafe'||route.purpose==='neighbour'&&available(s,person)))continue;
     if (!person || (!person.cafeVisit && !available(s, person))) {
       endLesson(c, t);
       t.paused = now;
