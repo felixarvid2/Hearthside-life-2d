@@ -71,7 +71,7 @@ export function adoptionPreview(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec, 
   const name = spec.firstName.trim();
   if (!name) return bad('Give the child a first name.');
   if (name.length > NAME_MAX_LENGTH || (spec.lastName ?? '').length > NAME_MAX_LENGTH) return bad(`Names can have at most ${NAME_MAX_LENGTH} letters.`);
-  if (hh && hh.funds < base.fee && !ctx.state.settings.unlimitedFunds) return bad(`Not enough household funds ($${(base.fee / 100).toFixed(0)} needed).`);
+  if (!birth && hh && hh.funds < base.fee && !ctx.state.settings.unlimitedFunds) return bad(`Not enough household funds ($${(base.fee / 100).toFixed(0)} needed).`);
   return { ...base, ok: true, parents };
 }
 
@@ -141,8 +141,11 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false
 
   let location: PersonLocation = homeLocation(state, adopter, ctx.now);
   const here = lotLoc(adopter);
-  const lot = here ? state.lots[here.lotId] : undefined;
-  if (here && lot) location = { kind: 'lot', lotId: here.lotId, level: here.level, x: here.x, z: here.z, facing: here.facing, posture: 'standing' };
+  const lot = birth && hh.homeLotId ? state.lots[hh.homeLotId] : here ? state.lots[here.lotId] : undefined;
+  if (birth && lot && here?.lotId!==lot.id){
+    const spot=entrySpots(ctx,lot,1)[0]!;
+    location={kind:'lot',lotId:lot.id,level:lot.entry.level,...spot,posture:'lying'};
+  } else if (here && lot) location = { kind: 'lot', lotId: here.lotId, level: here.level, x: here.x, z: here.z, facing: here.facing, posture: 'standing' };
   const child = createPerson(state, ctx.content, draft, hh.id, location);
   if(birth&&state.journal?.arc&&parents.length){
     const arc=state.journal.arc,record=arc.people[child.id]??={score:{},choice:{}}

@@ -1,4 +1,4 @@
-import {isAdult} from '../core/relations'
+import { isAdult } from '../core/relations';
 import type { WorldState, Person } from '../core/types';
 import type { GameEvent } from '../core/events';
 import { MAX_HOUSEHOLD_SIZE } from '../sim/tuning';
@@ -27,7 +27,7 @@ export type YearAction = {
   index?: number;
 };
 export type Pet = {
-  playing?:number
+  playing?: number;
   species: 'cat' | 'dog';
   owner: string;
   coat: string;
@@ -55,13 +55,15 @@ export interface Year {
 export const coats = ['#f5bb60', '#8e7168', '#f4e3bf', '#454058', '#ce7240'];
 const clean = (v: unknown, n = 24): v is string =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= n;
+// The simulation advances in 15-second ticks, including saves made while a care action runs.
+const time = (n: unknown): n is number => typeof n === 'number' && n >= 0 && Number.isSafeInteger(4 * n);
 export function yearsFrom(s: WorldState, data?: Record<string, Year>) {
   const result: Record<string, Year> = {};
   for (const id of Object.keys(s.households)) {
     const a = data?.[id];
     if (!a || !ref(id)) continue;
     const numbers = (map: Record<string, number>) =>
-      Object.fromEntries(Object.entries(map || {}).filter(([k, v]) => ref(k) && !!s.people[k] && natural(v)));
+      Object.fromEntries(Object.entries(map || {}).filter(([k, v]) => ref(k) && !!s.people[k] && time(v)));
     const e = a.expected;
     result[id] = {
       pets: Array.isArray(a.pets)
@@ -73,7 +75,8 @@ export function yearsFrom(s: WorldState, data?: Record<string, Year>) {
                 coats.includes(p.coat) &&
                 ['dog', 'cat'].includes(p.species) &&
                 ref(p.owner) &&
-                [p.day, p.bond, p.skill, p.health, p.last].every(natural) &&
+                [p.day, p.bond, p.skill, p.health].every(natural) &&
+                time(p.last) &&
                 ['calm', 'playful'].includes(p.trait),
             )
             .slice(0, 4)
@@ -87,14 +90,12 @@ export function yearsFrom(s: WorldState, data?: Record<string, Year>) {
             .slice(0, 240)
         : [],
       expected:
-        e && clean(e.name) && natural(e.due) && ref(e.parent) && ['boy', 'girl'].includes(e.sex)
-          ? e
-          : undefined,
+        e && clean(e.name) && time(e.due) && ref(e.parent) && ['boy', 'girl'].includes(e.sex) ? e : undefined,
       leave: numbers(a.leave),
       love: numbers(a.love),
-      partyUntil: natural(a.partyUntil) ? a.partyUntil : 0,
+      partyUntil: time(a.partyUntil) ? a.partyUntil : 0,
       lastDay: natural(a.lastDay) ? a.lastDay : 0,
-      lastDate: natural(a.lastDate) ? a.lastDate : 0,
+      lastDate: time(a.lastDate) ? a.lastDate : 0,
       pram: !!a.pram,
     };
   }
@@ -124,40 +125,43 @@ export function yearEvent(c: LifeContext, e: GameEvent) {
   const { s } = c;
   if (!s.journal) return;
   if (e.type === 'tick') {
-    const y = s.journal.years[s.activeHouseholdId],
-      day = dayOf(s);
-    if (!y) return;
-    if (day > y.lastDay) {
-      for (const pet of y.pets) {
-        const holiday=s.journal.coast?.trips[s.activeHouseholdId]
-        if(holiday?.sitter&&holiday.start<=s.clock.minutes&&holiday.back>s.clock.minutes)continue
-        pet.health = Math.max(0, pet.health - (day - pet.day > 56 ? 4 : 2));
-        pet.bond = Math.max(0, pet.bond - 1);
+    const day = dayOf(s);
+    for (const [house, y] of Object.entries(s.journal.years)) {
+      if (!s.households[house] || !y) continue;
+      if (day > y.lastDay) {
+        for (const pet of y.pets) {
+          const holiday = s.journal.coast?.trips[house];
+          if (holiday?.sitter && holiday.start <= s.clock.minutes && holiday.back > s.clock.minutes) continue;
+          pet.health = Math.max(0, pet.health - (day - pet.day > 56 ? 4 : 2));
+          pet.bond = Math.max(0, pet.bond - 1);
+        }
+        y.lastDay = day;
       }
-      y.lastDay = day;
-    }
-    const b = y.expected;
-    if (b && s.clock.minutes >= b.due) {
-      const parent = member(s, b.parent);
-      if (!parent) {
+      const b = y.expected;
+      if (b && s.clock.minutes >= b.due) {
+        const parent = s.people[b.parent];
+        if (!parent) {
+          delete y.expected;
+          continue;
+        }
         delete y.expected;
-        return;
-      }
-      delete y.expected;
-      const r = c.sim.welcomeBaby(parent.id, b.name, b.sex);
-      if (!r.ok) {
-        y.expected = { ...b, due: s.clock.minutes + 360 };
-        note(c, r.reason, parent.id);
-        return;
-      }
-      y.entries = y.entries.filter((e) => e.who !== r.personId || e.day !== day);
-      log(s, parent, b.name + ' föddes', b.name + ' was born');
-      y.leave[parent.id] = s.clock.minutes + 3 * 1440;
-      const family=s.journal.arc?.homes[parent.householdId]?.choice
-      if(family?.more){
-        const [name,...rest]=family.more.split(',')
-        family.more=rest.join(',')
-        if(name)y.expected={...b,name,sex:b.sex==='girl'?'boy':'girl',due:s.clock.minutes+1}
+        const r = c.sim.welcomeBaby(parent.id, b.name, b.sex);
+        if (!r.ok) {
+          y.expected = { ...b, due: s.clock.minutes + 360 };
+          if (parent.householdId === s.activeHouseholdId) note(c, r.reason, parent.id);
+          continue;
+        }
+        const kin = year(s, parent.householdId);
+        kin.entries = kin.entries.filter((e) => e.who !== r.personId || e.day !== day);
+        log(s, parent, b.name + ' föddes', b.name + ' was born');
+        kin.leave[parent.id] = s.clock.minutes + 3 * 1440;
+        const family = s.journal.arc?.homes[parent.householdId]?.choice;
+        if (family?.more) {
+          const [name, ...rest] = family.more.split(',');
+          family.more = rest.join(',');
+          if (name)
+            kin.expected = { ...b, name, sex: b.sex === 'girl' ? 'boy' : 'girl', due: s.clock.minutes + 1 };
+        }
       }
     }
     return;
@@ -250,7 +254,7 @@ export function yearAction(c: LifeContext, a: YearAction) {
       pet.owner = p.id;
       pet.bond = Math.min(100, pet.bond + (pet.trait === 'playful' && a.action === 'play' ? 12 : 6));
       pet.last = now + 60;
-      pet.playing=a.action==='play'?now+30:0;
+      pet.playing = a.action === 'play' ? now + 30 : 0;
       fun(12 + pet.skill);
       if (pet.skill === 10 && a.action === 'train')
         log(s, p, pet.name + ' lärde sig alla trick', pet.name + ' mastered every trick');
