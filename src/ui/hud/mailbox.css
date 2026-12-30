@@ -1,0 +1,71 @@
+.mailbox .mail-turn,
+.mailbox .mail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mailbox .mail-actions,
+.mailbox .mail-turn,
+.mailbox .mail-slip {
+  margin-block: 10px;
+}
+.mailbox .mail-turn {
+  padding: 10px 12px;
+  color: #ffefc0;
+  background: #25514b;
+  border: 2px solid #543334;
+  border-radius: 6px;
+  box-shadow: 0 3px #8f5540;
+}
+.mailbox .mail-turn > b {
+  padding: 3px 8px;
+  color: #472e2c;
+  background: #ffc365;
+  border-radius: 3px;
+}
+.mailbox .mail-actions .btn {
+  flex-grow: 1;
+}
+.mailbox .mail-turn p,
+.mailbox .mail-slip p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.mailbox .mail-paper,
+.mailbox .mail-slip {
+  background: #ffefbf;
+  color: #553533;
+  border: 2px solid #965543;
+  box-shadow: 0 3px #7f4b39;
+  border-radius: 5px;
+  padding: 12px;
+}
+.mailbox .mail-slip.read {
+  background: #ffe5af;
+  border-color: #c3865d;
+  box-shadow: 0 2px #ad7651;
+}
+.mailbox .mail-slip .muted-note {
+  color: #754735;
+}
+.mailbox .mail-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.mailbox .mail-paper textarea,
+.mailbox .mail-paper select {
+  width: 100%;
+  min-height: 44px;
+  background: #fffcdd;
+  border: 2px solid #764138;
+  border-radius: 4px;
+  padding: 8px;
+  color: #513134;
+  resize: vertical;
+  font: inherit;
+  box-sizing: border-box;
+}

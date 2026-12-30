@@ -1,4 +1,11 @@
 {
+  "Mail is waiting at the gate.": "Det finns post att hämta vid grinden.",
+  "Ten fresh ingredients arrived.": "Tio färska råvaror levererades.",
+  "Mail for @.": "Post till $1.",
+  "No mail yet.": "Ingen post ännu.",
+  "No collection available.": "Posten kan inte hämta fler försändelser just nu.",
+  "Grocery delivery": "Matleverans",
+  "Postage": "Porto",
   "@ cannot reach the street. Open a path at the front of the lot.": "$1 kan inte nå gatan. Öppna en väg vid tomtens framsida.",
   "@ cannot reach the street.": "$1 kan inte ta sig ut till gatan.",
   "The entrance at @ is blocked.": "Entrén vid $1 är blockerad.",

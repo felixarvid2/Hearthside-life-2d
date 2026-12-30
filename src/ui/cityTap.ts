@@ -1,3 +1,4 @@
+import {mailbox} from './hud/mailbox';
 import { lineChoice, timetable } from './hud/timetable';
 import type { Shell } from './hud/shell';
 import type { PickResult, Result } from '../game/api';
@@ -56,6 +57,8 @@ function address(sh: Shell, p: Person, lotId: string, done: (r: Result) => boole
       },
     }),
   );
+  if(lot.kind==='residential'&&!lot.buildSiteFor)
+    rows.append(rowButton({icon:'letter',title:t('Brevlåda','Mailbox'),onClick:()=>{m.close();mailbox(sh,p,lotId)}}))
   const timetableRow = lineChoice(sh, p, lotId, () => m.close());
   if (timetableRow) rows.append(timetableRow);
   const go = (walk: boolean) => {
@@ -183,6 +186,10 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     lot = s.lots[lotId];
   if (!actor || !lot) return false;
   const done = (r: Result) => indicate(sh, r, ripple);
+  if(pick.kind==='mailbox'){
+    mailbox(sh,actor,pick.lotId,pick.line);
+    return true;
+  }
   if (pick.kind === 'busStop') {
     timetable(sh, actor, pick.lotId, pick.line);
     return true;

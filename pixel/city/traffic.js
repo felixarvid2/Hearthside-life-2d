@@ -205,7 +205,12 @@ function motor(f, q, people, r) {
     const [x0, y0] = p((back + nose - 1.11) / 2, outer, 1.56);
     v.box(x0 - 8, y0 - 7, 17, 13, '#438478');
     v.box(x0 - 5, y0 - 5, 11, 9, sun);
-    v.box(x0 - 1, y0 - 4, 2, 7, '#af6439');
+    if(r?.publicRun?.service==='post'){
+      for(let j=0;j<3;j++){
+        v.box(x0-5+2*j,y0-4+1.5*j,3,2,'#af6439');
+        v.box(x0+3-2*j,y0-4+1.5*j,3,2,'#af6439');
+      }
+    }else v.box(x0 - 1, y0 - 4, 2, 7, '#af6439');
   } else {
     for (let j = 0; j < panes; j++) {
       const a = back + 0.08 + ((nose - back - 0.16) / panes) * j;
@@ -518,6 +523,11 @@ function one(f, r, people, q) {
           : people.length
             ? bikeDraw(f, q, people[0])
             : undefined;
+      if(r?.publicRun?.service==='post'){
+        const stop=r.stops.slice(q.leg).find(p=>p.call)?.call;
+        if(stop)f.v.hits.push({p:{kind:'mailbox',lotId:stop,line:r.publicRun.line},
+          test:(i,j)=>Math.abs(i-x)<53&&j<=y+5&&j>y-61});
+      }
       if (r?.publicRun && (q.by === BUS || q.by === FERRY)) {
         const stop = r.stops.slice(q.leg).find((p) => p.call)?.call;
         if (stop)

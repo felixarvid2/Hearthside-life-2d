@@ -118,6 +118,7 @@ export type PickResult = (
   | { kind: 'sea'; at:{x:number;z:number} }
   | { kind: 'street'; at:{x:number;z:number} }
   | { kind: 'address'; lotId:Id }
+  | { kind: 'mailbox'; lotId:Id; line?:string }
   | { kind: 'busStop'; lotId:Id; line?:string }
   | { kind: 'none' }
 ) & { lotId?:Id; cityLevel?:number; street?:boolean };

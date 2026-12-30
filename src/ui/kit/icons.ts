@@ -63,6 +63,8 @@ const P: Record<string, string> = {
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
+  edit: '<path d="M4 20l5-1 12-12-4-4L5 15zM14 6l4 4M5 15l4 4M12 20h9"/>',
+  letter: '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M3 6l9 7 9-7M3 18l6-6m6 0 6 6"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>',
   book: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/><path d="M5 9h3m8 0h3m-14 4h3m8 0h3"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',

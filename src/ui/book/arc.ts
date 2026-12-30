@@ -1,3 +1,4 @@
+import {mailbox} from '../hud/mailbox';
 import {localOrGuest} from '../../sim/city/residents';
 import { displayArea } from '../../world/rooms';
 import {available,arrived} from '../../life/cafePeople';
@@ -904,6 +905,7 @@ function draw(b: Book, i: number) {
           ),
         ),
         row(act('Köp fyra $12|Buy four $12', 'groceries'), act('Sälj en $2.50|Sell one $2.50', 'sell')),
+        btn(sw('Beställ med posten|Order by mail'),()=>{b.close();mailbox(b.sh,p,home.homeLotId!)},'letter'),
       ),
     );
     const crops = Object.values(CROP_BY_ID).filter((x) => hs.score['crop.' + x.id] > 0);

@@ -343,8 +343,29 @@ function court(f, i, j) {
         v.box(x - 6, y - 26, 12, 7, '#4ba39b');
         v.box(x - 4, y - 28, 8, 3, '#8fd2b2');
         v.box(x - 5, y - 25, 7, 2, '#23474a');
-        v.box(x + 5, y - 31, 2, 11, '#823734');
-        v.box(x + 5, y - 32, 6, 5, '#ed5f50');
+        const owner=f.s.households[f.s.activeHouseholdId], mine=owner?.homeLotId===plot.id;
+        const mail=mine&&f.s.post?.some(a=>a.at!==undefined&&a.opened===undefined&&owner.memberIds.includes(a.to));
+        const flag=mail||mine&&f.s.post?.some(a=>a.picked===undefined&&owner.memberIds.includes(a.sender));
+        if(flag){
+          v.box(x + 5, y - 36, 2, 14, '#823734');
+          v.box(x + 5, y - 36, 7, 5, '#ed5f50');
+        }else{
+          v.box(x+5,y-23,8,2,'#823734');
+          v.box(x+10,y-23,4,6,'#ed5f50');
+        }
+        let top=y-23;
+        if(mail){
+          const cy=y-53+(v.opts.reducedMotion?0:Math.round(Math.sin(v.clock*3)*2));
+          v.box(x-13,cy,26,18,ink);v.box(x-11,cy+2,22,14,'#ffe9a3');
+          for(let i=0;i<5;i++){
+            v.box(x-11+i*2,cy+2+i*1.5,4,2,'#b36333');
+            v.box(x+7-i*2,cy+2+i*1.5,4,2,'#b36333');
+          }
+          v.box(x+7,cy-4,9,9,ink);v.box(x+8,cy-3,7,7,'#e55236');top=cy+9;
+        }
+        v.visible.set('post:'+plot.id,[x,top]);
+        const tap=Math.min(34,Math.max(15,18/v.scale));
+        v.hits.push({p:{kind:'mailbox',lotId:plot.id},test:(i,j)=>Math.abs(i-x)<=tap&&j>top-tap&&j<y-3});
       },
     ]);
   }

@@ -156,6 +156,7 @@ function build(city: City): Lines {
   };
   for (const [z, sites] of byRow) {
     sites.sort((a, b) => b.bay.x - a.bay.x);
+    add(makeLine(city, 'P' + z, 'post', sites, 17 + (Math.abs(z / BLOCK) % 8) * 11, 360));
     if (sites.length === 1) continue;
     const n = Math.ceil(sites.length / 7),
       size = Math.ceil(sites.length / n);
@@ -166,7 +167,6 @@ function build(city: City): Lines {
     }
     const mid = sites[Math.floor(sites.length * 0.5)];
     if (z <= QUAY) {
-      add(makeLine(city, 'P' + z, 'post', sites, 17 + index * 11, 360));
       add(makeLine(city, 'C' + z, 'traffic', [mid], index * 5, 18));
       add(makeLine(city, 'C<' + z, 'traffic', [mid], index * 9 + 3, 18));
     }

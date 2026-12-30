@@ -4,6 +4,7 @@ import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
 import {steer,sailTick,type HelmInput} from './city/sailing'
+import { deliveries, restoreMail } from './city/post';
 import { reviseEntrance, waitAtGate } from './city/arrival';
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
 import {direct,type StreetMove} from './city/directions';
@@ -198,6 +199,7 @@ export class Simulation {
     // 2. Schedule
     furnishCity(ctx);
     sailTick(ctx);
+    deliveries(ctx);
     waitAtGate(ctx);
     doorstep(ctx);
     ensureFirstVisit(ctx);
@@ -413,6 +415,7 @@ export class Simulation {
     const state = this.getState();
     this.seen = state;
     cleanJourneys(state);
+    restoreMail(state);
     keepAddresses(state);
     if(state.journal){furnishCity(this.makeCtx(state),true);operate(state);}
     this.rebuildCaches(state);
