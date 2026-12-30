@@ -1033,10 +1033,10 @@ export class GameView {
     if(channel)drawScreen(g,def,(o.rot+this.r)%4,x,y,channel.content,this.opts.reducedMotion?0:channel.content==='training'?Math.floor((this.displayed.clock.minutes-channel.start)*96/30+18):Math.floor(this.clock*6),shape,this.r)
     g.restore();
     if (ghost) return;
-    if (o.defId === 'plant-potted'&&!trim) {
+    if (o.defId === 'plant-potted'&&!trim&&!shape) {
       g.drawImage(images.plant, x - 15, y - 42, 30, 45);
     }
-    if (o.defId === 'rug-rectangle'&&!trim) {
+    if (o.defId === 'rug-rectangle'&&!trim&&!shape) {
       for (let j = 0; j < 4; j++)
         for (let k = 0; k < 4; k++) {
           const [a, b] = this.project(o.x + (w * (j + 0.5)) / 4, o.z + (d * (k + 0.5)) / 4);

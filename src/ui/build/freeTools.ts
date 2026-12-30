@@ -1,8 +1,11 @@
+import { gridRuns } from '../../building/roomShell';
+import { roomHandles } from './roomHandles';
+import { selectRoom } from '../../building/roomTransform';
 import type { Shell } from '../hud/shell';
 import { t, tr, money, btn, h, field, select, row } from '../book/kit';
 import { modal, toast } from '../kit/components';
 import type { Stroke, FinishRef, PointXZ as Point } from '../../core/types';
-import { computeRooms, roomArea, roomAtPoint } from '../../world/rooms';
+import { roomArea } from '../../world/rooms';
 import {
   add,
   along,
@@ -201,6 +204,7 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     dragOrigin: Point | undefined,
     levelAt = 0,
     focus: Point | undefined;
+  let roomTool: ReturnType<typeof roomHandles> | undefined;
   let pending: FreeBuild | undefined, world: ReturnType<typeof s> | undefined;
   const definitions = (kind: string) =>
     Object.values(db.openings).filter((o) => o.kind === kind && o.status === 'ready');
@@ -283,6 +287,7 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     return true;
   }
   function clear() {
+    roomTool = undefined;
     points = [];
     focus = undefined;
     selected = undefined;
@@ -299,11 +304,13 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     const pick = api.view.pick(x, y);
     let best = Infinity,
       wall: Stroke | undefined;
-    for (const w of Object.values(lot().strokes ?? {})) {
+    const legacy = gridRuns(lot(), level(), db);
+    const all = [...Object.values(lot().strokes ?? {}).map((w) => ({ w, keys: [w.id] })), ...legacy];
+    for (const { w, keys } of all) {
       if (w.level !== level()) continue;
       const d = closest(flatten(w.points), p).distance;
-      const merit = d < 0.33 ? d : pick.kind === 'wall' && pick.wallId === w.id ? 0.34 : d;
-      if (merit < best && merit < 1.1) {
+      const merit = d < 0.33 ? d : pick.kind === 'wall' && keys.includes(pick.wallId) ? 0.34 : d;
+      if (merit < best && merit < (tool === 'edit' ? 0.57 : 0.92)) {
         best = merit;
         wall = w;
       }
@@ -378,6 +385,10 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     }
     tentative = undefined;
     const p = input(x, y);
+    if (roomTool) {
+      roomTool.tap(p);
+      return true;
+    }
     if (making()) {
       const q = gridPoint(p);
       if (polygon()) {
@@ -399,6 +410,11 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     if (!active) return false;
     const p = input(x, y);
     tentative = undefined;
+    if (roomTool) {
+      roomTool.gesture(k, p, x, y, interrupted);
+      render(k !== 'end');
+      return true;
+    }
     if (k === 'start') {
       drag = handle(x, y);
       dragOrigin = p;
@@ -632,6 +648,19 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     render();
   }
   function confirm() {
+    if (roomTool) {
+      const a = roomTool.action();
+      if (!a) return;
+      const result = api.manage(a);
+      if (!result.ok) {
+        toast(tr(result.reason), 'warning');
+        return;
+      }
+      clear();
+      render();
+      sh.sound('confirm');
+      return;
+    }
     if (pending && !commit.disabled) send(pending);
   }
   function render(fast = false) {
@@ -641,6 +670,12 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
       levelAt = level();
       world = s();
       clear();
+    }
+    if (roomTool) {
+      undo.disabled = !api.canUndo();
+      redo.disabled = !api.canRedo();
+      roomTool.render(fast, guide(), info, extras, grid, commit);
+      return;
     }
     const next = (pending = draft());
     const result = next && estimate(s(), db, next);
@@ -680,7 +715,7 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
       pen.mark = along(line, at).p;
     } else if (selected && tool === 'edit') pen.mark = focus;
     if (next?.op === 'floor') {
-      const r = roomAtPoint(computeRooms(lot(), level()), next.at);
+      const r = selectRoom(lot(), level(), next.at)?.room;
       if (!r?.outdoor) pen.fill = r?.rings;
       pen.mark = next.at;
     }
@@ -698,11 +733,8 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
             : tool === 'floor'
               ? t('Tryck inuti ett slutet rum.', 'Tap inside a closed room.')
               : tool === 'edit'
-                ? t(
-                    'Välj en fri vägg. Dra i den eller i handtagen.',
-                    'Select a free wall. Drag it or its handles.',
-                  )
-                : t('Tryck på en fri vägg.', 'Tap a free wall.')
+                ? t('Välj en vägg eller tryck i ett rum.', 'Pick a wall or tap inside a room.')
+                : t('Tryck på en vägg.', 'Tap a wall.')
       : result.ok
         ? [
             result.area
@@ -742,6 +774,21 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
       ? numberValue(guide().pitch) + ' m'
       : t('Fritt', 'Free');
     const bar: HTMLElement[] = [grid];
+    if (focus && (tool === 'floor' || (tool === 'edit' && !selected))) {
+      const from = focus,
+        found = selectRoom(lot(), level(), from);
+      if (found) {
+        const startRoom = (copy: boolean) => {
+          roomTool = roomHandles(api, found.room, from, copy, gridPoint, numeric, () => render());
+          render();
+        };
+        bar.push(
+          btn(t('Flytta rum', 'Move room'), () => startRoom(false)),
+          btn(t('Kopiera', 'Copy'), () => startRoom(true)),
+        );
+        if (tool === 'edit') info.textContent = numberValue(roomArea(found.room)) + ' m²';
+      }
+    }
     if (placing()) {
       const selectType = select(
         definitions(tool).map((d) => [d.id, tr(d.name)]),
@@ -825,6 +872,6 @@ export function freeTools(sh: Shell, root: HTMLElement, panel: HTMLElement, begi
     pick,
     confirm,
     active: () => active,
-    draw: () => active && (making() || tool === 'edit' || placing()),
+    draw: () => active && (!!roomTool || making() || tool === 'edit' || placing()),
   };
 }

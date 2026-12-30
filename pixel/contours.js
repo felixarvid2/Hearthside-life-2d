@@ -479,6 +479,20 @@ export function preview(v) {
       line(arc(1), project(v, start), accent, 2 * scale);
     }
   }
+  if(pen.arrange){
+    if(pen.ghost){
+      const parts=new Map(pen.ghost.map(o=>[o.id,o]));
+      const depth=o=>v.project(o.pose.x,o.pose.z)[1]+(o.supportId?3:0);
+      for(const o of pen.ghost.slice().sort((a,b)=>depth(a)-depth(b))){
+         v.object({...o,previewBase:parts.get(o.supportId)},true);
+      }
+    }
+    if(pen.mark){
+      g.setLineDash([3*scale,3*scale]);
+      for(const h of pen.handles)line(project(v,pen.mark),project(v,h),accent,1.3*scale);
+      g.setLineDash([]);
+    }
+  }
   const knots = pen.handles;
   if (knots.length > 2 && !pen.closed) {
     g.setLineDash([3 * scale, 3 * scale]);
@@ -489,7 +503,7 @@ export function preview(v) {
   for (const [i, p] of knots.entries()) {
     const [x, y] = project(v, p),
       size = (i === pen.active ? 7 : 5.5) * scale;
-    const control = i !== 0 && i !== knots.length - 1 && !pen.closed;
+    const control = pen.arrange ? i===2 : i !== 0 && i !== knots.length - 1 && !pen.closed;
     if (control) {
       v.oval(x, y, size + 1, size + 1, '#563427');
       v.oval(x, y, size - 1, size - 1, '#ffb73c');

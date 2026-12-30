@@ -8,11 +8,13 @@ import type { Lot, WorldState, Stroke, Inset, FinishRef, FinishPatch } from '../
 import { chargeFor, saleValue } from './plans';
 import { emit } from './commands';
 import { defaultWallFinish, structurePrice, isValidWallHeight } from './buildPlans';
+import { adoptRuns } from './roomShell';
+import { faces } from '../world/free/faces';
 import { computeRooms, roomArea, roomAtPoint, type Room } from '../world/rooms';
 import { validLevel, syncLevels, levelSeeds, newLevelProblems, stairHoles } from '../world/levels';
 import { buildNavGrid, findPathGrid } from '../world/navgrid';
 import { accessPoints } from '../world/placement';
-import {slopeObstacles} from '../world/free/steps';
+import { slopeObstacles } from '../world/free/steps';
 import { wallMount } from '../world/free/fit';
 import { shapes, position, exact } from '../world/free/pose';
 import { BODY, SKIN } from '../world/free/space';
@@ -64,7 +66,7 @@ type Edit =
   | { op: 'slab'; points: Point[]; finish?: FinishRef }
   | { op: 'floor'; at: Point; finish?: FinishRef; ceiling?: string };
 export type FreeBuild = { kind: 'freeBuild'; level: number } & Edit;
-type RecordSet = Pick<Lot, 'strokes' | 'patches'>;
+type RecordSet = Pick<Lot, 'strokes' | 'patches' | 'walls' | 'openings'>;
 interface Draft {
   ok: true;
   cost: number;
@@ -177,11 +179,22 @@ function moved(w: Stroke, points: Point[], height = w.height) {
 }
 
 export function estimate(s: WorldState, db: ContentDB, a: FreeBuild, thorough = false): Estimate {
-  const lot = s.lots[s.activeLotId],
-    level = a.level,
+  let lot = s.lots[s.activeLotId];
+  const level = a.level,
     hh = s.households[s.activeHouseholdId];
   if (!lot || !hh || !validLevel(level)) return fail('Invalid level.');
   const counter = { nextId: s.nextId };
+  if (
+    'id' in a &&
+    Object.keys(lot.walls).length &&
+    (lot.walls[a.id] || (a.op === 'reshape' && a.weld !== false))
+  ) {
+    const adopted = adoptRuns(lot, db, a.id, a.op === 'reshape' && a.weld !== false, counter);
+    if (adopted) {
+      lot = adopted.copy;
+      a = { ...a, id: adopted.selected };
+    }
+  }
   const strokes = { ...lot.strokes };
   let patches = lot.patches ?? [];
   const changed: Stroke[] = [];
@@ -250,7 +263,7 @@ export function estimate(s: WorldState, db: ContentDB, a: FreeBuild, thorough = 
     if (a.finish)
       cost = chargeFor(s, Math.round(db.floorDesigns[a.finish.designId].price * result.chargedArea));
   } else if (a.op === 'floor') {
-    const room = roomAtPoint(computeRooms(lot, level), a.at);
+    const room = roomAtPoint(faces(lot, level), a.at);
     if (!room || room.outdoor || !room.rings) return fail('Select a closed room.');
     if (a.finish && !allowedFinish(db, a.finish, 'floor')) return fail('Invalid floor finish.');
     if (a.ceiling !== undefined && a.ceiling !== '' && !/^#[a-f0-9]{6}$/i.test(a.ceiling))
@@ -386,7 +399,15 @@ export function estimate(s: WorldState, db: ContentDB, a: FreeBuild, thorough = 
     const reason = conflict(s, db, lot, next, level, changed, thorough);
     if (reason) return fail(reason);
   }
-  return { ok: true, cost, metres, area, changed, nextId: counter.nextId, next: { strokes, patches } };
+  return {
+    ok: true,
+    cost,
+    metres,
+    area,
+    changed,
+    nextId: counter.nextId,
+    next: { strokes, patches, walls: lot.walls, openings: lot.openings },
+  };
 }
 
 function coincident(a: Boundary, b: Boundary) {
@@ -408,7 +429,7 @@ export function conflict(
   const ids = new Set(changed.map((w) => w.id)),
     edges = boundaries(next, level, db);
   const fresh = edges.filter((e) => ids.has(e.wall.id));
-  const objects = Object.values(lot.objects).filter((o) => o.level === level && db.objects[o.defId]);
+  const objects = Object.values(next.objects).filter((o) => o.level === level && db.objects[o.defId]);
   const people = Object.values(s.people).filter(
     (p) => p.location.kind === 'lot' && p.location.lotId === lot.id && p.location.level === level,
   );
@@ -471,7 +492,7 @@ export function conflict(
   for (const o of objects) {
     const d = db.objects[o.defId];
     if (d.layer === 'wall' || d.needsWall) {
-      if (!wallMount(next, db, o, d) && wallMount(lot, db, o, d))
+      if (!wallMount(next, db, o, d) && (!lot.objects[o.id] || wallMount(lot, db, lot.objects[o.id], d)))
         return 'Move the ' + d.name + ' off this wall first.';
       if (d.layer === 'wall') continue;
     }
@@ -479,7 +500,8 @@ export function conflict(
       if (fresh.some((e) => cuts(poly, e.a, e.b))) return 'A wall would cross the ' + d.name + '.';
   }
   if (!thorough) return;
-  if(fresh.some(e=>!e.door&&slopeObstacles(next,level).some(poly=>cuts(poly,e.a,e.b))))return 'Keep the stairs clear.';
+  if (fresh.some((e) => !e.door && slopeObstacles(next, level).some((poly) => cuts(poly, e.a, e.b))))
+    return 'Keep the stairs clear.';
   const issues = newLevelProblems(lot, next, db);
   if (issues.length) return issues[0].text;
   const after = buildNavGrid(next, db, level),
@@ -516,12 +538,16 @@ export function conflict(
       return p.firstName + ' needs a way out.';
   }
   for (const o of objects) {
-    const points = (g: typeof before) =>
-      accessPoints({ grid: g, content: db, objectById: (id) => lot.objects[id] }, o, db.objects[o.defId]);
-    const old = points(before);
-    if (!old) continue;
-    const now = points(after);
-    if ((!now || !reachable(after, now.tiles)) && reachable(before, old.tiles))
+    const points = (g: typeof before, l: Lot) =>
+      accessPoints(
+        { grid: g, content: db, objectById: (id) => l.objects[id] },
+        l.objects[o.id],
+        db.objects[o.defId],
+      );
+    const now = points(after, next);
+    if (!now || reachable(after, now.tiles)) continue;
+    const old = lot.objects[o.id] && points(before, lot);
+    if (!old || reachable(before, old.tiles))
       return 'Add a door to reach the ' + db.objects[o.defId].name + '.';
   }
 }
@@ -541,12 +567,19 @@ export function freeBuild(c: LifeContext, a: FreeBuild) {
     return fail('Choose your home or building site.');
   const result = estimate(s, c.db, a, true);
   if (!result.ok) return result;
-  const before: RecordSet = { strokes: lot.strokes, patches: lot.patches };
+  const before: RecordSet = {
+    strokes: lot.strokes,
+    patches: lot.patches,
+    walls: lot.walls,
+    openings: lot.openings,
+  };
   const set = (ctx: CommandContext, r: RecordSet) => {
     const l = ctx.state.lots[lot.id];
-    if (r.strokes && Object.keys(r.strokes).length) l.strokes = r.strokes;
+    l.walls = r.walls;
+    l.openings = r.openings;
+    if (r.strokes && (r === before || Object.keys(r.strokes).length)) l.strokes = r.strokes;
     else delete l.strokes;
-    if (r.patches?.length) l.patches = r.patches;
+    if (r.patches && (r === before || r.patches.length)) l.patches = r.patches;
     else delete l.patches;
     syncLevels(l);
     emit(ctx, l.id, 'all');

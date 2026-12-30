@@ -12,11 +12,13 @@ export interface Sketch {
   handles: Point[];
   ok: boolean;
   fill?: Point[][];
-  preview?:import('../core/types').Platform|import('../core/types').Flight;
+  preview?: import('../core/types').Platform | import('../core/types').Flight;
   inset?: { a: Point; b: Point; door: boolean; flip: boolean };
   mark?: Point;
   active?: number;
   closed?: boolean;
+  arrange?: boolean;
+  ghost?: import('../core/types').PlacedObject[];
 }
 export const sketches = new WeakMap<WorldState, Sketch>();
 export const guides = new WeakMap<WorldState, Guide>();

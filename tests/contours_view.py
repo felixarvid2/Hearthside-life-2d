@@ -46,6 +46,17 @@ def draw(p):
     tap(12.1,2.3)
     confirm()
     assert p.evaluate('lot().patches.length===1 && Object.values(lot().strokes).flatMap(w=>w.insets).length===2')
+    # Resize a non-rectangular room and undo the entire change in a single step.
+    tap(12.1,2.3)
+    p.locator('.free-extra').get_by_text('Flytta rum',exact=True).tap()
+    p.locator('.free-extra').get_by_text('Mått',exact=True).tap()
+    m=p.locator('.free-options')
+    m.locator('input[type=number]').nth(2).fill('8.7')
+    m.get_by_text('Visa',exact=True).tap()
+    confirm()
+    assert p.evaluate("Math.min(...Object.values(lot().strokes).map(w=>w.points[0].x))<8")
+    p.locator('.free-actions button:nth-child(1)').tap()
+    p.wait_for_function("Math.min(...Object.values(lot().strokes).map(w=>w.points[0].x))>9")
     for view in ['up','cutaway','down']:
         p.evaluate("v=>g.view.setCutaway(v)",view)
         p.wait_for_timeout(175)

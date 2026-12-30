@@ -186,7 +186,7 @@ export function faces(lot: Lot, level: number): Room[] {
           outdoor = true;
           continue;
         }
-        if (lot.strokes?.[wallId] && offset != null)
+        if (offset != null)
           spans.push({ wallId, side, start: offset, end: offset + dist(from.p, to.p) });
         if (keys.has(wallId + side)) continue;
         keys.add(wallId + side);
