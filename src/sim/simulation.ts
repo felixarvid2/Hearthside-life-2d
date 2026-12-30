@@ -74,7 +74,7 @@ import type { NeighbourhoodInfo } from './neighbourhoodView';
 import type { Person } from '../core/types';
 import { takeOffLot, homeLocation, placeOf } from './places';
 import type { PersonPlace } from './places';
-import { reconcileStrays, runLightWorld } from './townlife';
+import { localDepartures, reconcileStrays, runLightWorld } from './townlife';
 import { ensureWeather, meltSnowCover, updateWeatherMoods } from './weather';
 import { updateSnowmen } from './snowman';
 import { ageUp, dailyAging, passAway, passAwayProblem } from './aging';
@@ -222,6 +222,7 @@ export class Simulation {
     if (minuteOfDay(ctx.now) % 15 === 0) runLightWorld(ctx);
     // 4. Needs
     const people = Object.values(state.people);
+    localDepartures(ctx,people);
     for (const p of people) decayNeeds(ctx, p);
     beginTraffic(state,people);
     // 5. Actions

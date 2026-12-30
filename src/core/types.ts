@@ -569,6 +569,8 @@ export const NEED_IDS: readonly NeedId[] = ['hunger', 'energy', 'hygiene', 'blad
 export type Needs = Record<NeedId, number>; // 0..100, 100 = fully satisfied
 
 export interface Person {
+  /** The next local departure, separate from a trip that is already underway. */
+  departure?: { at: GameMinutes; plan: import('../sim/townlife').Place };
   moveOrder?: { dest: Id; since: number; after?: Id; retry?: number };
   cafeVisit?: { lot: Id; owner: Id; seatObj?: Id; seatSlot?: string; approach?: import('./nav').Tile; crossing?: import('./nav').Tile[]; shop?:number; staff?:boolean; waiting?: number; leaving?: boolean };
   id: Id;

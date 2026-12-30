@@ -69,6 +69,15 @@ function seats() {
   assert.equal(places.size, year().length);
   return map;
 }
+to(450);
+const starting = year().filter((p) => p.departure?.plan.kind === 'school');
+const appointments = starting.map((p) => [p.id, p.departure.at]);
+assert(new Set(appointments.map(([, at]) => at)).size > 3);
+const leaving = game.exportWorld();
+game = newGame();
+ok(await game.importWorld(leaving));
+s = game.state();
+for (const [id, at] of appointments) assert.equal(s.people[id].departure?.at, at);
 to(565);
 const first = seats();
 const data = game.exportWorld();

@@ -34,7 +34,10 @@ export const SLOT_MINUTES = 90;
 export const DAY_START = 7 * 60;
 export const DAY_END = 22 * 60 + 30;
 /** NPCs are shown at work this many minutes before the shift starts. */
-export const WORK_LEAD_MINUTES = 40;
+// Decisions run every 15 game minutes. Reserve a further window for
+// leaving the house before any of the outbound services.
+export const WORK_LEAD_MINUTES = 45;
+const SCHOOL_LEAD_MINUTES=40;
 /** Friendship that light socialising at venues never takes past this value. */
 export const LIGHT_FRIENDSHIP_CAP = 35;
 
@@ -72,7 +75,7 @@ export function plannedPlace(state: WorldState, content: ContentDB, p: Person, n
   // Babies and toddlers stay at home; pupils are at school during school hours (Milestone 8).
   if (isDependentStage(p.lifeStage)) return HOME;
   const sw = schoolDayOn(content, p, day);
-  if (sw && !isProcessed(state,sw.occurrence) && now >= sw.start - WORK_LEAD_MINUTES && now < sw.end) return { kind: 'school' };
+  if (sw && !isProcessed(state,sw.occurrence) && now >= sw.start - SCHOOL_LEAD_MINUTES && now < sw.end) return { kind: 'school' };
   if (p.career) {
     for (const d of [day - 1, day]) {
       const w = shiftOn(content, p, d);
@@ -252,35 +255,57 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
 export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
-    if(p.moveOrder||onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue;
-    if(booked(ctx.state,p,45)||ctx.state.journal?.chapters.jobs.some(j=>j.who.includes(p.id)))continue
-    if(p.location.kind==='offlot'&&p.location.place==='school'&&(p.location.until??0)>ctx.now)continue;
-    if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
-    if (atVenueEvent(ctx.state, p.id, ctx.now)) continue;
+    delete p.departure;
+    const planned=plans.get(p.id)??HOME
+    // Keep an ordinary outing for at least half an hour.
+    if(!force&&ctx.now%30&&planned.kind!=='work'&&planned.kind!=='school'&&
+        !(p.location.kind==='offlot'&&['work','school'].includes(p.location.place))) continue
+    if(!force && p.location.kind==='lot'&&!isAt(ctx.state,p,planned)){
+      // Quarter-minute spacing avoids the whole neighbourhood pouring out
+      // at a clock boundary. Keep commutes inside their original lead time.
+      const window=planned.kind==='school'||planned.kind==='work'?22:52
+      const wait=hashString(p.id+':departure:'+ctx.now)%window
+      if(wait){p.departure={at:ctx.now+wait/4,plan:planned};continue}
+    }
+    depart(ctx,p,planned,force)
+  }
+}
+export function localDepartures(ctx:SimCtx,people:Person[]){
+  for(const p of people){
+    const d=p.departure
+    if(!d||d.at>ctx.now)continue
+    delete p.departure
+    if(isControlled(ctx.state,p)||ctx.now-d.at>1||!d.plan)continue
+    const to=d.plan
+    if(to.kind==='venue'&&(!ctx.state.lots[to.lotId]||!lotIsOpen(ctx.state.lots[to.lotId],minuteOfDay(ctx.now))))continue
+    if(to.kind!=='venue'&&to.kind!=='home'&&plannedPlace(ctx.state,ctx.content,p,ctx.now).kind!==to.kind)continue
+    depart(ctx,p,to,false)
+  }
+}
+function depart(ctx:SimCtx,p:Person,scheduled:Place,force:boolean){
+    if(p.moveOrder||onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))return;
+    if(booked(ctx.state,p,45)||ctx.state.journal?.chapters.jobs.some(j=>j.who.includes(p.id)))return
+    if(p.location.kind==='offlot'&&p.location.place==='school'&&(p.location.until??0)>ctx.now)return;
+    if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return
+    if (atVenueEvent(ctx.state, p.id, ctx.now)) return;
     if(ctx.state.homeEvents?.some(e=>(e.status==='running'||e.status==='invited')&&
         (e.hostId===p.id||e.householdId===p.householdId&&ctx.state.journal?.gatherings.some(g=>g.eventId===e.id))&&
-        (e.status==='running'||(e.departAt??e.startAt)-ctx.now<=60))) continue;
+        (e.status==='running'||(e.departAt??e.startAt)-ctx.now<=60))) return;
     if(ctx.state.schedule.some(e=>e.kind==='eventTravel'&&e.data?.phase==='home'&&
-        ctx.state.homeEvents?.some(v=>v.id===e.data?.eventId&&v.householdId===p.householdId)))continue;
+        ctx.state.homeEvents?.some(v=>v.id===e.data?.eventId&&v.householdId===p.householdId)))return;
     const busy = engagement(ctx, p);
-    if (busy === 'hard' && (!force || (p.location.kind === 'offlot' && p.location.transit))) continue;
+    if (busy === 'hard' && (!force || (p.location.kind === 'offlot' && p.location.transit))) return;
     const workshop=ctx.state.journal?.chapters?.shops[ctx.state.activeHouseholdId]
     const appointment=workshop?.order?.buyer===p.id||workshop?.placed.some(x=>x.customer===p.id)
-    const scheduled=plans.get(p.id)??HOME
-    // Keep an ordinary outing for at least half an hour. Work and school
-    // can interrupt a visit in time for the journey to the next address.
-    if(!force&&ctx.now%30&&scheduled.kind!=='work'&&scheduled.kind!=='school'&&
-        !(p.location.kind==='offlot'&&['work','school'].includes(p.location.place))) continue
     const place = appointment&&homeLotIdOf(ctx.state,p)===ctx.state.activeLotId&&scheduled.kind==='venue'?HOME:scheduled;
-    if (busy === 'soft' && !force && !(place.kind === 'home' && p.location.kind === 'offlot' && p.location.place === 'visiting')) continue;
+    if (busy === 'soft' && !force && !(place.kind === 'home' && p.location.kind === 'offlot' && p.location.place === 'visiting')) return;
     if (isAt(ctx.state, p, place)) {
       if (place.kind === 'work') beginLightShift(ctx, p);
       if (place.kind === 'school') beginLightSchool(ctx, p);
-      continue;
+      return;
     }
     // A person on a lot who is a guest elsewhere is not pulled around by the plan.
     moveTo(ctx, p, place);
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
