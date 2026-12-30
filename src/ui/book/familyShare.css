@@ -1,0 +1,48 @@
+.hb .family-export pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  user-select: text;
+  font: 12px/1.26 monospace;
+  background: #fff9dd;
+  padding: 8px;
+}
+.hb .family-proof {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 7px;
+}
+.hb .family-proof > .hb-row {
+  border: 2px solid #d59a61;
+  border-radius: 6px;
+  flex-wrap: nowrap;
+  background: #ffe5ae;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.hb .family-proof > .hb-row .hb-stack {
+  min-width: 0;
+  gap: 3px;
+}
+.hb .family-proof > .hb-row .hb-face {
+  height: 60px;
+  width: 50px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.hb .family-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.hb .family-names[hidden] {
+  display: none;
+}
+.hb .family-export summary {
+  cursor: pointer;
+  padding: 7px 0;
+}
+.hb .family-export .hb-check {
+  min-height: 32px;
+}

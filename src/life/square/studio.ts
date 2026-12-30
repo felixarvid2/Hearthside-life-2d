@@ -4,57 +4,7 @@ import { agenda } from '../calendar';
 import { peekRel } from '../../sim/relationships';
 import { fail } from '../shared';
 import { isAdult } from '../../core/relations';
-import { addHousehold } from '../../core/state';
-import { createPerson, applyHouseholdTies } from '../../sim/people';
-import { importHouseholdTemplate, exportHouseholdTemplate } from '../../characters/creator';
-import { personToDraft } from '../../characters/names';
-import { familyTie } from '../../sim/relationships';
-import type { WorldState } from '../../core/types';
-import type { LifeContext } from '../shared';
-export type Place = { kind: 'settleFamily'; text: string; lot: string };
-export function familyTemplate(s: WorldState) {
-  const hh = s.households[s.activeHouseholdId],
-    members = hh.memberIds.map((id) => ({ ...personToDraft(s.people[id]), bio: '', careerId: null }));
-  const ties = hh.memberIds
-    .flatMap((id, a) =>
-      hh.memberIds.slice(a + 1).map((other, j) => ({ a, b: a + j + 1, tie: familyTie(s, id, other) })),
-    )
-    .filter((a) => a.tie !== 'none');
-  return exportHouseholdTemplate({ members, name: hh.name, ties });
-}
-export function settleFamily(c: LifeContext, a: Place) {
-  const { s } = c,
-    lot = s.lots[a.lot];
-  if (
-    !lot ||
-    s.journal?.square.leases.some((a) => a.previous === lot.id) ||
-    lot.kind !== 'residential' ||
-    lot.ownerHouseholdId ||
-    lot.buildSiteFor ||
-    lot.id === s.activeLotId ||
-    Object.values(s.households).some((h) => h.homeLotId === lot.id) ||
-    a.text.length > 500000
-  )
-    return fail('Choose an empty residential lot.');
-  const incoming = importHouseholdTemplate(a.text, c.db);
-  if (!incoming.ok) return fail(incoming.error);
-  if (incoming.issues.length) return fail(incoming.issues.join(' '));
-  const d = incoming.draft,
-    hh = addHousehold(s, d.name, 1200000, lot.id, false);
-  lot.ownerHouseholdId = hh.id;
-  for (const m of d.members) {
-    const p = createPerson(s, c.db, { ...m, careerId: null }, hh.id, {
-      kind: 'offlot',
-      place: 'home',
-      lotId: lot.id,
-      since: s.clock.minutes,
-      until: null,
-    });
-    c.events.emit({ type: 'person.added', personId: p.id });
-  }
-  applyHouseholdTies(s, hh.memberIds, d.ties);
-  return { ok: true as const };
-}
+export { familyTemplate,settleFamily,type Place } from './familyFile'
 export const bases = [
   'chair-dining-oak',
   'chair-dining-cushion',

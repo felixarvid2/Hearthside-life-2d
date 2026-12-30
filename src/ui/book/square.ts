@@ -32,9 +32,9 @@ import {
 } from './kit';
 import { spread } from '../../life/square';
 import { type View, type Option } from '../../life/square/model';
-import { bases, parsePack, packs, familyTemplate, type Pack } from '../../life/square/studio';
+import { bases, parsePack, packs, type Pack } from '../../life/square/studio';
 import { writeJson, readButton, safeName } from './studio/files';
-import { importHouseholdTemplate } from '../../characters/creator';
+import {familyShare} from './familyShare'
 import { miniature } from './studio/board';
 import { gallery } from './gallery';
 import { remotePanel } from './squareRemote';
@@ -93,63 +93,7 @@ function creators(b: Book, v: View) {
     draw();
     area.append(field(t('Sök namn eller möbel', 'Search name or furniture'), filter), list);
   }
-  if (step === 44) {
-    const family = familyTemplate(b.s);
-    const fields = h(
-      'details',
-      {},
-      h('summary', { text: t('Exakta fält', 'Exact fields') }),
-      h('pre', {
-        text: JSON.stringify(JSON.parse(family), null, 2),
-        attrs: { style: 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto' },
-      }),
-    );
-    area.append(fields);
-    area.append(
-      panel(
-        heading(t('Hushållsmall', 'Household template'), 'family'),
-        line(b.people.map((p) => p.firstName).join(' · ')),
-        muted(
-          t(
-            'Namn, utseenden, egenskaper och interna familjeband följer med. Pengar, album och biografier stannar här.',
-            'Includes names, looks, traits and family ties. Excludes funds, albums and biographies.',
-          ),
-        ),
-        btn(
-          t('Exportera hushåll', 'Export household'),
-          () => void writeJson(b, 'family.json', family),
-          'export',
-        ),
-        readButton(b, t('Läs hushåll', 'Read household'), 500000, (text) => {
-          const r = importHouseholdTemplate(text, b.api.content);
-          if (!r.ok) {
-            b.message(r.error, true);
-            return;
-          }
-          const lots = select(
-            Object.values(b.s.lots)
-              .filter(
-                (l) =>
-                  l.kind === 'residential' &&
-                  !l.ownerHouseholdId &&
-                  !l.buildSiteFor &&
-                  !v.x.leases.some((a) => a.previous === l.id) &&
-                  !Object.values(b.s.households).some((h) => h.homeLotId === l.id) &&
-                  l.id !== b.s.activeLotId,
-              )
-              .map((l) => [l.id, l.name]),
-          );
-          preview.replaceChildren(
-            heading(r.draft.name),
-            line(r.draft.members.map((m) => m.firstName).join(' · ')),
-            line(r.issues.join(' ')),
-            field(t('Ledig tomt', 'Vacant lot'), lots),
-            btn(t('Flytta in', 'Move in'), () => b.run({ kind: 'settleFamily', lot: lots.value, text })),
-          );
-        }),
-      ),
-    );
-  }
+  if (step===44)area.append(familyShare(b))
   if (step >= 45 && step <= 47) {
     const name = textInput('', 36),
       author = textInput('', 32),
