@@ -1,3 +1,4 @@
+import {activeTrip} from '../sim/lotTravel'
 import { turnBack } from '../sim/city/paddling';
 import { atVenue } from './venueContext';
 import {localOrGuest} from '../sim/city/residents';
@@ -134,7 +135,7 @@ function settle(c: LifeContext, k: Camp) {
 function voyage(c: LifeContext, k: Camp, dest: string, phase: string) {
   const t = k.trip!,
     s = c.s;
-  const r = c.sim.travel(t.people, dest);
+  const r = c.sim.excursion(s,t.people, dest);
   if (r.ok) {
     t.phase = phase;
     t.at = s.clock.minutes + 50;
@@ -295,12 +296,12 @@ export function runCamp(c: LifeContext, a: Choice) {
   if (a.action === 'home') {
     if (
       t.phase === 'wait' ||
-      (lot.id === h.homeLotId && !s.schedule.some((e) => e.kind === 'travelArrive'))
+      (lot.id === h.homeLotId && !activeTrip(s,s.activeHouseholdId,t.people))
     ) {
       delete k.trip;
       return ok;
     }
-    if (!h.homeLotId || s.schedule.some((e) => e.kind === 'travelArrive')) return bad;
+    if (!h.homeLotId || activeTrip(s,s.activeHouseholdId,t.people)) return bad;
     const back = lot.id === ch.island;
     const r = voyage(c, k, back ? s.journal!.coast.lots[0] : h.homeLotId, back ? 'back' : 'home');
     if (r.ok) {
@@ -617,12 +618,19 @@ function landings(c:LifeContext){
 }
 export function campTick(c: LifeContext) {
   landings(c);
-  const s = c.s,
-    now = s.clock.minutes,
-    ch = s.journal!.chapters,
-    k = ch.camps[s.activeHouseholdId],
-    t = k?.trip;
-  if (!t) return;
+  const s=c.s,ch=s.journal!.chapters
+  for (const [owner,k] of Object.entries(ch.camps)){
+    const t=k.trip,home=s.households[owner]?.homeLotId
+    if(!t||!home||!s.lots[home])continue
+    const here=t.people.map(id=>s.people[id]?.location).find(l=>l?.kind==='lot')
+    const lot=t.phase==='stay'&&t.people.some(id=>s.people[id]?.location.lotId===ch.island)?ch.island:
+      here?.lotId??(t.phase==='wait'?home:ch.island)
+    if(!s.lots[lot])continue
+    campVisit(atVenue(c,owner,lot),k)
+  }
+}
+function campVisit(c:LifeContext,k:Camp){
+  const s=c.s,ch=s.journal!.chapters,now=s.clock.minutes,t=k.trip!
   const l = s.lots[s.activeLotId],
     home = active(s).homeLotId!,
     via = s.journal!.coast.lots[0],
@@ -631,7 +639,7 @@ export function campTick(c: LifeContext) {
     c=atVenue(c,s.activeHouseholdId,ch.island);
     return runCampsite(c,k);
   }
-  if (t.phase === 'stay' && l.id !== ch.island && !s.schedule.some((e) => e.kind === 'travelArrive')) {
+  if (t.phase === 'stay' && l.id !== ch.island && !activeTrip(s,s.activeHouseholdId,t.people)) {
     dry(c, t);
     settle(c, k);
     delete k.paddle;
@@ -640,13 +648,13 @@ export function campTick(c: LifeContext) {
     return;
   }
   if (t.phase !== 'stay') {
-    if (t.phase !== 'wait' && l.id === home && !s.schedule.some((e) => e.kind === 'travelArrive')) {
+    if (t.phase !== 'wait' && l.id === home && !activeTrip(s,s.activeHouseholdId,t.people)) {
       dry(c, t);
       settle(c, k);
       delete k.trip;
       return;
     }
-    if (now < t.at || s.schedule.some((e) => e.kind === 'travelArrive')) return;
+    if (now < t.at || activeTrip(s,s.activeHouseholdId,t.people)) return;
     if (t.phase === 'home' && l.id === home) {
       delete k.trip;
       return;

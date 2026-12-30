@@ -1,3 +1,4 @@
+import {booked} from './commitments'
 import type { Person, ScheduledEvent } from '../../core/types';
 import type { SimCtx } from '../context';
 import { localOrGuest, streetMode } from './residents';
@@ -11,6 +12,7 @@ export function leaveForVisit(ctx: SimCtx, p: Person, e: ScheduledEvent, whenDue
   const s = ctx.state,
     loc = lotLoc(p);
   if (
+    booked(s,p)||
     s.journal?.chapters?.jobs.some((j) => j.who.includes(p.id)) ||
     s.journal?.family?.stays.some((g) => g.child === p.id && g.here)
   )
@@ -20,7 +22,7 @@ export function leaveForVisit(ctx: SimCtx, p: Person, e: ScheduledEvent, whenDue
   const prefs = s.journal?.village;
   if (
     !invited &&
-    (!s.settings.visitors || prefs?.visits === 0 || (prefs?.quiet[s.activeHouseholdId] ?? 0) > ctx.now)
+    (!s.settings.visitors || prefs?.visits === 0 || (prefs?.quiet[e.householdId??s.activeHouseholdId] ?? 0) > ctx.now)
   )
     return false;
   const host = s.households[e.householdId ?? s.activeHouseholdId];

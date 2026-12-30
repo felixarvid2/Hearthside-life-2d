@@ -540,6 +540,16 @@ export class Simulation {
 
   /** Sets members of the household the player runs off for a lot; see sim/lotTravel.ts. */
   direct(action:StreetMove){return direct(this.ctx(),action)}
+  /** A reservation belongs to its travellers even when a different household
+   * owns the camera. Scoped states share people, queues and reservations. */
+  excursion(state:WorldState,personIds:Id[],lotId:Id):TripResult {
+    const ctx=this.ctx()
+    if(state.people!==ctx.state.people||state.schedule!==ctx.state.schedule)
+      return {ok:false,reason:'The booking has expired.'}
+    const background=ctx.state.activeHouseholdId!==state.activeHouseholdId||
+       (ctx.state.activeLotId!==state.activeLotId&&personIds.every(id=>state.people[id]?.location.lotId!==ctx.state.activeLotId))
+    return startTrip({...ctx,state},personIds,lotId,{background})
+  }
   travel(personIds: Id[], lotId: Id): TripResult {
     return startTrip(this.ctx(), personIds, lotId);
   }

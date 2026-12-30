@@ -1,0 +1,32 @@
+import type { WorldState, Person } from '../../core/types';
+
+// Leaving for a booking takes precedence over a neighbour's casual outing.
+// A guest stay lasts until its own return time, even while the host is away.
+export function booked(s: WorldState, p: Person, lead = 0) {
+  const j = s.journal;
+  if (!j) return false;
+  const now = s.clock.minutes;
+  const book = j.square.books[p.householdId];
+  if (
+    book?.n.trip &&
+    (book.n.campBack || (now >= book.n.nextCamp * 1440 + 600 - lead && now < book.n.nextCamp * 1440 + 660))
+  )
+    return true;
+  const trip = j.coast.trips[p.householdId];
+  if (trip?.people.includes(p.id) && (trip.aboard || now >= trip.start - lead)) return true;
+  if (j.chapters.camps[p.householdId]?.trip?.people.includes(p.id)) return true;
+  if (
+    Object.values(j.chapters.camps).some((v) => v.guests.some((g) => g.people.includes(p.id) && now < g.end))
+  )
+    return true;
+  if (
+    j.outings.some(
+      (a) =>
+        a.group.includes(p.id) &&
+        !['missed', 'done'].includes(a.phase) &&
+        (a.phase !== 'planned' || a.depart <= now + lead),
+    )
+  )
+    return true;
+  return j.family.stays.some((g) => g.child === p.id && (g.here || g.start - now <= lead) && now < g.end);
+}

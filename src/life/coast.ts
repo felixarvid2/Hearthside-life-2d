@@ -1,3 +1,5 @@
+import {atVenue} from './venueContext'
+import {activeTrip} from '../sim/lotTravel'
 import {localOrGuest} from '../sim/city/residents';
 import type { WorldState, Person } from '../core/types';
 import { natural, ref, active, member, fail, ok, type LifeContext } from './shared';
@@ -226,7 +228,7 @@ export function coastAction(c: LifeContext, a: CoastAction) {
       if (!t || t.aboard !== (a.action === 'return') || !h.homeLotId) return bad;
       if (!t.aboard && (now < t.start || now >= t.back)) return bad;
       const ids = t.people.filter((x) => member(s, x));
-      const r = c.sim.travel(ids, t.aboard ? h.homeLotId : t.lot);
+      const r = c.sim.excursion(s,ids, t.aboard ? h.homeLotId : t.lot);
       if (!r.ok) return r;
       if (t.aboard) delete k.trips[id];
       else {
@@ -352,29 +354,24 @@ export function coastTick(c: LifeContext) {
         );
   }
   for (const [id, t] of Object.entries(k.trips)) {
-    if (t.back <= now && (!t.aboard || id !== s.activeHouseholdId)) {
-      if (!t.aboard && s.households[id]) transact(s, c.events, id, t.paid * 100, 'family', 'Lindö');
-      delete k.trips[id];
-      continue;
+    const family=s.households[id]
+    if(!family||!family.homeLotId){delete k.trips[id];continue}
+    const people=t.people.map(pid=>s.people[pid]).filter(p=>p?.householdId===id)
+    const home=people.every(p=>p.location.kind==='lot'&&p.location.lotId===family.homeLotId)
+    if(!people.length||t.back<=now&&!t.aboard){
+      if(!t.aboard)transact(s,c.events,id,t.paid*100,'family','Lindö')
+      delete k.trips[id]
+      continue
     }
-    if (id !== s.activeHouseholdId) continue;
-
-    if (
-      t.aboard &&
-      s.activeLotId === active(s).homeLotId &&
-      now > t.start + 90 &&
-      !s.schedule.some((e) => e.kind === 'travelArrive')
-    ) {
-      delete k.trips[id];
-      continue;
+    const moving=activeTrip(s,id,t.people)
+    if(t.aboard&&home&&now>t.start+90&&!moving){
+      delete k.trips[id]
+      continue
     }
-    if (now % 10 === 0 && now >= t.start && (!t.aboard || now >= t.back)) {
-      const r = coastAction(c, {
-        kind: 'coast',
-        action: t.aboard ? 'return' : 'depart',
-        personId: t.people[0],
-      });
-      if (!r.ok && t.aboard && s.activeLotId === active(s).homeLotId) delete k.trips[id];
+    if(!moving&&now%10===0&&now>=t.start&&(!t.aboard||now>=t.back)){
+      const here=atVenue(c,id,t.aboard?t.lot:family.homeLotId)
+      const r=coastAction(here,{kind:'coast',action:t.aboard?'return':'depart',personId:people[0].id})
+      if(!r.ok&&t.aboard&&home)delete k.trips[id]
     }
     if (t.aboard && t.lot === k.lots[0] && now % 60 === 0) {
       for (const x of t.people) {

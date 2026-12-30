@@ -1,3 +1,4 @@
+import {booked} from './city/commitments';
 import {passageFor} from './city/connections';
 import {neighbourTrip} from './city/residents';
 import {leaveForVisit} from './city/appointments';
@@ -93,7 +94,7 @@ export function processSchedule(ctx: SimCtx): void {
     markProcessed(ctx.state, e.occurrence);
     const p = e.personId ? ctx.state.people[e.personId] : undefined;
     if (e.kind === 'visitArrive' && p) arrive(ctx, p, e);
-    else if (e.kind === 'visitLeave' && p) depart(ctx, p);
+    else if (e.kind === 'visitLeave' && p && (!e.data?.lotId || e.data.lotId===p.location.lotId)) depart(ctx, p);
     else if (e.kind === 'eventStart' || e.kind === 'eventEnd' || e.kind === 'eventStage' || e.kind === 'eventTravel') runEventEntry(ctx, e);
     else if (e.kind === 'custom') runScheduledTask(ctx, e);
     else if (e.kind === 'travelArrive') completeTrip(ctx, e);
@@ -105,7 +106,7 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   if(typeof e.data?.curfew==='number' && ctx.now>=e.data.curfew)return;
   const invited = typeof e.data?.invitedBy === 'string';
   const v=ctx.state.journal?.village
-  if (!invited && (!ctx.state.settings.visitors||v?.visits===0||(v?.quiet[ctx.state.activeHouseholdId]??0)>ctx.now)) return;
+  if (!invited && (!ctx.state.settings.visitors||v?.visits===0||(v?.quiet[e.householdId??ctx.state.activeHouseholdId]??0)>ctx.now)) return;
   if(passageFor(ctx.state,p.id)){if(invited)deferVisit(ctx,e);return}
   if(p.location.kind==='lot'){
     if(leaveForVisit(ctx,p,e,true)){
@@ -142,7 +143,7 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
     startAmbientEvent(ctx, type, p, leaveAt);
     addFeed(ctx.state, ctx.events, 'social', invited ? `${p.firstName} came over.` : `${p.firstName} dropped by.`, p.id);
   }
-  ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: leaveAt, kind: 'visitLeave', personId: p.id });
+  ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: leaveAt, kind: 'visitLeave', personId: p.id, data:{lotId:lot.id} });
   // A newcomer introduces themself right away when someone is free; otherwise they walk in and greet
   // people later through visitor autonomy (strangers prefer greetings).
   if (!(e.data?.first === true && introduce(ctx, p))) {
@@ -185,13 +186,9 @@ function introduce(ctx: SimCtx, visitor: Person): boolean {
   return insertAction(ctx, visitor, makeAction(ctx, visitor, { interactionId: socialId, target: { kind: 'person', personId: best.id } }, 'schedule'));
 }
 
-function camping(ctx:SimCtx,p:Person) {
-  const ch=ctx.state.journal?.chapters
-  return ch?.island===ctx.state.activeLotId&&ch.camps[ctx.state.activeHouseholdId]?.guests.some(g=>g.here&&g.people.includes(p.id))
-}
 function depart(ctx: SimCtx, p: Person): void {
-  if(p.cafeVisit)return
-  if(camping(ctx,p))return
+  if(p.cafeVisit||ctx.state.households[p.householdId]?.homeLotId===p.location.lotId)return
+  if(booked(ctx.state,p)||p.queue.some(a=>a.interactionId==='travelTo'))return
   if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return;
   if (!lotLoc(p)) return;
   const activity=ctx.state.journal?.chapters?.jobs.find(j=>j.lot===p.location.lotId&&j.who.includes(p.id));
@@ -233,12 +230,12 @@ export function ensureDepartures(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const loc = lotLoc(p);
     if (!loc || ctx.state.households[p.householdId]?.homeLotId === loc.lotId) continue;
-    if(camping(ctx,p))continue
+    if(booked(ctx.state,p)||p.queue.some(a=>a.interactionId==='travelTo'))continue
     if(Object.entries(ctx.state.journal?.evening.legacy.flats??{}).some(([h,t])=>t.payer===p.id&&ctx.state.households[h]?.homeLotId===loc.lotId))continue
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue;
     if (p.cafeVisit || !p.isNpc || ctx.state.lots[loc.lotId]?.kind === 'venue') continue;
     if (p.queue.some((a) => a.interactionId === 'leaveLot')) continue;
     if (ctx.state.schedule.some((e) => e.kind === 'visitLeave' && e.personId === p.id)) continue;
-    ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: ctx.now + 60, kind: 'visitLeave', personId: p.id });
+    ctx.state.schedule.push({ occurrence: `leave:${p.id}:${Math.round(ctx.now)}`, at: ctx.now + 60, kind: 'visitLeave', personId: p.id, data:{lotId:loc.lotId} });
   }
 }

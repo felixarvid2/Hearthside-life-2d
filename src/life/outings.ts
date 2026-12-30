@@ -1,3 +1,4 @@
+import {atVenue} from './venueContext'
 import type { GameEvent } from '../core/events';
 import { isCaregiverStage } from '../core/lifeStages';
 import { lotIsOpen, travelMinutes } from '../world/neighbourhood';
@@ -37,6 +38,8 @@ export function underway(x: Outing) {
   return x.phase !== 'missed' && x.phase !== 'done';
 }
 function headHome(c: LifeContext, a: Outing) {
+  const home=c.s.households[a.householdId]?.homeLotId
+  if(!home)return fail('Choose a home first.')
   const away = a.group.filter((id) => {
     const loc = member(c.s, id)?.location;
     return loc?.kind === 'lot' && loc.lotId !== active(c.s).homeLotId;
@@ -45,7 +48,7 @@ function headHome(c: LifeContext, a: Outing) {
     a.phase = 'done';
     return ok;
   }
-  const r = c.sim.travelHome(away);
+  const r = c.sim.excursion(c.s,away,home);
   if (r.ok) a.phase = 'returning';
   return r;
 }
@@ -93,17 +96,19 @@ export function outingEvent(c: LifeContext, e: GameEvent) {
   for (const a of c.s.journal!.outings) {
     if (
       !underway(a) ||
-      a.householdId !== c.s.activeHouseholdId ||
+      !c.s.households[a.householdId] ||
       !a.group.some((id) => e.personIds.includes(id))
     )
       continue;
-    if (a.phase === 'outbound' && a.lotId === e.lotId) a.phase = 'visiting';
+    if (a.phase === 'outbound' && a.lotId === e.lotId &&
+       a.group.every(id=>c.s.people[id]?.location.kind==='lot'&&c.s.people[id].location.lotId===a.lotId))
+       a.phase = 'visiting';
     if (
       a.phase !== 'planned' &&
-      e.lotId === active(c.s).homeLotId &&
+      e.lotId === c.s.households[a.householdId].homeLotId &&
       a.group.every((id) => {
         const loc = c.s.people[id]?.location;
-        return loc?.kind !== 'lot' || loc.lotId === e.lotId;
+        return !loc||loc.kind==='lot'&&loc.lotId===e.lotId;
       })
     )
       a.phase = 'done';
@@ -115,19 +120,22 @@ export function outingTick(c: LifeContext) {
   for (const a of s.journal!.outings) {
     if (!underway(a) || a.depart > m) continue;
     let reason: string | undefined;
-    if (a.householdId !== s.activeHouseholdId) {
-      a.phase = 'missed';
-      a.reason = 'Household inactive.';
-      continue;
+    const family=s.households[a.householdId]
+    if(!family?.homeLotId||!s.lots[a.lotId]){
+      a.phase='missed'
+      a.reason='Destination unavailable.'
+      continue
     }
+    const here=atVenue(c,a.householdId,a.phase==='planned'?family.homeLotId:a.lotId)
+    const moving=activeTrip(s,a.householdId,a.group)
     if (a.phase === 'planned') {
-      const r = c.sim.travel(a.group, a.lotId);
+      const r = c.sim.excursion(here.s,a.group, a.lotId);
       if (r.ok) a.phase = 'outbound';
       else reason = r.reason;
-    } else if (a.phase === 'visiting' && m >= a.back && !activeTrip(s)) {
-      const r = headHome(c, a);
+    } else if (a.phase === 'visiting' && m >= a.back && !moving) {
+      const r = headHome(here, a);
       if (!r.ok) reason = r.reason;
-    } else if ((a.phase === 'returning' || a.phase === 'outbound') && !activeTrip(s))
+    } else if ((a.phase === 'returning' || a.phase === 'outbound') && !moving)
       reason = 'Trip interrupted.';
     if (reason) {
       a.phase = 'missed';

@@ -1,3 +1,4 @@
+import {atVenue} from '../venueContext'
 import {localOrGuest} from '../../sim/city/residents';
 import { scheduleVisit, isVisitPending } from '../../sim/visitors';
 import { heatCost, farmDay, householdTick, accident } from './homeLife';
@@ -188,17 +189,20 @@ function hour(c: LifeContext, day: number, hour: number) {
       n.fire = 0;
       log(s, a.id, a.name, '🔥');
     }
+    const camp=t.site&&s.lots[t.site]
+    const home=a.homeLotId&&s.lots[a.homeLotId]
+    const base=home&&atVenue(c,a.id,home.id)
+    const venue=camp&&atVenue(c,a.id,camp.id)
     const days = [2, 3, 4, 5].includes(n.duration) ? n.duration : 2;
     if (
       n.trip &&
       !n.campBack &&
       hour === 10 &&
       day >= n.nextCamp &&
-      a.id === s.activeHouseholdId &&
-      s.lots[t.site]
+      base && venue
     ) {
       const conflict = Array.from({ length: days }, (_, i) => day + i)
-        .flatMap((d) => agenda(s, c.db, d))
+        .flatMap((d) => agenda(base.s, c.db, d))
         .some(
           (e) =>
             ['school', 'shift'].includes(e.kind) &&
@@ -209,14 +213,14 @@ function hour(c: LifeContext, day: number, hour: number) {
         const p = s.people[id];
         return (
           p.location.kind === 'lot' &&
-          p.location.lotId === s.activeLotId &&
+          p.location.lotId === a.homeLotId &&
           !p.queue.some((q) => q.source !== 'autonomy')
         );
       });
-      if (!conflict && ids.length === a.memberIds.length && t.site !== s.activeLotId) {
+      if (!conflict && ids.length === a.memberIds.length && t.site !== a.homeLotId) {
         const beds = Object.values(s.lots[t.site].objects).filter((o) => o.defId.startsWith('bed')).length;
         const short = Math.max(0, ids.length - beds - (n.tents || 0) * 2);
-        if (short * 500 > a.funds || Math.ceil(short / 2) * 1000 > a.funds || !c.sim.travel(ids, t.site).ok) {
+        if (short * 500 > a.funds || Math.ceil(short / 2) * 1000 > a.funds || !c.sim.excursion(base.s,ids,t.site).ok) {
           n.nextCamp = day + 1;
           log(s, a.id, a.name, '⏳ ⛺ · $' + Math.ceil(short / 2) * 10);
           continue;
@@ -230,13 +234,13 @@ function hour(c: LifeContext, day: number, hour: number) {
         log(s, a.id, a.name, '⏳ 10:00');
       }
     }
-    if (n.campBack && hour === 11 && a.id === s.activeHouseholdId && s.activeLotId === t.site) {
+    if (n.campBack && hour === 11 && venue && a.memberIds.some(id=>s.people[id]?.location.lotId===t.site)) {
       const guest = s.people[t.campGuest];
       if (
         guest &&
         localOrGuest(s,guest) && guest.location.lotId!==t.site && !isVisitPending(s, guest.id)
       )
-        scheduleVisit(s, guest.id, now + 2, 'camp:' + day + ':' + guest.id, {
+        scheduleVisit(venue.s, guest.id, now + 2, 'camp:' + day + ':' + guest.id, {
           lotId: t.site,
           invitedBy: a.memberIds[0],
           curfew: now + 600,
@@ -244,8 +248,7 @@ function hour(c: LifeContext, day: number, hour: number) {
     }
     if (
       n.campBack &&
-      t.site === s.activeLotId &&
-      a.id === s.activeHouseholdId &&
+      venue &&
       (hour === (n.slot12 || 12) || hour === (n.slot18 || 18))
     ) {
       const key = t['program' + (hour < 16 ? 12 : 18)];
@@ -258,12 +261,12 @@ function hour(c: LifeContext, day: number, hour: number) {
             p.lifeStage !== 'baby' &&
             p.location.kind === 'lot' &&
             p.location.lotId === t.site &&
-            !p.queue.length,
+            !p.queue.some(q=>q.source!=='autonomy'),
         );
       team.sort((p, q) => Number(q.id === guide) - Number(p.id === guide));
       if (team.length && ['bow', 'fire', 'songs', 'toast', 'story'].includes(key)) {
         const r = task(
-          c,
+          venue,
           team,
           'outing.square',
           key === 'fire' ? 69 : key === 'bow' ? 55 : key === 'story' ? 42 : key === 'toast' ? 5 : 35,
@@ -277,10 +280,10 @@ function hour(c: LifeContext, day: number, hour: number) {
     if (
       n.campBack &&
       (day > n.campBack || (day === n.campBack && hour >= 16)) &&
-      a.id === s.activeHouseholdId &&
-      a.homeLotId
+      venue && a.homeLotId
     ) {
-      if (s.activeLotId === a.homeLotId || c.sim.travel(a.memberIds, a.homeLotId).ok) {
+      if (a.memberIds.every(id=>s.people[id]?.location.lotId===a.homeLotId&&s.people[id].location.kind==='lot') ||
+        c.sim.excursion(venue.s,a.memberIds, a.homeLotId).ok) {
         n.campBack = 0;
         n.hired = 0;
       }

@@ -1,3 +1,4 @@
+import {booked} from './city/commitments';
 import {travelFor} from './city/connections';
 // The light schedule chooses an address. Residents use real street routes
 // and working positions, including on lots far away from the player.
@@ -246,6 +247,7 @@ export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
     if(onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue;
+    if(booked(ctx.state,p,45)||ctx.state.journal?.chapters.jobs.some(j=>j.who.includes(p.id)))continue
     if(p.location.kind==='offlot'&&p.location.place==='school'&&(p.location.until??0)>ctx.now)continue;
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
     if (atVenueEvent(ctx.state, p.id, ctx.now)) continue; // called to a venue event: the event moves them

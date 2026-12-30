@@ -66,7 +66,6 @@ export function switchProblem(ctx: SimCtx, householdId: Id): string | null {
   if (!target.homeLotId || !state.lots[target.homeLotId]) return `The ${target.name} household has no home to switch to.`;
   const members = target.memberIds.map((id) => state.people[id]).filter((p): p is Person => !!p);
   if (!members.some((p) => p.lifeStage === 'adult' || p.lifeStage === 'youngAdult' || p.lifeStage === 'elder')) return `Nobody in the ${target.name} household is old enough to run it.`;
-  if (activeTrip(state)) return 'Wait until the trip is over.';
   const busy = activeEvents(state, state.activeHouseholdId).find((e) => e.status === 'running' || e.status === 'invited');
   if (busy && !['visit', 'welcomeWagon', 'dropIn', 'reconciliation'].includes(busy.type)) return `Finish or cancel "${busy.title}" before switching households.`;
   return null;
@@ -134,12 +133,26 @@ export function switchHousehold(ctx: SimCtx, householdId: Id): { ok: true } | { 
     } else if (loc.kind === 'offlot' && loc.place === 'work') beginLightShift(ctx, p);
   }
 
-  // 3. The new household's home is the active lot.
+  // Resume a booked trip, including an outbound ferry or an intermediate
+  // stop. A traveller does not move just because the user changes homes.
+  for(const event of state.schedule){
+    if(event.kind!=='travelArrive'||!event.data)continue
+    const party=String(event.data.personIds).split(',')
+    if(party.some(id=>old.memberIds.includes(id)))event.data.background=true
+    if(party.some(id=>next.memberIds.includes(id)))delete event.data.background
+  }
   const trip=state.journal?.coast?.trips[next.id]
-  const onIsland=trip?.aboard&&trip.back>ctx.now&&state.lots[trip.lot]
-  const r=onIsland?activateLot(ctx,trip.lot,trip.people.map(id=>state.people[id]).filter(p=>p&&p.householdId===next.id&&p.location.kind==='offlot'&&p.location.place==='home')):activateLot(ctx,homeLot.id,[]);
+  const camp=state.journal?.chapters?.camps[next.id]?.trip
+  const visit=state.journal?.outings.find(t=>t.householdId===next.id&&t.phase==='visiting')
+  const summer=state.journal?.square.books[next.id]
+  const underway=activeTrip(state)
+  const camping=camp?.people.find(id=>state.people[id]?.location.kind==='lot')
+  const address=String(underway?.data?.fromLotId || (camping&&state.people[camping]?.location.lotId) ||
+      (trip?.aboard&&trip.lot)||(summer?.n.campBack&&summer.t.site)||visit?.lotId||homeLot.id)
+  const location=state.lots[address]??homeLot
+  const r=activateLot(ctx,location.id,[])
   if (!r.ok) return { ok: false, reason: r.reason };
-  addFeed(state, ctx.events, 'info', `You are now playing the ${next.name} household at ${homeLot.name}. The ${old.name} household follows its daily routine and pays its own bills.`, next.memberIds[0]);
+  addFeed(state, ctx.events, 'info', `You are now playing the ${next.name} household at ${location.name}. The ${old.name} household follows its daily routine and pays its own bills.`, next.memberIds[0]);
   ctx.events.emit({ type: 'household.switched', fromId: old.id, toId: next.id });
   return { ok: true };
 }

@@ -1,3 +1,4 @@
+import {booked} from './commitments'
 // An open shop is a place, not a second list of people to draw. A sale
 // requires one available clerk and one paying household, both at the till.
 import type { Person, Lot } from '../../core/types';
@@ -30,7 +31,7 @@ function available(ctx: SimCtx, p: Person, duties: Duties, minutes: number) {
   const s = ctx.state;
   if (
     !p ||
-    !p.isNpc ||
+    !p.isNpc || booked(s,p,minutes) ||
     !s.households[p.householdId]?.homeLotId ||
     !localOrGuest(s, p) ||
     p.carriedBy ||

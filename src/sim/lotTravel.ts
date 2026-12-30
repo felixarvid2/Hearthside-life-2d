@@ -28,8 +28,9 @@ export type TripResult =
   | { ok: false; reason: string };
 
 /** The trip under way (its travelArrive entry is still waiting), or null. */
-export function activeTrip(state: WorldState): ScheduledEvent | null {
-  return state.schedule.find((e) => e.kind === 'travelArrive' && !isProcessed(state, e.occurrence)) ?? null;
+export function activeTrip(state: WorldState, owner=state.activeHouseholdId, group?:readonly string[]): ScheduledEvent | null {
+  return state.schedule.find(e=>e.kind==='travelArrive'&&!isProcessed(state,e.occurrence)&&
+    travellers(e).some(id=>state.people[id]?.householdId===owner&&(!group||group.includes(id))))??null
 }
 
 const names = (people: Person[]): string => {
@@ -96,7 +97,7 @@ export function travelProblem(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { a
 }
 
 /** Sets people off for a lot (see the header). Nothing changes when this returns `ok: false`. */
-export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean;street?:boolean;walking?:boolean } = {}): TripResult {
+export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allowHosting?: boolean;street?:boolean;walking?:boolean;background?:boolean } = {}): TripResult {
   const problem = travelProblem(ctx, personIds, lotId, opts);
   if (problem) return { ok: false, reason: problem };
   const state = ctx.state;
@@ -143,12 +144,13 @@ export function startTrip(ctx: SimCtx, personIds: Id[], lotId: Id, opts: { allow
     occurrence, at: arriveAt, kind: 'travelArrive',
     data: {
       lotId, personIds: ids.join(','), fromLotId: origin.id, start: ctx.now,
+      ...(opts.background?{background:true}:{}),
       ...(start?{originX:start.x,originZ:start.z}:{}),
       ...(opts.walking?{walk:true}:{}),mode: opts.walking?0:transport(state, origin, lot), bikes: !!state.journal?.coast.trips[state.activeHouseholdId]?.bikes,
     },
   });
   if(held)clearJourney(state,ids[0]);
-  addFeed(state, ctx.events, 'info', `${names(people)} set off for ${lot.name} (about ${minutes} minutes).`, people[0]!.id);
+  if(!opts.background)addFeed(state, ctx.events, 'info', `${names(people)} set off for ${lot.name} (about ${minutes} minutes).`, people[0]!.id);
   ctx.events.emit({ type: 'travel', what: 'departed', personIds: ids, lotId });
   return { ok: true, minutes, arriveAt, occurrence };
 }
@@ -198,7 +200,7 @@ export function completeTrip(ctx: SimCtx, e: ScheduledEvent): void {
     return;
   }
   if(state.passages)delete state.passages[e.occurrence];
-  const r = activateLot(ctx, lotId, arrivals, !e.data?.background);
+  const r = activateLot(ctx, lotId, arrivals, !e.data?.background&&arrivals.some(p=>p.householdId===state.activeHouseholdId));
   const task=ride?.target??eventGoal(e);
   if(r.ok)for(const p of arrivals){
     if(task&&(!task.actor||task.actor===p.id)){
@@ -252,7 +254,7 @@ export function activateLot(ctx: SimCtx, lotId: Id, arrivals: Person[],focus=tru
   if (arrivals.length > 0) {
     ctx.events.emit({ type: 'travel', what: 'arrived', personIds: arrivals.map((p) => p.id), lotId });
     const home = state.households[state.activeHouseholdId]?.homeLotId === lotId;
-    addFeed(state, ctx.events, 'info', home ? `${names(arrivals)} came home.` : `${names(arrivals)} arrived at ${lot.name}.`, arrivals[0]!.id);
+    if(arrivals.some(p=>p.householdId===state.activeHouseholdId))addFeed(state, ctx.events, 'info', home ? `${names(arrivals)} came home.` : `${names(arrivals)} arrived at ${lot.name}.`, arrivals[0]!.id);
   }
   return { ok: true };
 }
