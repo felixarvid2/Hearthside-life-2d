@@ -23,6 +23,8 @@ export const SCHEMA_VERSION = 1;
 // ---------------------------------------------------------------------------------------------
 
 export interface WorldState {
+  passages?:Record<string,import('../world/city/itinerary').Passage>;
+  addresses?:Record<Id,import('../world/city/blocks').Parcel>;
   /** Optional for worlds predating the household book. */
   journal?: import('../life/game').Journal;
   schemaVersion: number;

@@ -1,0 +1,266 @@
+// Movement happens on the same metre grid as the lots. A route is stored as
+// a few timed vertices, not frames. The simulator, camera, rerouting and load
+// recovery all sample this single source of truth.
+import { type Point, point, unit, sub, add, mix, mul, left, dist, clamp, near } from '../free/math';
+import { BLOCK, LANE, WALK, QUAY, ISLAND, BANK, type City, type Plot } from './blocks';
+import { side, roads, turnCorners, curbAt } from './pavement';
+
+export const WALKING = 0,
+  BUS = 1,
+  CYCLE = 2,
+  CAR = 3,
+  FERRY = 4,
+  STEPS = 5,
+  CANOE = 6,
+  VAN = 7;
+export type Stop = Point & { by: number; at: number };
+export type Target = {
+  x: number;
+  z: number;
+  level: number;
+  at?: Point;
+  objectId?: string;
+  interactionId?: string;
+  personId?: string;
+};
+export type Passage = {
+  id: string;
+  from: string;
+  to: string;
+  people: string[];
+  mode: number;
+  start: number;
+  end: number;
+  stops: Stop[];
+  purpose:
+    | 'journey'
+    | 'school'
+    | 'paddle'
+    | 'pickup'
+    | 'neighbour'
+    | 'vehicle'
+    | 'job'
+    | 'visit'
+    | 'return'
+    | 'event'
+    | 'cafe'
+    | 'tour';
+  target?: Target;
+  stand?: boolean;
+  arrival?: 'home' | 'visiting' | 'work' | 'school';
+  appointment?: string;
+};
+type Waypoint = Point & { by: number; weight: number; pause: boolean };
+const secs = [1, 0.23, 0.44, 0.187, 0.295, 0.88, 0.72, 0.24];
+export const vehicle = (by: number) => [BUS, CAR, VAN].includes(by);
+export const waterborne = (by: number) => by === FERRY || by === CANOE;
+export const publicMode = (by: number) => (Number.isInteger(by) && by >= 0 && by <= 5 ? by : WALKING);
+export const waypoint = (q: Point, by: number, weight = 0, pause = false) => ({
+  x: q.x,
+  z: q.z,
+  by,
+  weight,
+  pause,
+});
+export function distance(points: Point[]) {
+  let d = 0;
+  for (let i = 1; i < points.length; i++) d += dist(points[i - 1], points[i]);
+  return d;
+}
+export function approach(q: Point, c: City) {
+  const hit = curbAt(c, q, 11);
+  if (!hit) return;
+  const on = roads(c).project(hit);
+  // Waiting space is past the kerb, never the middle of a crossing.
+  if (!on || !on.edge.cross) return hit;
+  const corner = on.fraction > 0.5 ? on.edge.b : on.edge.a;
+  return point(corner.x, corner.z);
+}
+function wharf(q: Point, facing: number) {
+  const road = side(q) ? ISLAND : QUAY,
+    sign = side(q) ? -1 : 1;
+  return {
+    gate: point(facing, road + WALK * sign),
+    pier: point(facing, road + (BANK + 1.6) * sign),
+    float: point(facing, road + (BANK + 3.1) * sign),
+    lane: point(facing, road + (BANK + 7.8) * sign),
+  };
+}
+export const quayX = (x: number) => BLOCK * (Math.round(x / BLOCK - 0.5) + 0.5);
+export type RouteSpec = {
+  from: Plot;
+  to: Plot;
+  mode: number;
+  origin?: Point;
+  finish?: Point;
+  canoe?: boolean;
+  // Optional paths to a recessed gate and from it back to the in-lot entry.
+  lead?: Point[];
+  tail?: Point[];
+  // A boat expedition or bus depot can start at the gate itself.
+  dock?: boolean;
+};
+export function streetPlan(city: City, spec: RouteSpec) {
+  const { mode, from, to } = spec,
+    start = spec.origin ?? from.entry,
+    finish = spec.finish ?? to.entry;
+  const path: Waypoint[] = [waypoint(start, WALKING)];
+  const here = () => path.at(-1)!;
+  const go = (q: Point, by = WALKING) => {
+    const d = dist(q, here());
+    if (d > 0.00001) path.push(waypoint(q, by, d * secs[by]));
+  };
+  const pause = (by: number, weight: number) => path.push(waypoint(here(), by, weight, true));
+  const stretch = (points: Point[], by: number) => {
+    for (const q of points) go(q, by);
+  };
+  const street = (a: Point, b: Point, by: number) => {
+    const auto = vehicle(by) || by === CYCLE;
+    const steps = roads(city, auto).path(a, b);
+    if (!steps) return false;
+    const rounded = turnCorners(steps, auto ? 1.18 : 0.21);
+    stretch(rounded, by);
+    return true;
+  };
+  const between = (a: Point, b: Point, by: number) => {
+    if (!vehicle(by) && by !== CYCLE) return street(a, b, by === STEPS ? STEPS : WALKING);
+    const v = roads(city, true).project(a),
+      w = roads(city, true).project(b);
+    if (!v || !w) return false;
+    const kerb = mix(a, v.point, 0.36),
+      exit = mix(b, w.point, 0.36);
+    go(kerb);
+    pause(by, by === CYCLE ? 0.66 : 1.55);
+    go(v.point, by);
+    if (!street(v.point, w.point, by)) return false;
+    go(exit, by);
+    pause(by, by === CYCLE ? 0.52 : 1.1);
+    go(b);
+    return true;
+  };
+  const a = spec.origin ? curbAt(city, start, 10) : from.curb,
+    b = spec.finish ? curbAt(city, finish, 10) : to.curb;
+  if (!a || !b) return;
+  if (spec.lead) stretch(spec.lead, WALKING);
+  go(a);
+  if (side(a) !== side(b) || mode === FERRY || spec.canoe) {
+    const sail = spec.canoe ? CANOE : FERRY;
+    const one = wharf(a, quayX(a.x)),
+      two = wharf(b, quayX(b.x));
+    if (!street(a, one.gate, WALKING)) return;
+    go(one.pier);
+    pause(sail, 2.4);
+    go(one.float, sail);
+    go(one.lane, sail);
+    if (side(a) === side(b) && Math.abs(one.lane.x - two.lane.x) < 2) {
+      const sign = side(a) ? -1 : 1;
+      go(add(one.lane, point(6, 5 * sign)), sail);
+      go(add(one.lane, point(1, 7 * sign)), sail);
+      go(add(one.lane, point(-5, 4 * sign)), sail);
+    }
+    go(two.lane, sail);
+    go(two.float, sail);
+    go(two.pier, sail);
+    pause(sail, 1.4);
+    go(two.gate);
+    if (!street(two.gate, b, WALKING)) return;
+  } else if (!between(a, b, mode)) return;
+  go(b);
+  if (spec.tail) stretch(spec.tail, WALKING);
+  go(finish);
+  if (path.length === 1) pause(WALKING, 0.1);
+  return path;
+}
+export function timePlan(path: Waypoint[], start: number, end: number): Stop[] {
+  const weight = path.reduce((v, p) => v + p.weight, 0) || 1;
+  let value = 0;
+  const span = Math.max(0.25, end - start);
+  return path.map((p, i) => {
+    value += p.weight;
+    return { x: p.x, z: p.z, by: p.by, at: start + span * (i === path.length - 1 ? 1 : value / weight) };
+  });
+}
+export function legAt(stops: Stop[], t: number) {
+  let l = 1,
+    r = stops.length - 1;
+  while (l < r) {
+    const m = (l + r) >> 1;
+    if (stops[m].at < t) l = m + 1;
+    else r = m;
+  }
+  return l;
+}
+export function sample(stops: Stop[], t: number) {
+  const leg = legAt(stops, t),
+    v = stops[leg],
+    u = stops[leg - 1];
+  const fraction = clamp((t - u.at) / (v.at - u.at || 1)),
+    q = mix(u, v, fraction);
+  const moving = !near(u, v) && t >= stops[0].at && t <= stops.at(-1)!.at;
+  let direction = unit(sub(v, u));
+  if (!direction.x && !direction.z) {
+    let j = leg + 1;
+    while (j < stops.length && near(stops[j], v)) j++;
+    if (j < stops.length) direction = unit(sub(stops[j], v));
+    else {
+      j = leg - 2;
+      while (j >= 0 && near(stops[j], v)) j--;
+      direction = j >= 0 ? unit(sub(v, stops[j])) : point(1, 0);
+    }
+  }
+  return { ...q, by: v.by, direction, moving, leg, fraction };
+}
+// People walking in company form a staggered pair of files, facing the
+// next step on their own path. Riders share the same actual vehicle.
+export function passenger(route: Passage, now: number, i: number) {
+  const a = sample(route.stops, now);
+  if (vehicle(a.by) || waterborne(a.by) || route.people.length < 2) return a;
+  const t = (now - route.start) / (route.end - route.start || 1);
+  const spread = clamp(Math.min(t, 1 - t) * 16);
+  const pair = a.by !== CYCLE;
+  const trail = (pair ? Math.floor(i / 2) * 0.75 : i * 1.95) * spread;
+  let foot = point(a.x, a.z),
+    leg = a.leg - 1,
+    d = trail;
+  while (leg >= 0 && d > 0) {
+    const p = route.stops[leg--],
+      span = dist(foot, p);
+    if (span > 0) foot = mix(foot, p, clamp(d / span));
+    d -= span;
+  }
+  if (pair) foot = add(foot, mul(left(a.direction), (i % 2 ? 0.34 : -0.34) * spread));
+  return { ...a, x: foot.x, z: foot.z };
+}
+export function validPassage(r: Passage) {
+  return (
+    !!r &&
+    Array.isArray(r.people) &&
+    r.people.length <= 80 &&
+    r.people.every((id) => typeof id === 'string') &&
+    typeof r.id === 'string' &&
+    typeof r.from === 'string' &&
+    typeof r.to === 'string' &&
+    Number.isFinite(r.start) &&
+    Number.isFinite(r.end) &&
+    r.end > r.start &&
+    Number.isInteger(r.mode) &&
+    r.mode >= 0 &&
+    r.mode <= 7 &&
+    Array.isArray(r.stops) &&
+    r.stops.length >= 2 &&
+    r.stops.length <= 4096 &&
+    r.stops.every(
+      (v, i) =>
+        v &&
+        Number.isInteger(v.by) &&
+        v.by >= 0 &&
+        v.by <= 7 &&
+        Number.isFinite(v.at) &&
+        Number.isFinite(v.x) &&
+        Number.isFinite(v.z) &&
+        Math.max(Math.abs(v.x), Math.abs(v.z)) < 6500 &&
+        (!i ? v.at === r.start : v.at >= r.stops[i - 1].at),
+    ) &&
+    r.stops.at(-1)!.at === r.end
+  );
+}
