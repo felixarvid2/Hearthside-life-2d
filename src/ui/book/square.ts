@@ -1,3 +1,4 @@
+import {forestDay} from './forestDay'
 import {campWeek} from './campWeek'
 import {fieldBook} from './cards'
 import {shotControl} from './tenpin'
@@ -411,7 +412,7 @@ export const square: Page = {
         );
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
-    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):undefined
+    const binder=step===30?fieldBook(b,v):step===37?campWeek(b,v):step===38?forestDay(b,v):undefined
     if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));

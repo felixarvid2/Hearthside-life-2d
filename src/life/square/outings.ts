@@ -237,49 +237,6 @@ export function outing(v: View) {
     siteLink(v,4,true)
     launchPanel(v,storm)
   }
-  if (step === 38) {
-    const names = (h.t.regatta || '').split(',').filter((id) => local.some((q) => q.id === id));
-    if (!names.length && team.length)
-      act('challenge', 'Starta lagkamp|Start team challenge', () => {
-        h.t.regatta = local.map((q) => q.id).join(',');
-        h.n.round = 0;
-        for (const q of local) book(x, q.id).n.roundScore = 0;
-      });
-    if (names.length) {
-      show(
-        sky + ' · ' + h.n.round + '/3',
-        ...names.map((id) => s.people[id].firstName + ' · ' + x.books[id].n.roundScore),
-      );
-      if (names.includes(p.id))
-        act('sideline', 'Bli publik|Spectate', () => {
-          h.t.regatta = names.filter((id) => id !== p.id).join(',');
-        });
-      work(
-        'round',
-        'Nästa omgång|Next round',
-        55,
-        () => {
-          const round = add(h, 'round');
-          const table = names.map((id) => ({ id, b: book(x, id) }));
-          for (const z of table) {
-            add(
-              z.b,
-              'roundScore',
-              (z.b.n.bow || 0) + (z.b.n.herbs || 0) + ((day + z.id.charCodeAt(z.id.length - 1) * round) % 7),
-            );
-            add(z.b, 'bow');
-          }
-          table.sort((a, b) => b.b.n.roundScore - a.b.n.roundScore);
-          if (round >= 3) {
-            h.t.regatta = '';
-            log(s, home.id, s.people[table[0].id].firstName, '🏆 ' + table[0].b.n.roundScore);
-            add(table[0].b, 'wins');
-          }
-        },
-        { group: team.filter((z) => names.includes(z.id)), why: storm ? sky : '' },
-      );
-    }
-  }
   if (step === 39) {
     const here = siteLink(v, 1, true);
     show(sky + ' · ' + local.map((q) => q.firstName + ' ⚡' + Math.round(q.needs.energy)).join(' · '));

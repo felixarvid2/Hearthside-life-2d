@@ -1,3 +1,5 @@
+import {type Practice,checkPractice} from '../world/woodland'
+import {rangeClosed} from './square/forest'
 import {type FlightPlan,checkPlan} from '../world/flightPlan'
 import {readyAnimal} from '../sim/animals/tasks'
 import {tileKey} from '../core/ids';
@@ -33,6 +35,7 @@ export type Job = {
   at: number;
   duration: number;
   started?: number;
+  practice?:Practice;
   orbit?:FlightPlan;
   design?:string;
   station?:string;
@@ -98,6 +101,7 @@ export function chapters(s: WorldState, x?: Chapters): Chapters {
       ) &&
       Number.isFinite(a.at) &&
       natural(a.duration) &&
+      (a.practice===undefined||(['square.bow','square.round','square.plants'].includes(a.key)&&checkPractice(a.practice,a.who,s.lots[a.lot].width,s.lots[a.lot].depth))) &&
       (a.orbit===undefined||(a.key==='square.space'&&a.who.length>=1&&a.who.length<=4&&new Set(a.who).size===a.who.length&&
         checkPlan(a.orbit,a.started===undefined?0:s.clock.minutes-a.started,s.lots[a.lot].width,s.lots[a.lot].depth,a.duration))) &&
       ref(a.key)
@@ -243,6 +247,7 @@ export function syncJobs(c: LifeContext) {
   for (const job of [...s.journal!.chapters.jobs]) {
     const who = job.who.map((id) => s.people[id]);
     const here=atVenue(c,job.house,job.lot);
+    if(job.practice&&rangeClosed(s)){stop(c,job);continue}
     if(job.station){
       const o=s.lots[job.lot]?.objects[job.station]
       if(!o||o.condition.broken){stop(c,job);continue}
@@ -272,7 +277,8 @@ export function syncJobs(c: LifeContext) {
         const l = p.location,
           t = who[(i + 1) % who.length].location;
         const obj = s.lots[job.lot].objects[job.id];
-        if ((who.length === 1||job.key==='arc.exercise'||job.key==='first.movie') && l.kind === 'lot' && obj)
+        if(job.practice&&l.kind==='lot')l.facing=Math.atan2(job.practice.tx+.5-l.x,job.practice.tz+.5-l.z)
+        else if ((who.length === 1||job.key==='arc.exercise'||job.key==='first.movie') && l.kind === 'lot' && obj)
           l.facing = Math.atan2(obj.x + 0.5 - l.x, obj.z + 0.5 - l.z);
         else if (who.length > 1 && l.kind === 'lot' && t.kind === 'lot')
           l.facing = Math.atan2(t.x - l.x, t.z - l.z);

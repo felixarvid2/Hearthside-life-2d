@@ -1,3 +1,4 @@
+import {rangeJobs,beginTrial} from './forest'
 import {launch,command as flyCommand} from './rocketry'
 import {decode} from '../../world/tenpin'
 import {keepLane,launchValue} from './tenpin'
@@ -119,6 +120,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
   if (action.cost && home.funds < action.cost * 100) return fail('Not enough funds.');
   if (!end && action.minutes) {
     if(a.step===36&&a.key==='space')return launch(c,page)
+    if(a.step===38&&rangeJobs.includes(a.key))return beginTrial(c,page,a.key,value)
     const shared = [
       'slide',
       'shoes',

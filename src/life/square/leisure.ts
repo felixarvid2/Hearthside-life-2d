@@ -1,3 +1,4 @@
+import {forest} from './forest'
 import {wilderness} from './camps'
 import {club} from './cards'
 import { prepareSite } from './district'
@@ -202,42 +203,7 @@ export function leisurePage(v: View) {
         activity('toast','Grilla marshmallows|Roast marshmallows',5,true)
     }
   }
-  if (step === 38) {
-    activity('bow', 'Bågskytte|Archery', 55);
-    work('plants', 'Identifiera örter|Identify herbs', 66, () => {
-      train('herbs');
-      add(h, 'herb');
-    });
-    if (h.n.herb >= 2)
-      work('brew', 'Örtmedel|Herbal remedy', 5, () => {
-        add(h, 'herb', -2);
-        add(h, 'med');
-      });
-    if (group.length)
-      work(
-        'contest',
-        'Utslagstävling|Elimination round',
-        55,
-        () => {
-          const finalists = local.filter((q) => !book(x, q.id).n.out);
-          const score = (q: typeof p) => (book(x, q.id).n.bow || 0) + q.needs.energy / 25;
-          const rank = finalists.sort((a, b) => score(b) - score(a));
-          if (rank.length > 1) book(x, rank.pop()!.id).n.out = 1;
-          if (rank.length === 1) {
-            h.t.winner = rank[0].firstName;
-            for (const q of local) book(x, q.id).n.out = 0;
-          }
-        },
-        { group },
-      );
-    show(
-      '🏆 ' + (h.t.winner || '–'),
-      local
-        .filter((q) => !book(x, q.id).n.out)
-        .map((q) => q.firstName)
-        .join(' · '),
-    );
-  }
+  if(step===38)forest(v)
   if (step === 39) {
     for (const [i, title] of ['Skidor|Skiing', 'Snowboard', 'Pulka|Sledding'].entries()) {
       work(

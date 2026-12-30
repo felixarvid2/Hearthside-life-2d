@@ -1,0 +1,84 @@
+.hb .forest-game .field-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  background: #ffe4b2;
+  border-radius: 8px;
+  border: 2px solid #aa6141;
+}
+.hb .forest-game canvas {
+  image-rendering: pixelated;
+}
+.hb .forest-game .hb-row {
+  justify-content: space-between;
+}
+.hb .aim-target {
+  display: block;
+  margin: auto;
+  width: min(216px, 100%);
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  background: #579674;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 3px #346453;
+}
+.hb .aim-target:focus-visible {
+  outline: 3px solid #854e36;
+}
+.hb .forest-game input[type='range'] {
+  width: 100%;
+  accent-color: #216b5c;
+  margin: 0;
+  min-height: 36px;
+}
+.hb .forest-game .plant-focus {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.hb .forest-game .plant-focus canvas {
+  width: 80px;
+  height: 80px;
+}
+.hb .plant-picks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.hb .plant-picks button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 0;
+  cursor: pointer;
+  background: #fff2ca;
+  border: 2px solid #a66443;
+  border-radius: 5px;
+  padding: 3px;
+}
+.hb .plant-picks canvas {
+  display: block;
+  width: 100%;
+  max-width: 48px;
+  height: auto;
+}
+.hb .plant-picks button[aria-pressed='true'] {
+  border-color: #23554d;
+  background: #97cf96;
+}
+.hb .plant-picks button:focus-visible {
+  outline: 2px solid #25695f;
+}
+.hb .forest-result {
+  min-height: 21px;
+  text-align: center;
+  color: #602f2f;
+  font: bold 14px/1.2 system-ui;
+}
+.hb .forest-game .camp-members button[aria-pressed='true'] {
+  background: #297563;
+  color: #fff4d0;
+}

@@ -1,3 +1,4 @@
+import {recoverWoodland} from './forest'
 import {type Club,recoverClub} from './cards'
 import {type Culture,readMuseum} from './museum'
 import {type CivicLife,readCivicLife} from './festival'
@@ -91,6 +92,7 @@ export function restore(s: WorldState, raw?: Square) {
       .slice(-160);
   readCivicLife(s,x,raw);
   readMuseum(s,x,raw);
+  recoverWoodland(s,x);
   recoverClub(s,x,raw);
   recoverCraft(s,x);
   recoverExhibits(s,x,raw);
