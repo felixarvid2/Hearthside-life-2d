@@ -296,7 +296,7 @@ export const square: Page = {
           }
           if (
             success &&
-            (a.minutes || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
+            (a.minutes || step===51&&['controlEcho','release','visitBeyond','summon','teach','help','recall','attendHouse'].includes(a.key) || step===50&&a.key==='duel' || ([46,47].includes(step)&&/^pack[0-9]+(\.|$)/.test(a.key)) || ['visit','early','napTent', 'walk', 'leave', 'sail', 'return', 'office', 'festival','fairBack','enterFair','guide','museumTrip','museumBack'].includes(a.key))
           )
             b.close();
         },

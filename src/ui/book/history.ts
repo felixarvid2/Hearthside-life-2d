@@ -1,3 +1,4 @@
+import {importAppearance} from '../../characters/creator'
 import { familyCircle, timeline, type Kin, type TimelineKind } from '../../life/history';
 import { STAGE_LABELS } from '../../core/lifeStages';
 import { partnerOf } from '../../sim/family';
@@ -39,6 +40,12 @@ export const history: Page = {
     const grand = kin.filter((x) => parents.some((k) => k.parents.includes(x.id)));
     const grandkids = kin.filter((k) => children.some((x) => k.parents.includes(x.id)));
     const pair = s.people[target.id] ? partnerOf(s, target.id)?.person.id : undefined;
+    function memorial(k:Kin) {
+      const file=s.journal?.square.books['late.'+k.id]?.t.echoLook
+      const preset=file&&importAppearance(file,b.api.content)
+      if(!preset||!preset.ok||!preset.outfits)return icon('heart',28)
+      return portrait({...p,lifeStage:k.stage,appearance:preset.appearance,outfits:preset.outfits})
+    }
     function branch(arr: Kin[], key: string) {
       const cards = arr.map((k) => {
         const who = s.people[k.id];
@@ -51,7 +58,7 @@ export const history: Page = {
             dataset: { kin: k.id },
             onClick: () => b.go('history', p.id, k.id),
           },
-          who ? portrait(who) : icon('heart', 28),
+          who ? portrait(who) : memorial(k),
           box(strong(k.name), muted(who ? tr(STAGE_LABELS[who.lifeStage]) : t('Till minne', 'In memory'))),
         );
       });

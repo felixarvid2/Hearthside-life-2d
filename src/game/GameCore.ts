@@ -1,3 +1,4 @@
+import {echoPulse} from '../life/square/haunting'
 import {withoutAddons} from '../life/square/addons'
 import { place,poseOf } from '../world/free/pose';
 import {itemsOnObject} from '../world/objects';
@@ -132,6 +133,7 @@ export class GameCore {
       const ctx = { s: this.world, db: this.content, sim: this.sim, events: this.events, builder: this.sel };
       if (event.type === 'tick') {
         if (ctx.s.journal?.arc) moveCafePeople(ctx);
+        if(ctx.s.journal?.square)echoPulse(ctx)
         if (!Number.isInteger(event.minutes)) return;
       }
       observe(ctx, event);

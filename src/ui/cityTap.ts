@@ -1,3 +1,4 @@
+import {echoOf} from '../world/city/spirits'
 import {dialCab} from './live/dispatch'
 import {atAddress,animalChoices} from './live/nearby'
 import {mailbox} from './hud/mailbox';
@@ -205,6 +206,16 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     lot = s.lots[lotId];
   if (!actor || !lot) return false;
   const done = (r: Result) => indicate(sh, r, ripple);
+  const echo=echoOf(s)
+  if(pick.kind==='spirit'){
+     activities(sh,'51',undefined,{target:'echo.'+pick.owner})
+     return true
+  }
+  if(echo?.pilot===id&&(pick.kind==='floor'||pick.kind==='address')){
+     const t=pick.kind==='floor'?{...pick.tile,level:pick.level}:lot.entry
+     done(api.manage({kind:'square',step:51,key:'drift',value:[lotId,t.x+.5,t.z+.5,t.level].join(','),personId:id}))
+     return true
+  }
   const clue=s.journal?.square.books[actor.id]
   if(pick.kind==='floor'&&clue?.t.case13&&clue.t.sceneLot===lotId&&!clue.n.photoEvidence&&
      clue.n.traceLevel===pick.level&&pick.tile.x===clue.n.traceX&&pick.tile.z===clue.n.traceZ&&

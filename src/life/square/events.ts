@@ -202,7 +202,7 @@ function hour(c: LifeContext, day: number, hour: number) {
       p.needs.energy = clamp(p.needs.energy - 8);
       u.n.nightmare--;
     }
-    if (hour === 2 && h.n.haunt && h.n.magic && u.t.form !== 'ghost')
+    if (hour === 2 && h.n.haunt && h.n.magic && u.t.form !== 'ghost'&&p.location.kind==='lot'&&p.location.lotId===s.households[p.householdId]?.homeLotId&&!(x.books[p.location.lotId]?.n.cleansed>day))
       p.needs.energy = clamp(p.needs.energy - 10);
     for (const [j, slot] of slots.entries())
       if (u.t['job' + j]) {

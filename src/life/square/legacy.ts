@@ -1,3 +1,4 @@
+import {otherSide} from './haunting'
 import {privateNews,succession} from './court'
 import {fencing} from './fencing'
 import {localOrGuest} from '../../sim/city/residents';
@@ -342,6 +343,7 @@ export function legacyPage(v: View) {
   if (t.form)
     act('human', 'Människa|Human', () => {
       delete t.form;
+      delete t.spirit;
       delete n.changed;
     });
   for (const i of [[], [0], [], [1, 2], [3, 4], [5, 6], [], [7], []][step - 50] || []) {
@@ -352,6 +354,7 @@ export function legacyPage(v: View) {
         44,
         () => {
           t.form = forms[i];
+          delete t.spirit;
           n.power = 100;
           n.changed = 1;
         },
@@ -472,91 +475,7 @@ export function legacyPage(v: View) {
             : '',
       },
     );
-  if (step === 51) {
-    const dead = s.journal!.kin.filter((a) => a.died !== undefined);
-    if (dead.length)
-      act(
-        'spirit',
-        'Låna ett släktspökes gestalt|Channel an ancestor',
-        (_, id) => {
-          t.form = 'ghost';
-          t.spirit = id;
-          n.power = 100;
-        },
-        { options: dead.map((a) => [a.id, a.name]) },
-      );
-    if (t.form === 'ghost' && t.spirit) {
-      const cause = x.books['late.' + t.spirit]?.t.cause || '☾';
-      show('✧ ' + (dead.find((a) => a.id === t.spirit)?.name || '') + ' ' + cause);
-      work(
-        'ward',
-        'Skydda hemmet|Protect the home',
-        44,
-        () => {
-          if (cause === '⚡') for (const o of Object.values(lot.objects)) o.condition.wear = 0;
-          else if (cause === '🌊')
-            for (const o of Object.values(lot.objects))
-              if (o.garden) o.garden.water = 1;
-              else for (const q of local) book(x, q.id).n.grief = 0;
-          n.power -= 25;
-        },
-        { why: n.power < 25 ? '✦ 25' : '' },
-      );
-    }
-    act('haunt', 'Hemsökt hus|Haunted house', () => {
-      h.n.haunt = +!h.n.haunt;
-    });
-    if (h.n.haunt)
-      work(
-        'seance',
-        'Seans|Séance',
-        69,
-        (c) => {
-          h.n.haunt = 0;
-          pay(c, home.id, 55, 'Séance');
-          train('lore');
-        },
-        { group },
-      );
-  }
-  if (step === 52) {
-    const dead = s.journal!.kin.filter((a) => a.died !== undefined && !h.n['return.' + a.id]);
-    act(
-      'soul',
-      'Själsresa|Soul journey',
-      (_, id) => {
-        t.soul = id;
-        n.soul = 0;
-      },
-      { options: dead.map((a) => [a.id, a.name]) },
-    );
-    const spirit = dead.find((a) => a.id === t.soul);
-    if (spirit) {
-      const unfinished = Object.entries(x.books['late.' + spirit.id]?.t || {})
-        .filter(([k]) => k.startsWith('goal'))
-        .map((a) => a[1]);
-      show(spirit.name + ' · ' + n.soul + '/' + Math.max(1, unfinished.length));
-      if (n.soul < Math.max(1, unfinished.length))
-        work('journey', unfinished[n.soul] || 'Minnesvandring|Memory walk', 69, () => {
-          add(u, 'soul');
-        });
-      else if (adult)
-        act(
-          'reborn',
-          'Återfödelse|Rebirth',
-          (c, val) => {
-            const a = c.sim.welcomeBaby(p.id, val, 'girl');
-            if (!a.ok) return fail(a.reason);
-            const born = book(x, a.personId);
-            born.t.past = spirit.name;
-            addMemory(s, s.people[a.personId], { kind: 'other', importance: 2, text: '✧ ' + spirit.name });
-            h.n['return.' + spirit.id] = 1;
-            delete t.soul;
-          },
-          { input: 'Namn|Name' },
-        );
-    }
-  }
+  if (step===51||step===52)otherSide(v)
   if (step === 54) {
     const plants = Object.values(lot.objects).filter((o) => o.garden?.crop && o.garden.growth >= 1);
     if (plants.length)

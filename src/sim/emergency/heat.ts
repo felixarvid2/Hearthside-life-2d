@@ -19,6 +19,7 @@ export function kitchen(c: LifeContext, p: Person, oven: string) {
     target = lot?.objects[oven];
   if (
     !h.n.hazard ||
+    x.books[lot.id]?.n.wardUntil>s.clock.minutes ||
     h.n.fire ||
     !target ||
     incident(s, lot.id) ||

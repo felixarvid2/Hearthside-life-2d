@@ -1,3 +1,4 @@
+import {echoControl} from './haunting'
 import {thrust} from './fencing'
 import {planTrip} from './resort'
 import {beginBath} from './baths'
@@ -88,6 +89,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     s.journal!.chapters.jobs.some((j) => j.house === p.householdId && j.key === 'square.pass')
   )
     return fail('Handing over keys.');
+  if(a.step===51&&a.key==='drift'&&!end&&typeof a.value==='string')return echoControl(c,p,a.key,a.value)
   if(a.step===50&&a.key==='foil'&&!end)return thrust(s,p,a.value??'')
   if(a.step===39&&a.key==='summitCue'&&!end)return trailControl(s,p,a.value??'')
   if(a.step===39&&a.key==='skiCue'&&!end)return skiSignal(s,p,a.value??'')

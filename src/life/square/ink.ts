@@ -86,6 +86,7 @@ export function removeInk(b: Entry, part: string) {
 export function designSize(key: string) {
   if (/^(?:(?:previous\.)?pack\d+|archive\.pack\d+\.\d+)$/.test(key)) return 8192;
   if (/^(?:motif|ink|pattern|proofInk|ink\.[A-Za-z]+|print\.\d+)$/.test(key)) return 1024;
+  if (key === 'echoLook') return 32768;
   if (key === 'proofLook') return 16384;
   return 320;
 }

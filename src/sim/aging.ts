@@ -1,3 +1,4 @@
+import {keepPortrait} from '../life/square/haunting'
 import { remember } from '../life/history';
 // Aging and birthdays (Milestone 8). With aging on (`SimSettings.aging`: long, normal or custom) `Person.stageDays` advances at the
 // daily rollover; when it reaches the length of the person's stage (core/lifeStages.ts stageLength) it is their birthday and they
@@ -203,7 +204,7 @@ export function passAway(ctx: SimCtx, p: Person): void {
     if (rel.householdId === p.householdId) addMoodlet(ctx.content, rel, 'missedThem', ctx.now, 'family');
   }
   if (playable) addFeed(ctx.state, ctx.events, 'family', `${p.firstName} ${p.lastName} passed away peacefully, surrounded by family. They will be remembered.`);
-  if(ctx.state.journal)remember(ctx.state,p,true);
+  if(ctx.state.journal){keepPortrait(ctx.state,p);remember(ctx.state,p,true);}
   removePerson(ctx, p.id);
   if (hh) dissolveHousehold(ctx.state, hh); // an empty household in town leaves its home free
   ctx.events.emit({ type: 'family', what: 'passedAway', personIds: [p.id], ...(hh ? { householdId: hh.id } : {}) });

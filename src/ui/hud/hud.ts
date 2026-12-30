@@ -2,6 +2,7 @@ import {currentTable,tallyRounds} from '../../life/square/cards'
 import {activities} from '../live/phone'
 import {alarmStrip} from './alarm'
 import {climbControls} from './trail'
+import {spiritControls} from './spirits'
 import {foilControls} from './foil'
 import {skiControls} from './slalom'
 import {cockpit} from './cockpit'
@@ -261,10 +262,11 @@ export function createHud(sh: Shell): Hud {
   const climbing=climbControls(sh)
   const slalom=skiControls(sh)
   const foil=foilControls(sh)
+  const shades=spiritControls(sh)
   const ship=cockpit(sh)
   const horseback=reins(sh)
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, alarm.el,climbing.el,slalom.el,foil.el, ship.el, horseback.el, vitals.el, rail.el,match,streetNotice);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, alarm.el,climbing.el,slalom.el,foil.el,shades.el, ship.el, horseback.el, vitals.el, rail.el,match,streetNotice);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -423,6 +425,7 @@ export function createHud(sh: Shell): Hud {
     climbing.update(mode==='live'?st:null)
     slalom.update(mode==='live'?st:null)
     foil.update(mode==='live'?st:null)
+    shades.update(mode==='live'?st:null)
     const route = st && mode === 'live' && journey(st)
     boat.hidden=!(st&&mode==='live'&&!route&&st.journal?.square?.books.town?.t.site2===st.activeLotId)
     if(st&&!boat.hidden){
@@ -555,7 +558,7 @@ export function createHud(sh: Shell): Hud {
   // Refresh interactive controls on the next painted frame when in use.
   let controlsFrame=0
   const onTick=()=>{
-    if(controlsFrame||mode!=='live'||ship.el.hidden&&horseback.el.hidden&&climbing.el.hidden&&slalom.el.hidden&&foil.el.hidden)return
+    if(controlsFrame||mode!=='live'||ship.el.hidden&&horseback.el.hidden&&climbing.el.hidden&&slalom.el.hidden&&foil.el.hidden&&shades.el.hidden)return
     controlsFrame=requestAnimationFrame(()=>{
        controlsFrame=0
        const live=mode==='live'?api.state():null
@@ -563,6 +566,7 @@ export function createHud(sh: Shell): Hud {
        climbing.update(live)
        slalom.update(live)
        foil.update(live)
+       shades.update(live)
        horseback.update(live)
     })
   }
@@ -579,7 +583,7 @@ export function createHud(sh: Shell): Hud {
     onSpeed,
     onTick,
     onCamera,
-    onSelection: () => { foil.update(mode==='live'?api.state():null); climbing.update(mode==='live'?api.state():null); slalom.update(mode==='live'?api.state():null); ship.update(mode==='live'?api.state():null); updateTrip();rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
+    onSelection: () => { shades.update(mode==='live'?api.state():null); foil.update(mode==='live'?api.state():null); climbing.update(mode==='live'?api.state():null); slalom.update(mode==='live'?api.state():null); ship.update(mode==='live'?api.state():null); updateTrip();rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
     onPortraits: () => strip.refreshPortraits(),
     markFeedSeen: () => { feedSeen = api.state()?.feed.at(-1)?.id ?? ''; refresh(); },
     setOpenPanel: (kind) => {

@@ -1,5 +1,6 @@
 // Camera distances and every lot share the simulator's metre. A change of
 // active address only rebases local input coordinates, never the town.
+import {controlled} from '../../src/world/city/spirits'
 import {elevation} from '../piste'
 import { cityOf, worldPoint, BLOCK } from '../../src/world/city/blocks';
 import {voyage} from '../../src/world/city/shore'
@@ -69,6 +70,7 @@ export function focusResident(v, id) {
   const plot = city.plots.get(v.lot.id);
   if (!plot || !q) return false;
   st.watchBoat=false;
+  st.spirit=false;
   st.follow = id;
   st.held = false;
   st.lock = true;
@@ -91,6 +93,7 @@ export function cityPan(v, dx, dz) {
   focusJourney(s);
   state.follow = '';
   state.watchBoat=false;
+  state.spirit=false;
   state.held = true;
   state.lock = false;
   v.x = clamp(v.x + dx, (city.west - 0.4) * BLOCK - plot.x, (city.east + 0.4) * BLOCK - plot.x);
@@ -192,7 +195,12 @@ export function cityCamera(v, dt) {
     state.watchBoat=true
     state.held=false;state.lock=false;state.follow=''
   }
-  const q = state.watchBoat?{...sample(yacht.stops,now),trip:yacht.id}: state.follow && personPoint(s, city, s.people[state.follow], now);
+  const shade=controlled(s,v.selected,v.betweenTicks||0)
+  if(shade&&state.guiding!==shade.trip+':'+shade.run){
+     state.spirit=true;state.guiding=shade.trip+':'+shade.run;state.held=false;state.follow='';state.watchBoat=false;state.lock=true;
+     v.zoom=Math.max(v.zoom,1.35)
+  }else if(!shade){state.spirit=false;delete state.guiding}
+  const q = state.spirit?shade:state.watchBoat?{...sample(yacht.stops,now),trip:yacht.id}: state.follow && personPoint(s, city, s.people[state.follow], now);
   let altitude = storey(v.level)+(plot.lift||0);
   if(state.inspect&&!q){
     const viewing=city.plots.get(state.inspect)

@@ -47,6 +47,8 @@ const bundle = await build({
        export * from './src/life/square/tenpin'
        export * from './src/life/square/museum'
        export * from './src/world/fencing'
+       export * from './src/world/city/spirits'
+       export * from './src/life/square/haunting'
        export * from './src/life/square/fencing'
        export * from './src/life/square/festival'
        export * from './src/world/city/calendar'

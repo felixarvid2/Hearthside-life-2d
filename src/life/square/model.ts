@@ -1,3 +1,4 @@
+import {type Spirits,recoverEchoes} from '../../world/city/spirits'
 import {recoverWoodland} from './forest'
 import {type Club,recoverClub} from './cards'
 import {type Culture,readMuseum} from './museum'
@@ -35,7 +36,7 @@ export type Lease = Terms & {
   rule: string;
   issue: number;
 };
-export type Square = Club & Culture & CivicLife & ClimateBook & FairBook & IncidentLog & {
+export type Square = Spirits & Club & Culture & CivicLife & ClimateBook & FairBook & IncidentLog & {
   books: Record<string, Entry>;
   leases: Lease[];
   history: { home: string; day: number; name: string; text: string }[];
@@ -90,6 +91,7 @@ export function restore(s: WorldState, raw?: Square) {
     x.history = raw.history
       .filter((a) => a && ref(a.home) && clean(a.text, 300) && clean(a.name) && Number.isInteger(a.day))
       .slice(-160);
+  recoverEchoes(s,x,raw)
   readCivicLife(s,x,raw);
   readMuseum(s,x,raw);
   recoverWoodland(s,x);

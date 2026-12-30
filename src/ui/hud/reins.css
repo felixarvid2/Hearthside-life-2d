@@ -108,3 +108,7 @@ body:has(.rider-kit:not([hidden])) .toast-game:not(:last-child) { display:none }
 @media (max-height:465px) {
   body:has(.rider-kit:not([hidden])) .toast-game:not(.toast-error) { display:none }
 }
+.hud .rider-kit.shade-kit {color:#dcfff8; background:#344350; border-color:#84b6ac}
+.shade-kit .rider-actions button, .shade-kit button[data-spirit='release'] {background:#346969; border-color:#67a39e}
+.shade-kit button:disabled {opacity:.55}
+body:has(.shade-kit:not([hidden])) .hud .rider-kit:not(.shade-kit) {display:none}

@@ -1,3 +1,4 @@
+import {spirits} from './spirits'
 import { cityAt, centerOf, channel } from '../../src/world/city/blocks';
 import { bodyOf } from '../../src/world/city/body';
 import {storeyAt,podium,frontStair} from './stacks'
@@ -134,6 +135,7 @@ function layer(frame, plot, level, below = false) {
   v.ctx.drawImage(img, x - img.width / 2, y - img.height / 2);
   const queue = level === 0 && !below ? frame.queue : [];
   const contours = child.queueLot('live', frame.dt, frame.speed, queue);
+  if(!below&&frame.shades)for(const e of frame.shades)if(e.level===level&&e.lot===lot.id)queue.push([e.y+9,e.paint,e.x])
   if (main) {
     v.precise = child.precise;
     v.onAir = child.onAir;
@@ -199,6 +201,7 @@ export function drawCity(v, dt, speed) {
   f.visiblePlots = visible;
   ground(f);
   traffic(f);
+  spirits(f)
   // The cut faces conceal the props behind them. A tree on the far
   // pavement should never be drawn through an upper apartment.
   const sides=visible.filter(q=>q.lift).map(q=>{

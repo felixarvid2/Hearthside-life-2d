@@ -115,6 +115,7 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
   if (pick.kind === 'person') {
     const q = s.people[pick.personId];
     if (q === p) {
+      if(s.journal?.square.books[p.householdId]?.n.magic)add('51 53 54 55')
       add('taxi village calendar feelings details24 together week');
       if (isAdult(p)) add('heart beginnings year work bank 12 shops 26');
       if (p.school) add('class afterSchool teens');
@@ -136,6 +137,7 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
     if (!def) return [];
     if (atFestival(s,lot.id))add('7')
     if (lot.id===s.journal?.square.books.town?.t.site0)add('8')
+    if(s.journal?.heirlooms.some(a=>a.objectId===object.id))add('heirlooms 52 51 59 history')
     if(object.joinery)add('45 48 43 atelier materials')
     if(object.artwork)add('32 26 heirlooms 8')
     const station = stations.find((z) => def.id === 'square-' + z.id);
