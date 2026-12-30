@@ -1,3 +1,5 @@
+import {TICK_MINUTES} from '../core/clock';
+import {postOf} from '../world/city/body';
 import type { CareerDef } from '../content/types';
 import { contracts, workplaces } from '../content/jobs';
 import type { Person } from '../core/types';
@@ -61,7 +63,7 @@ export function workday(ctx: SimCtx, a: WorkAction) {
       !workplaces[def.id] ||
       shift?.status !== 'atWork' ||
       p.location.kind !== 'offlot' ||
-      p.location.place !== 'work'
+      p.location.place !== 'work' || !postOf(p)
     )
       return fail('Wait for work or school.');
     if (
@@ -128,6 +130,14 @@ export function finishStation(ctx: SimCtx, p: Person, w: ShiftWindow) {
   const cs = p.career!,
     x = cs.site!;
   if (!x.until || ctx.now < x.until) return;
+  const post=postOf(p);
+  // A station must be reached, and the task must get actual time on the
+  // equipment. A busy station may delay this task beyond its shift.
+  if(post?.key!=='station:'+x.station||post.reached===undefined||ctx.now<post.reached+(x.careful?36:14)){
+    if(ctx.now<w.end)x.until=ctx.now+TICK_MINUTES;
+    else x.until=0;
+    return;
+  }
   x.until = 0;
   x.done.push(x.station);
   const urgent = x.station === priority(w.day) && ctx.now <= w.start + 90;

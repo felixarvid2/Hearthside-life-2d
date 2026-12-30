@@ -19,7 +19,7 @@ export const USE_POINT_PREFIXES = ['use', 'stove', 'seat', 'surf', 'wash', 'mate
 export type UsePointPrefix = (typeof USE_POINT_PREFIXES)[number];
 
 /** Reservation keys an action holds, derived only from its serializable fields. */
-export function reservationKeys(a: ActionInstance): string[] {
+export function reservationKeys(a: ActionInstance,lotId?:Id,level=0): string[] {
   const keys: string[] = [];
   const d = a.data;
   for (const p of USE_POINT_PREFIXES) {
@@ -28,7 +28,7 @@ export function reservationKeys(a: ActionInstance): string[] {
     const slot = d[`${p}Slot`];
     const x = d[`${p}X`], z = d[`${p}Z`];
     if (typeof slot === 'string') keys.push(`slot:${obj}:${slot}`);
-    else if (typeof x === 'number' && typeof z === 'number') keys.push(`tile:${x},${z}`);
+    else if (typeof x === 'number' && typeof z === 'number') keys.push(tileResKey(x,z,lotId,Number(d[`${p}Level`]??level)));
     if (p === 'surf') keys.push(`surface:${obj}`);
   }
   if (a.target.kind === 'item' && d.itemTaken !== true) keys.push(`item:${a.target.itemId}`);
@@ -39,7 +39,7 @@ export function reservationKeys(a: ActionInstance): string[] {
 }
 
 export const slotKey = (objectId: Id, slotId: string) => `slot:${objectId}:${slotId}`;
-export const tileResKey = (x: number, z: number) => `tile:${x},${z}`;
+export const tileResKey = (x: number, z: number, lotId?:Id, level=0) => lotId?`tile:${lotId}:${level}:${x},${z}`:`tile:${x},${z}`;
 export const personKey = (personId: Id) => `person:${personId}`;
 export const surfaceKey = (objectId: Id) => `surface:${objectId}`;
 

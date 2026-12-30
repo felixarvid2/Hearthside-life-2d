@@ -1,3 +1,4 @@
+import {passageFor} from './city/connections';
 // Need decay, need changes from actions, and low-need feedback (events, thoughts, feed).
 
 import { TICK_MINUTES } from '../core/clock';
@@ -43,7 +44,7 @@ export function decayNeeds(ctx: SimCtx, p: Person): void {
   if(ctx.state.journal?.city?.freeze&&p.householdId===ctx.state.activeHouseholdId)return;
   const loc = p.location;
   // At home, or enjoying themselves at a venue or a friend's house the player is not on: needs drift to comfortable.
-  if (loc.kind === 'offlot' && (loc.place === 'home' || (loc.place === 'visiting' && !loc.transit))) {
+  if (loc.kind === 'offlot' && !passageFor(ctx.state,p.id) && (loc.place === 'home' || (loc.place === 'visiting' && !loc.transit))) {
     const step = (OFFLOT_HOME_DRIFT_PER_HOUR / 60) * TICK_MINUTES;
     for (const n of NEED_IDS) {
       const v = p.needs[n];
@@ -53,7 +54,7 @@ export function decayNeeds(ctx: SimCtx, p: Person): void {
   }
   const mult = loc.kind === 'offlot' ? OFFLOT_DECAY_MULT : 1;
   const lying = loc.kind === 'lot' && loc.posture === 'lying';
-  const withOthers = loc.kind === 'offlot' && (loc.place === 'work' || loc.place === 'school');
+  const withOthers = loc.kind === 'offlot' && !!loc.post && (loc.place === 'work' || loc.place === 'school');
   const awake = typeof p.restedAt === 'number' ? ctx.now - p.restedAt : -1;
   for (const n of NEED_IDS) {
     if (n === 'energy' && lying) continue;

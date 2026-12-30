@@ -1,4 +1,5 @@
 import type { WorldState, Person } from '../core/types';
+import {postOf} from '../world/city/body';
 import { profile } from './arc';
 import { type LifeContext, fail, ok } from './shared';
 import { buildNavGrid, isFree, findPathGrid } from '../world/navgrid';
@@ -13,6 +14,8 @@ export const stations = [
 export const attending = (p: Person) =>
   p.location.kind === 'offlot' && p.location.place === 'school' && !p.location.transit;
 export function pupilPosition(s: WorldState, p: Person) {
+  const d=postOf(p);
+  if(d?.type==='school')return {x:Math.floor(d.x),z:Math.floor(d.z)};
   const z = s.journal?.arc?.people[p.id]?.score;
   const lot = s.lots[s.journal!.chapters.school];
   const day = Math.floor(s.clock.minutes / 1440);
@@ -25,7 +28,7 @@ export function schoolWalk(c: LifeContext, p: Person, n: number, v: string, othe
     b = profile(s, p),
     z = b.score,
     lot = s.lots[s.journal!.chapters.school];
-  if (!p.school || !attending(p) || !lot || n > 6 || z.lesson > s.clock.minutes)
+  if (!p.school || !attending(p) || !lot || !Number.isInteger(n) || n<0 || n > 6 || z.lesson > s.clock.minutes)
     return fail('Wait for a free school period.');
   const [x, y] = n === 6 ? v.split(',').map(Number) : stations[n];
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= lot.width || y < 0 || y >= lot.depth)
@@ -40,7 +43,8 @@ export function schoolWalk(c: LifeContext, p: Person, n: number, v: string, othe
       [-1, 0],
     ])
       if (!isFree(grid, x, y)) goals.push({ x: x + dx, z: y + dz });
-  const from = pupilPosition(s, p),
+  const post=postOf(p);
+  const from = post?.back ? {x:Math.floor(post.back.x),z:Math.floor(post.back.z)} : pupilPosition(s, p),
     path = findPathGrid(
       grid,
       from,
@@ -52,6 +56,13 @@ export function schoolWalk(c: LifeContext, p: Person, n: number, v: string, othe
   z.schoolZ = from.z;
   z.walkTo = n;
   b.choice.seatmate = other || '';
+  if(post?.type==='school'){
+    const dest=path.at(-1)??from;
+    post.manual={x:dest.x,z:dest.z,station:n};
+    post.key='';post.change=s.clock.minutes;delete post.reached;
+    delete b.choice.steps;
+    return ok;
+  }
   b.choice.steps = path.map((t) => t.x.toString(36) + t.z.toString(36)).join('');
   return ok;
 }
@@ -63,6 +74,20 @@ export function schoolStep(s: WorldState, p: Person) {
     delete z.walkTo;
     delete b.choice.steps;
     return;
+  }
+  const d=postOf(p);
+  if(d?.type==='school'){
+    z.schoolX=Math.floor(d.x);
+    z.schoolZ=Math.floor(d.z);
+    if(!d.manual){
+      // Resume a pre-city classroom walk from the real position.
+      const legacy=b.choice.steps?.slice(-2);
+      const n=z.walkTo??0;
+      const [x,y]=legacy?.length===2?[parseInt(legacy[0],36),parseInt(legacy[1],36)]:(stations[n]??[z.schoolX,z.schoolZ]);
+      d.manual={x,z:y,station:n};d.key='';
+    }
+    delete b.choice.steps;
+    if(d.key!=='request'||d.reached===undefined)return;
   }
   const route = b.choice.steps || '';
   if (route.length >= 2) {

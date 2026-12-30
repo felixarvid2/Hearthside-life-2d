@@ -5,7 +5,12 @@ import type { SchoolWindow } from './school';
 import { createLot } from '../world/lots';
 import { buildHouse } from '../world/housekit';
 import { F, P, outline } from '../world/planKit';
-import { placeOnLot, entrySpots, takeOffLot } from './places';
+import {planPassage,attach,passageFor} from './city/connections';
+import {placeResidents} from './city/residents';
+import {keepAddresses} from '../world/city/blocks';
+import {beginPost,leavePost} from './city/duty';
+import {bodyOf} from '../world/city/body';
+import {takeOffLot} from './places';
 import { addFeed } from '../core/state';
 import { schoolClub, CLUB_MINUTES } from '../life/clubs';
 import { insertAction, makeAction } from './queue';
@@ -70,6 +75,7 @@ export function campus(s: WorldState, db: ContentDB) {
   s.lots[l.id] = l;
   s.nextId = copy.nextId;
   k.school = l.id;
+  keepAddresses(s);
   return l;
 }
 type Pickup = NonNullable<import('../life/week').Week['pickup']>;
@@ -112,10 +118,24 @@ function ride(
       personIds: riders.map((p) => p.id).join(','),
     },
   };
+  const exact=leavePost(ctx,riders[0])??bodyOf(riders[0]);
+  for(const person of riders.slice(1))leavePost(ctx,person);
+  if(from!==to){
+    const street=planPassage(ctx,{id:e.occurrence,from,to,start:ctx.now,end,strict:true,mode,
+      people:riders.map(q=>q.id),exact:exact?.lotId===from?exact:undefined,
+      purpose:leg==='meet'||leg==='back'&&others.length?'pickup':'school'});
+    if(street){
+      e.at=end=street.end;
+      attach(s,street);
+    }
+  }
   k.rides.push(e);
   for (const p of riders) {
-    p.location = { kind: 'offlot', place: 'errand', lotId: to, since: ctx.now, until: end };
-    ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
+    if(leg==='meet'&&p.location.kind==='lot')takeOffLot(ctx,p,{kind:'offlot',place:'errand',lotId:to,since:ctx.now,until:end});
+    else{
+      p.location = { kind: 'offlot', place: 'errand', lotId: to, since: ctx.now, until: end };
+      ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
+    }
   }
 }
 function arrive(ctx: SimCtx, p: Person, id: string) {
@@ -125,13 +145,8 @@ function arrive(ctx: SimCtx, p: Person, id: string) {
     p.location = { kind: 'offlot', place: 'home', since: ctx.now, until: null };
     return;
   }
-  if (l.id === s.activeLotId) {
-    const places = entrySpots(ctx, l, 2);
-    placeOnLot(ctx, p, l, places[p.school ? 0 : 1] || places[0]);
-  } else {
-    p.location = { kind: 'offlot', place: 'home', lotId: l.id, since: ctx.now, until: null };
-    ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
-  }
+  leavePost(ctx,p);
+  placeResidents(ctx,l,[p],true);
 }
 export function schoolOut(ctx: SimCtx, p: Person, w: SchoolWindow, origin: string) {
   const s = ctx.state,
@@ -159,7 +174,7 @@ export function schoolBack(ctx: SimCtx, p: Person) {
   const companions: Person[] = [];
   if (b?.child === p.id && !b.done && Math.floor(b.at / 1440) === Math.floor(ctx.now / 1440)) {
     const helper = s.people[b.helper];
-    if (helper && canMeet(helper) && helper.location.lotId === l.id && s.lots[b.to]) {
+    if (helper && !passageFor(s,helper.id) && canMeet(helper) && helper.location.lotId === l.id && s.lots[b.to]) {
       if (helper.location.kind === 'lot')
         takeOffLot(ctx, helper, {
           kind: 'offlot',
@@ -205,6 +220,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
   for (const e of [...k.rides]) {
     if (e.at > ctx.now) continue;
     k.rides.splice(k.rides.indexOf(e), 1);
+    if(s.passages)delete s.passages[e.occurrence];
     const d = e.data!,
       p = s.people[e.personId!];
     for (const id of String(d.personIds).split(',')) {
@@ -222,7 +238,10 @@ export function advanceSchoolTrips(ctx: SimCtx) {
       } else if (d.leg === 'meet') {
         const b = k.weeks[e.householdId!]?.pickup;
         if (!b || b.done || b.helper !== id) arrive(ctx, q, s.households[q.householdId].homeLotId!);
-        else q.location.until = b.at;
+        else {
+          q.location.until = b.at;
+          if(s.lots[k.school])beginPost(ctx,q,s.lots[k.school],'pickup');
+        }
       } else arrive(ctx, q, String(d.lotId));
     }
     if (d.leg === 'back' && p) {
@@ -233,7 +252,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
         log(s, p, 'Hämtad av ' + name, 'Collected by ' + name);
       }
       ctx.events.emit({ type: 'school', personId: p.id, what: 'returned' });
-      addFeed(s, ctx.events, 'info', p.firstName + ' came home from school with homework.', p.id);
+      if(!p.isNpc)addFeed(s, ctx.events, 'info', p.firstName + ' came home from school with homework.', p.id);
     }
   }
   for (const w of Object.values(k.weeks)) {
@@ -255,7 +274,7 @@ export function advanceSchoolTrips(ctx: SimCtx) {
       if (ctx.now >= b.at) cancelPickup(ctx, b);
       continue;
     }
-    if (!canMeet(q)) continue;
+    if (!canMeet(q)||passageFor(s,q.id)) continue;
     if (ctx.now < b.at - 20) {
       if (!b.called && q.location.kind === 'lot' && !q.queue.length) {
         const entry = s.lots[q.location.lotId].entry;
@@ -272,7 +291,6 @@ export function advanceSchoolTrips(ctx: SimCtx) {
     b.from = campus(s, ctx.content).id;
     b.meeting = true;
     if (from === b.from) continue;
-    takeOffLot(ctx, q, { kind: 'offlot', place: 'errand', lotId: b.from, since: ctx.now, until: b.at });
     if (ctx.now < b.at) ride(ctx, p, [q], from, b.from, 'meet', b.at);
   }
 }

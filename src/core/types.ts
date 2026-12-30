@@ -298,6 +298,8 @@ export interface FurniturePose extends PointXZ {
 }
 
 export interface Lot {
+  /** Live workstation IDs in walk order. Shared public workplaces keep their address between shifts. */
+  employment?:{key:string;stations:string[]};
   strokes?: Record<Id, Stroke>;
   patches?: FinishPatch[];
   platforms?:Platform[];
@@ -645,7 +647,10 @@ export type PersonLocation =
   }
   | {
     kind: 'offlot'; place: 'work' | 'school' | 'home' | 'errand' | 'visiting';
-    /** home: the home lot; visiting: the lot visited (a venue or another home); work: the lot they left from; transit: the destination. */
+    /** The actual address or current destination. An assignment has a
+     * navigable position without entering the home activity queue. */
+    post?: import('../world/city/body').Post;
+    origin?:Id;
     lotId?: Id;
     since: GameMinutes;
     until: GameMinutes | null;

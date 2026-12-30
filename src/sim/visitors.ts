@@ -1,3 +1,5 @@
+import {passageFor} from './city/connections';
+import {neighbourTrip} from './city/residents';
 import {leaveForVisit} from './city/appointments';
 import {livesHere} from './city/residents';
 import {entrySpots} from './places'
@@ -104,11 +106,12 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   const invited = typeof e.data?.invitedBy === 'string';
   const v=ctx.state.journal?.village
   if (!invited && (!ctx.state.settings.visitors||v?.visits===0||(v?.quiet[ctx.state.activeHouseholdId]??0)>ctx.now)) return;
+  if(passageFor(ctx.state,p.id)){if(invited)deferVisit(ctx,e);return}
   if(p.location.kind==='lot'){
     if(leaveForVisit(ctx,p,e,true)){
        delete ctx.state.processed[e.occurrence];
        ctx.state.schedule.push(e);
-    }
+    }else if(invited&&!e.data?.eventId)deferVisit(ctx,e);
     return;
   }
   if(p.location.transit)return;
@@ -118,7 +121,11 @@ function arrive(ctx: SimCtx, p: Person, e: ScheduledEvent): void {
   const hostLotId = typeof e.data?.lotId === 'string' ? e.data.lotId : host?.homeLotId ?? ctx.state.activeLotId;
   const lot = ctx.state.lots[hostLotId];
   if (!lot) return;
-  if (!host?.memberIds.some(id=>ctx.state.people[id]?.location.lotId===hostLotId)) { deferVisit(ctx, e); return; }
+  if (!host?.memberIds.some(id=>{const loc=ctx.state.people[id]?.location;return loc?.kind==='lot'&&loc.lotId===hostLotId})) {
+    if(p.location.place==='visiting'&&p.location.lotId===hostLotId)
+       neighbourTrip(ctx,p,hostLotId,ctx.state.households[p.householdId]?.homeLotId??'','home');
+    deferVisit(ctx, e); return;
+  }
   // Someone at work cannot come to an event (they are simply missed); an ordinary visit waits until they are free.
   if (p.location.place === 'work'||p.location.place==='school') { if (typeof e.data?.eventId !== 'string') deferVisit(ctx, e); return; }
   if (ctx.state.households[p.householdId]?.homeLotId === lot.id) return;
@@ -187,6 +194,12 @@ function depart(ctx: SimCtx, p: Person): void {
   if(camping(ctx,p))return
   if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))return;
   if (!lotLoc(p)) return;
+  const activity=ctx.state.journal?.chapters?.jobs.find(j=>j.lot===p.location.lotId&&j.who.includes(p.id));
+  if(activity){
+    const at=Math.max(ctx.now+2,(activity.started??ctx.now)+activity.duration+1);
+    ctx.state.schedule.push({occurrence:'leave-after:'+p.id+':'+at,at,kind:'visitLeave',personId:p.id});
+    return;
+  }
   for (const a of [...p.queue]) requestCancel(ctx, p, a.id);
   p.queue = p.queue.filter((a) => a.phase !== 'queued');
   // Leave politely: say goodbye to the household member they know best (if one is free), then go.

@@ -1,3 +1,4 @@
+import {atVenue} from './venueContext';
 import type { WorldState } from '../core/types';
 import type { GameEvent } from '../core/events';
 import { type LifeContext, member, fail, natural, ref } from './shared';
@@ -47,6 +48,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   if (e.interactionId !== 'chapterTask') return;
   const job = k.jobs.find((j) => j.pending.includes(e.actionId));
   if (!job) return;
+  c=atVenue(c,job.house,job.lot);
   if (e.result !== 'done') {
     stop(c, job);
     return;

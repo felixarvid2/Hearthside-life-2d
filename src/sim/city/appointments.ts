@@ -10,6 +10,11 @@ import { lotLoc } from '../context';
 export function leaveForVisit(ctx: SimCtx, p: Person, e: ScheduledEvent, whenDue = false) {
   const s = ctx.state,
     loc = lotLoc(p);
+  if (
+    s.journal?.chapters?.jobs.some((j) => j.who.includes(p.id)) ||
+    s.journal?.family?.stays.some((g) => g.child === p.id && g.here)
+  )
+    return false;
   if (!loc || !localOrGuest(s, p) || p.cafeVisit || passageFor(s, p.id)) return false;
   const invited = typeof e.data?.invitedBy === 'string' || typeof e.data?.eventId === 'string';
   const prefs = s.journal?.village;
@@ -21,7 +26,12 @@ export function leaveForVisit(ctx: SimCtx, p: Person, e: ScheduledEvent, whenDue
   const host = s.households[e.householdId ?? s.activeHouseholdId];
   const lot = typeof e.data?.lotId === 'string' ? e.data.lotId : host?.homeLotId;
   if (!lot || lot === loc.lotId || !s.lots[lot] || !host) return false;
-  const coming = host.memberIds.some((id) => s.people[id]?.location.lotId === lot);
+  const coming = host.memberIds.some((id) => {
+    const current = s.people[id]?.location;
+    if (current?.kind === 'lot' && current.lotId === lot) return true;
+    const r = passageFor(s, id);
+    return r?.to === lot && r.end <= e.at;
+  });
   if (!coming && !e.data?.eventId) return false;
   const at = whenDue ? undefined : e.at;
   if (at !== undefined && at - ctx.now < 0.25) return false;

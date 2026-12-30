@@ -45,8 +45,8 @@ export function placeOf(state: WorldState, p: Person): PersonPlace {
   }
   switch (loc.place) {
     case 'home': return { kind: 'home', lotId: loc.lotId ?? homeLotId, lotName: name ?? lotName(homeLotId ?? undefined), text: 'At home', arrivesAt: null };
-    case 'work': return { kind: 'work', lotId: null, lotName: null, text: 'At work', arrivesAt: null };
-    case 'school': return { kind: 'school', lotId: null, lotName: null, text: 'At school', arrivesAt: null };
+    case 'work': return { kind: 'work', lotId: loc.lotId??null, lotName: name, text: 'At work', arrivesAt: null };
+    case 'school': return { kind: 'school', lotId: loc.lotId??null, lotName: name, text: 'At school', arrivesAt: null };
     case 'visiting': {
       const lot = loc.lotId ? state.lots[loc.lotId] : undefined;
       return { kind: lot?.kind === 'venue' ? 'venue' : 'visiting', lotId: loc.lotId ?? null, lotName: name, text: name ? `At ${name}` : 'Visiting', arrivesAt: null };

@@ -142,6 +142,13 @@ for (const job of jobs) {
     game.advanceTicks(4 * (first.end - first.start - 29));
   }
   assert(events.includes('leftForWork'), job.name + ' failed to commute');
+  if(!events.includes('returned')){
+    const ride=Object.values(world.passages??{}).find(r=>r.people.includes(worker.id));
+    assert.equal(ride?.purpose,'return',job.name+' must leave via the street');
+    assert(ride.end>world.clock.minutes&&ride.end-world.clock.minutes<55);
+    game.advanceTicks(Math.ceil((ride.end-world.clock.minutes)*4)+1);
+  }
+  assert.equal(worker.location.lotId,world.households[worker.householdId].homeLotId);
   assert(events.includes('returned'), job.name + ' did not return');
   const wages = world.households[worker.householdId].ledger.filter((e) => e.kind === 'wage');
   assert.equal(wages.length, 1, job.name);

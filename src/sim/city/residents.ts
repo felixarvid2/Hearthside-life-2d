@@ -10,7 +10,8 @@ import { passageFor, attach, clearJourney, planPassage, onStreet, travelFor } fr
 import { insertAction, makeAction } from '../queue';
 import { hashString } from '../context';
 import { walkInTile } from '../travel';
-import { onSchoolRun, campus } from '../schoolTravel';
+import { reachHome } from './commutes';
+import { bodyOf } from '../../world/city/body';
 
 export function livesHere(s: WorldState, p: Person, id?: string) {
   const home = s.households[p.householdId]?.homeLotId;
@@ -33,8 +34,8 @@ export function placeResidents(ctx: SimCtx, lot: Lot, people: Person[], throughG
     leases = s.journal?.square?.leases.filter((a) => a.lot === lot.id && a.tenant) || [];
   const used = new Set(
     Object.values(s.people).flatMap((p) => {
-      const loc = p.location;
-      return loc.kind === 'lot' && loc.lotId === lot.id
+      const loc = bodyOf(p);
+      return loc && loc.lotId === lot.id
         ? [loc.level + ':' + Math.floor(loc.x) + ':' + Math.floor(loc.z)]
         : [];
     }),
@@ -182,10 +183,20 @@ export function doorstep(ctx: SimCtx) {
     for (const id of r.people) {
       const person = s.people[id];
       if (!person || person.location.kind !== 'offlot') continue;
+      if (
+        r.purpose === 'job' &&
+        person.career?.shift?.status === 'commuting' &&
+        person.location.lotId === r.to
+      )
+        person.career.shift.status = 'atWork';
+      if (r.purpose === 'return' && lot && person.location.lotId === r.to) {
+        reachHome(ctx, person, lot);
+        continue;
+      }
       if (r.purpose === 'tour' && lot && person.location.lotId === r.to) {
         placeResidents(ctx, lot, [person], true);
       }
-      if (r.purpose === 'neighbour' || r.purpose === 'return') {
+      if (r.purpose === 'neighbour') {
         if (lot && person.location.lotId === r.to) placeResidents(ctx, lot, [person], true);
         else person.location = homeLocation(s, person, ctx.now);
       }

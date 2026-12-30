@@ -1,3 +1,4 @@
+import {atVenue} from './venueContext';
 import type { WorldState, Person, TilePos, PlacedObject } from '../core/types';
 import { active, fail, ok, type LifeContext, ref, natural } from './shared';
 import type { Week } from './week';
@@ -188,7 +189,7 @@ export function stop(c: LifeContext, job: Job) {
   const jobs = c.s.journal!.chapters.jobs;
   if (!jobs.includes(job)) return;
   jobs.splice(jobs.indexOf(job), 1);
-  suit(c,job,false)
+  suit(atVenue(c,job.house,job.lot),job,false)
   for (const who of job.who)
     for (const a of [...(c.s.people[who]?.queue || [])])
       if (job.pending.includes(a.id)) c.sim.cancel(who, a.id);
@@ -201,12 +202,13 @@ export function syncJobs(c: LifeContext) {
   const { s } = c;
   for (const job of [...s.journal!.chapters.jobs]) {
     const who = job.who.map((id) => s.people[id]);
+    const here=atVenue(c,job.house,job.lot);
     if(job.key==='arc.exercise' || job.key==='first.movie'){
       const screen=s.lots[job.lot]?.objects[job.id]
       if(!screen||screen.condition?.broken||s.households[job.house]?.powerOff){stop(c,job);continue}
     }
     if (
-      who.some((p) => !local(s, p)) ||
+      who.some((p) => !local(here.s, p)) ||
       (!job.started && s.clock.minutes - job.at > 90) ||
       job.pending.some((id) => !who.some((p) => p.queue.some((a) => a.id === id && !a.cancelRequested)))
     ) {
@@ -218,7 +220,7 @@ export function syncJobs(c: LifeContext) {
       who.every((p) => p.queue[0]?.phase === 'perform' && job.pending.includes(p.queue[0].id))
     ) {
       job.started = s.clock.minutes;
-      suit(c,job,true)
+      suit(here,job,true)
       for (const [i, p] of who.entries()) {
         const a = p.queue[0];
         a.data.ready = true;

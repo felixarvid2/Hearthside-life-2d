@@ -105,6 +105,7 @@ export function clearUsePoint(a: ActionInstance, prefix: UsePointPrefix): void {
   delete a.data[`${prefix}Slot`];
   delete a.data[`${prefix}X`];
   delete a.data[`${prefix}Z`];
+  delete a.data[`${prefix}Level`];
 }
 
 export function hasUsePoint(a: ActionInstance, prefix: UsePointPrefix): boolean {
@@ -115,13 +116,13 @@ function setUsePoint(a: ActionInstance, prefix: UsePointPrefix, c: UseCandidate)
   clearUsePoint(a, prefix);
   a.data[`${prefix}Obj`] = c.objectId;
   if (c.slot) a.data[`${prefix}Slot`] = c.slot.slotId;
-  else if (c.tile) { a.data[`${prefix}X`] = c.tile.x; a.data[`${prefix}Z`] = c.tile.z; }
+  else if (c.tile) { a.data[`${prefix}X`] = c.tile.x; a.data[`${prefix}Z`] = c.tile.z; a.data[`${prefix}Level`] = c.tile.level??0; }
 }
 
 /** Moves a use point from one action's data to another's (under another prefix); the caller re-syncs both reservations. */
 export function moveUsePoint(from: ActionInstance, fromPrefix: UsePointPrefix, to: ActionInstance, toPrefix: UsePointPrefix): void {
   clearUsePoint(to, toPrefix);
-  for (const k of ['Obj', 'Slot', 'X', 'Z']) {
+  for (const k of ['Obj', 'Slot', 'X', 'Z', 'Level']) {
     const v = from.data[`${fromPrefix}${k}`];
     if (v !== undefined) to.data[`${toPrefix}${k}`] = v;
   }
@@ -135,7 +136,8 @@ export function itemCapacity(ctx: SimCtx): (itemId: Id) => number {
 
 /** Re-syncs an action's reservations with its data. Returns false when something is held by another action. */
 export function syncReservations(ctx: SimCtx, a: ActionInstance): boolean {
-  return ctx.res.sync(a.id, reservationKeys(a), itemCapacity(ctx));
+  const loc=ctx.state.people[a.actorId]?.location;
+  return ctx.res.sync(a.id, reservationKeys(a,loc?.lotId,loc?.kind==='lot'?loc.level:0), itemCapacity(ctx));
 }
 
 /**
@@ -154,7 +156,7 @@ export function coincidentSeat(ctx: SimCtx, lotId: Id, level: number, slot: Worl
 
 /** True when a candidate use point, and any seat sharing its spot, is free for `actionId`. */
 export function candidateFree(ctx: SimCtx, lotId: Id, level: number, c: UseCandidate, actionId?: Id): boolean {
-  const key = c.slot ? slotKey(c.objectId, c.slot.slotId) : c.tile ? tileResKey(c.tile.x, c.tile.z) : null;
+  const key = c.slot ? slotKey(c.objectId, c.slot.slotId) : c.tile ? tileResKey(c.tile.x, c.tile.z,lotId,c.tile.level??level) : null;
   if (!key || !ctx.res.isFree(key, actionId)) return false;
   if (c.slot && c.slot.kind !== 'sit') {
     const seat = coincidentSeat(ctx, lotId, level, c.slot);

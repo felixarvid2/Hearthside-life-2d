@@ -1,19 +1,8 @@
 import {travelFor} from './city/connections';
-// The light schedule (Milestone 7): what everyone outside the player's household does while the player is busy on the
-// active lot. Nothing here walks anywhere. A person's day is a pure function of the world (their job, traits, likes, the
-// day and the 90-minute slot), so the same minute always gives the same answer; the world only moves people when a
-// 30-minute boundary passes (`syncPresence`), and pays jobs and bills from timestamps (`lightCareers`, `lightBills`).
-//
-// Who is where:
-// - at work during a shift (with a short commute), at home at night;
-// - otherwise, in free time, each 90-minute slot they either stay home or visit an open public venue, chosen by their
-//   traits and likes, with at most `VenueInfo.capacity` people per venue;
-// - people who are on a lot as guests, in an event, about to visit or in a conversation are left alone until they are free.
-//
-// On the active lot the same decisions show as people walking in (from the lot entry) and leaving (the `leaveLot`
-// action); everywhere else they just change their off-lot location, so "who is at the park" is always readable from the
-// state and survives saving, loading and lot changes.
-
+// The light schedule chooses an address. Residents use real street routes
+// and working positions, including on lots far away from the player.
+import {neighbourTrip,placeResidents} from './city/residents';
+import {leavePost} from './city/duty';
 import type { ContentDB } from '../content/types';
 import { atDayMinute, dayIndex, minuteOfDay, weekday } from '../core/clock';
 import { isProcessed, markProcessed, transact } from '../core/state';
@@ -41,7 +30,7 @@ export const SLOT_MINUTES = 90;
 export const DAY_START = 7 * 60;
 export const DAY_END = 22 * 60 + 30;
 /** NPCs are shown at work this many minutes before the shift starts. */
-export const WORK_LEAD_MINUTES = 20;
+export const WORK_LEAD_MINUTES = 40;
 /** Friendship that light socialising at venues never takes past this value. */
 export const LIGHT_FRIENDSHIP_CAP = 35;
 
@@ -184,7 +173,7 @@ export function whoIsPlannedAt(state: WorldState, content: ContentDB, lotId: Id,
 function engagement(ctx: SimCtx, p: Person): 'hard' | 'soft' | null {
   const loc = p.location;
   if (p.cafeVisit || (loc.kind === 'offlot' && loc.transit)) return 'hard';
-  if (atVenueEvent(ctx.state, p.id, ctx.now)) return 'hard';
+  if (atVenueEvent(ctx.state, p.id, ctx.now)||ctx.state.journal?.chapters?.jobs.some(j=>j.who.includes(p.id))) return 'hard';
   const sched = ctx.state.schedule;
   if (lotLoc(p)) {
     if(ctx.state.journal?.dinners.some(d=>d.finished===undefined&&d.diners.some(g=>g.personId===p.id&&(g.status==='waiting'||g.status==='eating'))))return 'hard';
@@ -239,17 +228,13 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
     return;
   }
   const target = place.kind === 'home' ? homeLotIdOf(state, p) : place.kind === 'venue' ? place.lotId : null;
-  const lot = target ? state.lots[target] : undefined;
-  if (lot && lot.id === state.activeLotId && place.kind !== 'work' && place.kind !== 'school') {
-    // Arrives on the lot the player is on: walks in from the entry.
-    placeOnLot(ctx, p, lot, entrySpots(ctx, lot, 1)[0]!);
-    const t = walkInTile(ctx, p);
-    if (t) insertAction(ctx, p, makeAction(ctx, p, { interactionId: 'goHere', target: { kind: 'tile', x: t.x, z: t.z, level: lot.entry.level } }, 'schedule'));
-    return;
-  }
+  const from=p.location.lotId??homeLotIdOf(state,p)??undefined;
+  const exact=leavePost(ctx,p);
+  if(target&&from&&target!==from&&neighbourTrip(ctx,p,from,target,place.kind==='home'?'home':'visiting',exact))return;
+  if(target&&state.lots[target]){placeResidents(ctx,state.lots[target],[p],true);return;}
   p.location = offLotFor(state, p, place, ctx.now);
-  if (place.kind === 'work') beginLightShift(ctx, p);
-  if (place.kind === 'school') beginLightSchool(ctx, p);
+  if (place.kind === 'work') beginLightShift(ctx, p,from,exact);
+  if (place.kind === 'school') beginLightSchool(ctx, p,from);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
 }
 
@@ -260,7 +245,8 @@ function moveTo(ctx: SimCtx, p: Person, place: Place): void {
 export function syncPresence(ctx: SimCtx, force = false): void {
   const plans = plansAt(ctx.state, ctx.content, ctx.now);
   for (const p of npcPeople(ctx.state)) {
-    if(onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue
+    if(onSchoolRun(ctx.state,p.id)||passageFor(ctx.state,p.id))continue;
+    if(p.location.kind==='offlot'&&p.location.place==='school'&&(p.location.until??0)>ctx.now)continue;
     if(ctx.state.journal?.family?.stays.some(x=>x.here&&x.child===p.id))continue
     if (atVenueEvent(ctx.state, p.id, ctx.now)) continue; // called to a venue event: the event moves them
     const busy = engagement(ctx, p);
@@ -268,6 +254,10 @@ export function syncPresence(ctx: SimCtx, force = false): void {
     const workshop=ctx.state.journal?.chapters?.shops[ctx.state.activeHouseholdId]
     const appointment=workshop?.order?.buyer===p.id||workshop?.placed.some(x=>x.customer===p.id)
     const scheduled=plans.get(p.id)??HOME
+    // Keep an ordinary outing for at least half an hour. Work and school
+    // can interrupt a visit in time for the journey to the next address.
+    if(!force&&ctx.now%30&&scheduled.kind!=='work'&&scheduled.kind!=='school'&&
+        !(p.location.kind==='offlot'&&['work','school'].includes(p.location.place))) continue
     const place = appointment&&homeLotIdOf(ctx.state,p)===ctx.state.activeLotId&&scheduled.kind==='venue'?HOME:scheduled;
     if (busy === 'soft' && !force && !(place.kind === 'home' && p.location.kind === 'offlot' && p.location.place === 'visiting')) continue;
     if (isAt(ctx.state, p, place)) {
@@ -365,7 +355,8 @@ export function runLightWorld(ctx: SimCtx): void {
   lightSchool(ctx, (p) => !isControlled(ctx.state, p));
   lightBills(ctx);
   runCommunityEvents(ctx);
-  if (mod % 30 === 0) { syncPresence(ctx); lightSocial(ctx); }
+  syncPresence(ctx);
+  if (mod % 30 === 0) lightSocial(ctx);
 }
 
 // Only broken references in edited saves need recovery. A person working,

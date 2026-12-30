@@ -234,8 +234,8 @@ function endSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
     p.school.performance = clamp(p.school.performance + SCHOOL_ATTEND_PERFORMANCE, -100, 100);
   }
   addSkillXp(ctx, p, 'logic', 6);
-  if(ctx.state.journal?.chapters && householdOf(ctx,p)?.homeLotId &&
-    (!p.isNpc || ctx.state.journal.family.stays.some(x => x.child===p.id && x.here))) {
+  if(p.isNpc&&p.school)p.school.homeworkDay=Math.max(p.school.homeworkDay,w.day);
+  if(ctx.state.journal?.chapters && householdOf(ctx,p)?.homeLotId) {
     schoolBack(ctx,p);
     return;
   }
@@ -260,9 +260,10 @@ function missSchoolDay(ctx: SimCtx, p: Person, w: SchoolWindow): void {
  * Marks the pupil as being at school without any walking (the light schedule of people outside the player's household,
  * Milestone 7 style). Attendance is counted later by `lightSchool`.
  */
-export function beginLightSchool(ctx: SimCtx, p: Person): void {
+export function beginLightSchool(ctx: SimCtx, p: Person,from?:string): void {
   const w = schoolDayOn(ctx.content, p, dayIndex(ctx.now));
-  if (w && p.location.kind === 'offlot' && p.location.place === 'school') p.location.until = w.end;
+  if(w&&from&&ctx.state.journal?.chapters)schoolOut(ctx,p,w,from);
+  else if (w && p.location.kind === 'offlot' && p.location.place === 'school') p.location.until ??= w.end;
 }
 
 /** Counts finished school days of everyone outside the player's household (once per occurrence). */
@@ -273,7 +274,7 @@ export function lightSchool(ctx: SimCtx, isLight: (p: Person) => boolean): void 
     if (!p.school) ensureSchool(ctx.content, p);
     for (const d of [today - 1, today]) {
       const w = schoolDayOn(ctx.content, p, d);
-      if (!w || ctx.now < w.end || isProcessed(ctx.state, w.occurrence)) continue;
+      if (!w || ctx.now < w.end || isProcessed(ctx.state, w.occurrence) || attending(p)&&d===today) continue;
       markProcessed(ctx.state, w.occurrence);
       markProcessed(ctx.state, `schoolatt:${p.id}:${d}`);
       if (p.school) {

@@ -1,4 +1,5 @@
 import type { WorldState, ScheduledEvent, Lot } from '../core/types';
+import type {Passage} from '../world/city/itinerary';
 import { formatClock } from '../core/clock';
 
 // Camera preference belongs to this particular occurrence, never the saved world.
@@ -36,6 +37,19 @@ export function transport(s: WorldState, from: Lot, to: Lot) {
     return 5;
   return city?.vehicles[h] || 0;
 }
+// The normal journey UI follows people going to work too. A stable identity
+// keeps the selected trip and the minimised state across rendered frames.
+const commutes=new WeakMap<Passage,ScheduledEvent>();
+function forPassage(s:WorldState,r:Passage){
+  const current=commutes.get(r);
+  if(current)return current;
+  const event:ScheduledEvent={
+    kind:'custom',occurrence:r.id,at:r.end,personId:r.people[0],householdId:s.activeHouseholdId,
+    data:{personIds:r.people.join(','),fromLotId:r.from,lotId:r.to,mode:r.mode,start:r.start}
+  };
+  commutes.set(r,event);
+  return event;
+}
 export function journey(s: WorldState) {
   const ch = s.journal?.chapters,
     h = s.activeHouseholdId;
@@ -50,6 +64,11 @@ export function journey(s: WorldState) {
   for (const trip of [ch?.camps[h]?.paddle, ...rides, ch?.weeks[h]?.pickup?.route]) {
     if (trip && trip.at > s.clock.minutes && (!trip.data?.leg || !events.some((e) => together(trip, e))))
       events.push(trip);
+  }
+  for(const r of Object.values(s.passages??{})){
+    if(r.end<=s.clock.minutes||!['job','return','paddle'].includes(r.purpose)
+      ||!r.people.some(id=>s.people[id]?.householdId===h)||events.some(e=>e.occurrence===r.id))continue;
+    events.push(forPassage(s,r));
   }
   const event = events.find((e) => e === selected.get(s)) || events[0];
   if (!event?.data) return;
@@ -74,7 +93,7 @@ export function journey(s: WorldState) {
   const at = Number(d.start ?? event.occurrence.split(':').at(-1));
   const start = Number.isFinite(at) && at < event.at ? at : event.at - 20;
   const mode =
-    typeof d.mode === 'number' && Number.isInteger(d.mode) && d.mode >= 0 && d.mode <= 5
+    typeof d.mode === 'number' && Number.isInteger(d.mode) && d.mode >= 0 && d.mode <= 7
       ? d.mode
       : transport(s, from, to);
   const duration = event.at - start,
@@ -104,4 +123,6 @@ export const routeModes = [
   'Bil|Car',
   'Färja|Ferry',
   'Trappa|Stairs',
+  'Kanot|Canoe',
+  'Skåpbil|Van',
 ];

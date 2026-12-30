@@ -1,4 +1,5 @@
 import {approachAppointments} from './city/appointments';
+import {runPosts,restorePosts} from './city/duty';
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
 import {direct,type StreetMove} from './city/directions';
 import {cleanJourneys,physicalDepartures} from './city/connections';
@@ -205,6 +206,7 @@ export class Simulation {
     for (const p of people) if (state.people[p.id] && lotLoc(p)) runPerson(ctx, p);
     physicalDepartures(ctx);
     if(Number.isInteger(ctx.now))fillVacancies(ctx);
+    runPosts(ctx);
     // 6. Autonomy
     runAutonomy(ctx);
     // 6b. Accidents and the moods of a clean or messy home
@@ -407,9 +409,10 @@ export class Simulation {
       // until their own step fails. Only a genuine conflict (an edited save) ends an action here.
       for (const a of [...p.queue]) {
         if (!p.queue.includes(a) || a.data.role === 'listen' || !RESERVING_PHASES.has(a.phase)) continue;
-        if (!this.res.acquire(a.id, reservationKeys(a), () => Infinity)) this.endCleanly(ctx, p.id, a, 'Someone else is using it.');
+        if (!this.res.acquire(a.id, reservationKeys(a,p.location.lotId,lotLoc(p)?.level), () => Infinity)) this.endCleanly(ctx, p.id, a, 'Someone else is using it.');
       }
     }
+    restorePosts(ctx);
   }
 
   /** Plans a home event (date, party, celebration) for the player's household; see sim/events.ts. */

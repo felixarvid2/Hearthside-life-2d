@@ -134,8 +134,8 @@ function leaveForHome(ctx: SimCtx, p: Person, a: ActionInstance): void {
   const to = a.data.to;
   const venueId = typeof a.data.lotId === 'string' && ctx.state.lots[a.data.lotId] ? a.data.lotId : null;
   if (to === 'venue' && venueId) {goOffLot(ctx, p, 'visiting', a.id, venueId);neighbourTrip(ctx,p,from,venueId,'visiting')}
-  else if (to === 'work') { goOffLot(ctx, p, 'work', a.id); beginLightShift(ctx, p); }
-  else if (to === 'school') { goOffLot(ctx, p, 'school', a.id); beginLightSchool(ctx, p); }
+  else if (to === 'work') { goOffLot(ctx, p, 'work', a.id); beginLightShift(ctx, p,from); }
+  else if (to === 'school') { goOffLot(ctx, p, 'school', a.id); beginLightSchool(ctx, p,from); }
   else {
     goOffLot(ctx, p, 'home', a.id);
     neighbourTrip(ctx,p,from,ctx.state.households[p.householdId]?.homeLotId??'','home');

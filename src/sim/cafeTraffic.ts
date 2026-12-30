@@ -1,3 +1,4 @@
+import {bodyOf,postOf} from '../world/city/body';
 import type { WorldState, Person } from '../core/types';
 import type { Tile } from '../core/nav';
 import { tileKey } from '../core/ids';
@@ -27,17 +28,19 @@ function frame(s: WorldState, lot: string) {
   return f;
 }
 export function cafeTraffic(s: WorldState, lot: string) {
-  return Object.values(s.people).some((u) => u.cafeVisit?.lot === lot);
+  return Object.values(s.people).some((u) => u.cafeVisit?.lot === lot||postOf(u)?.lotId===lot);
 }
 export function occupiedTiles(s: WorldState, lot: string, except?: string) {
   const blocked = new Set<string>();
   for (const p of Object.values(s.people)) {
-    const loc = p.location;
-    if (p.id === except || loc.kind !== 'lot' || loc.lotId !== lot || p.carriedBy) continue;
+    const loc = bodyOf(p);
+    if (p.id === except || !loc || loc.lotId !== lot || p.carriedBy) continue;
     blocked.add(cell(loc));
     // A staircase is a single lane. Keep the exit clear until the last tread.
     if (p.cafeVisit?.crossing) for (const step of p.cafeVisit.crossing) blocked.add(cell(step));
-    const route = p.queue[0]?.route;
+    const post=postOf(p);
+    if(post?.slot)blocked.add(cell(post.slot));
+    const route = post?.route??p.queue[0]?.route;
     if (!route?.length || loc.posture !== 'walking') continue;
     if (loc.rise) {
       for (const step of route) {
@@ -62,8 +65,8 @@ export function claimStep(
   blocked: Set<string>,
   crossing: readonly Tile[] = [],
 ) {
-  const loc = p.location;
-  if (loc.kind !== 'lot') return false;
+  const loc = bodyOf(p);
+  if (!loc) return false;
   const from = floorNode(loc),
     next = floorNode(to, loc.level),
     edge = diagonal(from, next);

@@ -1,8 +1,9 @@
-// Off-lot careers. Each working day has a shift occurrence `shift:<personId>:<day>`. goToWork is queued
-// automatically 45 minutes before the start while the person is on the lot (the player may cancel it);
-// reaching the lot entry puts the person "at work" off-lot until the shift ends. Late arrival shortens
-// the paid time; not arriving by the shift's midpoint is a missed shift. Pay is applied once per shift
-// with occurrence `pay:<personId>:<day>`. Performance comes from mood at the shift start, skills,
+// A shift starts at the workplace door. Travel, late arrivals and the
+// return trip share the same route as the on-screen person.
+import {commute,commuteHome} from './city/commutes';
+import {passageFor} from './city/connections';
+import type {Mark} from '../world/city/body';
+// Each wage is recorded once with occurrence `pay:<personId>:<day>`. Performance comes from mood at the shift start, skills,
 // punctuality and completion; promotions and demotions emit events.
 //
 // CareerLevelDef.promotion holds the requirements to advance FROM that level to the next one.
@@ -15,9 +16,9 @@ import { finishStation } from './workday';
 import { researchScience } from '../content/skillEffects';
 import { TICK_MINUTES, atDayMinute, dayIndex, formatClock, weekday, DAY_NAMES } from '../core/clock';
 import { isGrownStage } from '../core/lifeStages';
-import { facingTo } from '../core/geometry';
+
 import { addFeed, isProcessed, markProcessed, transact } from '../core/state';
-import type { CareerEventState, GameMinutes, LifeStage, Lot, Person, WorldState, WorkEffort } from '../core/types';
+import type { CareerEventState, GameMinutes, LifeStage, Person, WorldState, WorkEffort } from '../core/types';
 import { abortQueue, requestCancel } from './actions';
 import { checkAspiration } from './aspirations';
 import type { SimCtx } from './context';
@@ -29,7 +30,7 @@ import { addSkillXp } from './skills';
 import {
   COMMUTE_LEAD_MINUTES, DEMOTION_PERFORMANCE, MISSED_SHIFT_PERFORMANCE, SHIFT_WINDOW_MINUTES,
 } from './tuning';
-import { walkInTile } from './travel';
+
 
 /** Chance that a small on-the-job decision comes up during a shift. */
 export const CAREER_EVENT_CHANCE = 0.45;
@@ -155,11 +156,14 @@ export function updateCareers(ctx: SimCtx): void {
   for (const p of Object.values(ctx.state.people)) {
     const cs = p.career;
     if (!cs || p.isNpc || !ctx.content.careers[cs.careerId] || ctx.content.careers[cs.careerId].freelance) continue;
-    // Not on the active lot: in transit, or on the way somewhere (Milestone 7) - the shift clock still runs only at work.
+    if(cs.shift?.status==='commuting'&&p.location.kind==='offlot'&&p.location.place==='work'){
+       if(passageFor(ctx.state,p.id))continue;
+       cs.shift.status='atWork';
+    }
     if (cs.shift?.status === 'atWork') {
       const w = shiftWindowOf(ctx.content, p, cs.shift.occurrence);
       if (!w) { cs.shift.status = 'done'; returnHome(ctx, p); continue; }
-      const from = Math.max(ctx.now - TICK_MINUTES, w.start), to = Math.min(ctx.now, w.end);
+      const from = Math.max(ctx.now - TICK_MINUTES, w.start+cs.shift.lateMinutes), to = Math.min(ctx.now, w.end);
       if (to > from) cs.shift.workedMinutes += to - from;
       if (cs.site && w.career.active) finishStation(ctx, p, w);
       if (ctx.now >= w.end) endShift(ctx, p, w);
@@ -205,7 +209,7 @@ function missShift(ctx: SimCtx, p: Person, w: ShiftWindow): void {
   checkDemotion(ctx, p, w.career);
 }
 
-/** Called when the commuting person reaches the lot entry: they go off-lot and are at work. */
+/** Called at the gate. The street commute starts here. */
 export function startShift(ctx: SimCtx, p: Person, keepActionId: string): void {
   const cs = p.career;
   const w = commutableShift(ctx, p);
@@ -239,32 +243,33 @@ export function startShift(ctx: SimCtx, p: Person, keepActionId: string): void {
     cs.pendingEvent = { eventId: ctx.rng.pick(eventIds), day: w.day };
   }
   abortQueue(ctx, p, null, keepActionId);
-  // The lot they set out from (a venue is fine, Milestone 7) decides where they come back to.
+  // Workers can set out from any address.
   const origin = p.location.kind === 'lot' ? p.location.lotId : p.location.lotId ?? householdOf(ctx, p)?.homeLotId ?? undefined;
-  p.location = { kind: 'offlot', place: 'work', ...(origin ? { lotId: origin } : {}), since: ctx.now, until: w.end };
+  commute(ctx,p,w,origin,p.location.kind==='lot'?p.location:undefined);
   p.thought = null;
   setAnim(p, 'idle', ctx.now);
   ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
   ctx.events.emit({ type: 'career', personId: p.id, what: 'leftForWork' });
-  if (late > 0) ctx.events.emit({ type: 'career', personId: p.id, what: 'late' });
-  addFeed(ctx.state, ctx.events, 'career', late > 0
-    ? `${p.firstName} left for work ${Math.round(late)} min late.`
+  const delay=cs.shift.lateMinutes;
+  if (delay > 0) ctx.events.emit({ type: 'career', personId: p.id, what: 'late' });
+  addFeed(ctx.state, ctx.events, 'career', delay > 0
+    ? `${p.firstName} left for work ${Math.round(delay)} min late.`
     : `${p.firstName} left for work.`, p.id);
 }
 
 /**
- * Marks the person as being at work for the shift now running, without any walking (the light schedule of people
- * outside the player's household, Milestone 7). Pay and counting happen later in townlife.lightCareers.
+ * Travelling neighbours use the same path and shift clock as controlled workers.
  */
-export function beginLightShift(ctx: SimCtx, p: Person): void {
+export function beginLightShift(ctx: SimCtx, p: Person,from?:string,exact?:Mark): void {
   const cs = p.career;
   if (!cs) return;
   const day = dayIndex(ctx.now);
   for (const d of [day - 1, day]) {
     const w = shiftOn(ctx.content, p, d);
-    if (w && ctx.now >= w.start - 20 && ctx.now < w.end) {
+    if (w && ctx.now >= w.start - 45 && ctx.now < w.end) {
       if (cs.shift?.occurrence !== w.occurrence) cs.shift = { occurrence: w.occurrence, status: 'atWork', workedMinutes: 0, lateMinutes: 0 };
-      if (p.location.kind === 'offlot' && p.location.place === 'work') p.location.until = w.end;
+      if(from)commute(ctx,p,w,from,exact);
+      else if (p.location.kind === 'offlot' && p.location.place === 'work') p.location.until = w.end;
       return;
     }
   }
@@ -313,7 +318,7 @@ function endShift(ctx: SimCtx, p: Person, w: ShiftWindow): void {
   else if (effort === 'slack') p.needs.energy = clamp(p.needs.energy + 4, 0, 100);
   checkPromotion(ctx, p, w.career);
   returnHome(ctx, p);
-  addFeed(ctx.state, ctx.events, 'money', `${p.firstName} came home from work and earned $${(pay / 100).toFixed(2)}.`, p.id);
+  addFeed(ctx.state, ctx.events, 'money', `${p.firstName} finished work and earned $${(pay / 100).toFixed(2)}.`, p.id);
   checkAspiration(ctx, p);
 }
 
@@ -446,45 +451,7 @@ export function resolveCareerEvent(ctx: SimCtx, p: Person, optionId: string): Ca
   return { ok: true };
 }
 
-/**
- * Where a worker goes when the shift ends (Milestone 7): back to the lot the household is on now (they may have gone
- * to work from a venue), or home when they set out from their home while the household was elsewhere. Workers of a
- * household outside the player's control always go home.
- */
-function returnLot(ctx: SimCtx, p: Person): Lot | undefined {
-  const hh = householdOf(ctx, p);
-  const home = hh?.homeLotId ? ctx.state.lots[hh.homeLotId] : undefined;
-  if (!hh || hh.id !== ctx.state.activeHouseholdId) return home;
-  const active = ctx.state.lots[ctx.state.activeLotId];
-  const from = p.location.kind === 'offlot' ? p.location.lotId : undefined;
-  if (home && from === home.id && home.id !== active?.id) return home;
-  return active ?? home;
-}
-
-/** Puts a returning person at the entry of the lot they come back to and lets them walk in. */
+/** Return along the physical street network, even when the player is elsewhere. */
 export function returnHome(ctx: SimCtx, p: Person): void {
-  const lot = returnLot(ctx, p);
-  if (!lot) {
-    p.location = { kind: 'offlot', place: 'home', since: ctx.now, until: null };
-    return;
-  }
-  const lotId = lot.id;
-  if (lotId !== ctx.state.activeLotId) {
-    // The household is elsewhere: the worker is simply at home again (off-lot).
-    p.location = { kind: 'offlot', place: 'home', lotId, since: ctx.now, until: null };
-    setAnim(p, 'idle', ctx.now);
-    ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
-    ctx.events.emit({ type: 'career', personId: p.id, what: 'returned' });
-    return;
-  }
-  const x = lot.entry.x + 0.5, z = lot.entry.z + 0.5;
-  p.location = {
-    kind: 'lot', lotId, level: lot.entry.level, x, z, posture: 'standing',
-    facing: facingTo(x, z, lot.width / 2, lot.depth / 2),
-  };
-  setAnim(p, 'idle', ctx.now);
-  ctx.events.emit({ type: 'person.changed', personId: p.id, what: 'location' });
-  ctx.events.emit({ type: 'career', personId: p.id, what: 'returned' });
-  const t = walkInTile(ctx, p);
-  if (t) insertAction(ctx, p, makeAction(ctx, p, { interactionId: 'goHere', target: { kind: 'tile', x: t.x, z: t.z, level: lot.entry.level } }, 'schedule'));
+  commuteHome(ctx,p);
 }

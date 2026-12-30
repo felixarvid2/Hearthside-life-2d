@@ -41,7 +41,7 @@ s.schedule = s.schedule.filter((e) => e.kind !== 'visitArrive');
 s.households[hh].funds = 5e6;
 const home = s.activeLotId;
 const neighbours = Object.values(s.people).filter((u) => u.householdId !== hh && u.lifeStage === 'adult');
-const [cook, second, guest, guest2] = neighbours;
+const [cook, second] = neighbours;
 const biz = (action, n = 0, other = '', value = '') =>
   game.manage({ kind: 'arc', action: 'biz.' + action, personId: lo, n, other, value });
 const shop = (n) => s.journal.arc.cafes[hh][n];
@@ -72,6 +72,8 @@ function open(n, who) {
   ok(biz('in', n, who.id));
   ok(biz('hours', n, '', '0,24,1'));
 }
+const guest=neighbours.find(p=>p.id!==cook.id&&p.id!==second.id&&c.exports.available(s,person(p)));
+assert(guest);
 open(0, guest);
 assert(!biz('in', 1, guest.id).ok);
 game.advanceTicks(1);
