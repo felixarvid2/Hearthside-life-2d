@@ -65,6 +65,7 @@ export function cleanJourneys(s: WorldState) {
         'journey',
         'school',
         'paddle',
+        'sailing',
         'pickup',
         'neighbour',
         'vehicle',
@@ -77,7 +78,8 @@ export function cleanJourneys(s: WorldState) {
         'retail',
       ].includes(p.purpose) ||
       p.people.some((id) => !s.people[id] || seen.has(id)) ||
-      (!p.people.length && p.purpose !== 'vehicle')
+      (p.helm&&(!s.households[p.helm.owner]||p.id!=='sail:'+p.helm.owner||p.to!==s.journal?.square?.books.town?.t.site2)) ||
+      (!p.people.length && p.purpose !== 'vehicle' && p.purpose!=='sailing')
     )
       continue;
     for (const id of p.people) seen.add(id);

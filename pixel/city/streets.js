@@ -1,6 +1,6 @@
 // Neighbourhood art is drawn in the same coordinates used by the walking
 // and driving graph, including the missing roads through oversized plots.
-import { inlet, shipping } from './inlet';
+import { inlet, shipping, reef } from './inlet';
 import { lineMap } from '../../src/world/city/lines';
 import { BUS, FERRY } from '../../src/world/city/itinerary';
 import { canvas, images, clamp } from '../figures';
@@ -368,6 +368,7 @@ function seafront(f, l, r) {
     paint(f, l * BLOCK, start + margin, (r - l + 1) * BLOCK, span - 2 * margin, color);
   }
   const wakes=shipping(f)
+  reef(f,t)
   for (let i = l; i <= r; i++) {
     inlet(f,i,wakes,t)
     for (let q = 0; q < 170; q++) {

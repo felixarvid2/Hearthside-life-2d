@@ -169,6 +169,8 @@ check('collectible ownership and bowling');
 await reset();
 for (let i = 0; i < 5; i++) run(40, 'move3');
 for (let i = 0; i < 2; i++) run(40, 'move2');
+assert(!b().n.temple)
+step(23)
 run(41, 'gate', 'sun');
 finish(41, 'dig');
 assert.equal(b().n.relic, 1);
@@ -603,6 +605,7 @@ for (const [ch, name] of [
   if (ch === 40) {
     for (let i = 0; i < 5; i++) run(40, 'move3');
     for (let i = 0; i < 2; i++) run(40, 'move2');
+    step(23)
     for (const k of ['1', '2', '0']) run(41, 'seal', k);
     assert.equal(b().n.seals, 3);
     await load();

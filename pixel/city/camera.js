@@ -1,7 +1,8 @@
 // Camera distances and every lot share the simulator's metre. A change of
 // active address only rebases local input coordinates, never the town.
 import { cityOf, worldPoint, BLOCK } from '../../src/world/city/blocks';
-import { passenger } from '../../src/world/city/itinerary';
+import {voyage} from '../../src/world/city/shore'
+import { passenger, sample } from '../../src/world/city/itinerary';
 import { bodyOf } from '../../src/world/city/body';
 import { journey, following, followEvent, focusJourney } from '../../src/sim/journey';
 import { passageFor } from '../../src/sim/city/connections';
@@ -62,6 +63,7 @@ export function focusResident(v, id) {
   const q = personPoint(s, city, s.people[id], s.clock.minutes + v.betweenTicks);
   const plot = city.plots.get(v.lot.id);
   if (!plot || !q) return false;
+  st.watchBoat=false;
   st.follow = id;
   st.held = false;
   st.lock = true;
@@ -81,6 +83,7 @@ export function cityPan(v, dx, dz) {
   const state = cameraState(v);
   focusJourney(s);
   state.follow = '';
+  state.watchBoat=false;
   state.held = true;
   state.lock = false;
   v.x = clamp(v.x + dx, (city.west - 0.4) * BLOCK - plot.x, (city.east + 0.4) * BLOCK - plot.x);
@@ -117,6 +120,7 @@ export function cityCamera(v, dt) {
   if (state.user !== v.selected) {
     const prev = state.user;
     state.user = v.selected;
+    state.watchBoat=false;
     if (prev && v.selected) {
       const target = personPoint(s, city, s.people[v.selected], now),
         camera = centre(v, plot);
@@ -168,7 +172,15 @@ export function cityCamera(v, dt) {
   state.marked = focus;
   state.wasTracking = !!track;
   v.following = !!track && trip.people.some(p=>p.id===state.follow);
-  const q = state.follow && personPoint(s, city, s.people[state.follow], now);
+  const yacht=voyage(s)
+  if(!yacht||trip||yacht.from!==plot.id||!yacht.helm) {
+    state.watchBoat=false;state.course=null
+  }else if(state.course!==yacht.helm.run){
+    state.course=yacht.helm.run
+    state.watchBoat=true
+    state.held=false;state.lock=false;state.follow=''
+  }
+  const q = state.watchBoat?{...sample(yacht.stops,now),trip:yacht.id}: state.follow && personPoint(s, city, s.people[state.follow], now);
   let altitude = storey(v.level);
   if (q) {
     const x = q.x - plot.x,

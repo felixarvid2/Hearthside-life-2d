@@ -1,3 +1,5 @@
+import {toast} from '../kit/components'
+import { voyage } from '../../world/city/shore'
 import { boardingAt } from '../../world/city/itinerary';
 import { t as localText } from '../book/text'
 import { openBook } from '../book/book';
@@ -172,8 +174,16 @@ export function createHud(sh: Shell): Hud {
   const boat=h('div',{class:'sq-steer sq-boat'})
   boat.hidden=true
   boat.addEventListener('pointerdown',e=>e.stopPropagation())
+  const board=h('button',{type:'button',text:'⛵',onClick:()=>{
+    const s=api.state()
+    if(!s)return
+    const r=api.manage({kind:'square',step:40,key:voyage(s)?'dock':'board',personId:api.selected()||''})
+    boat.dataset.error=r.ok?'':'⚠'
+    if(!r.ok)toast(localText('Välj en ledig vuxen eller tonåring när vädret tillåter.','Select an available adult or teen in fair weather.'),'info')
+  }})
+  boat.append(board)
   const rudder=['←','↑','↓','→'].map((text,i)=>{
-    const b=h('button',{type:'button',text,onClick:()=>{
+    const b=h('button',{type:'button',text,ariaLabel:localText('Väst|Norr|Söder|Öst','West|North|South|East').split('|')[i],onClick:()=>{
       const res=api.manage({kind:'square',step:40,key:'move'+i,personId:api.selected()||''})
       boat.dataset.error=res.ok?'':'⛈'
     }})
@@ -385,7 +395,14 @@ export function createHud(sh: Shell): Hud {
       const ship=st.journal!.square.books[st.activeHouseholdId]?.n
       const x=ship?.boatX||0,z=ship?.boatY||0
       boat.dataset.coords='⛵ '+x+','+z
-      rudder.forEach((b,i)=>b.disabled=[!x,!z,z===4,x===6][i])
+      boat.dataset.location=x+','+z
+      const trip=voyage(st),returning=!!trip?.helm?.returning
+      board.disabled=returning
+      const label=trip?localText('Till bryggan','Return to the pier'):localText('Sätt segel','Set sail')
+      board.title=label
+      board.setAttribute('aria-label',label)
+      setText(board,trip?'⚓':localText('Segla','Sail'))
+      rudder.forEach((b,i)=>b.disabled=returning||(i===1&&z<=0)||(i===2&&z>=4))
     }
     const show = !!route && following(route.event)
     const riding=route && st ? st.passages?.[route.event.occurrence] : undefined

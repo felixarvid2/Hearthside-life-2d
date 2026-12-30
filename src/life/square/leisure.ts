@@ -1,3 +1,5 @@
+import { prepareSite } from './district'
+import {voyage} from '../../world/city/shore'
 import { roll } from './outings';
 import { type View, type Option, add, book, clamp, bond, pay, log } from './model';
 import { addMemory } from '../../sim/relationships';
@@ -464,17 +466,21 @@ export function leisurePage(v: View) {
         h.n.island = clamp((h.n.island || 0) + 12);
         train('dive');
       });
-      for (const [i, [dx, dy]] of [
-        [-1, 0],
-        [0, -1],
-        [0, 1],
-        [1, 0],
-      ].entries())
-        act('move' + i, ['←', '↑', '↓', '→'][i], () => {
-          h.n.boatX = Math.max(0, Math.min(6, (h.n.boatX || 0) + dx));
-          h.n.boatY = Math.max(0, Math.min(4, (h.n.boatY || 0) + dy));
-          if (h.n.boatX === 5 && h.n.boatY === 2) h.n.temple = 1;
-        });
+      const blocked=fail('Wait for a safe opening on the water.')
+      const trip=voyage(s)
+      const here=lot.id===v.town.t.site2
+      if(here&&!trip)act('board','Sätt segel|Set sail',c=>{if(!c.sim.steer(p,'board'))return blocked})
+      if(trip&&!trip.helm?.returning)
+        act('dock','Till bryggan|Return to the pier',c=>{if(!c.sim.steer(p,'dock'))return blocked})
+      for(const [i,heading] of (['west','north','south','east'] as const).entries()){
+        act('move'+i,['←','↑','↓','→'][i],c=>{
+          prepareSite(c,2)
+          if(!c.sim.steer(p,heading))return blocked
+        })
+      }
+      show(trip?.helm?.crewed?'⛵ '+s.people[trip.people[0]]?.firstName:
+       here?'Tryck på vattnet för att styra.|Tap the water to steer.':'Radiostyrning|Radio control')
+      if(h.n.sightings)show('⌖ '+h.n.sightings)
     } else if (!h.n.temple) show('Sök vid 5,2|Search at 5,2');
     else {
       if (!h.n.gate)

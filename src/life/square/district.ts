@@ -21,7 +21,7 @@ export const sites = [
   ['Tegelbruket', 'arts'],
   ['Stjärnberget', 'park'],
 ];
-export function visitSite(c: LifeContext, i: number, who: string[]) {
+export function prepareSite(c: LifeContext, i: number) {
   const { s, db } = c,
     town = book(s.journal!.square, 'town'),
     key = 'site' + i;
@@ -127,7 +127,10 @@ export function visitSite(c: LifeContext, i: number, who: string[]) {
     l.built = true;
     town.t[key] = l.id;
   }
-  return c.sim.travel(who, town.t[key]);
+  return town.t[key];
+}
+export function visitSite(c: LifeContext, i: number, who: string[]) {
+  return c.sim.travel(who, prepareSite(c,i));
 }
 export function siteLink(v: View, i: number, team = false) {
   const { act, p, home, local, town, lot, show } = v;

@@ -359,7 +359,7 @@ function bike(f, q, p) {
   return [cx, cy - size];
 }
 
-function vessel(f, q, people) {
+function vessel(f, q, people, sail) {
   const v = f.v,
     t = v.opts.reducedMotion ? 0 : v.clock;
   const bob = Math.sin(t * 2.7) * 0.055;
@@ -384,12 +384,12 @@ function vessel(f, q, people) {
     const j = (i + 1) % 6,
       u = deck[i],
       z = deck[j];
-    face([[...u, 0.01], [...z, 0.01], path[j], path[i]], canoe ? '#b56539' : '#325e73');
+    face([[...u, 0.01], [...z, 0.01], path[j], path[i]], sail ? '#487587' : canoe ? '#b56539' : '#325e73');
     line([...u, h - 0.15], [...z, h - 0.15], shell);
   }
   face(path, canoe ? '#e79355' : '#f8e3ae');
   if (canoe) {
-    drawCanoe(f, b, craft, people, q.moving ? t : 0);
+    drawCanoe(f, b, craft, people, q.moving || sail ? t : 0, sail);
   } else {
     box(-l + 1.25, l - 1.42, -w + 0.46, w - 0.46, h, h + 0.65, '#c54d3a', '#f7a353', '#9c3a36');
     box(-l + 1.28, l - 1.48, -w + 0.51, w - 0.51, h + 0.65, h + 1.33, '#417482', ocean, '#6198ac');
@@ -418,7 +418,7 @@ function vessel(f, q, people) {
       const [u, z] = p(-l + 0.7 - n * 2.8, sign * (w * 0.64 + n * 0.75), 0);
       v.box(u, z, 4 + (i % 7), 1.5, i % 3 ? '#d7faff' : '#8de4dd');
     }
-  return [x, y - (canoe ? 71 : 114)];
+  return [x, y - (sail ? 132 : canoe ? 71 : 114)];
 }
 function key(f, people, q, point, object) {
   const { v } = f,
@@ -514,7 +514,7 @@ function one(f, r, people, q) {
       const pt = motorised
         ? motor(f, q, people, r)
         : boat
-          ? vessel(f, q, people)
+          ? vessel(f, q, people, r?.helm)
           : people.length
             ? bikeDraw(f, q, people[0])
             : undefined;
@@ -568,7 +568,8 @@ export function traffic(f) {
     if (trip.publicRun && (now < trip.start || now > trip.end)) continue;
     if (trip.ticket && onboard.has(aboard(trip, now)?.run)) continue;
     const people = (onboard.get(trip.id) ?? trip.people).map((id) => s.people[id]).filter(Boolean);
-    if (!people.length && trip.purpose !== 'vehicle') continue;
+    if (!people.length && trip.helm && trip.start > now) continue;
+    if (!people.length && trip.purpose !== 'vehicle' && !trip.helm) continue;
     for (const p of people) present.add(p.id);
     footprints(f, trip);
     const q = passenger(trip, now, 0);

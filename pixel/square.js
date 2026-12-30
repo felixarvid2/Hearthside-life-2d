@@ -451,50 +451,19 @@ function districtArt(view, s, lot, add, t, b, town) {
     }
   }
   if (lot.id === town.t.site2) {
-    for (let i = 0; i < 24; i++) {
-      const waves = 0.15 * Math.sin(i * 3 + t * 2);
-      if (i !== 12) view.tile(i, 22 + waves, 1, 2.1 - waves, '#ecc582');
-      view.tile(i, 23.6 + waves, 1, 0.65, '#ffe4a3');
-      view.tile(i, 24.2 + waves, 1, 0.16, '#e1fded');
-      const [x, y] = view.project(i + 0.5, 23 + 0.25 * Math.cos(i * 13));
-      r(x, y, 3, 2, i % 4 ? '#dca969' : cream);
-      r(x + 5, y + 4, 3, 1, '#da9a64');
+    // Navigation now happens in the channel. The site has a coastal path
+    // and signal flags instead of painting a second boat across the road.
+    for(let i=0;i<24;i++){
+      view.tile(i,0,1,1.18,'#efd195')
+      const [x,y]=view.project(i+.45,.45+.37*Math.cos(i*13))
+      r(x,y,3,2,i%4?'#dca969':cream)
+      r(x+5,y+4,3,1,'#da9a64')
+      if(i===3||i===20)add(y+2,()=>{
+        patch(x-2,y-54,5,55,'#ac6742')
+        for(let j=0;j<13;j++)
+          r(x+2+j,y-53+j*.5+Math.round(Math.sin(t*5+j*.2)*1.6),2,14-j,j%5?'#ea6146':cream)
+      })
     }
-    for (let i = 0; i < 11; i++)
-      view.tile(11.7, 23.25 + 0.22 * i, 1.2, 0.22, i % 3 ? '#ae633c' : '#d18b53', '#643c35');
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = view.project(11.8 + (i % 2), 23.5 + 1.9 * Math.floor(i / 2));
-      add(y, () => {
-        patch(x - 3, y - 15, 7, 17, '#8e4a32');
-        r(x - 2, y - 14, 5, 3, '#ecba85');
-        r(x - 3, y - 7, 7, 2, cream);
-      });
-    }
-    const bx = b?.n.boatX || 0,
-      bz = b?.n.boatY || 0;
-    for (let i = 0; i < Math.floor((b?.n.island || 0) / 10); i++) {
-      const [x, y] = view.project(8 + (i % 6) + Math.sin(t * 0.6 + i), 24.5 + (i % 4));
-      patch(x, y, 9, 5, i % 2 ? '#fabe4b' : '#de7568');
-      r(x - 3, y, 4, 4, '#ffdb7b');
-      r(x + 6, y + 2, 1, 1, edge);
-    }
-    const [x, y] = view.project(8.5 + bx, 24.5 + bz);
-    const [mx, my] = view.project(13.5, 26.5);
-    add(my, () => {
-      patch(mx, my - 12, 7, 12, '#e34e3c');
-      r(mx + 1, my - 8, 5, 3, cream);
-      r(mx - 4, my, 14, 2, '#9bedea');
-    });
-    add(y + 5, () => {
-      const z = y + Math.round(Math.sin(t * 3) * 2);
-      r(x - 18, z, 42, 3, '#84e1de');
-      r(x - 11, z + 3, 22, 2, '#cff8f9');
-      for (let i = 0; i < 7; i++) r(x - 18 + i, z - 8 + i, 36 - i * 2, 1, i < 2 ? cream : '#9e5736');
-      r(x - 2, z - 39, 2, 32, edge);
-      for (let i = 0; i < 25; i++)
-        r(x, z - 38 + i, 1 + Math.floor(i * 0.63), 1, i % 10 < 4 ? '#d15351' : cream);
-      patch(x - 10, z - 16, 6, 7, '#ffc980');
-    });
     for (const [tx, tz] of [
       [6, 4],
       [15, 4],

@@ -1,14 +1,15 @@
 import type { WorldState, Person } from '../../core/types';
 import type { ContentDB } from '../../content/types';
 import { type LifeContext, fail, ok, member, note, ref } from '../shared';
-import { type Command, view, pay, log, clean } from './model';
+import { type Command, view, pay, log, clean, book } from './model';
 import { type Job, task } from '../chapter';
 import { stations } from '../../content/square';
 import { resolveSlots } from '../../world/slots';
 import { outing } from './outings';
 import { homeLife } from './homeLife';
 import { professions } from './profession';
-import { district } from './district';
+import { district, prepareSite } from './district';
+import { chart, sailClub } from '../../world/city/shore';
 import { townPage } from './town';
 import { workplace } from './practice';
 import { workPage } from './work';
@@ -64,6 +65,23 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     s.journal!.chapters.jobs.some((j) => j.house === p.householdId && j.key === 'square.pass')
   )
     return fail('Handing over keys.');
+  if(a.step===40&&a.key==='chart'&&!end){
+    if(!a.value||!/^\d{1,2}$/.test(a.value)||+a.value>=35)return fail('Choose a chart location.')
+    const i=+a.value
+    book(s.journal!.square,p.householdId)
+    prepareSite(c,2)
+    const port=sailClub(s)
+    if(!port)return fail('Wait for the sailing club to open.')
+    const r=c.sim.steer(p,'course',chart(port,i%7,Math.floor(i/7)))
+    if(r)s.journal!.square.books[p.householdId].n.chapter40=1
+    return r?ok:fail('Wait for a safe opening on the water.')
+  }
+  if(a.step===40 && a.key==='course'&&!end) {
+    const pair=a.value?.split(',')||[]
+    if(pair.length!==2||pair.some(v=>!v||!Number.isFinite(+v)||v.length>20)||
+      s.activeLotId!==s.journal?.square?.books.town?.t.site2)return fail('Choose a point in the sea.')
+    return c.sim.steer(p,'course',{x:+pair[0],z:+pair[1]})?ok:fail('Wait for a safe opening on the water.')
+  }
   const page = spread(s, c.db, p, a.step, end, startedAt),
     action = page.actions.find((z) => z.key === a.key),
     value = a.value ?? '';

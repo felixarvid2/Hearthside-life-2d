@@ -184,7 +184,7 @@ export function doorstep(ctx: SimCtx) {
     if (r.stand || r.end > ctx.now || r.purpose === 'journey') continue;
     delete s.passages![r.id];
     const lot = s.lots[r.to];
-    if (r.purpose === 'paddle') {
+    if (r.purpose === 'paddle'||r.purpose==='sailing') {
       disembark(ctx, r);
       continue;
     }

@@ -29,7 +29,7 @@ export function targetForPick(pick: PickResult, lot: Lot | undefined): ActionIns
       const t = wall ? tileOnSide(wall, pick.side) : pick.tile;
       return { kind: 'tile', ...t, level: pick.level };
     }
-    case 'busStop': case 'address': case 'street': case 'none': return null;
+    case 'sea': case 'busStop': case 'address': case 'street': case 'none': return null;
   }
 }
 

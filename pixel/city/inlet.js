@@ -1,3 +1,4 @@
+import { sailClub, voyage, chart } from '../../src/world/city/shore';
 import { passenger, waterborne } from '../../src/world/city/itinerary';
 import { QUAY, ISLAND, BANK, BLOCK } from '../../src/world/city/blocks';
 const light = '#fef5d6',
@@ -138,6 +139,123 @@ export function inlet(f, i, wakes, t) {
       const x = edge + 3 + 13 * k + (seed % 6),
         z = bank + sign * (4 + k * 3.25);
       shoal(f, x, z, t, seed + k, near(wakes, x, z, 5), 4 + (seed % 5));
+    }
+  }
+}
+
+export function reef(f, t) {
+  const { s, v } = f,
+    plot = sailClub(s, f.city);
+  if (!plot) return;
+  const n = s.journal.square.books[s.activeHouseholdId]?.n || {};
+  const club = (a, b) => {
+    const q = chart(plot, a, b);
+    return f.project(q.x, q.z);
+  };
+  const origin = club(5, 2);
+  const [x, z] = origin;
+  if (f.visible(x, z, 245, 251)) {
+    // Shallow steps of the sunken entrance, visible beneath the waves.
+    const gate = chart(plot, 5, 2);
+    for (let i = 0; i < 5; i++) {
+      const u = gate.x - 1.6 + i * 0.22,
+        w = gate.z + 1.4 - i * 0.44;
+      v.poly(
+        [
+          [u, w],
+          [u + 3.1 - i * 0.4, w],
+          [u + 3.1 - i * 0.4, w - 0.39],
+          [u, w - 0.39],
+        ].map((q) => f.project(...q)),
+        i % 2 ? '#68cbbb' : '#57b8b0',
+        '#338e8c',
+      );
+    }
+    const bob = Math.round(Math.sin(t * 3) * 1.8);
+    const [a, b] = [x, z + bob];
+    v.oval(a, b, 13, 5, '#52798265');
+    v.box(a - 8, b - 6, 16, 7, ink);
+    v.box(a - 6, b - 6, 12, 5, '#e4623b');
+    v.box(a - 2, b - 27, 4, 22, ink);
+    v.box(a - 1, b - 27, 2, 20, light);
+    v.oval(a, b - 25, 10, 10, ink);
+    v.oval(a, b - 25, 8, 8, n.temple ? '#f2bd48' : '#a34440');
+    v.oval(a, b - 25, 5, 5, n.temple ? light : gold);
+    v.oval(a - 2, b - 27, 2, 2, '#fff6cb');
+    if (s.activeLotId === plot.id)
+      v.hits.push({
+        p: { kind: 'sea', at: gate },
+        test: (i, j) => Math.abs(i - a) < 16 && j < b + 5 && j > b - 34,
+      });
+  }
+  for (const [u, w, score] of [
+    [2, 3, 20],
+    [3, 1, 40],
+    [1, 1, 60],
+    [5, 4, 80],
+  ]) {
+    if (n.island < score || !n.island) continue;
+    const [x0, z0] = club(u, w);
+    if (!f.visible(x0, z0, 101, 110)) continue;
+    const a = x0 + Math.round(9 * Math.sin(t * 0.8 + score)),
+      b = z0 + Math.round(Math.sin(t * 2) * 3);
+    const k = Math.round(Math.cos(t * 5) * 3);
+    v.oval(a, b + 4, 15, 4, '#177e9467');
+    v.box(a + 4, b + 5, 7, 1, light);
+    if (score === 20) {
+      for (const d of [-1, 1]) {
+        v.oval(a + 3 + k, b + 6 * d, 5, 3, '#377869');
+        v.oval(a - 6, b + 4 * d, 4, 2, '#36746a');
+      }
+      v.oval(a + 8, b, 5, 4, '#73bc6b');
+      v.box(a + 9, b - 2, 2, 2, ink);
+      v.oval(a - 1, b, 8, 6, '#245258');
+      v.oval(a - 1, b - 1, 7, 5, '#97be59');
+      v.oval(a - 1, b - 1, 5, 4, '#507239');
+      v.box(a - 1, b - 1, 4, 2, '#afdb5e');
+    } else if (score === 40) {
+      const dive = Math.max(0, Math.sin(t * 2));
+      const y = b - Math.round(dive * 17);
+      v.oval(a, y, 13, 6, '#317195');
+      v.oval(a, y + 2, 11, 4, '#e2efe2');
+      v.poly(
+        [
+          [a - 7, y],
+          [a - 7, y - 11],
+          [a + 3, y - 4],
+        ],
+        '#4e95b6',
+        '#32678a',
+      );
+      v.box(a + 10, y - 2, 8, 3, '#387ca8');
+      v.box(a + 8, y - 3, 2, 2, ink);
+      v.oval(a - 13, y + k, 6, 3, '#42698e');
+      if (dive < 0.13) v.box(a - 5, b + 1, 19, 3, '#78dbdd');
+    } else if (score === 60) {
+      gull(f, chart(plot, u, w).x, chart(plot, u, w).z, t, 0.08, 4);
+      v.oval(a, b, 8, 3, '#7dbc96');
+    } else {
+      v.oval(a, b - 2, 10, 6, '#537888');
+      v.oval(a + 6, b - 6, 7, 7, '#8ca9ac');
+      v.oval(a + 9, b - 4, 5, 3, light);
+      v.box(a + 10, b - 6, 3, 2, ink);
+      v.box(a + 6, b - 9, 2, 2, ink);
+      v.box(a + 10, b - 10, 2, 2, ink);
+    }
+  }
+  const trip = voyage(s);
+  if (s.activeLotId === plot.id && trip?.helm && !trip.helm.returning) {
+    const q = trip.helm.goal,
+      [a, b] = f.project(q.x, q.z);
+    for (let j = 0; j < 12; j++) {
+      const angle = (j * Math.PI) / 6 + t;
+      v.box(
+        a + Math.round(16 * Math.cos(angle)),
+        b + Math.round(8 * Math.sin(angle)),
+        4,
+        2,
+        j % 2 ? light : gold,
+      );
     }
   }
 }

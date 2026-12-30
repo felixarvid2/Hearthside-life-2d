@@ -55,6 +55,7 @@ export type Passage = {
     | 'journey'
     | 'school'
     | 'paddle'
+    | 'sailing'
     | 'pickup'
     | 'neighbour'
     | 'vehicle'
@@ -66,6 +67,7 @@ export type Passage = {
     | 'retail'
     | 'tour';
   target?: Target;
+  helm?: { owner:string; goal:Point; returning:boolean; crewed:boolean; run:number };
   publicRun?: PublicRun;
   ticket?: Ticket;
   changes?: Ticket[];
@@ -352,6 +354,12 @@ export function validPassage(r: Passage) {
     Number.isInteger(r.mode) &&
     r.mode >= 0 &&
     r.mode <= 7 &&
+    (r.purpose==='sailing'?(
+       !!r.helm && typeof r.helm.owner==='string' && r.helm.owner.length<=100 &&
+       !!r.helm.goal&&Number.isFinite(r.helm.goal.x)&&Number.isFinite(r.helm.goal.z)&&
+       Number.isInteger(r.helm.run) && typeof r.helm.returning==='boolean' &&
+       typeof r.helm.crewed==='boolean' && r.helm.crewed===!!r.people.length
+    ): !r.helm) &&
     (!r.publicRun ||
       (r.purpose === 'vehicle' &&
         typeof r.publicRun.line === 'string' &&

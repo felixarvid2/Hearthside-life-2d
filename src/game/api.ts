@@ -115,6 +115,7 @@ export type PickResult = (
   | { kind: 'item'; itemId: Id }
   | { kind: 'wall'; wallId: string; side: 'a' | 'b'; tile: Tile; level: number }
   | { kind: 'floor'; tile: Tile; level: number }
+  | { kind: 'sea'; at:{x:number;z:number} }
   | { kind: 'street'; at:{x:number;z:number} }
   | { kind: 'address'; lotId:Id }
   | { kind: 'busStop'; lotId:Id; line?:string }

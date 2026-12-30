@@ -243,6 +243,7 @@ export function cityPick(v, x, y, cycle) {
       tile.at = pos;
     return { kind: 'floor', tile, level: view.level, ...(plot === f.plot ? {} : { lotId: plot.id }) };
   }
-  if (channel(q)) return { kind: 'none' };
+  if (channel(q)) return v.lot.id===f.s.journal?.square?.books.town?.t.site2
+     ? {kind:'sea',at:q} : {kind:'none'};
   return { kind: 'street', at: q };
 }

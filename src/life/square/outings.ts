@@ -465,9 +465,9 @@ export function outing(v: View) {
     }
   }
   if (step === 40 || step === 41) {
-    if (h.n.temple || step === 40) siteLink(v, 2, true);
+    if ((h.n.temple || step === 40)&&!s.passages?.['sail:'+home.id]?.people.length) siteLink(v, 2, true);
     if (lot.id === town.t.site2) {
-      if (storm) for (const z of actions) if (z.key.startsWith('move')) z.why = sky;
+      if (storm) for (const z of actions) if (z.key.startsWith('move')||z.key==='board') z.why = sky;
       if (a('reef')) a('reef')!.goal = point(12, 21);
       if (a('dig')) a('dig')!.goal = point(11, 8);
     }

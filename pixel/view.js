@@ -1535,16 +1535,6 @@ export class GameView {
       return;
     }
     if (!this.lot) return;
-    const islandBook = mode==='live' && !this.menu && !this.isolated && this.displayed?.journal?.square?.books
-    if(islandBook && islandBook.town?.t.site2===this.lot.id){
-      const skipper=islandBook[this.displayed.activeHouseholdId]?.n
-      const bx=skipper?.boatX||0,bz=skipper?.boatY||0
-      const cell=bx+','+bz
-      if(cell!==this.lastBoatCell){
-        this.lastBoatCell=cell
-        this.focusOn(9.5+bx,22.5+bz,false)
-      }
-    }else this.lastBoatCell=null
     const g = (this.ctx = this.g),
       lot = this.lot,
       s = this.displayed;

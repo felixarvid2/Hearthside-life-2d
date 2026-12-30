@@ -191,6 +191,11 @@ export function cityTap(sh: Shell, pick: PickResult, at: At, ripple: () => void)
     address(sh, actor, pick.lotId, done);
     return true;
   }
+  if (pick.kind==='sea') {
+    done(api.manage({kind:'square',step:40,key:'course',personId:id,
+      value:pick.at.x.toFixed(3)+','+pick.at.z.toFixed(3)}))
+    return true
+  }
   if (pick.kind === 'street')
     return done(api.manage({ kind: 'streetMove', personId: id, stop: pick.at, walk: true }));
   if (pick.kind === 'person') {

@@ -3,6 +3,7 @@ import {operate} from './city/services';
 import {approachAppointments} from './city/appointments';
 import {runRetail} from './city/retail';
 import {runPosts,restorePosts} from './city/duty';
+import {steer,sailTick,type HelmInput} from './city/sailing'
 import {furnishCity,doorstep,fillVacancies,inviteTo,neighbourTrip} from './city/residents';
 import {direct,type StreetMove} from './city/directions';
 import {cleanJourneys,physicalDepartures} from './city/connections';
@@ -165,6 +166,9 @@ export class Simulation {
   inviteTo(people:Person[],to:string,purpose:'cafe'|'tour'|'event',at?:number){
     return inviteTo(this.ctx(),people,to,purpose,at);
   }
+  steer(p:Person,input:HelmInput,q?:{x:number;z:number}){
+     return steer(this.ctx(),p,input,q)
+  }
   castOff(owner:string,people:Person[],course:Circuit,minutes:number) {
     return launch(this.ctx(),owner,people,course,minutes);
   }
@@ -192,6 +196,7 @@ export class Simulation {
     if (minuteOfDay(ctx.now) % 60 === 0) updateSnowmen(ctx);
     // 2. Schedule
     furnishCity(ctx);
+    sailTick(ctx);
     doorstep(ctx);
     ensureFirstVisit(ctx);
     approachAppointments(ctx);

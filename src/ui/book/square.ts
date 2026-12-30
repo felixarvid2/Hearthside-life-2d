@@ -405,21 +405,21 @@ export const square: Page = {
     const main = panel(heading(title(step), ['home', 'briefcase', 'family', 'star', 'build', 'book'][part]));
     if (step === 40 || step === 41) {
       const map = h('div', { class: 'sq-sea' });
-      for (let i = 0; i < 35; i++)
-        map.append(
-          h('span', {
-            text:
-              i === (v.h.n.boatX || 0) + (v.h.n.boatY || 0) * 7
-                ? '⛵'
-                : i === 19
-                  ? '🏝'
-                  : i === 23 && v.h.n.island >= 20
-                    ? '🐢'
-                    : i === 10 && v.h.n.island >= 40
-                      ? '🐬'
-                      : '﹏',
-          }),
-        );
+      const n=v.h.n, markers=new Map<number,string>([[19,'🏝']])
+      for(const [i,need,icon] of [[23,20,'🐢'],[10,40,'🐬'],[8,60,'🪶'],[33,80,'🦭']] as const)
+        if(n.island>=need)markers.set(i,icon)
+      const active=b.s.passages?.['sail:'+v.home.id]
+      const x=n.boatX||0,z=n.boatY||0
+      for(let i=0;i<35;i++){
+        const aimed=i%7===x&&Math.floor(i/7)===z
+        const title=(i%7)+','+Math.floor(i/7)+' '+(markers.get(i)||'')
+        map.append(h('button',{type:'button',title,
+          ariaLabel:t('Sätt kurs mot ','Set course for ')+title,
+          attrs:{'aria-pressed':String(aimed)},disabled:active?.helm?.returning,
+          onClick:()=>b.run({kind:'square',step:40,key:'chart',personId:b.p.id,value:String(i)})},
+          h('span',{text:aimed?'⛵':markers.get(i)||'﹏'})))
+      }
+      main.append(muted(t('Tryck på ett mål på sjökortet.','Tap a destination on the chart.')))
       main.append(map);
     }
     if (step === 7) {
