@@ -61,6 +61,11 @@ body.is-landscape.is-compact .hud-trip { max-width: min(320px, 38vw); }
     #dde8cf;
 }
 
+.nbm-map > .street-plan, .nbm-map > .street-routes {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:hidden;
+}
+.nbm-map > .street-routes {z-index:3;}
+.nbm-map .trip-map-dot[hidden] {display:none;}
 .nbm-pin {
   position: absolute; transform: translate(-50%, -50%); width: 120px; min-height: 62px; padding: 5px 7px; border: 2px solid var(--line); border-radius: 12px;
   background: var(--paper); color: var(--ink); display: flex; flex-direction: column; gap: 1px; text-align: left; cursor: pointer;

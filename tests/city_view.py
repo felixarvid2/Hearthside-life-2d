@@ -75,6 +75,15 @@ def touch(p):
     assert js("walkUntil(()=>ride())")[1]
     wait(550)
     shot(p,'walk')
+    p.locator('.hud .map-btn').first.tap()
+    p.wait_for_selector('.nbm .street-routes polyline')
+    assert p.locator('.nbm-pin').count()>=10
+    q=js("document.querySelector('.street-routes polyline').getAttribute('points')")
+    assert len(q.split())==js("ride().stops.length")
+    p.locator('.nbm-pin[data-lot-id="'+js('home.id')+'"]').tap()
+    click(p,'Visa i staden')
+    p.wait_for_function('!v.following')
+    assert js('!!ride()')
     js("g.view.pan(91,74)")
     p.wait_for_function('!v.following')
     before=js('f().at')

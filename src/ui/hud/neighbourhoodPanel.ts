@@ -14,7 +14,8 @@ import {
   awayFromHome, defaultTravellers, eventsAt, eventWhen, hoursLine, keepTravellers, lotActions, lotIconName, lotMarks, lotSections, lotStatus, mapSummary,
   furnitureChoices, moveSummary, peopleLine, pinPosition, tenureText, travellers, travelLine, tripView, type Traveller,
 } from './neighbourhoodModel';
-import { journey } from '../../sim/journey';
+import { streetMap } from './streetMap';
+import {t} from '../book/text';
 import type { Shell } from './shell';
 
 export interface NeighbourhoodPanel {
@@ -42,9 +43,10 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
   const districts = api.state()!.journal?.districts.filter(d => d.plots.some(Boolean)) ?? [];
   const groupOf = (id: Id) => districts.find(d => d.plots.includes(id))?.id ?? '';
   const area = h('select', { class: 'text-input nbm-area', ariaLabel: 'Neighbourhood' },
+    h('option', {value:'*', text:t('Hela staden','Whole town')}),
     h('option', {value:'', text: api.state()!.neighbourhood?.street ?? 'Neighbourhood'}),
     ...districts.map(d => h('option', {value:d.id, text:d.name})));
-  area.value = groupOf(selectedId ?? api.state()!.activeLotId);
+  area.value = selectedId?groupOf(selectedId):'*';
   area.onchange = () => {centred=false; closeSheet()};
   /** Who is ticked in "Who goes?"; null until the sheet of a lot is first drawn. */
   let ticked: Set<Id> | null = null;
@@ -170,8 +172,9 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     return `${lot.name}, ${lot.label}, ${st.text}${marks ? `, ${marks}` : ''}, ${peopleLine(lot.people, 3)}${travelLine(lot) ? `, ${travelLine(lot)}` : ''}`;
   };
 
+  let street:ReturnType<typeof streetMap>|undefined;
   const pin = (lot: LotInfo): HTMLButtonElement => {
-    const pos = pinPosition(lot);
+    const pos = street?.pin(lot)??pinPosition(lot);
     const status = lotStatus(lot);
     const b = h('button', {
       type: 'button', class: ['nbm-pin', `kind-${lot.kind}`, lot.id === selectedId && 'is-selected', lot.active && 'is-active', lot.isHome && 'is-home'],
@@ -292,6 +295,9 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
 
     // ---- actions ----
     const actions = h('div', { class: 'nbm-actions' });
+    actions.append(button({icon:'center',variant:'secondary',label:t('Visa i staden','View in town'),onClick:()=>{
+      m.close();api.view.focusPlot(lot.id);sh.sound('tap');
+    }}));
     const reasons: string[] = [];
     if (acts.here) {
       actions.appendChild(h('p', { class: 'nbm-here' }, icon('pin', 16), h('span', { text: `You are here. Use the world view to ${lot.kind === 'venue' ? 'do things at ' + lot.name : 'live your life'}.` })));
@@ -364,22 +370,10 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     listEl.hidden = view !== 'list';
 
     area.hidden = view !== 'map';
-    mapEl.replaceChildren(...info.lots.filter(l => groupOf(l.id) === area.value).map(pin));
-    const state=api.state(),route=state&&journey(state)
-    if(route&&groupOf(route.from.id)===area.value&&groupOf(route.to.id)===area.value){
-      const from=info.lots.find(l=>l.id===route.from.id),to=info.lots.find(l=>l.id===route.to.id)
-      if(from&&to){
-        const a=pinPosition(from),b=pinPosition(to)
-        for(let i=0;i<=24;i++){
-          const dot=h('span',{class:'trip-map-dot'})
-          const f=i===24?route.progress:(i+1)/25
-          dot.style.left=(a.left+(b.left-a.left)*f)+'%'
-          dot.style.top=(a.top+(b.top-a.top)*f)+'%'
-          dot.classList.toggle('covered',f<=route.progress)
-          if(i===24)dot.classList.add('present')
-          mapEl.append(dot)
-        }
-      }
+    if(view==='map'){
+      const sites=info.lots.filter(l=>area.value==='*'||groupOf(l.id)===area.value);
+      street=streetMap(mapEl,st,sites.map(l=>l.id));
+      mapEl.append(...sites.map(pin));
     }
     listEl.replaceChildren(...lotSections(info.lots).flatMap((s) => [h('h4', { class: 'nbm-subhead', text: s.title }), ...s.lots.map(row)]));
     renderDetail(info);
@@ -390,9 +384,9 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
   const centreMap = (info: NeighbourhoodInfo) => {
     if (centred || view !== 'map') return;
     const lot = info.lots.find((l) => l.id === (selectedId ?? info.activeLotId));
-    if (!lot || groupOf(lot.id) !== area.value || mapScroll.clientWidth === 0) return;
+    if (!lot || area.value!=='*'&&groupOf(lot.id) !== area.value || mapScroll.clientWidth === 0) return;
     centred = true;
-    const p = pinPosition(lot);
+    const p = street?.pin(lot)??pinPosition(lot);
     mapScroll.scrollLeft = Math.max(0, (mapEl.offsetWidth * p.left) / 100 - mapScroll.clientWidth / 2);
     mapScroll.scrollTop = Math.max(0, (mapEl.offsetHeight * p.top) / 100 - mapScroll.clientHeight / 2);
   };
@@ -403,7 +397,7 @@ export function openNeighbourhood(sh: Shell, opts: { lotId?: Id } = {}): Neighbo
     if (!info) return;
     // Redraw only when something visible changed (the clock moves the open/closed state and the arrival countdown by minutes).
     const next = JSON.stringify({ ...info, now: Math.floor(info.now / 5) }) + `|${view}|${selectedId}|${ticked ? [...ticked].join(',') : ''}|${api.selected()}`;
-    if (!force && next === sig) return;
+    if (!force && next === sig){ if(view==='map')street?.tick(); return; }
     sig = next;
     const scroll = { l: mapScroll.scrollLeft, t: mapScroll.scrollTop, dl: detailEl.scrollTop, ll: listEl.scrollTop };
     render(info);
