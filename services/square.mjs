@@ -82,7 +82,7 @@ export function squareServer({ folder, origin, worldKey, marketKey }) {
           )
             return false;
           try {
-            return ['hearthside.design', 'hearthside-addon'].includes(JSON.parse(v.data)?.format);
+            return ['hearthside.design', 'hearthside-addon','hearthside-life/household'].includes(JSON.parse(v.data)?.format);
           } catch {
             return false;
           }

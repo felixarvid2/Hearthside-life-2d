@@ -36,7 +36,7 @@ import { bases, parsePack, packs, type Pack } from '../../life/square/studio';
 import { writeJson, readButton, safeName } from './studio/files';
 import {familyShare} from './familyShare'
 import { miniature } from './studio/board';
-import { gallery } from './gallery';
+import { gallery,keep,parseItems } from './gallery';
 import { remotePanel } from './squareRemote';
 import titles from './square.json';
 import './square.css';
@@ -93,7 +93,10 @@ function creators(b: Book, v: View) {
     draw();
     area.append(field(t('Sök namn eller möbel', 'Search name or furniture'), filter), list);
   }
-  if (step===44)area.append(familyShare(b))
+  if (step===44)area.append(familyShare(b,(name,data)=>{
+     const entries=parseItems(b,[{data,author:'',tag:'',license:'use'}])
+     if(entries.length)void keep(b,entries,'Min familj')
+  }))
   if (step >= 45 && step <= 47) {
     const name = textInput('', 36),
       author = textInput('', 32),

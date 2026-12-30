@@ -1,4 +1,3 @@
-import { unprinted } from '../../building/facings';
 import {
   type Book,
   btn,
@@ -15,37 +14,14 @@ import {
   line,
 } from './kit';
 import type { View } from '../../life/square/model';
-import { parsePack, packs } from '../../life/square/studio';
+
 import { checkpoints } from './checkpoints';
-import { recoverPlan, previewPlan } from './gallery';
-import { readDesign, designFile } from '../../life/studio/share';
+import { browse, keep, parseItems, publish, localFiles } from './gallery';
+import { catalog, type Listing } from '../../life/square/gallery';
+export { catalog };
+import { savedOffers } from '../../persistence/shelf';
 
 import { sameNetwork, offlineLink } from './localLink';
-import { miniature } from './studio/board';
-type Listing = { author: string; tag: string; data: string };
-export function catalog(text: string): Listing[] | null {
-  try {
-    const a = JSON.parse(text);
-    if (
-      a.format === 'hearthside-market' &&
-      a.version === 1 &&
-      Array.isArray(a.items) &&
-      a.items.length <= 100 &&
-      a.items.every(
-        (z: Listing) =>
-          z &&
-          typeof z.author === 'string' &&
-          z.author.length <= 40 &&
-          typeof z.tag === 'string' &&
-          z.tag.length <= 50 &&
-          typeof z.data === 'string' &&
-          z.data.length <= 4e6,
-      )
-    )
-      return a.items;
-  } catch {}
-  return null;
-}
 // A writable endpoint must implement conditional PUT. Never replace a file
 // without the validator from the exact representation shown to the player.
 export async function exchange(url: string, body?: string, etag?: string, token = '') {
@@ -188,90 +164,42 @@ export function remotePanel(b: Book, v: View) {
       }
       const list = text ? catalog(text) : [];
       if (!list) throw Error('JSON');
-      const query = textInput('', 48),
-        items = box(),
-        author = textInput('', 32),
-        tagInput = textInput('', 40);
-      const kind = select([
-        ['', '★'],
-        ['house', t('Hus', 'House')],
-        ['room', t('Rum', 'Room')],
-        ['addon', t('Tillägg', 'Add-on')],
-      ]);
-      const draw = () => {
-        items.replaceChildren();
-        for (const a of list) {
-          const pack = parsePack(a.data),
-            r = pack ? undefined : recoverPlan(b.api.content, a.data),
-            plan = r?.plan;
-          if ((!pack && !plan) || (kind.value && kind.value !== (plan?.kind || 'addon'))) continue;
-          const name = pack?.name || plan?.name || '';
-          if (
-            ![name, a.author, a.tag, ...(plan?.objects.map((o) => o.defId) || [])]
-              .join(' ')
-              .toLowerCase()
-              .includes(query.value.toLowerCase())
-          )
-            continue;
-          items.append(
-            panel(
-              heading(name),
-              muted(a.author + ' · ' + a.tag),
-              plan && previewPlan(b, plan, r!.missing),
-              btn(t('Hämta', 'Get'), () => {
-                if (plan) b.run({ kind: 'shelve', plan });
-                else
-                  b.run({
-                    kind: 'square',
-                    step: v.step,
-                    key: 'install',
-                    personId: b.p.id,
-                    value: JSON.stringify(pack),
-                  });
-              }),
-            ),
-          );
-        }
-      };
-      query.oninput = draw;
-      kind.onchange = draw;
-      draw();
-      stage.append(field(t('Sök', 'Search'), query), kind, items);
-      if (!etag || list.length >= 100) return;
-      const offers = b.s
-        .journal!.designs.flatMap((a) => {
-          const out = designFile(b.api.content, {
-            ...a,
-            objects: a.objects.map(unprinted),
-          });
-          return out.ok ? [{ name: a.name, data: out.text }] : [];
-        })
-        .concat(packs(v.h).map(({ a }) => ({ name: a.name, data: JSON.stringify(a) })));
-      if (!offers.length) return;
-      const choice = select(offers.map((a, i) => [String(i), a.name]));
       stage.append(
-        field(t('Skapare', 'Creator'), author),
-        field(t('Tagg', 'Tag'), tagInput),
-        choice,
-        btn(t('Publicera valt innehåll', 'Publish selected item'), () => {
-          const a = offers[+choice.value];
-          if (
-            !a ||
-            serial !== id ||
-            !window.confirm(t('Dela i katalogen', 'Share in catalog') + ' · ' + a.name + '?')
-          )
-            return;
-          const json = JSON.stringify({
-            format: 'hearthside-market',
-            version: 1,
-            items: [...list, { author: author.value, tag: tagInput.value, data: a.data }],
-          });
-          if (new Blob([json]).size > 25 * 1024 * 1024) {
-            error('25 MB');
-            return;
-          }
-          void write(json);
+        browse(b, parseItems(b, list), {
+          title: t('Sök', 'Search'),
+          keep: (o) => void keep(b, [o], new URL(url).hostname),
         }),
+      );
+      if (!etag || list.length >= 100) return;
+      const local = localFiles(b);
+      const mine = await savedOffers().catch(() => []);
+      if (serial !== id) return;
+      const families = mine.filter((e) => e.source === 'Min familj');
+      stage.append(
+        publish(
+          b,
+          [
+            ...local,
+            ...parseItems(
+              b,
+              families.map((q) => q.item),
+            ),
+          ],
+          list,
+          (item) => {
+            if (serial !== id) return;
+            const content = JSON.stringify({
+              format: 'hearthside-market',
+              version: 1,
+              items: [...list, item],
+            });
+            if (new Blob([content]).size > 25 * 1024 * 1024) {
+              error('25 MB');
+              return;
+            }
+            void write(content);
+          },
+        ),
       );
     } catch (e) {
       error(e);

@@ -1,0 +1,57 @@
+.hb .market-card {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  background: #fff0c8;
+}
+.hb .market-card > .hb-stack {
+  gap: 7px;
+}
+.hb .market-list .hb-mini {
+  align-self: center;
+  max-width: 100%;
+}
+.hb .market-search .hb-field {
+  min-width: 0;
+  flex: 1;
+}
+.hb .market-more {
+  padding: 6px;
+  border: 2px solid #d59863;
+  border-radius: 6px;
+}
+.hb .market-more[open] {
+  background: #fffaf0;
+}
+.hb .market-more > summary {
+  cursor: pointer;
+  min-height: 31px;
+  line-height: 1.35;
+  padding: 5px;
+}
+.hb .market-issue {
+  display: inline-block;
+  padding: 8px;
+  color: #664034;
+  text-decoration: underline;
+}
+.hb .market-ink {
+  width: min(100%, 160px);
+  aspect-ratio: 1;
+  align-self: center;
+  image-rendering: pixelated;
+  background: #eddec0;
+}
+.hb .market-data {
+  font: 13px/1.26 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  max-height: 210px;
+  overflow: auto;
+}
+.hb .market-more textarea {
+  width: 100%;
+  max-width: 100%;
+  font: 13px/1.3 monospace;
+  resize: vertical;
+}

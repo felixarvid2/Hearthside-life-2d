@@ -107,10 +107,19 @@ export function cleanPlan(db: ContentDB, a: Blueprint): Blueprint | null {
   if (!plan.openings.every((o) => ref(o.defId)) || !Number.isSafeInteger(costs(db, plan).total)) return null;
   return plan;
 }
+export function requirements(db:ContentDB,a:Blueprint){
+  return [...new Set(a.objects.map(o=>o.defId))].map(id=>{
+    const d=db.objects[id]
+    return {id,group:d.category,kind:d.subcategory||'',w:d.footprint.w,d:d.footprint.d,layer:d.layer,
+      wall:!!d.needsWall,solid:d.blocksMovement,slots:d.slots.length,stair:d.stair?.kind||'',
+      actions:d.interactions.slice(0,12)}
+  })
+}
+
 export function designFile(db: ContentDB, a: Blueprint) {
   const plan = cleanPlan(db, a);
   if (!plan) return fail(invalid);
-  const text = JSON.stringify({ format, version: 1, plan });
+  const text = JSON.stringify({ format, version: 1, plan, requirements:requirements(db,plan) });
   if (byteLength(text) > designBytes) return fail(sizeError);
   return { ok: true as const, text };
 }
