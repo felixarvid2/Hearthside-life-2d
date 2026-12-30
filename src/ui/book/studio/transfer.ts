@@ -1,3 +1,4 @@
+import {hasPrint} from '../../../building/facings';
 import { collectionFile, readCollection, mergePreview, worldBytes } from '../../../life/studio/transfer';
 import { byteLength } from '../../../life/studio/share';
 import { costs, maxDesigns } from '../../../life/studio/model';
@@ -167,7 +168,10 @@ export const transfer: Page = {
     const save = btn(
       t('Hämta byggbibliotek', 'Download design library'),
       () => {
-        const r = collectionFile(s, db);
+        const include=j.designs.some(d=>d.objects.some(hasPrint))&&window.confirm(t(
+          'Ta med egna bilder? Avbryt för att dela utan bilder.',
+          'Include your own pictures? Cancel to share without images.'));
+        const r = collectionFile(s, db,include);
         if (!r.ok) {
           b.message(tr(r.reason), true);
           return;

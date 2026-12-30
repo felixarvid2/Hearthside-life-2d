@@ -20,10 +20,10 @@ export function sitting(view, person, pos) {
   const r=(o.rot+view.r)%4
   const model=o.defId==='sun-lounger'?'chair-deck':o.defId
   const runs=SEAT_LAYERS[model]?.[slot.id]?.[r]
-  if(o.pose||o.trim){
+  if(o.pose||o.trim||o.facings?.length){
     const t=poseOf(o,def.footprint)
     const [tx,ty]=view.project(t.x,t.z,t.lift)
-    const sprite=view.furniture(o.defId,r,o.finishes,o.dyes,0,undefined,t,benchPlan(view,o))
+    const sprite=view.furniture(o.defId,r,o.finishes,o.dyes,0,undefined,t,benchPlan(view,o),o.facings)
     return {o,slot:{...slot,height:slot.height*t.sy+t.lift},x:tx+dx,y:ty+dy,dx,dy,r,
       runs:sprite.layers?.[slot.id]?.[view.r]??runs,depth:ty,sprite}
   }

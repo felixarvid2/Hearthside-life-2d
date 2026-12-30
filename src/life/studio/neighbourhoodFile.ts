@@ -1,3 +1,4 @@
+import {unprinted} from '../../building/facings';
 import type { ContentDB } from '../../content/types';
 import type { WorldState } from '../../core/types';
 import { newId } from '../../core/ids';
@@ -106,6 +107,10 @@ export function layoutFile(s: WorldState, db: ContentDB, d: District) {
         name: l.name,
         source: { tenure: l.rent !== undefined ? 'rent' : 'sale', plan: captureHouse(l, db, l.name) },
       });
+  }
+  for(const entry of draft.plots)if(entry&&'plan' in entry.source){
+    const p=entry.source.plan;
+    p.objects=p.objects.map(unprinted);
   }
   const layout = normalize(db, draft);
   if (!layout) return fail('Build a house or a meeting place before sharing.');

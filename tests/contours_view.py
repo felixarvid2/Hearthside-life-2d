@@ -179,6 +179,46 @@ def buy(p):
     }""")
     print("PASS free TV stand and child screen via measurement fields")
 
+def materials(p):
+    p.locator('.mode-btn[data-mode="buy"]').tap()
+    p.wait_for_function("g.mode()==='buy'")
+    p.evaluate("""()=>{
+        window.sofa=Object.values(lot().objects).find(o=>o.defId.includes('sofa'));
+        g.selectObject(sofa.id);
+    }""")
+    p.locator('.mat-open').tap()
+    m=p.locator('.hl-mat')
+    # A local test swatch with a colourful asymmetric weave.
+    import base64
+    image=p.evaluate("""()=>{
+      const c=document.createElement('canvas'),g=c.getContext('2d')
+      c.width=c.height=12
+      for(let x=0;x<12;x++)for(let y=0;y<12;y++){
+        g.fillStyle=['#a2101d','#65f39d','#3831ed','#ffaa88'][(x+Math.floor(y*.33))%4]
+        g.fillRect(x,y,1,1)
+      }
+      return c.toDataURL().split(',')[1]
+    }""")
+    m.locator('input[type=file]').set_input_files(dict(name="private.png",mimeType="image/png",buffer=base64.b64decode(image)))
+    m.locator('.mat-controls canvas').wait_for()
+    def snap():
+        return m.locator('.mat-object canvas').evaluate('c=>c.toDataURL()')
+    preview=snap()
+    m.locator("input[type=range]").fill('100')
+    assert snap()!=preview
+    m.get_by_text('Spara',exact=True).tap()
+    p.wait_for_function("sofa.facings?.length===1")
+    assert p.evaluate("""()=>{
+       const a=sofa.facings[0];
+       if(a.cm!==100||a.pixels.length!==864)return false
+       const image=(r,f)=>g.thumbnails.material(sofa,f,r).image.toDataURL()
+       return [0,1,2,3].every(r=>image(r,[])!==image(r,[a])&&image(r,[a])!==image(r,[{...a,reverse:true}]))
+    }""")
+    p.wait_for_function("""()=>document.querySelector('.bb-object .bb-place-thumb img')?.src===g.thumbnails.material(sofa,sofa.facings,sofa.rot).image.toDataURL()""")
+    p.evaluate('g.undo()')
+    p.wait_for_function("!sofa.facings")
+    print('PASS local textile on 3D surfaces, repeat scale, four live views, thumbnail and undo')
+
 def catalogue(p):
     result=p.evaluate(r"""()=>{
         let v=g.gameView;
@@ -206,7 +246,7 @@ def catalogue(p):
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'))
-        for test in (catalogue,draw,buy,steps):
+        for test in (materials,catalogue,draw,buy,steps):
             p=start(browser)
             test(p)
             p.close()

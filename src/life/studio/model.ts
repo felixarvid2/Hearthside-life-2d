@@ -1,3 +1,4 @@
+import {validLayers} from '../../building/facings';
 import {roomContours,geometryValue,validContours,type Contours} from './contours';
 import {validPose} from '../../world/free/fit';
 import {contains,point,bounds} from '../../world/free/math';
@@ -47,6 +48,7 @@ export interface Piece extends TilePos {
   pose?:import('../../core/types').FurniturePose;
   trim?: import('../../core/types').PlacedObject['trim'];
   dyes?: Dyes;
+  facings?:import('../../building/facings').Facing[];
   defId: string;
   rot: Rot;
   finishes: Record<string, string>;
@@ -122,6 +124,7 @@ export function captureRoom(lot: Lot, db: ContentDB, room: Room, name: string): 
       rot: o.rot,
       finishes: o.finishes,
       dyes: o.dyes,
+      facings:o.facings,
       trim: o.trim,
     }));
   for(const o of objects)for(const t of objectTiles(o,db.objects[o.defId])){
@@ -377,6 +380,7 @@ export function validBlueprint(db: ContentDB, a: Blueprint): boolean {
       (o) =>
         inside(o) &&
         (o.pose===undefined||validPose(o.pose))&&
+        (o.facings===undefined||validLayers(o.facings))&&
         (o.trim === undefined ||
           ([o.trim.dx, o.trim.dz, o.trim.lift, o.trim.size, o.trim.angle ?? 0].every(
             (n) => Number.isFinite(n) && Math.abs(n) <= 150,

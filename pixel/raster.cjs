@@ -1,6 +1,6 @@
 // Shared software rasterizer. The build pre-bakes the four cardinal views.
 // Free poses use this exact projection and depth test at runtime.
-module.exports = function raster(tris, def, r, foreground, pose, textured=false) {
+module.exports = function raster(tris, def, r, foreground, pose, textured = false) {
   const turn = ((pose?.angle || 0) * Math.PI) / 180;
   const cos = Math.cos(turn),
     sin = Math.sin(turn);
@@ -44,6 +44,7 @@ module.exports = function raster(tris, def, r, foreground, pose, textured=false)
     y0 = Math.min(y0, Math.floor(b));
     y1 = Math.max(y1, Math.ceil(b));
     const out = [a, b, x + z + y * 0.8, x, y, z];
+    if (textured === 'surface') out.push(u, y / sy, v);
     coords.set(p, out);
     return out;
   }
@@ -52,7 +53,8 @@ module.exports = function raster(tris, def, r, foreground, pose, textured=false)
   y0 -= 2;
   const W = x1 - x0 + 3,
     H = y1 - y0 + 3;
-  const uv = textured ? new Float32Array(W*H*2):undefined,dep = new Float32Array(W * H).fill(-1e7),
+  const uv = textured ? new Float32Array(W * H * 2) : undefined,
+    dep = new Float32Array(W * H).fill(-1e7),
     pix = new Uint8Array(W * H * 2);
   for (const [a, b, c, mat] of polys) {
     let u = b[0] - a[0],
@@ -70,6 +72,26 @@ module.exports = function raster(tris, def, r, foreground, pose, textured=false)
     let nx = n * l - o * q,
       ny = o * p - m * l,
       nz = m * q - n * p;
+    let U, V;
+    if (textured === 'surface') {
+      const ax = b[6] - a[6],
+        ay = b[7] - a[7],
+        az = b[8] - a[8],
+        bx = c[6] - a[6],
+        by = c[7] - a[7],
+        bz = c[8] - a[8];
+      const dx = Math.abs(ay * bz - az * by),
+        dy = Math.abs(az * bx - ax * bz),
+        dz = Math.abs(ax * by - ay * bx);
+      // Pin each texel to the original surface, before camera and furniture rotation.
+      if (dy >= dx && dy >= dz) {
+        U = 6;
+        V = 8;
+      } else {
+        U = dx > dz ? 8 : 6;
+        V = 7;
+      }
+    }
     const light = ((0.47 * nx + 0.83 * ny + 0.19 * nz) / Math.hypot(nx, ny, nz)) * (det > 0 ? -1 : 1);
     const tone = Math.max(0, Math.min(7, Math.round(2 + light * 5)));
     for (let y = Math.floor(Math.min(a[1], b[1], c[1])); y <= Math.max(a[1], b[1], c[1]); y++) {
@@ -83,7 +105,13 @@ module.exports = function raster(tris, def, r, foreground, pose, textured=false)
           z = a[2] + (b[2] - a[2]) * i + (c[2] - a[2]) * j;
         if (z > dep[k]) {
           dep[k] = z;
-          if(uv){uv[k*2]=a[3]+m*i+p*j;uv[k*2+1]=a[5]+o*i+l*j}
+          if (U) {
+            uv[k * 2] = a[U] + (b[U] - a[U]) * i + (c[U] - a[U]) * j;
+            uv[k * 2 + 1] = (V === 7 ? -1 : 1) * (a[V] + (b[V] - a[V]) * i + (c[V] - a[V]) * j);
+          } else if (uv) {
+            uv[k * 2] = a[3] + m * i + p * j;
+            uv[k * 2 + 1] = a[5] + o * i + l * j;
+          }
           pix[k * 2] = mat;
           pix[k * 2 + 1] = tone;
         }

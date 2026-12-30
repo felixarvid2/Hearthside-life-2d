@@ -1,6 +1,8 @@
 // OWNER: UI editors agent. Card for the object selected in Buy mode (api.selectedObject()): name, values,
 // Move, Sell (shows api.saleValue, asks to confirm), Store in inventory, finish swatches per region, Close.
 
+import {printMenu} from './printMenu';
+import {t} from '../book/kit';
 import type { GameAPI } from '../../game/api';
 import type { PlacedObject } from '../../core/types';
 import { button, confirmDialog, swatchGrid, toast } from '../kit/components';
@@ -32,17 +34,21 @@ export function objectView(api: GameAPI): ObjectView {
   const values = h('div', { class: 'bb-obj-values' });
   const move = button({ icon: 'move', label: 'Move', onClick: () => act(() => api.startMove(objId)) });
   const sell = button({ icon: 'sell', label: 'Sell', onClick: () => void doSell() });
-  const store = button({ icon: 'box', label: 'Store', title: 'Store in inventory', onClick: () => doStore() });
+  const store = button({ icon: 'box', label: t('Förvara','Store'), title: 'Store in inventory', onClick: () => doStore() });
   store.setAttribute('aria-label', 'Store in inventory');
   const close = button({ icon: 'close', label: 'Close', onClick: () => { api.selectObject(null); play(api, 'close'); } });
+  const edit=button({icon:'brush',label:t('Mönster & material','Pattern & material'),onClick:()=>{
+    const object=findObject(api,objId);if(object)printMenu(api,object);
+  }});
+  edit.classList.add('mat-open');
   const finishesHost = h('div', { class: 'bb-obj-finishes' });
   const el = h('div', { class: 'bb-object' },
     h('div', { class: 'bb-place-head' }, thumbHost, h('div', { class: 'bb-place-info' }, name, values)),
-    finishesHost);
+    edit,finishesHost);
   const footer = h('div', { class: 'bb-footer bb-obj-footer', role: 'group', ariaLabel: 'Object actions' }, move, sell, store, close);
 
   let objId = '';
-  let lastKey = '';
+  let lastKey = '', materialKey = '';
   let titleText = '';
   const grids: Array<{ regionId: string; set(v: string): void; nameEl: HTMLElement; names: Map<string, string>; value: string }> = [];
 
@@ -85,17 +91,17 @@ export function objectView(api: GameAPI): ObjectView {
     if (key !== lastKey) {
       lastKey = key;
       objId = objectId;
-      setChildren(thumbHost, thumbImg(() => api.thumbnails.furniture(o.defId)));
+      materialKey='';
       setText(name, nm);
       grids.length = 0;
       const regions = (def?.finishes ?? []).filter((r) => r.swatches.length > 0);
-      setChildren(finishesHost, regions.length ? h('h4', { class: 'bb-section-title', text: 'Finishes' }) : null,
+      setChildren(finishesHost, regions.length ? h('h4', { class: 'bb-section-title', text: t('Material','Finishes') }) : null,
         ...regions.map((r) => {
           const names = new Map(r.swatches.map((s) => [s.id, s.name]));
           const nameEl = h('span', { class: 'bb-swatch-name' });
           const entry = { regionId: r.id, set: (_v: string) => {}, nameEl, names, value: '' };
           const g = swatchGrid({
-            label: r.label,
+            label: t(({Upholstery:'Klädsel',Wood:'Trä',Fabric:'Tyg',Frame:'Stomme',Colour:'Färg',Seat:'Sits'} as Record<string,string>)[r.label]??r.label,r.label),
             swatches: r.swatches.map((s) => ({ id: s.id, name: s.name, color: s.color })),
             value: o.finishes[r.id] ?? r.swatches[0]!.id,
             onPick: (_color, swatchId) => {
@@ -121,8 +127,8 @@ export function objectView(api: GameAPI): ObjectView {
         h('span', null, h('span', { class: 'bb-muted', text: 'Bought for ' }), formatMoney(purchase)),
         h('span', null, h('span', { class: 'bb-muted', text: 'Sells for ' }), h('strong', { text: formatMoney(value) })));
     }
-    setLabel(sell, `Sell for ${formatMoney(value)}`, 'Sell');
-    setAttr(sell, 'aria-label', `Sell for ${formatMoney(value)}`);
+    setLabel(sell, `${t('Sälj för','Sell for')} ${formatMoney(value)}`, t('Sälj','Sell'));
+    setAttr(sell, 'aria-label', `${t('Sälj för','Sell for')} ${formatMoney(value)}`);
     refreshFinishes();
     return true;
   }
@@ -131,13 +137,20 @@ export function objectView(api: GameAPI): ObjectView {
     const o = findObject(api, objId);
     if (!o) return;
     const def = api.content.objects[o.defId];
+    const key=JSON.stringify([o.defId,o.finishes,o.pose,o.rot,o.dyes,o.facings]);
+    if(key!==materialKey){
+      materialKey=key;
+      const material=def?.model?.asset&&api.thumbnails.material?.(o,o.facings??[],o.rot);
+      edit.hidden=!material;
+      setChildren(thumbHost,thumbImg(()=>material?material.image.toDataURL():api.thumbnails.furniture(o.defId)));
+    }
     for (const g of grids) {
       const region = def?.finishes.find((r) => r.id === g.regionId);
-      const sel = o.finishes[g.regionId] ?? region?.swatches[0]?.id ?? '';
+      const sel = o.facings?.some(f=>f.zone===g.regionId)?'@personal':o.finishes[g.regionId] ?? region?.swatches[0]?.id ?? '';
       if (sel === g.value) continue;
       g.value = sel;
       g.set(sel);
-      setText(g.nameEl, g.names.get(sel) ? `- ${g.names.get(sel)}` : '');
+      setText(g.nameEl, sel==='@personal'?t('· Eget','· Custom'):g.names.get(sel) ? `- ${g.names.get(sel)}` : '');
     }
   }
 

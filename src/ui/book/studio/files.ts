@@ -1,3 +1,4 @@
+import {hasPrint,unprinted} from '../../../building/facings';
 import type { Blueprint, Design } from '../../../life/studio/model';
 import { designFile } from '../../../life/studio/share';
 import { saveTextFile } from '../../kit/saveFile';
@@ -56,8 +57,8 @@ export function exportDesign(b: Book, a: Blueprint) {
   return btn(
     t('Exportera ritning', 'Export design'),
     () => {
-      const include=!a.objects.some(o=>o.trim?.pixels)||window.confirm(t('Ta med egna bilder på tavlor och mattor? Avbryt för att dela utan bilder.','Include personal pictures on art and rugs? Cancel to share without images.'))
-      const r = designFile(b.api.content, include?a:{...a,objects:a.objects.map(o=>({...o,trim:o.trim?{...o.trim,pixels:undefined}:undefined}))});
+      const include=!a.objects.some(hasPrint)||window.confirm(t('Ta med egna bilder på möbler, tavlor och mattor? Avbryt för att dela utan bilder.','Include personal pictures on furniture, art and rugs? Cancel to share without images.'))
+      const r = designFile(b.api.content, include?a:{...a,objects:a.objects.map(unprinted)});
       if (!r.ok) {
         b.message(tr(r.reason), true);
         return;

@@ -25,7 +25,24 @@ export function unpackMesh(text) {
   const next = () => points[(index += read())];
   return Array.from({ length: nf }, () => [next(), next(), next(), (mat += read())]);
 }
-export function pixelMesh(def, pose, view, meshes = MESHES) {
+function flipParts(mesh, def, layers) {
+  const mirrored = new Set(layers?.filter((f) => f.mirror).map((f) => f.part + 1));
+  if (!mirrored.size) return mesh;
+  const { offset, yaw, scale } = def.model,
+    cos = Math.cos(yaw),
+    sin = Math.sin(yaw);
+  const copies = new Map();
+  function flip(v) {
+    if (copies.has(v)) return copies.get(v);
+    const [x, y, z] = v;
+    const dx = 2 * (x * cos + z * sin + (offset[0] - def.footprint.w / 2) / scale);
+    const p = [x - dx * cos, y, z - dx * sin];
+    copies.set(v, p);
+    return p;
+  }
+  return mesh.map((tri) => (mirrored.has(tri[3]) ? [flip(tri[0]), flip(tri[2]), flip(tri[1]), tri[3]] : tri));
+}
+export function pixelMesh(def, pose, view, meshes = MESHES, facings) {
   const asset = def?.model?.asset;
   if (!asset || !meshes[asset]) return;
   if (!decoded.has(asset)) {
@@ -35,14 +52,22 @@ export function pixelMesh(def, pose, view, meshes = MESHES) {
   const layers = {};
   const {
     pix,
+    uv,
     frame: [dx, dy, w, h],
-  } = raster(decoded.get(asset), def, view, layers, pose);
+  } = raster(
+    flipParts(decoded.get(asset), def, facings),
+    def,
+    view,
+    layers,
+    pose,
+    facings?.length ? 'surface' : false,
+  );
   const idx = new Uint8Array(w * h);
   for (let i = 0; i < idx.length; i++) {
     if (pix[i * 2]) idx[i] = (pix[i * 2] - 1) * 8 + pix[i * 2 + 1] + 1;
     else if (pix[(i + 1) * 2] || pix[(i - 1) * 2] || pix[(i + w) * 2] || pix[(i - w) * 2]) idx[i] = 255;
   }
-  return { idx, dx, dy, w, h, layers };
+  return { idx, dx, dy, w, h, layers, uv };
 }
 
 export function printSurface(view, o, def, tex, size, inset, color) {

@@ -475,6 +475,7 @@ export interface PlacedObject {
   foldedBed?:boolean;
   trim?: {dx:number;dz:number;lift:number;size:number;flip:boolean;angle?:number;pattern?:string;ink?:string;pixels?:string};
   dyes?:Dyes;
+  facings?: import('../building/facings').Facing[];
   id: Id;
   defId: string;
   level: number;

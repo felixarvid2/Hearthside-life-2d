@@ -1,3 +1,4 @@
+import {validLayers} from '../building/facings';
 import {gradeValid} from '../building/steps';
 import {validCover} from '../world/free/canopy';
 import { validContours } from '../life/studio/contours';
@@ -542,6 +543,7 @@ export function validateWorld(state: WorldState, content: ContentDB): Validation
         !lines.every(w=>lot.strokes?.[w.id]===w&&sane(w)&&w.insets.every(sane))||
         lot.patches?.some(p=>p.walls!==undefined&&(!Array.isArray(p.walls)||p.walls.some(t=>typeof t!=='string'))))
         errors.push('Invalid free geometry in lot '+id);
+      for(const o of Object.values(lot.objects))if(o.facings!==undefined&&!validLayers(o.facings))errors.push('Invalid material '+o.id);
       for(const o of Object.values(lot.objects))if(o.pose!==undefined&&(!validPose(o.pose)||o.pose.x<0||o.pose.z<0||o.pose.x>lot.width||o.pose.z>lot.depth))
         errors.push('Invalid object transform '+o.id);
     }catch{errors.push('Invalid free geometry in lot '+id)}

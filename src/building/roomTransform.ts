@@ -231,6 +231,7 @@ function transformObjects(job: Job) {
       if (a.copy) {
         out.finishes = { ...o.finishes };
         if (o.trim) out.trim = { ...o.trim };
+        if (o.facings) out.facings=o.facings.map(layer=>({...layer}));
         if (o.dyes) out.dyes = { ...o.dyes };
         out.condition = { dirt: 0, broken: false };
         out.ownerHouseholdId = s.activeHouseholdId;

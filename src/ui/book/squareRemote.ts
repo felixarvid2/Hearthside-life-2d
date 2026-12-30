@@ -1,3 +1,4 @@
+import {unprinted} from '../../building/facings';
 import {
   type Book,
   btn,
@@ -284,10 +285,7 @@ export function remotePanel(b: Book, v: View) {
         .journal!.designs.flatMap((a) => {
           const out = designFile(b.api.content, {
             ...a,
-            objects: a.objects.map((o) => ({
-              ...o,
-              trim: o.trim ? { ...o.trim, pixels: undefined } : undefined,
-            })),
+            objects:a.objects.map(unprinted),
           });
           return out.ok ? [{ name: a.name, data: out.text }] : [];
         })

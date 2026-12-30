@@ -1,3 +1,4 @@
+import {refinish,type Refinish} from '../building/facings';
 import {changeSteps,type StepEdit} from '../building/steps';
 import {coverRoom,type CoverRoom} from '../building/coverRoom';
 import {arrangeRoom,type ArrangeRoom} from '../building/roomTransform';
@@ -150,7 +151,7 @@ import {detail,type FinishAction} from './atelier'
 import {landscape,type Landscape} from '../building/landscape'
 import {executeDesign,type RoofEdit,type Fold,type RoomUse,type WallShape,type Adjust} from '../building/curves'
 export type LifeCommand =
-  | CoverRoom | ArrangeRoom | StepEdit | FreeBuild | WallShape | Adjust | RoomUse | RoofEdit | Fold | Landscape
+  | Refinish | CoverRoom | ArrangeRoom | StepEdit | FreeBuild | WallShape | Adjust | RoomUse | RoofEdit | Fold | Landscape
   | DesignOrder | SquareCommand | Place
   | ArcAction
   | Choice
@@ -261,6 +262,7 @@ export function prepareJournal(s: WorldState, db: ContentDB) {
 export function manage(c: LifeContext, a: LifeCommand): Result {
   switch (a.kind) {
     case 'steps':return changeSteps(c,a)
+    case 'facing':return refinish(c,a)
     case 'coverRoom':return coverRoom(c,a)
     case 'arrangeRoom':return arrangeRoom(c,a)
     case 'freeBuild':return freeBuild(c,a)

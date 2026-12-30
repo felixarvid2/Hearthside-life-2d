@@ -64,3 +64,23 @@ body.is-landscape.is-compact .bb-detail-top { order: -2; }
 body.is-landscape.is-compact .bb-buy-row { order: -1; position: static; margin: 0 0 10px; padding: 0; background: none; }
 body.is-landscape.is-compact .bb-detail-thumb, body.is-landscape.is-compact .bb-detail-thumb .thumb { width: 72px; height: 72px; }
 body.is-landscape.is-compact .bb-place-thumb, body.is-landscape.is-compact .bb-place-thumb .thumb { width: 48px; height: 48px; }
+/* Material inspector — draw the same depth-tested model as in play. */
+.mat-tray,.mat-controls,.mat-parts {display:flex;align-items:center;gap:8px;justify-content:center;min-width:0}
+.mat-open {align-self:stretch;justify-content:center}
+.mat-tray {border:2px solid #bc794d;border-radius:8px;background:#ffe4ad}
+.mat-tray>.btn {padding:5px;font:700 22px system-ui;min-width:36px}
+.mat-object {flex:1;min-width:0;height:150px;display:grid;place-items:center}
+.mat-object canvas,.mat-controls canvas {image-rendering:pixelated;max-width:100%;max-height:146px;object-fit:contain;cursor:crosshair}
+.mat-tip {font-size:13px;font-weight:bold;text-align:center;display:block}
+.mat-controls canvas {width:38px;border:2px solid #813e35;border-radius:4px}
+.mat-parts {flex-wrap:wrap}
+.mat-part {width:38px;height:38px;border:2px solid #8e6148;border-radius:6px;cursor:pointer;color:#fff4cd;text-shadow:1px 2px #522932;font-size:21px}
+.mat-part[aria-pressed=true]{outline:3px solid #216e60;outline-offset:1px;box-shadow:inset 0 0 0 2px #fff8da}
+.mat-controls input[type=range]{flex:1;min-width:45px;accent-color:#246a61}
+.mat-controls input[type=color]{height:38px;padding:0;width:46px;border:2px solid #81543d;background:#ffd695}
+.hl-mat .hb-field {flex-direction:row;align-items:center;justify-content:space-between;font-size:13px}
+.hl-mat .hb-field input[type=checkbox]{width:24px;height:24px;accent-color:#276658}
+.hl-mat .modal-body{display:flex;flex-direction:column;gap:10px}
+.hl-mat .mat-controls {font-size:14px}
+@media (max-height:720px){.mat-object {height:97px}.mat-object canvas{max-height:94px}}
+

@@ -82,7 +82,7 @@ export function captureHouse(lot: Lot, db: ContentDB, name: string, wholeLot = f
         defId: o.defId,
         rot: o.rot,
         finishes: o.finishes,
-        dyes: o.dyes,
+        dyes: o.dyes,facings:o.facings,
         trim: o.trim,pose:o.pose,
       };
     });

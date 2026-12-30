@@ -1,3 +1,4 @@
+import {unprinted} from '../../building/facings';
 import {
   type Book,
   h,
@@ -52,6 +53,7 @@ export function recoverPlan(db: ContentDB, text: string) {
       missing.push(o.defId + ' → ' + db.objects[id].name);
       o.defId = id;
       o.finishes = defaultFinishes(db.objects[id]);
+      delete o.facings;
       delete o.trim;
       delete o.dyes;
     }
@@ -200,7 +202,7 @@ export function gallery(b: Book) {
     }
   };
   const owned = b.s.journal!.designs.flatMap((d) => {
-    const f = designFile(db, d);
+    const f = designFile(db,{...d,objects:d.objects.map(unprinted)});
     return f.ok ? [{ name: d.name, data: f.text }] : [];
   });
   for (const { a } of packs(b.s.journal!.square.books[b.home.id]))

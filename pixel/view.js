@@ -149,8 +149,24 @@ export class GameView {
     this.atlas = g.getImageData(0, 0, c.width, c.height).data;
     this.loaded = true;
   }
-  furniture(id, r, finish = {}, dyes, frame=0, rails, pose, design) {
-    const key = (design?JSON.stringify(design):'') + (pose?this.r+':'+[pose.angle,pose.sx,pose.sz,pose.sy,Number(pose.flip)].join('_')+':':'') + id + r + ':'+frame+ (rails?rails.tiles+rails.stops+rails.alternate:'')+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
+  materialSample(o,facings,rotation){
+    const id=o.defId,model=models[id]||models[special[id]],def=this.content.objects[id];
+    if(!model||!def)return;
+    const pose={...poseOf(o,def.footprint),angle:rotation*90};
+    const out=this.furniture(id,rotation,o.finishes,o.dyes,0,undefined,pose,undefined,facings,0);
+    if(!out.parts)return;
+    const inks=model.mats.map(([name,color])=>{
+        const area=def.finishes?.find(t=>t.materials.includes(name));
+        const sw=area?.swatches.find(s=>s.id===o.finishes?.[area.id]);
+        const shade=dyesFor(o.dyes,def,area);
+        return shade||sw?.color||'#'+color.map(n=>Math.max(0,Math.min(255,n)).toString(16).padStart(2,'0')).join('');
+    });
+    function dyesFor(d,def,area){return d&&(area||!def.finishes?.length)?(def.finishes.indexOf(area)%2===1?d.detail:d.body):undefined}
+    const regions=model.mats.map(([m])=>def.finishes?.find(f=>f.materials.includes(m))?.id);
+    return {image:out.c,inks,regions,parts:out.parts};
+  }
+  furniture(id, r, finish = {}, dyes, frame=0, rails, pose, design,facings,view=this.r) {
+    const key = (facings?.length?JSON.stringify(facings):'')+(design?JSON.stringify(design):'') + (pose?view+':'+[pose.angle,pose.sx,pose.sz,pose.sy,Number(pose.flip)].join('_')+':':'') + id + r + ':'+frame+ (rails?rails.tiles+rails.stops+rails.alternate:'')+ JSON.stringify(finish) + (dyes ? dyes.body + dyes.detail : '');
     if (this.sprites.has(key)) return this.sprites.get(key);
     if(design||id.startsWith('square-')||['stair-landing','stair-straight-basic','model-railway','billiard-table','picnic-blanket','snowman','kite','pot-handmade'].includes(id)){
       const out=sculpt(this.content.objects[id],pose,pose?this.r:r,frame,dyes,rails,design,finish)
@@ -189,7 +205,7 @@ export class GameView {
     }
     const model = models[id] || models[special[id]] || models['plant-potted'];
     const name=models[id]?id:special[id];
-    const mesh=pose&&name&&pixelMesh(this.content.objects[name],pose,this.r);
+    const mesh=pose&&name&&pixelMesh(this.content.objects[name],pose,view,undefined,facings);
     const [dx, dy, w, h, u, v] = mesh?[mesh.dx,mesh.dy,mesh.w,mesh.h,0,0]:model.frames[r],
       c = canvas(w, h),
       g = c.getContext('2d'),
@@ -210,6 +226,11 @@ export class GameView {
         pal.push([...tone(color, [0.46, 0.54, 0.64, 0.73, 0.85, 0.96, 1.08, 1.2][k]), 255]);
     }
     pal[255] = [72, 41, 46, 255];
+    const prints=mesh?.uv?new Map(facings.map(f=>[f.part,{
+       scale:100/f.cm,reverse:f.reverse,
+       ink:f.pixels?Array.from({length:144},(_,i)=>rgb('#'+f.pixels.slice(i*6,i*6+6))):[rgb(f.ink)]
+    }])):null;
+    const texel=v=>Math.floor((v+.5-Math.floor(v+.5))*12);
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
         const k = ((v + j) * 2048 + u + i) * 4,
@@ -217,6 +238,12 @@ export class GameView {
         if (!idx) continue;
         let pixel = pal[idx];
         if (idx !== 255) {
+          const layer=prints?.get((idx-1)>>3);
+          if(layer){
+            const pos=(j*w+i)*2,u=texel(mesh.uv[pos]*layer.scale*(layer.reverse?-1:1)),v=texel(mesh.uv[pos+1]*layer.scale);
+            const ink=layer.ink[12*v+u]||layer.ink[0];
+            pixel=[...tone(ink,[.46,.54,.64,.73,.85,.96,1.08,1.2][(idx-1)%8]),255];
+          }
           const above = mesh?mesh.idx[(j-1)*w+i]:this.atlas[k - 8192],
             below = mesh?mesh.idx[(j+1)*w+i]:this.atlas[k + 8192];
           if (below > 0 && below < 255 && Math.abs(idx - below) >= 8) pixel = [...tone(pixel, 0.75), 255];
@@ -225,7 +252,7 @@ export class GameView {
         im.data.set(pixel, (j * w + i) * 4);
       }
     g.putImageData(im, 0, 0);
-    const out = { c, dx, dy, w, h, mask: im.data, layers:mesh?.layers };
+    const out = { c, dx, dy, w, h, mask: im.data, layers:mesh?.layers, parts:mesh?.idx };
     if (this.sprites.size > 950) this.sprites.clear();
     this.sprites.set(key, out);
     return out;
@@ -962,7 +989,7 @@ export class GameView {
     if (!def) return;
     const { w, d } = rotatedSize(def.footprint, o.rot);
     const support = o.previewBase??this.lot.objects[o.supportId];
-    const shape=(o.pose||o.trim)?poseOf(o,def.footprint):null;
+    const shape=(o.pose||o.trim||o.facings?.length)?poseOf(o,def.footprint):null;
     const supportDef=support&&this.content.objects[support.defId];
     const lift=(supportDef?(supportDef.surfaceHeight||supportDef.height||.7)*(support.pose?.sy||1):0)+(shape?.lift??support?.pose?.lift??0);
     const [x,y]=this.project(shape?.x??o.x+w*.5,shape?.z??o.z+d*.5,lift);
@@ -976,7 +1003,7 @@ export class GameView {
       return a?.phase==='perform'&&(a.target.objectId===o.id||a.data?.chapter==='square.bowl'&&o.defId==='square-bowling')
     })
     const design=benchPlan(this,o)
-    const img = design&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design),
+    const img = design&&!shape?bench(design,(o.rot+this.r)%4):this.furniture(o.defId, (o.rot + this.r) % 4, o.finishes, o.dyes,station?Math.floor(this.clock*6)%9:playing?tableFrame(this,pair,this.displayed.clock.minutes):0,rails,shape,design,o.facings),
       g = this.ctx;
     if (this.opts.shadows && !support && def.layer === 'floor')
       if(shape)this.poly(footprint(o,def.footprint).map(p=>this.project(p.x+.05,p.z+.05)),'#672f2d42');

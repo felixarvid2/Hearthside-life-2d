@@ -1,3 +1,4 @@
+import {unprinted} from '../../building/facings';
 import type { ContentDB } from '../../content/types';
 import type { WorldState } from '../../core/types';
 import { newId } from '../../core/ids';
@@ -47,9 +48,10 @@ function clean(db: ContentDB, v: Collection) {
     return fail(invalid);
   }
 }
-export function collectionFile(s: WorldState, db: ContentDB) {
+export function collectionFile(s: WorldState, db: ContentDB, pictures=false) {
   const r = clean(db, s.journal!);
   if (!r.ok) return r;
+  if(!pictures)for(const d of r.items.designs)d.objects=d.objects.map(unprinted);
   const text = JSON.stringify({ format, version: 1, ...r.items });
   return byteLength(text) > worldBytes ? fail(sizeError) : { ok: true as const, text };
 }

@@ -367,7 +367,7 @@ export class GameCore {
     for(const obj of Object.values(copy.objects)){
       const present=lot.objects[obj.id]
       if(present&&present.defId===obj.defId){
-        copy.objects[obj.id]={...present,x:obj.x,z:obj.z,level:obj.level,rot:obj.rot,supportId:obj.supportId,finishes:obj.finishes,dyes:obj.dyes,trim:obj.trim}
+        copy.objects[obj.id]={...present,x:obj.x,z:obj.z,level:obj.level,rot:obj.rot,supportId:obj.supportId,finishes:obj.finishes,dyes:obj.dyes,trim:obj.trim,pose:obj.pose,facings:obj.facings}
       }else{
         if(present||Object.values(world.lots).some(l=>l.id!==id&&l.objects[obj.id])||
           Object.values(world.households).some(h=>h.inventory.some(i=>i.object.id===obj.id)))return fail('An item from this version has moved elsewhere.')
@@ -557,7 +557,8 @@ export class GameCore {
 
   manage(action: LifeCommand): Result {
     const studio = this.mode()==='build' && ['coverRoom','arrangeRoom','steps','freeBuild','commission','roofEdit','fold','landscape','curve','roomUse','adjust','shelve','discardDesign','construct','paintRoom','savePalette','removePalette','scheduleBuild','saveForBuild','cancelBuild','buildRate','nextStage','mergeLibrary'].includes(action.kind);
-    if (!this.world || (this.mode() !== 'live'&&!studio)) return fail('Return to Live mode first.');
+    const finish=(this.mode()==='build'||this.mode()==='buy')&&action.kind==='facing';
+    if (!this.world || (this.mode() !== 'live'&&!studio&&!finish)) return fail('Return to Live mode first.');
     const result = manage({build:(cmd)=>this.runCommand(this.world!,cmd),s:this.world, db:this.content, sim:this.sim, events:this.events}, action);
     if (result.ok) {
       if(action.kind==='commission'||action.kind==='chapter'&&action.page==='shop'||['scheduleBuild','saveForBuild','cancelBuild','buildRate'].includes(action.kind)){

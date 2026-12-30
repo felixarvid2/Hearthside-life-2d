@@ -592,6 +592,7 @@ export interface GameAPI {
   portrait(personId: Id): string | null;
   thumbnails: {
     blueprint?(plan: import('../life/studio/model').Blueprint, level?: number, rotation?: number, roof?: boolean, night?: boolean, isolated?: boolean): HTMLCanvasElement;
+    material?(o:import('../core/types').PlacedObject,layers:import('../building/facings').Facing[],view:number):{image:HTMLCanvasElement;inks:string[];regions:(string|undefined)[];parts:Uint8Array}|undefined;
     sample?(id:string,r:number,dyes:{body:string,detail:string}):{c:HTMLCanvasElement,dx:number,dy:number};
     furniture(defId: string): string;
     surface(kind: 'wall' | 'floor', designId: string, paletteId: string): string;
