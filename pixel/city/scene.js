@@ -236,7 +236,11 @@ export function drawCity(v, dt, speed) {
 }
 function hitOrder(v, hits, cycle) {
   const key = hits.map((h) => JSON.stringify(h.p)).join();
-  v.pickIndex = cycle && v.pickKey === key ? (v.pickIndex + 1) % hits.length : 0;
+  // A hover, accessibility probe or camera reveal must never count as a tap.
+  if (!cycle) return hits[0].p;
+  const now = performance.now();
+  v.pickIndex = v.pickKey === key && now - v.lastPick < 1400 ? (v.pickIndex + 1) % hits.length : 0;
+  v.lastPick = now;
   v.pickKey = key;
   return hits[v.pickIndex].p;
 }
@@ -247,6 +251,7 @@ export function cityPick(v, x, y, cycle) {
     w = (y - v.cy) / v.scale;
   const hits = v.hits.filter((h) => h.test(u, w)).reverse();
   if (hits.length) return hitOrder(v, hits, cycle);
+  if (cycle) v.pickKey = undefined;
   const q = f.inverse(x, y);
   const addressed = cityAt(f.city, q);
   for (const { plot, view } of f.picks.slice().reverse()) {

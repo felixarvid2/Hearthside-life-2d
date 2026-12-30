@@ -4,6 +4,7 @@ import {atVenue} from './venueContext';
 import type { WorldState } from '../core/types';
 import type { GameEvent } from '../core/events';
 import { type LifeContext, member, fail, natural, ref } from './shared';
+import {finishCouple} from './couple'
 import { type Choice, type Chapters, chapters, syncJobs, stop } from './chapter';
 import {campResult} from './square/events'
 import {shiftFinished} from './square/work'
@@ -58,6 +59,7 @@ export function chapterEvent(c: LifeContext, e: GameEvent) {
   job.pending.splice(job.pending.indexOf(e.actionId), 1);
   if (job.pending.length) return;
   stop(c, job);
+  if(job.key==='couple')return finishCouple(c,job)
   if(job.key==='fair.judge')return judge(c,job)
   if(job.key.startsWith('pet.'))return finishPet(c,job)
   if(job.key==='outing.square')return campResult(c,job)

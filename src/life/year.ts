@@ -51,8 +51,10 @@ export type Pet = {
   last: number;
 };
 type Entry = { day: number; year: number; who: string; sv: string; en: string };
-type Pregnancy = { name: string; sex: 'boy' | 'girl'; parent: string; due: number };
+type Pregnancy = { other?:string; name: string; sex: 'boy' | 'girl'; parent: string; due: number };
+import {readInvitation,type Invitation} from './couple'
 export interface Year {
+  couple?:Invitation
   pets: Pet[];
   entries: Entry[];
   expected?: Pregnancy;
@@ -100,8 +102,12 @@ export function yearsFrom(s: WorldState, data?: Record<string, Year>) {
             )
             .slice(0, 240)
         : [],
+      couple:readInvitation(s,id,a.couple),
       expected:
-        e && clean(e.name) && time(e.due) && ref(e.parent) && ['boy', 'girl'].includes(e.sex) ? e : undefined,
+        e && clean(e.name) && time(e.due) && ref(e.parent) && ['boy', 'girl'].includes(e.sex) ? {
+          name:e.name,sex:e.sex,due:e.due,parent:e.parent,
+          ...(ref(e.other)&&e.other!==e.parent&&s.people[e.other]&&isAdult(s.people[e.other])?{other:e.other}:{})
+        } : undefined,
       leave: numbers(a.leave),
       love: numbers(a.love),
       partyUntil: time(a.partyUntil) ? a.partyUntil : 0,
@@ -160,7 +166,7 @@ export function yearEvent(c: LifeContext, e: GameEvent) {
           continue;
         }
         delete y.expected;
-        const r = c.sim.welcomeBaby(parent.id, b.name, b.sex);
+        const r = c.sim.welcomeBaby(parent.id, b.name, b.sex,b.other);
         if (!r.ok) {
           y.expected = { ...b, due: s.clock.minutes + 360 };
           if (parent.householdId === s.activeHouseholdId) note(c, r.reason, parent.id);

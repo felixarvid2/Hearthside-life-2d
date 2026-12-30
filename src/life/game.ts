@@ -9,6 +9,7 @@ import type {Chapters,Choice} from './chapter'
 import { play, villageAction, villageTick, readVillage, type Village, type VillageAction } from './village';
 import { cityTick, cityAction, cityFrom, type City, type CityAction } from './city';
 import { tradeTick, tradeAction, tradesFrom, type Trade, type TradeAction } from './enterprise';
+import {invite,coupleTick,type CoupleAction} from './couple'
 import { yearEvent, yearAction, yearsFrom, type Year, type YearAction } from './year';
 import { type SettleCommand, settle } from './studio/neighbourhoodFile';
 import {
@@ -165,6 +166,7 @@ export type LifeCommand =
   | CityAction
   | import('../sim/workday').WorkAction
   | TradeAction
+  | CoupleAction
   | YearAction
   | SettleCommand
   | QuarterCommand
@@ -313,6 +315,7 @@ export function manage(c: LifeContext, a: LifeCommand): Result {
       }
       return result;
     }
+    case 'cosy':return invite(c,a)
     case 'year':
       return yearAction(c, a);
     case 'settle':
@@ -442,6 +445,7 @@ export function observe(c: LifeContext, e: GameEvent) {
   arcEvent(c,e);
   squareEvent(c,e);
   if (e.type === 'tick' && Number.isInteger(e.minutes)) {
+    coupleTick(c);
     eveningTick(c);
     villageTick(c);
     coastTick(c);

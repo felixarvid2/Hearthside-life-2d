@@ -821,6 +821,15 @@ function buildRegistry(): Record<string, Behavior> {
       step(ctx,p,a){
         const walk=goHereBehavior.step(ctx,p,a)
         if(typeof walk==='string')return walk
+        if(a.data.chapter==='couple'){
+          const l=lotLoc(p)
+          const bed=String(a.data.useObj)
+          const job=ctx.state.journal?.chapters.jobs.find(j=>j.key==='couple'&&j.pending.includes(a.id)&&j.id===bed)
+          const slot=l&&ctx.nav.slotsOf(l.lotId,bed).find(g=>g.kind==='sleep'&&g.slotId===a.data.useSlot)
+          if(!l||!slot||!job||ctx.state.lots[l.lotId]?.objects[bed]?.condition.broken||
+             !job.who.every(id=>['adult','youngAdult','elder'].includes(ctx.state.people[id]?.lifeStage)))return 'Activity cancelled.'
+          return {...walk,goal:{kind:'slot',slot,objectId:bed,label:'bed'},posture:'lying',performAnim:'idle',duration:{kind:'fixed',minutes:job.duration},rates:a.data.ready?{fun:24,social:32}:{}}
+        }
         return {...walk, posture:a.data.chapter==='campSleep'?'lying':'standing', performAnim:'interact', duration:{kind:'fixed', minutes:Math.min(480,Math.max(1,Number(a.data.minutes)||1))}}
       },
       tick(ctx,p,a){

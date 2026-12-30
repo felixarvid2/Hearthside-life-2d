@@ -1,3 +1,6 @@
+import {cosies} from '../live/cosy'
+import {isAdult} from '../../core/relations'
+import {partnerFor} from '../../life/couple'
 import {stations} from '../../content/square'
 import { programmes, sameScreen, screenContent } from '../../content/programmes';
 import { readToken } from '../../game/core/menu';
@@ -247,8 +250,14 @@ export function createContextMenu(sh: Shell, visibleArea: () => Rect): ContextMe
         body.unshift(h('button',{class:'ctx-item',role:'menuitem',onClick:()=>{close();openBook(sh,'clubhouse',id)}},icon(train?'train':'billiards',20), t(train?'Bygg tågbana':'Spela tillsammans',train?'Edit railway':'Play together')))
       }
     }
+    if(!remote&&actor&&isAdult(actor)&&(
+      (object&&api.content.objects[object.defId]?.slots.filter(a=>a.kind==='sleep').length>=2)||
+      (pick.kind==='person'&&partnerFor(world,actor)?.id===pick.personId&&isAdult(world.people[pick.personId]))
+    )){
+      body.unshift(h('button',{class:'ctx-item ctx-cosy',role:'menuitem',onClick:()=>{close();cosies(sh,actor,object?.id)}},icon('heart',20),t('Myspys','Cuddle')))
+    }
     el.replaceChildren(
-      h('div', { class: 'ctx-head' }, h('div', { class: 'ctx-title' }, h('span', { class: 'ctx-target', text: title }), actor && !(pick.kind === 'person' && pick.personId === personId) ? h('span', { class: 'ctx-actor', text: t('Som ', 'as ')+actor.firstName }) : null), closeBtn),
+      h('div', { class: 'ctx-head'  }, h('div', { class: 'ctx-title' }, h('span', { class: 'ctx-target', text: title }), actor && !(pick.kind === 'person' && pick.personId === personId) ? h('span', { class: 'ctx-actor', text: t('Som ', 'as ')+actor.firstName }) : null), closeBtn),
       h('div', { class: 'ctx-body' }, ...body),
     );
     el.setAttribute('aria-label', `Actions${title ? ` for ${title}` : ''}`);

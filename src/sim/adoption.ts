@@ -120,7 +120,7 @@ function palettedDraft(ctx: SimCtx, parents: Person[], spec: AdoptionSpec, lastN
 export type AdoptResult = { ok: true; personId: Id } | { ok: false; reason: string };
 
 /** Adopts: pays the fee once, creates the person, the parent links and ties, memories and the notice. */
-export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false,neighbour=false): AdoptResult {
+export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false,neighbour=false,otherId?:string): AdoptResult {
   const preview = adoptionPreview(ctx, adopterId, spec,birth,neighbour);
   if (!preview.ok) return { ok: false, reason: preview.reason ?? 'That adoption is not possible.' };
   const state = ctx.state;
@@ -129,7 +129,8 @@ export function adopt(ctx: SimCtx, adopterId: Id, spec: AdoptionSpec,birth=false
   let n = 0;
   while (isProcessed(state, `adopt:${hh.id}:${n}`)) n++;
   const occ = `adopt:${hh.id}:${n}`;
-  const parents = parentsFor(ctx, adopter);
+  const other=birth&&otherId?state.people[otherId]:undefined
+  const parents=other&&isGrownStage(other.lifeStage)&&other!==adopter?[adopter,other]:parentsFor(ctx,adopter);
   const lastName = spec.lastName?.trim() || adopter.lastName;
   const draft = palettedDraft(ctx, parents, spec, lastName,birth);
 

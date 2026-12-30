@@ -1,5 +1,6 @@
 // A shift starts at the workplace door. Travel, late arrivals and the
 // return trip share the same route as the on-screen person.
+import { togetherNow } from './city/commitments';
 import {commute,commuteHome} from './city/commutes';
 import {passageFor} from './city/connections';
 import type {Mark} from '../world/city/body';
@@ -190,6 +191,9 @@ export function updateCareers(ctx: SimCtx): void {
       const sh = cs.shift;
       if (sh.status !== 'upcoming' && sh.status !== 'commuting') break;
       if (ctx.now >= missDeadline(w)) { missShift(ctx, p, w); break; }
+      // An accepted invitation is player-controlled and has an explicit end.
+      // Keep the shift pending until the activity ends or the deadline passes.
+      if(togetherNow(ctx.state,p))break;
       const commuteKey = `commute:${p.id}:${w.day}`;
       if (sh.status === 'upcoming' && lotLoc(p) && ctx.now >= w.start - COMMUTE_LEAD_MINUTES && !isProcessed(ctx.state, commuteKey)) {
         markProcessed(ctx.state, commuteKey);

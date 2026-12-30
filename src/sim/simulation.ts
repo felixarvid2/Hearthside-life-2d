@@ -714,7 +714,7 @@ export class Simulation {
     return !c.state.people[p.id]
   }
   welcomeSuccessor(actor:Person,guest:Person){return moveInNpc(this.ctx(),actor,guest)}
-  welcomeBaby(id:Id,firstName:string,sex:'boy'|'girl') {return adopt(this.ctx(),id,{stage:'baby',firstName,sex},true,true)}
+  welcomeBaby(id:Id,firstName:string,sex:'boy'|'girl',other?:string) {return adopt(this.ctx(),id,{stage:'baby',firstName,sex},true,true,other)}
   adopt(adopterId: Id, spec: AdoptionSpec): AdoptResult { return adopt(this.ctx(), adopterId, spec); }
 
   splitPreview(personIds: Id[], target: SplitTarget): SplitPreview { return splitPreview(this.ctx(), personIds, target); }

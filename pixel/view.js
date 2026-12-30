@@ -1,3 +1,4 @@
+import {tuckIn} from './duvet'
 import {canopy} from './canopy';
 import {sculpt} from './miniatures';
 import {footHeight,holesOnFloor,terrace,stepDraft} from './steps';
@@ -630,10 +631,14 @@ export class GameView {
       .reverse();
     if (hits.length) {
       const key = hits.map((h) => JSON.stringify(h.p)).join();
-      this.pickIndex = cycle && this.pickKey === key ? (this.pickIndex + 1) % hits.length : 0;
+      if (!cycle) return hits[0].p;
+      const now = performance.now();
+      this.pickIndex = this.pickKey === key && now - this.lastPick < 1400 ? (this.pickIndex + 1) % hits.length : 0;
+      this.lastPick = now;
       this.pickKey = key;
       return hits[this.pickIndex].p;
     }
+    if(cycle)this.pickKey=undefined;
     const tile = this.tileAt(x, y);
     if(tile&&mode!=='buy'&&(this.lot?.strokes||this.lot?.patches?.length||this.lot?.platforms?.length||this.lot?.flights?.length||this.precise))tile.at=this.groundPointAt(x,y);
     return tile ? { kind: 'floor', tile, level: this.level } : { kind: 'none' };
@@ -1193,12 +1198,14 @@ export class GameView {
     const age=s.settings?phase(s,p):p.lifeStage
     const m=motion(this,p,s,id,act,moving,lying,water,age)
     walk=m.walking
-    const sleep = /sleep|nap/i.test(id)||act?.data.chapter==='campSleep'&&act.phase==='perform';
+    const cosy=!!(act?.data?.cosy&&lying)
+    if(cosy)back=false
+    const sleep = cosy||/sleep|nap/i.test(id)||act?.data.chapter==='campSleep'&&act.phase==='perform';
     const sprint = moving && (/run|jog/i.test(id + p.walkStyle) || p.needs.bladder < 15);
     const extra=s.journal?.arc?.people[p.id],z=extra?.score||{},now=s.clock.minutes
     const emotion = z.sad>now?-24:z.joy>now?66:computeMood(this.content, p).value;
     const reading=lying&&act?.phase==='perform'&&act?.data.bedtimeBook
-    const mood = (sleep&&!reading)||m.blink||m.yawn
+    const mood = cosy&&act.data.ready&&!m.blink?'joy':(sleep&&!reading)||m.blink||m.yawn
       ? 'sleep'
       : emotion < -18 || Math.min(...Object.values(p.needs)) < 16
         ? 'sad'
@@ -1250,6 +1257,12 @@ export class GameView {
     if(m.climb)y-=Math.round(9*(act.data.stage==='enter'?1-act.elapsed/(act.duration||1):act.elapsed/(act.duration||1)))
     if(water&&!wet)y+=act.data.chapter==='campwade'?4:12
     if (water) y += Math.round(Math.sin(this.clock * 3) * 1.5) - (chair ? 10 : 0);
+    const tucked=lying&&!reading&&act?.phase==='perform'&&sleep&&tuckIn(this,p,t,act,fig,size)
+    if(tucked?.private){
+      this.visible.set(p.id,[tucked.x,tucked.y-16])
+      return
+    }
+    if(tucked){u=tucked.x;y=tucked.y}
     const g = this.ctx;
     g.save();
     const partner=m.pair&&s.people[m.pair.players.find(id=>id!==p.id)]?.location
@@ -1312,7 +1325,7 @@ export class GameView {
         this.box(-11+side*5+side*offset,-4,6,5,extra?.choice.onesie||'#75b2cd')
       }
     }else if(scene)drawClip(g,fig,p,scene,outfit,seat,back)
-    else pose(g,fig,m,outfit,seat,lying,water,back)
+    else if(!tucked)pose(g,fig,m,outfit,seat,lying,water,back)
     if(details&&!sleep)characterDetails(g,details,form,this.opts.reducedMotion?0:this.clock,true)
     if(brigade||emergency)equipment(g,brigade,emergency,back)
     if(act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)

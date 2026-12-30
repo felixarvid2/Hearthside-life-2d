@@ -17,6 +17,8 @@ const bundle = await build({
        export {layout as envelope,refresh as refreshEnvelope} from './src/world/air/layout'
        export * from './src/sim/air/neighbours'
        export * from './src/sim/air/acoustics'
+       export * from './src/life/couple'
+       export {commitmentOf} from './src/sim/relationships'
        export {syncUnits} from './src/life/square/district'
        export {client} from './src/life/square/design'
        export * from './src/sim/city/connections'

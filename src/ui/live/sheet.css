@@ -1,0 +1,82 @@
+.life-sheet.modal {
+  width: min(392px, 100%);
+  align-self: center;
+  max-height: 100%;
+}
+.life-sheet .modal-body {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.life-form {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.life-form .btn {
+  min-height: 44px;
+  text-align: center;
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 9px;
+}
+.life-sheet .sheet-info {
+  font-size: 0.92em;
+  line-height: 1.35;
+  margin: 10px 0 0;
+}
+.life-sheet .sheet-info.bad {
+  color: #932f36;
+  background: #ffddbe;
+  padding: 8px;
+  border-radius: 4px;
+}
+.life-sheet .sheet-info:empty {
+  display: none;
+}
+.cosy-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px;
+  background: #a9495418;
+  border-radius: 7px;
+  min-width: 0;
+}
+.cosy-pair .hb-stack {
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  max-width: 38%;
+  overflow-wrap: anywhere;
+}
+.cosy-pair .hb-face {
+  width: 62px;
+  height: 62px;
+  border: 3px solid #633640;
+  border-radius: 50%;
+  background: #fdde9c;
+  box-shadow: 0 3px #a06a49;
+  image-rendering: pixelated;
+}
+.cosy-pair > svg {
+  color: #c73954;
+  fill: #ff9b8b;
+}
+.cosy-plan {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 0;
+  border-top: 2px solid #b872515e;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cosy-plan input {
+  width: 100%;
+  min-width: 0;
+}
+.cosy-caption {
+  margin: 0;
+  font-size: 0.94rem;
+}
