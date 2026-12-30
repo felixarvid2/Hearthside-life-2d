@@ -1,3 +1,4 @@
+import {club} from './cards'
 import { prepareSite } from './district'
 import {voyage} from '../../world/city/shore'
 import { roll } from './outings';
@@ -61,43 +62,7 @@ export function leisurePage(v: View) {
     );
   };
   if (step === 30) {
-    const cards = ['🦊', '🐸', '🦋', '🐻', '🐬'];
-    const owned = cards
-      .map((a, i) => [String(i), a + ' × ' + n['card' + i]] as Option)
-      .filter(([i]) => n['card' + i]);
-    act(
-      'pack',
-      'Fem samlarkort|Five collectible cards',
-      () => {
-        add(u, 'card' + ((add(u, 'draw') + day) % 5));
-      },
-      { cost: 2 },
-    );
-    if (owned.length) {
-      act(
-        'trade',
-        'Byt kort|Swap cards',
-        (_, i) => {
-          add(u, 'card' + i, -1);
-          add(u, 'card' + ((+i + 1) % 5));
-        },
-        { options: owned },
-      );
-      work(
-        'match',
-        'Kortmatch|Card match',
-        10,
-        (c, i) => {
-          train('matches');
-          if ((+i + day + n.matches) % 5 >= 3) {
-            add(u, 'wins');
-            add(u, 'card' + (day % 5));
-          }
-        },
-        { options: owned },
-      );
-      show('🏆 ' + (n.wins || 0));
-    }
+    club(v)
     if (['child', 'teen'].includes(p.lifeStage)) activity('puppets', 'Dockteater|Puppet theatre', 44, true);
     activity('paper', 'Origami', 35);
     activity('bugs', 'Insekter|Insects', 43);

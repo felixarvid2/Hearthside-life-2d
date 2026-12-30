@@ -621,6 +621,7 @@ export function arcAction(c: LifeContext, a: ArcAction) {
     case 'imaginary':
       if (!pupil(p) || !v.trim()) return denied;
       b.choice.friend = v.trim().slice(0, 20);
+      if(s.journal?.square.books[p.id])s.journal.square.books[p.id].t.imaginary=b.choice.friend;
       return ok;
     case 'growth':
       if (n > 3) return denied;

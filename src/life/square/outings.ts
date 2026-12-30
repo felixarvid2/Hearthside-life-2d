@@ -10,6 +10,8 @@ import { siteLink } from './district';
 import { climate } from './farm';
 import { currentWeather } from '../../sim/weather';
 import { isAdult } from '../../core/relations';
+import {profile} from '../arc'
+import {fieldGuide} from '../../world/wildcards'
 import {handicrafts} from './craft'
 const swimKeys = ['square.slide', 'square.tub', 'square.spa0', 'square.dive', 'square.reef'];
 export function suit(c: LifeContext, job: Job, start: boolean) {
@@ -116,42 +118,26 @@ export function outing(v: View) {
   const sky = climate(s)[1],
     storm = sky === '⛈' || sky === '❄❄';
   if (step === 30) {
-    const choices = ['🦊', '🐸', '🦋', '🐻', '🐬'];
-    for (const [i, symbol] of choices.entries())
-      if (n['card' + i]) {
-        act(
-          'card.' + i,
-          symbol + ' →',
-          (_, id) => {
-            const q = s.people[id],
-              r = book(x, id);
-            add(u, 'card' + i, -1);
-            add(r, 'card' + i);
-            r.t.previous = p.id;
-            bond(s, p, q, 4);
-          },
-          { options: people(team) },
-        );
-      }
-    const owner = s.people[t.previous];
-    if (owner) show('🎴 ' + owner.firstName);
-    if (p.lifeStage === 'child' && !t.imaginary)
+    const choices=fieldGuide
+    const friend=profile(s,p).choice
+    if (p.lifeStage === 'child' && !friend.friend)
       act(
         'friend',
         'Fantasivän|Imaginary friend',
         (_, val) => {
-          t.imaginary = val;
+          t.imaginary = friend.friend = val.trim().slice(0,20);
         },
         { input: 'Namn|Name' },
       );
     if (a('puppets')) {
-      const extra = (t.imaginary ? 1 : 0) + (n.bugs || 0) + choices.filter((_, i) => n['card' + i]).length;
+      const extra = (friend.friend ? 1 : 0) + (n.bugs || 0) + choices.filter((_, i) => n['card' + i]).length;
       const play = a('puppets')!,
         f = play.run;
-      play.title = '🎭 ' + (t.imaginary || p.firstName) + ' · ★ ' + extra;
-      play.run = (c, id) => {
+      play.title = '🎭 ' + (friend.friend || p.firstName) + ' · ★ ' + extra;
+      play.group=team.filter(q=>!q.queue.some(a=>a.source!=='autonomy'))
+      play.run = (c,id,_pattern,attending) => {
         f(c, id);
-        for (const q of local) q.needs.fun = clamp(q.needs.fun + extra * 3);
+        for (const q of local.filter(a=>attending?.includes(a.id))) q.needs.fun = clamp(q.needs.fun + extra * 3);
         log(s, home.id, p.firstName, play.title);
       };
     }

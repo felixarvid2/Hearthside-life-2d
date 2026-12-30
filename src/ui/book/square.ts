@@ -1,3 +1,4 @@
+import {fieldBook} from './cards'
 import {shotControl} from './tenpin'
 import {collection} from './collection'
 import {localPaper} from './paper'
@@ -409,6 +410,8 @@ export const square: Page = {
         );
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
+    const binder=step===30?fieldBook(b,v):undefined
+    if(binder)main.append(binder.board)
     if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
     if(step===23)main.append(thermalPanel(b,v))
@@ -419,6 +422,7 @@ export const square: Page = {
     if(pieces)main.append(pieces.before,pieces.after)
     const buttons = grid();
     for (const a of v.actions) {
+      if(binder?.taken.has(a.key))continue
       if(step===31&&a.key==='bowl'){main.append(shotControl(b,v,a));continue}
       if(pieces&&a.key==='paintStyle')continue
       if(step===23&&/^(zone\.|therm)/.test(a.key))continue

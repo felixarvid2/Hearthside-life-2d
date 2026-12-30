@@ -1,3 +1,4 @@
+import {type Club,recoverClub} from './cards'
 import {type Culture,readMuseum} from './museum'
 import {type CivicLife,readCivicLife} from './festival'
 import {recoverCraft} from './craft'
@@ -33,7 +34,7 @@ export type Lease = Terms & {
   rule: string;
   issue: number;
 };
-export type Square = Culture & CivicLife & ClimateBook & FairBook & IncidentLog & {
+export type Square = Club & Culture & CivicLife & ClimateBook & FairBook & IncidentLog & {
   books: Record<string, Entry>;
   leases: Lease[];
   history: { home: string; day: number; name: string; text: string }[];
@@ -90,6 +91,7 @@ export function restore(s: WorldState, raw?: Square) {
       .slice(-160);
   readCivicLife(s,x,raw);
   readMuseum(s,x,raw);
+  recoverClub(s,x,raw);
   recoverCraft(s,x);
   recoverExhibits(s,x,raw);
   restoreAlerts(s,x,raw);

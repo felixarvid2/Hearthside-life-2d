@@ -62,7 +62,7 @@ export const apps: App[] = [
   ),
   app('care', 'pulse', 'Hälsa', 'Health', '#eb897e', '12 feelings details24 27 19 39'),
   app('animals', 'leaf', 'Djur & gård', 'Animals & farm', '#8bbb79', 'pets 17 18 19 20 21 22 35 54 pantry'),
-  app('play', 'billiards', 'Fritid', 'Leisure', '#aa99cd', 'clubhouse pantry wood 31 32 33 34 8 15 36'),
+  app('play', 'billiards', 'Fritid', 'Leisure', '#aa99cd', 'clubhouse pantry wood 30 31 32 33 34 8 15 36'),
   app(
     'keepsakes',
     'camera',

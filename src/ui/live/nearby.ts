@@ -32,7 +32,7 @@ const uses: Record<string, string> = {
   screen: 'viewer 16 7 33',
   gaming: 'clubhouse 31 16',
   arcade: 'clubhouse 31 16',
-  cards: 'village together clubhouse',
+  cards: '30 village together clubhouse',
   chess: 'village together',
   billiards: 'clubhouse cafe 31',
   train: 'clubhouse wood',

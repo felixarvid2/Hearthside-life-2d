@@ -1,3 +1,4 @@
+import {breakUpTables} from './cards'
 import {tourTick} from './museum'
 import {festivalTick,podium} from './festival'
 import {kitchen} from '../../sim/emergency/heat'
@@ -363,7 +364,7 @@ export function squareEvent(c: LifeContext, e: GameEvent) {
         if (isAdult(p)) accident(c, p);
       }
     }
-    if(Number.isInteger(e.minutes)){festivalTick(c);tourTick(c)}
+    if(Number.isInteger(e.minutes)){festivalTick(c);tourTick(c);breakUpTables(s)}
     if(x.entries&&Number.isInteger(e.minutes))marketHours(c)
     if (e.minutes % 10 === 0) remember(s,x);
     if (e.minutes % 5 === 0) {heatStep(s,c.db); streetSounds(s,c.db); householdTick(c, now);}

@@ -1,3 +1,4 @@
+import {currentTable,tallyRounds} from '../../life/square/cards'
 import {activities} from '../live/phone'
 import {alarmStrip} from './alarm'
 import {reins} from './reins'
@@ -249,7 +250,7 @@ export function createHud(sh: Shell): Hud {
   const streetNotice=h('button',{class:'village-alert',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>activities(sh,'village')},icon('star',18),noticeText)
   streetNotice.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const scoreText=h('span',{})
-  const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>activities(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
+  const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>match.dataset.card?activities(sh,'30',undefined,{person:match.dataset.card}):activities(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
   const alarm=alarmStrip(sh)
   const horseback=reins(sh)
@@ -328,8 +329,15 @@ export function createHud(sh: Shell): Hud {
     if (!st) return;
     vitals.refresh();rail.refresh();
     const pair=st.journal?.evening.pairs.find(r=>r.kind==='pool'&&r.lot===st.activeLotId&&r.suspended===undefined)
-    match.hidden=api.mode()!=='live'||!pair
-    if(pair){
+    const recent=st.journal?.square.cards?.[api.selected()||'']
+    const card=currentTable(st,api.selected()||'')||(!pair&&recent?.done&&st.clock.minutes-recent.at<25&&recent.lot===st.activeLotId?recent:undefined)
+    match.hidden=api.mode()!=='live'||(!pair&&!card)
+    if(card){
+      const {won,lost}=tallyRounds(card)
+      match.dataset.card=card.id
+      setText(scoreText,won+' – '+lost+' · '+(card.done?localText('Slutresultat','Final'):localText('Kort ','Cards ')+(card.turns.length+1)+'/3'))
+    }else if(pair){
+      delete match.dataset.card
       match.dataset.table=pair.table
       setText(scoreText,pair.score.join(' – ')+' · '+(st.people[pair.players[pair.turn]]?.firstName||'')+(!pair.auto&&pair.start&&pair.next<=st.clock.minutes?' ◎':''))
     }
@@ -340,7 +348,7 @@ export function createHud(sh: Shell): Hud {
       (st.people[party.who]?.firstName||'')+' · '+localText('Förberedelser|Dekorera|Göm er|Håll utkik|Överraskning|Tårtan kommer|Tänd ljusen|Blås ut|Presenter|Familjefoto','Plan|Decorate|Hide|Watch|Surprise|Cake|Light candles|Blow|Presents|Photo').split('|')[Math.max(0,Math.floor((m-party.at)/10))]:
       offer&&offer.until>m?localText('Fråga från ','Request from ')+(st.people[offer.guest]?.firstName||''):
       local?.fair.day===Math.floor(m/1440)&&local.fair.lot===st.activeLotId&&m%1440>=480&&m%1440<1320?localText('Kvartersdag','Street fair')+' · '+local.fair.people.length:''
-    streetNotice.hidden=api.mode()!=='live'||!!pair||!notice
+    streetNotice.hidden=api.mode()!=='live'||!!pair||!!card||!notice
     if(notice)setText(noticeText,notice)
     const portrait = !!portraitLayout;
     const ck = `${Math.floor(m)}|${portrait}`;

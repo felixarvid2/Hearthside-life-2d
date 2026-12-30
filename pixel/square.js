@@ -272,7 +272,7 @@ export function actionProps(g, p, act, clock, still) {
     for (let i = -9; i <= 9; i++) r(13 - i * i * 0.07, -14 + i, 2, 1, '#a26539');
     r(7, -23, 1, 19, cream);
     r(2 + 20 * Math.max(0, f - 0.5), -14, 15, 1, edge);
-  } else if (/^(card|puppets|pack|trade)/.test(key)) {
+  } else if (/^(card|playCard|match|puppets|pack|trade)/.test(key)) {
     for (let i = 0; i < 3; i++) {
       patch(3 + i * 4, -14 + lift - (i % 2) * 2, 6, 8, cream);
       r(5 + i * 4, -12 + lift - (i % 2) * 2, 2, 3, ['#dd4757', '#4b838b', '#d48731'][i]);

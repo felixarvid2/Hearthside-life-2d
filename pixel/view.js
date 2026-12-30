@@ -10,6 +10,7 @@ import { sketches } from '../src/building/sketch';
 import { trace,guideGrid,preview as freePreview,surfaces,contourScene,freeWalls,sunlight,clipLamp} from './contours';
 import {pixelMesh,printSurface} from './mesh';
 import {footprint,poseOf,localToWorld} from '../src/world/free/pose';
+import {creature} from './fieldGuide'
 import {onLane} from '../src/life/square/tenpin'
 import {artOf,jewellery} from '../src/world/handmade'
 import {inkPainter} from './ink'
@@ -1344,7 +1345,19 @@ export class GameView {
     if(brigade||emergency)equipment(g,brigade,emergency,back)
     if(act?.phase==='perform'&&act.data?.ready&&String(act.data.chapter).startsWith('square.'))actionProps(g,p,act,this.clock,this.opts.reducedMotion)
     g.restore();
-    if(act?.phase==='perform'&&act.data.chapter==='arc.friend'){
+    const pretend=act?.phase==='perform'&&['arc.friend','square.puppets'].includes(act.data?.chapter)
+    if(p.lifeStage==='child'&&!sleep&&!water&&!this.menu&&!lying&&(pretend||details?.n.follow)&&Number.isInteger(details?.n.friendCard)){
+       const wave=this.opts.reducedMotion?0:this.clock
+       const side=back?-1:1
+       const jump=Math.round(Math.abs(Math.cos(wave*(pretend?6:3)))*(pretend?6:2))
+       const bx=u+side*(20+Math.round(Math.sin(wave*2)*3)),by=y-12-jump
+       this.oval(bx,y-1,8,2,'#43202a33')
+       creature(g,details.n.friendCard,bx-8,by-8,wave)
+       if(pretend)for(let k=0;k<3;k++){
+          const a=wave*2+k*2.08
+          this.box(bx+Math.round(Math.cos(a)*11),by+Math.round(Math.sin(a)*11),2,2,'#ffec82')
+       }
+    }else if(p.lifeStage==='child'&&!sleep&&!water&&!this.menu&&!lying&&(pretend||details?.n.follow)){
       const y0=y-14+(this.opts.reducedMotion?0:Math.round(Math.sin(this.clock*4)*3)),x0=u+21
       this.oval(x0,y0,10,9,'#a2e3db');this.oval(x0-6,y0-7,4,6,'#a2e3db');this.oval(x0+6,y0-7,4,6,'#a2e3db')
       for(const d of [-1,1])this.box(x0+d*4,y0-2,2,3,'#454153')
