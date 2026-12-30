@@ -1,6 +1,10 @@
 # Hearthside Life · Pixel Edition
 
-**[Spela webbutgåva 30.0.0](https://felixarvid2.github.io/Hearthside-life-2d/)** · [Granskning av utgåvan](GRANSKNING-30.md) · [Spelguide och omfattning för 60 nya kapitel](STATUS-30.md) · [Frivillig lagringstjänst](services/README.md)
+**[Spela 30.1.0 på GitHub Pages](https://felixarvid2.github.io/Hearthside-life-2d/)** · [Nyheter och spelhjälp](WEBB-30.1.md)
+
+I den här mellanversionen kan du följa invånarna mellan tomterna, öppna aktiviteter via telefonen och forma ett hus med Fribygge. Vuxna partners kan välja Myspys vid en dubbelsäng. De 2 000 nya animationerna är ett kommande steg.
+
+**Tidigare webbutgåva 30.0.0** · [Granskning av utgåvan](GRANSKNING-30.md) · [Spelguide och omfattning för 60 nya kapitel](STATUS-30.md) · [Frivillig lagringstjänst](services/README.md)
 
 Öppna spelet på GitHub Pages eller starta `Hearthside-Life.html` lokalt. Välj **Familjeboken → Livet vid torget**. På startsidan finns **Version 30 · Spelstatus**. Säkerhetskopiera en äldre värld och använd en ny sparplats.
 

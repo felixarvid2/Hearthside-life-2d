@@ -41,21 +41,24 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
     onClick: () => {
       const m = modal({ title: t('Spelstatus', 'Game status') });
       const sections = [
-        [t('Livet vid torget', 'Life on the square'), t(
-          'Välj Familjeboken → Livet vid torget. Välj bland 60 kapitel. I Arvet kan du låta nästa generation ta över familjens hus och kafé.',
-          'Open Family book → Life on the square. Choose from 60 chapters. In Legacy you can pass the house and café on to the next generation.')],
+        [t('30.1.0 · Mellanversion', '30.1.0 · Preview'), t(
+          'Följ invånare mellan tomterna. Tryck på telefonen bredvid boken för aktiviteter och taxi. De 2 000 nya animationerna kommer i en senare uppdatering.',
+          'Follow residents between lots. Tap the phone beside the book for activities and taxis. The 2,000 new animations are due in a later update.')],
+        [t('Tillsammans', 'Together'), t(
+          'Vuxna partners kan välja Myspys vid en dubbelsäng. En animerad pixelruta med hjärtan täcker båda. Välj om de ska försöka få barn.',
+          'Adult partners can spend time together at a double bed under an animated mosaic of hearts. Choose whether to try for a baby.')],
         [t('Delning', 'Sharing'), t(
           'Dela hus och tillägg i galleriet. Spara kopior lokalt eller anslut en egen HTTPS-tjänst för privat synk.',
           'Share houses and add-ons in the gallery. Save local copies or connect a private HTTPS sync service.')],
         [t('Bygga', 'Building'), t(
-          'Sneda och böjda väggar följer rutnätet för gångvägar och rum. Källaren tar ett av fem plan. En vriden soffa behöver fortfarande sin ursprungliga golvyta.',
-          'Paths and rooms still use a grid along curved and diagonal walls. A cellar takes one of five levels. Rotated sofas still need their original floor space.')],
+          'Välj Fribygge under hammaren. Rita väggar och kurvor, sätt in dörrar och vrid möbler. Gångvägarna följer rummets form.',
+          'Choose free building under the hammer. Draw walls and curves, add doors and turn furniture. Routes follow the shape of the room.')],
         [t('Familjeliv och skola', 'Family and school'), t(
           'Nio åldersfaser har egna rörelser. Alla animationer passar ännu inte varje kroppslängd. I skolan styr du eleven mellan fasta aktiviteter.',
           'Nine age groups have distinct movements. Animations may not line up at every height. At school you direct pupils between preset activities.')],
         [t('Kafé', 'Café'), t(
-          'Välj våning i gästlistan. Håll entrén och trapporna fria. Besök pausas om vägen blockeras eller du lämnar tomten.',
-          'Choose a floor in the guest list. Keep the entrance and stairs clear. Visits pause if routes are blocked or you leave the lot.')],
+          'Välj våning i gästlistan. Håll entrén och trapporna fria. Gästerna fortsätter sitt besök när du lämnar tomten.',
+          'Choose a floor in the guest list. Keep the entrance and stairs clear. Guests continue their visit when you leave.')],
         [t('Sparade spel', 'Saved games'), t(
           'Exportera gärna din gamla värld innan du byter version. Spara sedan på en ny plats.',
           'Export your old world before updating, then use a new save slot.')],
@@ -77,7 +80,7 @@ export function createMainMenu(sh: Shell, handlers: MainMenuHandlers): MainMenu 
         }
         list.footer.append(button({label:'Close',onClick:()=>list.close()}))
       })
-      m.body.append(checklist)
+      m.body.append(h('p',{text:t('Historik för 18.2–30.0. Äldre avgränsningar kan ha ändrats.','History through 30.0. Earlier limitations may have changed.')}),checklist)
       m.footer.append(button({ label: 'Close', variant: 'primary', onClick: () => m.close() }));
     },
   });
