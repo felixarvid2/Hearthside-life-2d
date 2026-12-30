@@ -1,3 +1,4 @@
+import {activities} from '../live/phone'
 import {doorId} from '../../world/city/blocks';
 import type { Shell } from './shell';
 import type { Person } from '../../core/types';
@@ -145,6 +146,7 @@ export function mailbox(sh: Shell, p: Person, id: string, route?: string) {
         }),
       );
     if(own)controls.append(button({icon:'money',label:t('Räkningar','Bills'),onClick:()=>{m.close();sh.openPanel('bills')}}));
+    if(own)controls.append(button({icon:'book',label:t('Lokaltidning','Local paper'),onClick:()=>{m.close();activities(sh,'7',undefined,{target:'press'})}}));
     m.body.append(controls);
     if (!own) return;
     const history = (s.post ?? []).filter(

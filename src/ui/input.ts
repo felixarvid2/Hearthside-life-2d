@@ -34,6 +34,7 @@ const KEY_PAN_SPEED = 640; // CSS px per second
 
 export function pickKey(p: PickResult): string {
   switch (p.kind) {
+    case 'festival': return 'festival:'+p.lotId;
     case 'animal': return 'animal:'+p.animalId;
     case 'person': return `p:${p.personId}`;
     case 'object': return `o:${p.objectId}`;

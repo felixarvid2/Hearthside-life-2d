@@ -1,3 +1,4 @@
+import {localPaper} from './paper'
 import {thermalPanel} from './air'
 import {board as agilityBoard} from './agility'
 import {craftView} from './handmade'
@@ -406,6 +407,7 @@ export const square: Page = {
         );
     }
     if (step >= 42 && step <= 49) main.append(creators(b, v));
+    if (step === 7) main.append(localPaper(b,v))
     if (v.lines.length) main.append(box(...v.lines.filter(Boolean).map((a) => line(sw(a)))));
     if(step===23)main.append(thermalPanel(b,v))
     if(step===18)main.append(agilityBoard(b,v))

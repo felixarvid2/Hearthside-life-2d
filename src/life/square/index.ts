@@ -1,3 +1,4 @@
+import {festivalCommands} from './festival'
 import {signal} from '../../sim/animals/track'
 import type { WorldState, Person } from '../../core/types';
 import type { ContentDB } from '../../content/types';
@@ -38,6 +39,7 @@ export function spread(
   else if (step < 42) leisurePage(v);
   else if (step < 50) studioPage(v, end, startedAt);
   else legacyPage(v);
+  if(step===7)festivalCommands(v,end,startedAt);
   workplace(v);
   if (step === 15||step===32) studioPage(v);
   if (step < 10) district(v);

@@ -363,34 +363,6 @@ export function townPage(v: View) {
         { options: walkStops(s).map((l) => [l.id, l.name]) },
       );
   }
-  if (step === 7) {
-    const record = Object.values(s.people)
-      .flatMap((q) => Object.entries(q.skills).map(([skill, a]) => ({ q, skill, n: a.level })))
-      .sort((a, b) => b.n - a.n)
-      .slice(0, 5);
-    show(
-      'D' + (day + 1) + ' · ' + ['🌽', '🎭', '🐟'][day % 3],
-      ...record.map((a) => a.q.firstName + ' · ' + (db.skills[a.skill]?.name || a.skill) + ' ★ ' + a.n),
-    );
-    work(
-      'fair',
-      'Festival · D' + (day + 1),
-      [94, 49, 67][day % 3],
-      () => {
-        add(h, 'find' + (day % 3));
-        u.n.fair = day + 1;
-      },
-      { why: u.n.fair === day + 1 ? 'I morgon|Tomorrow' : '' },
-    );
-    act(
-      'radio',
-      'Radio',
-      (_, id) => {
-        land.t.radio = id;
-      },
-      { options: ['Folk', 'Jazz', 'Pop'].map((a) => [a, (a === land.t.radio ? '✓ ' : '') + a]) },
-    );
-  }
   if (step === 8) {
     show('Museum · ' + ['🌽', '🎭', '🐟'].filter((_, i) => town.n['find' + i]).length + '/3');
     for (const [i, name] of ['🌽', '🎭', '🐟'].entries()) {

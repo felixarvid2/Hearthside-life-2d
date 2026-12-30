@@ -1,3 +1,4 @@
+import {atFestival} from '../../world/city/calendar'
 import type { WorldState, Person, Lot } from '../../core/types';
 import type { Shell } from '../hud/shell';
 import type { PickResult } from '../../game/api';
@@ -133,6 +134,8 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
       object = lot?.objects[pick.objectId];
     const def = sh.api.content.objects[object?.defId];
     if (!def) return [];
+    if (atFestival(s,lot.id))add('7')
+    if (lot.id===s.journal?.square.books.town?.t.site0)add('8')
     if(object.artwork)add('32 26 heirlooms 8')
     const station = stations.find((z) => def.id === 'square-' + z.id);
     if (station) add(String(station.chapter));
@@ -155,6 +158,8 @@ export function activityList(sh: Shell, s: WorldState, p: Person, pick: PickResu
 export function atAddress(s: WorldState, lot: Lot) {
   const list = ['city', 'outings', '6'];
   const j = s.journal!;
+  if (atFestival(s,lot.id))list.unshift('7')
+  if (lot.id===j.square.books.town?.t.site0)list.unshift('8')
   if (j.chapters.island === lot.id) list.unshift('camp', '37');
   if (j.coast.lots.includes(lot.id)) list.unshift('coast', '40');
   if (lot.venueType === 'school') list.unshift('class', 'afterSchool', 'week');

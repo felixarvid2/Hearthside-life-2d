@@ -339,23 +339,7 @@ export function district(v: View) {
   if (step === 7 || step === 8) {
     siteLink(v, 0);
     if (town.n.champ) show('🏆 ' + town.t.champ + ' · ' + town.n.champ);
-    if (step === 7) {
-      show('📰 ' + (town.t['edition' + (day % 7)] || 'D' + (day + 1)));
-      const venue = Object.values(s.lots).find(
-        (l) => l.venueType === ['market', 'arts', 'park'][day % 3] && l.id !== town.t.site0,
-      );
-      if (venue) {
-        show('📻 ' + (land.t.radio || 'FM') + ' → ' + venue.name);
-        if (venue.id !== lot.id) act('festival', '→ ' + venue.name, (c) => c.sim.travel([p.id], venue.id));
-        else if (u.n.stageDay !== day + 1)
-          work('stage', 'Delta på plats|Join live event', 49, () => {
-            u.n.stageDay = day + 1;
-            add(h, 'find' + (day % 3));
-            add(h, 'prestige');
-            log(s, home.id, p.firstName, '🏆 ' + venue.name);
-          });
-      }
-    } else {
+    if (step === 8) {
       for (const [id, rec] of Object.entries(x.books))
         if (s.households[id])
           for (let i = 0; i < 5; i++)

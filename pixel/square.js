@@ -1,4 +1,5 @@
 // All dimensions are local sprite pixels. Use the same camera transforms as people and furniture.
+import {flags} from './flags'
 const edge = '#4e2d38',
   cream = '#fff0c8';
 function brush(g) {
@@ -133,6 +134,7 @@ export function yard(view, s, lot, add) {
     });
   }
   if (view.level) return;
+  flags(view,s,lot,add,t)
   districtArt(view, s, lot, add, t, b, records.books.town);
   if (b?.n.rocket && (lot.id === records.books.town?.t.site4 || home.homeLotId === lot.id)) {
     const station = lot.id === records.books.town?.t.site4;
