@@ -1,3 +1,4 @@
+import { type Ride, validRide } from './track';
 import type { WorldState, Lot, Person } from '../../core/types';
 import type { Tile } from '../../core/nav';
 import type { LotLocation, SimCtx } from '../context';
@@ -7,7 +8,7 @@ import { hashString } from '../context';
 import { position } from '../../world/free/pose';
 import { restricted } from '../../life/square/model';
 import { bodyOf } from '../../world/city/body';
-import { entrySpots } from '../places';
+import { placeOnLot, entrySpots } from '../places';
 
 export const herd = ['hen', 'cow', 'llama', 'goat', 'sheep', 'horse'] as const;
 export type Stock = (typeof herd)[number];
@@ -69,6 +70,7 @@ export type Creature = LotLocation & {
   term?: string;
   bound?: string;
   course?: Course;
+  ride?: Ride;
   goal?: string;
   touch?: number;
 };
@@ -105,6 +107,7 @@ export function occupied(ctx: SimCtx, a: Creature) {
 }
 export function validBody(s: WorldState, a: Creature) {
   if (!a || typeof a !== 'object' || !s.lots[a.lotId] || !s.households[a.house]) return false;
+  if (a.ride && !validRide(s, a, a.ride)) delete a.ride;
   const run = a.course;
   if (
     run &&
@@ -145,6 +148,7 @@ export function validBody(s: WorldState, a: Creature) {
     [a.born, a.waiting, a.since, a.change, a.facing, a.energy, a.hunger, a.health, a.mood, a.step].every(
       Number.isFinite,
     ) &&
+    (a.fatigue === undefined || (Number.isFinite(a.fatigue) && a.fatigue <= 100)) &&
     typeof a.name === 'string' &&
     a.name.length <= 48 &&
     a.kind === 'lot'
@@ -269,5 +273,14 @@ export function restoreAnimals(ctx: SimCtx, loading = false) {
       if (a.bound && s.passages?.[a.bound]?.purpose === 'animal') delete s.passages[a.bound];
       delete s.animals![id];
     } else if (a.bound && !s.passages?.[a.bound]?.people.includes(id)) delete a.bound;
+  }
+  // Recover a rider in place if a damaged or old archive has lost its horse.
+  if(loading)for(const p of Object.values(s.people)){
+    const d=p.location.kind==='offlot'&&p.location.post
+    if(!d||!d.key.startsWith('mount:'))continue
+    const a=s.animals?.[d.key.slice(6)]
+    if(a?.ride?.host===p.id&&a.ride.state==='course'&&a.lotId===d.lotId)continue
+    const lot=s.lots[d.lotId]
+    if(lot)placeOnLot(ctx,p,lot,d)
   }
 }

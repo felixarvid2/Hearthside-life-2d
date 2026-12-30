@@ -119,6 +119,10 @@ export function cityCamera(v, dt) {
     city = cityOf(s);
   const plot = city.plots.get(v.lot.id);
   const now = s.clock.minutes + (v.betweenTicks || 0);
+  const ride=s.animals&&Object.values(s.animals).find(a=>a.ride?.host===v.selected)?.ride
+  if(ride&&ride.began!==state.lastRide){
+    state.lastRide=ride.began;state.follow=v.selected;state.lock=true;state.held=false
+  }else if(!ride)delete state.lastRide
   const trip = journey(s);
   const focus = trip?.event?.occurrence || '';
   let track = trip && following(trip.event);

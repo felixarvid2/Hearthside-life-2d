@@ -386,7 +386,7 @@ export function runPosts(ctx: SimCtx) {
             : l.lotId && s.lots[l.lotId];
       if (lot) d = beginPost(ctx, p, lot, l.place);
     }
-    if (!d) continue;
+    if (!d||d.key.startsWith('mount:')) continue;
     const lot = s.lots[d.lotId];
     if (!lot) {
       leavePost(ctx, p);

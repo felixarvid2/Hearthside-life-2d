@@ -267,7 +267,7 @@ export function reachDoor(ctx: SimCtx, a: Creature) {
     placeOnLot(ctx, p, plot.lot, { ...t, facing: Math.PI });
     const l = bodyOf(p);
     if (l) l.level = t.level;
-    if (a.course) {
+    if (a.course||a.ride) {
       begin(a, 'wait', ctx.now, 1);
       ctx.events.emit({ type: 'travel', what: 'arrived', lotId: plot.id, personIds: [p.id] });
       return;

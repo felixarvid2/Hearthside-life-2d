@@ -580,7 +580,7 @@ export function traffic(f) {
   for (const trip of rides) {
     if (trip.publicRun && (now < trip.start || now > trip.end)) continue;
     if (trip.ticket && onboard.has(aboard(trip, now)?.run)) continue;
-    if(trip.purpose==='animal')animalTravel(f,trip)
+    if(trip.purpose==='animal'&&animalTravel(f,trip)){present.add(trip.people[0]);continue}
     const people = (onboard.get(trip.id) ?? trip.people).map((id) => s.people[id]).filter(Boolean);
     if (!people.length && trip.helm && trip.start > now) continue;
     if (!people.length && trip.purpose !== 'vehicle'&&trip.purpose!=='animal' && !trip.helm) continue;

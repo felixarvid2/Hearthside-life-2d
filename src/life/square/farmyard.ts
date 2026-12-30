@@ -245,6 +245,11 @@ function workInside(v: View, f: Pasture) {
     .filter((q) => mask[q.z * lot.width + q.x] && isFree(nav, q.x, q.z))
     .sort((a, b) => cost(a) - cost(b))[0];
 }
+export function saddlePlace(v: View) {
+  const a = present(v, 'horse')[0],
+    f = assigned(v.h, v.lot, 'horse');
+  if (a) return (f && workInside(v, f)) || workOutside(v, a.x, a.z);
+}
 export function attend(v: View, i: number, product: string) {
   const { s, h, p, lot, day, home, act, work, train, show } = v,
     k = herd[i];
@@ -273,9 +278,11 @@ export function attend(v: View, i: number, product: string) {
     const aid = a.index === 0 ? 'tend' + i : 'tend' + code;
     const meeting = goal ?? workOutside(v, a.x, a.z);
     const last = a.care ?? (a.index === 0 ? h.n[k + 'care'] : undefined);
-    const busy = s.journal!.chapters.jobs.some(
-      (j) => j.house === home.id && ['square.' + cmd, 'square.' + aid].includes(j.key) && j.who[0] !== p.id,
-    );
+    const busy =
+      !!a.ride ||
+      s.journal!.chapters.jobs.some(
+        (j) => j.house === home.id && ['square.' + cmd, 'square.' + aid].includes(j.key) && j.who[0] !== p.id,
+      );
     const ready = last !== day + 1;
     const young = k === 'hen' && a.index > 0 && day - a.born < 2;
     show(

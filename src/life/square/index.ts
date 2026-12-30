@@ -1,3 +1,4 @@
+import {signal} from '../../sim/animals/track'
 import type { WorldState, Person } from '../../core/types';
 import type { ContentDB } from '../../content/types';
 import { type LifeContext, fail, ok, member, note, ref } from '../shared';
@@ -68,6 +69,7 @@ export function runSquare(c: LifeContext, a: Command, end = false, startedAt?: n
     s.journal!.chapters.jobs.some((j) => j.house === p.householdId && j.key === 'square.pass')
   )
     return fail('Handing over keys.');
+  if(a.step===22&&!end&&['dismount','assist','stride','cue'].includes(a.key))return signal(s,p,a.key,a.value??'')?ok:fail('Wait until you approach the marker.')
   if(a.step===40&&a.key==='chart'&&!end){
     if(!a.value||!/^\d{1,2}$/.test(a.value)||+a.value>=35)return fail('Choose a chart location.')
     const i=+a.value

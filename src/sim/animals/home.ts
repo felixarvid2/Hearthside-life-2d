@@ -1,3 +1,4 @@
+import { runRide } from './riding';
 import type { WorldState, Person, Lot } from '../../core/types';
 import type { Job } from '../../life/chapter';
 import type { SimCtx } from '../context';
@@ -183,7 +184,7 @@ function pulse(a: Creature, now: number) {
   const meal = a.task === 'eat' && !a.route.length && !a.term;
   const calm = ['sleep', 'wait', 'wash', 'rest', 'graze'].includes(a.task) && !a.route.length;
   const strain = a.task === 'race' || a.task === 'ride';
-  a.energy = clamp(a.energy + (nap ? 0.42 : calm ? 0.06 : strain ? -0.46 : -0.115), 0, 100);
+  a.energy = clamp(a.energy + (nap ? 0.42 : calm ? 0.06 : strain ? -0.27 : -0.115), 0, 100);
   a.hunger = clamp(
     a.hunger + (meal ? 10 : a.task === 'graze' ? (a.hunger < 50 ? 0.65 : 0.18) : nap ? -0.018 : -0.071),
     0,
@@ -209,7 +210,8 @@ function roam(ctx: SimCtx, a: Creature, lot: Lot) {
   const field = assigned(book(ctx.state, a), lot, a.species);
   const hour = ctx.now % 1440;
   if (!field || (!a.level && field.contains(a))) {
-    if (a.energy < 22 || ((hour < 325 || hour >= 1290) && a.energy < 99)) {
+    if (a.fatigue && a.energy >= a.fatigue) delete a.fatigue;
+    if (a.energy < Math.max(22, a.fatigue ?? 0) || ((hour < 325 || hour >= 1290) && a.energy < 99)) {
       begin(a, 'sleep', ctx.now, 15 + (seed % 14));
       a.posture = 'lying';
       return;
@@ -260,6 +262,10 @@ export function animalTick(ctx: SimCtx) {
   for (const a of Object.values(s.animals)) {
     if (Number.isInteger(now)) pulse(a, now);
     if (a.bound) continue;
+    if (a.ride) {
+      runRide(ctx, a, a.ride);
+      continue;
+    }
     const lot = s.lots[a.lotId],
       patient = boarding(s, a),
       at = patient?.site ?? s.households[a.house]?.homeLotId;

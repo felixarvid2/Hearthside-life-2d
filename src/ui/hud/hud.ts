@@ -1,3 +1,4 @@
+import {reins} from './reins'
 import {toast} from '../kit/components'
 import { voyage } from '../../world/city/shore'
 import { boardingAt } from '../../world/city/itinerary';
@@ -247,8 +248,9 @@ export function createHud(sh: Shell): Hud {
   const scoreText=h('span',{})
   const match: HTMLButtonElement=h('button',{class:'live-match',type:'button',attrs:{hidden:true,translate:'no'},onClick:()=>openBook(sh,'clubhouse',match.dataset.table)},icon('billiards',21),scoreText)
   match.addEventListener('pointerdown',ev=>ev.stopPropagation())
+  const horseback=reins(sh)
   const vitals = createVitals(sh);
-  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, vitals.el, rail.el,match,streetNotice);
+  const el = h('div', { class: 'hud' }, topBar, row2, bottomBar, cluster, tripChip,junction,steer,boat, horseback.el, vitals.el, rail.el,match,streetNotice);
   for (const n of [topBar, row2, bottomBar, cluster, vitals.el]) n.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let portraitLayout: boolean | null = null;
@@ -389,6 +391,7 @@ export function createHud(sh: Shell): Hud {
 
   const updateTrip = () => {
     const st = api.state();
+    horseback.update(mode==='live'?st:null)
     const route = st && mode === 'live' && journey(st)
     boat.hidden=!(st&&mode==='live'&&!route&&st.journal?.square?.books.town?.t.site2===st.activeLotId)
     if(st&&!boat.hidden){
@@ -528,7 +531,7 @@ export function createHud(sh: Shell): Hud {
     refresh,
     onSpeed,
     onCamera,
-    onSelection: () => { rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
+    onSelection: () => { updateTrip();rail.refresh();vitals.refresh(); strip.refresh(); updateCentre(); },
     onPortraits: () => strip.refreshPortraits(),
     markFeedSeen: () => { feedSeen = api.state()?.feed.at(-1)?.id ?? ''; refresh(); },
     setOpenPanel: (kind) => {

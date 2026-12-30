@@ -1,3 +1,4 @@
+import {beginRide} from './animals/riding'
 import {beginTraffic,endTraffic} from './cafeTraffic'
 import {relocate,relocationTick,afterMoving} from './city/relocation'
 import { launch,type Circuit } from './city/paddling';
@@ -151,6 +152,7 @@ export class Simulation {
     const a=companion(c.state,p.householdId,index)
     return a&&escort(c,p,a,to)
   }
+  mount(p:Person,trial:boolean){return beginRide(this.ctx(),p,trial)}
   walkPet(p:Person,index:number,back=false){
     const c=this.ctx()
     restoreAnimals(c)

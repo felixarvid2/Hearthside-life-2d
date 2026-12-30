@@ -1,12 +1,13 @@
 // Animals occupy metres and floors, just like their carers. Draw a single
 // copy at home, in a clinic, or on the actual transport service.
 import { rotate } from './city/camera';
-import { passenger, vehicle, waterborne } from '../src/world/city/itinerary';
+import { sample, passenger, vehicle, waterborne } from '../src/world/city/itinerary';
+import { eventing, riderPose } from './equestrian';
 import { stockSprite } from './stock';
 import { petAt } from '../src/sim/animals/body';
 import { petSprite } from './companions';
 const edge = '#482638';
-function stamp(view, s, a, x, y, dx, dz, walking) {
+function stamp(view, s, a, x, y, dx, dz, walking, mounted = false) {
   const g = view.ctx;
   const pet = petAt(s, a);
   const [u, v] = rotate(dx, dz, view.r);
@@ -19,7 +20,7 @@ function stamp(view, s, a, x, y, dx, dz, walking) {
   g.translate(Math.round(x), Math.round(y));
   g.scale(u - v < 0 ? -1 : 1, 1);
   if (!pet) {
-    stockSprite(g, a, age, t, walking, u, v);
+    stockSprite(g, a, age, t, walking, u, v, riderPose(g, s, view, a, u, v, t, mounted));
     g.restore();
     return;
   }
@@ -98,6 +99,7 @@ function stamp(view, s, a, x, y, dx, dz, walking) {
   g.restore();
 }
 export function localAnimals(v, s, lot, add) {
+  eventing(v, s, lot, add);
   for (const a of Object.values(s.animals ?? {})) {
     if (a.bound || a.lotId !== lot.id || a.level !== v.level) continue;
     const walking = a.posture === 'walking';
@@ -111,10 +113,17 @@ export function animalTravel(f, r) {
   const i = r.people.length - 1;
   const a = f.s.animals?.[r.people[i]];
   if (!a || r.id !== a.bound) return;
-  const q = passenger(r, f.now, i);
+  const mounted =
+    a.ride &&
+    i === 1 &&
+    r.people.every((id) => {
+      const route = r.approaches?.[id];
+      return f.now > (route?.leave?.at(-1)?.at ?? r.start) && f.now < (route?.arrive?.[0]?.at ?? r.end);
+    });
+  const q = mounted ? sample(r.stops, f.now) : passenger(r, f.now, i);
   if (vehicle(q.by) || waterborne(q.by)) return;
   const [x, y] = f.project(q.x, q.z, q.height);
-  if (!f.visible(x, y, 70, 95)) return;
+  if (!f.visible(x, y, 70, 95)) return mounted;
   f.queue.push([
     y + q.height * 30 + 1,
     () => {
@@ -133,7 +142,9 @@ export function animalTravel(f, r) {
           g.restore();
         }
       }
-      stamp(f.v, f.s, a, x, y, q.direction.x, q.direction.z, q.moving);
+      stamp(f.v, f.s, a, x, y, q.direction.x, q.direction.z, q.moving, mounted);
+      if (mounted) f.v.visible.set(r.people[0], [x, y - 24]);
     },
   ]);
+  return mounted;
 }

@@ -89,19 +89,21 @@ export function advance(ctx: SimCtx, a: Creature) {
   const b = occupied(ctx, a);
   const little = a.species === 'hen';
   const pace =
-    a.task === 'race'
-      ? 3.45
-      : a.task === 'agility'
-        ? 2.65
-        : a.task === 'ride'
-          ? 2.25
-          : little
-            ? 0.72
-            : ['care', 'follow', 'walk', 'come', 'play', 'train', 'exam'].includes(a.task)
-              ? 2.05
-              : a.species === 'horse'
-                ? 1.5
-                : 1.04;
+    a.ride?.state === 'course'
+      ? a.ride.pace
+      : a.task === 'race'
+        ? 3.45
+        : a.task === 'agility'
+          ? 2.65
+          : a.task === 'ride'
+            ? 2.25
+            : little
+              ? 0.72
+              : ['care', 'follow', 'walk', 'come', 'play', 'train', 'exam'].includes(a.task)
+                ? 2.05
+                : a.species === 'horse'
+                  ? 1.5
+                  : 1.04;
   let budget = TICK_MINUTES * pace;
   while (a.route.length && budget > 0.00001) {
     const q = a.route[0],

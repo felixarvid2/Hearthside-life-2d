@@ -5,6 +5,7 @@ import type { WorldState, Person } from '../../core/types';
 export function booked(s: WorldState, p: Person, lead = 0) {
   const j = s.journal;
   if (!j) return false;
+  if(s.animals&&Object.values(s.animals).some(a=>a.ride?.host===p.id||a.course?.host===p.id))return true
   const now = s.clock.minutes;
   if(j.square.books[p.id]?.t.callHost)return true;
   if(Object.values(j.square.books).some(b=>b.t.worker===p.id&&b.n.staffUntil>now))return true;

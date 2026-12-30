@@ -1630,7 +1630,8 @@ export class GameView {
       const blocked=centre&&Math.abs(x-centre[0])<w&&y>centre[1]&&y-centre[1]<h||
          companions.some(([cx,cy])=>Math.abs(x-cx)<w&&y>=cy-1&&y-cy<h)
       const previous=this.fades.get(id)??1
-      const alpha=previous+((blocked ? .28 : 1)-previous)*blend
+      const rider=postOf(s.people?.[this.selected])?.key.startsWith('mount:')
+      const alpha=previous+((blocked ? (rider ? .08 : .28) : 1)-previous)*(rider&&blocked?1:blend)
       if(!blocked&&alpha>.995){this.fades.delete(id);draw();return}
       this.fades.set(id,alpha)
       g.save();g.globalAlpha*=alpha;draw();g.restore()
@@ -1757,6 +1758,7 @@ export class GameView {
       }
     }
     for (const p of Object.values(s.people)) {
+      if(postOf(p)?.key?.startsWith('mount:'))continue
       const t = this.personPosition(p.id);
       if (!t || t.level !== this.level) continue;
       if (!this.menuPerson) this.menuPerson = p.id;

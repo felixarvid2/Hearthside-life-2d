@@ -1,4 +1,6 @@
-import {attend,consume} from './farmyard'
+import { fail } from '../shared';
+import { animalId } from '../../sim/animals/body';
+import { attend, consume, saddlePlace } from './farmyard';
 import { type View, type Entry, add, book, clamp, bond, pay, log } from './model';
 import { isAdult } from '../../core/relations';
 import { currentWeather } from '../../sim/weather';
@@ -61,7 +63,7 @@ export function farmPage(v: View) {
             t[k] = id;
             n[k] = 1;
             n[k + 'born'] = day;
-            c.sim.syncAnimals()
+            c.sim.syncAnimals();
           },
           { input: 'Namn|Name', cost: [12, 90, 75, 30, 30, 120][i] },
         );
@@ -69,20 +71,20 @@ export function farmPage(v: View) {
         show(
           product + ' ' + t[k] + ' × ' + n[k] + ' · ' + (day - n[k + 'born']) + ' d · ' + (n[product] || 0),
         );
-        attend(v,i,product)
+        attend(v, i, product);
       }
     }
     show('🥚 ' + (n['🥚'] || 0) + ' · 🥛 ' + (n['🥛'] || 0) + ' · 🧶 ' + (n['🧶'] || 0));
     if (n['🥚'] || n['🥛'])
       work('breakfast', 'Gårdsfrukost|Farm breakfast', 5, () => {
-        consume(h,n['🥚']?'🥚':'🥛');
+        consume(h, n['🥚'] ? '🥚' : '🥛');
         p.needs.hunger = 100;
       });
   }
   if (step === 20) {
     if (n['🥚'] && !n.hatch && n.hen < 8)
       act('hatch', 'Ruva ett ägg|Incubate egg', () => {
-        consume(h,'🥚');
+        consume(h, '🥚');
         n.hatch = day + 2;
       });
     if (n.hatch) show('🐣 D' + (n.hatch + 1));
@@ -100,7 +102,7 @@ export function farmPage(v: View) {
   if (step === 21) {
     if (n['🧶'])
       work('knit', 'Sticka halsduk|Knit scarf', 36, () => {
-        consume(h,'🧶');
+        consume(h, '🧶');
         add(h, 'scarves');
         train('knit');
       });
@@ -123,27 +125,55 @@ export function farmPage(v: View) {
   }
   if (step === 22) {
     if (t.horse && day - n.horseborn >= 3) {
-      show('🐴 ' + (n.riding || 0) + ' · ★ ' + (u.n.rider || 0));
-      work(
-        'ride',
-        'Rid ut|Ride',
-        80,
-        () => {
-          add(h, 'riding');
-          train('rider');
-        },
-        { why: n.horsecare !== day + 1 ? 'Sköt om hästen|Care for the horse' : '' },
-      );
-      work(
-        'race',
-        'Lantmässa|County fair',
-        55,
-        (c) => {
-          n.race = day + 1;
-          if (n.riding + u.n.rider >= 4) pay(c, home.id, 75, 'Fair');
-        },
-        { why: n.race === day + 1 || !u.n.rider ? '⏳' : '' },
-      );
+      const horse = s.animals?.[animalId(home.id, 'horse', 0)];
+      show('🐴 ' + t.horse + ' · ' + (n.riding || 0) + ' · ★ ' + p.firstName + ' · ' + (u.n.rider || 0));
+      if (t.trailResult) show(t.trailResult);
+      if (t.raceResult) show(t.raceResult + ' · ' + t.table);
+      if (horse?.ride)
+        show('⌖ ' + s.lots[horse.ride.address].name + ' · ' + horse.ride.i + '/' + horse.ride.bars.length);
+      else if (horse) {
+        const why =
+          ['toddler', 'baby'].includes(p.lifeStage) || horse.bound || horse.lotId !== lot.id
+            ? '…'
+            : n.horsecare !== day + 1
+              ? 'Sköt om hästen|Care for the horse'
+              : horse.energy < 38 || horse.health < 35 || horse.hunger < 28
+                ? 'Hästen behöver vila och foder|Let the horse rest and feed'
+                : '';
+        const goal = saddlePlace(v);
+        work(
+          'ride',
+          'Rid ut · träning|Trail ride · practice',
+          80,
+          (c) => (c.sim.mount(p, false) ? undefined : fail('No clear path.')),
+          { why, goal, minutes: 6 },
+        );
+        work(
+          'race',
+          'Lantmässa · tidritt|County fair · time trial',
+          80,
+          (c) => (c.sim.mount(p, true) ? undefined : fail('No clear path.')),
+          {
+            why: why || (n.race === day + 1 ? '✓' : !u.n.rider ? 'Träna först|Practice first' : ''),
+            goal,
+            minutes: 7,
+          },
+        );
+        act(
+          'reins',
+          u.n.reins ? 'Tempo · manuellt|Pace · manual' : 'Tempo · hjälpläge|Pace · assisted',
+          () => {
+            u.n.reins = +!u.n.reins;
+          },
+        );
+        act(
+          'reverse',
+          n.reverse ? 'Bana · medsols|Course · clockwise' : 'Bana · motsols|Course · counterclockwise',
+          () => {
+            n.reverse = +!n.reverse;
+          },
+        );
+      }
     }
     if (!n.nectar)
       work(

@@ -1,0 +1,110 @@
+.hud .rider-kit:not([hidden]) {
+  position: absolute;
+  z-index: 10;
+  pointer-events: auto;
+  bottom: calc(var(--shell-bottom) + var(--sheet-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff1c1;
+  background: #5c3434;
+  border: 2px solid #ae6e43;
+  box-shadow: 0 2px 0 #461f29;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  border-radius: 9px;
+  min-width: 0;
+  width: min(322px, 100% - var(--safe-r) - var(--safe-l) - 16px);
+  font: 600 13px/1.1 var(--font, sans-serif);
+}
+.rider-kit .rider-legend,
+.rider-kit .rider-actions:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+  align-items: stretch;
+}
+.rider-kit button {
+  color: inherit;
+  background: #7a4740;
+  border: 1px solid #ad6d47;
+  min-width: 36px;
+  border-radius: 5px;
+  padding: 4px;
+  font: inherit;
+  min-height: 34px;
+  cursor: pointer;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.rider-kit .rider-actions button {
+  flex: 1;
+  min-height: 42px;
+}
+.rider-kit .rider-actions button:last-child {
+  flex: 1.24;
+}
+.rider-kit .rider-follow {
+  flex: 1;
+  text-align: start;
+  padding-inline-start: 6px;
+  border-color: transparent;
+  background: transparent;
+}
+.rider-kit button[aria-pressed='true'] {
+  color: #522735;
+  background: #fee6aa;
+}
+.rider-kit button.aim {
+  box-shadow: inset 0 -4px 0 #ffc341;
+  border-color: #ffd777;
+}
+.rider-kit .rider-act[data-status='far'] {
+  color: #6b3f36;
+  background: #d7ad79;
+  opacity: 1;
+}
+.rider-kit .rider-act[data-status='near'],
+.rider-kit button[data-status='done'] {
+  color: white;
+  background: #2c8877;
+  border-color: #76d898;
+}
+.rider-kit button[data-status='soon'] {
+  color: #623d39;
+  background: #ffbc53;
+}
+.rider-kit button:focus-visible {
+  outline: 2px solid #fff9d6;
+}
+.rider-distance:not([hidden]) {
+  height: 4px;
+  background: linear-gradient(to right, #ffce71 var(--at), #341e30 var(--at));
+  border-radius: 1px;
+}
+.is-portrait .hud .rider-kit:not([hidden]) {
+  left: calc(8px + var(--safe-l));
+  transform: none;
+  bottom: calc(var(--shell-bottom) + var(--sheet-h) + max(58px, var(--camera-space, 0px)) + 12px);
+}
+@media (max-height: 465px) {
+  .rider-kit button {
+    min-height: 29px;
+  }
+  .rider-kit .rider-actions button {
+    min-height: 36px;
+  }
+  .hud .rider-kit:not([hidden]) {
+    bottom: calc(var(--shell-bottom) + var(--sheet-h) + 5px);
+  }
+}
+/* Only the current message may sit over a live course. The complete event
+   log remains available from the bottom bar. */
+body:has(.rider-kit:not([hidden])) .toast-game:not(:last-child) { display:none }
+@media (max-height:465px) {
+  body:has(.rider-kit:not([hidden])) .toast-game:not(.toast-error) { display:none }
+}

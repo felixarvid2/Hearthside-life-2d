@@ -38,6 +38,9 @@ export function matchAnimal(
       return { a: companion(s, patient.slice(0, dot), Number(patient.slice(dot + 1))), task: 'exam' };
     }
   }
+  if (j.n === 22 && ['square.ride', 'square.race'].includes(j.key)) {
+    return { a: s.animals?.[animalId(j.house, 'horse', 0)], task: 'care', variation: 'saddle' };
+  }
   const care = /^square\.(care|tend|henCare)(\d+)(?:\.(\d+))?$/.exec(j.key);
   if (care && j.n >= 20 && j.n <= 22) {
     const hen = care[1] === 'henCare';

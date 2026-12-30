@@ -6,6 +6,7 @@ const bundle = await build({
        export {spread} from "./src/life/square"
        export {client} from './src/life/square/design'
        export * from './src/sim/city/connections'
+       export * from './src/sim/animals/track'
        export * from './src/sim/animals/tasks'
        export * from './src/world/pasture'
        export * from './src/world/fences'
