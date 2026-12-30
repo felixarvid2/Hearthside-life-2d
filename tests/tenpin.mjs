@@ -20,7 +20,6 @@ import {
   go,
   take,
   run,
-  finish,
   check,
   until,
   act,
