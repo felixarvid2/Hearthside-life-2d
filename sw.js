@@ -1,7 +1,7 @@
 // Cache only this game's shell. Save sharing is handled explicitly by the game and is never cached here.
 const base = self.registration.scope;
 const prefix = 'hearthside-pixel:' + base + ':';
-const name = prefix + '7eebef1ba92df716ec90';
+const name = prefix + '3e47b15979d20fcd1042';
 const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'].map(
   (f) => base + f,
 );
