@@ -1,11 +1,11 @@
 // Cache only this game's shell. Save sharing is handled explicitly by the game and is never cached here.
 const base = self.registration.scope;
 const prefix = 'hearthside-pixel:' + base + ':';
-const name = prefix + 'd42b7ea1850349ebf485';
+const name = prefix + '5fb179364cd533f37a5f';
 const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'].map(
   (f) => base + f,
 );
-const build = '74c2d50aed';
+const build = '91043eabcc';
 
 // Old and new Pages assets can briefly be served together. Never activate
 // a new worker with the previous HTML. Only the first bytes are needed.
